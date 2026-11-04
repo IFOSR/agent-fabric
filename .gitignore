@@ -6,3 +6,11 @@ dist/
 .env.*
 !.env.example
 *.log
+var/
+var-demo/
+backups/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+*.pid

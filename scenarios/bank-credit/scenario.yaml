@@ -1,0 +1,58 @@
+id: bank-credit
+version: 1.0.0
+runtime: pi
+modelProfile: bank-default
+
+roles:
+  main:
+    prompt: prompts/main.md
+    tools:
+      - af.plan
+      - af.plan_update
+      - af.delegate
+      - af.update_assignment
+      - af.review_result
+      - af.context_read
+      - af.context_commit
+      - af.ask_user
+      - af.progress
+      - af.material_list
+      - af.material_read
+      - af.table_parse
+      - af.finding_commit
+      - af.report_render
+      - af.archive_report
+  financial:
+    prompt: prompts/financial.md
+    skills:
+      - skills/financial-review
+    tools:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.table_parse
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+  business-risk:
+    prompt: prompts/business-risk.md
+    tools:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+
+knowledge:
+  - knowledge/credit-guidelines.md
+  - knowledge/financial-definitions.md
+
+reportTemplate: templates/report.md
+approvalRequired:
+  - af.archive_report
+
+limits:
+  maxParallelChildren: 2
+  executionTimeoutSeconds: 1800
+  requestTimeoutSeconds: 900

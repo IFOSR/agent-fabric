@@ -1,0 +1,96 @@
+id: bank-credit-research
+version: 1.0.0
+runtime: pi
+modelProfile: bank-default
+
+roles:
+  main:
+    prompt: prompts/main.md
+    tools:
+      - af.plan
+      - af.plan_update
+      - af.delegate
+      - af.update_assignment
+      - af.review_result
+      - af.context_read
+      - af.context_commit
+      - af.ask_user
+      - af.progress
+      - af.material_list
+      - af.material_read
+      - af.table_parse
+      - af.web_search
+      - af.web_fetch
+      - af.finding_commit
+      - af.report_render
+  company-analyst:
+    prompt: prompts/company.md
+    tools:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+  industry-analyst:
+    prompt: prompts/industry.md
+    tools:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+  financial-analyst:
+    prompt: prompts/financial.md
+    tools:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.table_parse
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+  risk-analyst:
+    prompt: prompts/risk.md
+    tools:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+
+knowledge:
+  - knowledge/credit-guidelines.md
+  - knowledge/research-method.md
+  - knowledge/financial-definitions.md
+
+reportTemplate: templates/report.md
+approvalRequired: []
+
+checkpoints:
+  - id: scope
+    title: 确认调查范围
+    question: >-
+      请确认本次信贷调查的范围：标的为宁德时代新能源科技股份有限公司（300750.SZ），
+      基期为 2024 年度，授信诉求按上传的演示申请说明（80 亿元/3 年、拟信用方式）作为假设参数，
+      重点回答经营、财务偿债与风险。是否按此范围生成报告初稿？如不确认，请在下方补充调整。
+    options:
+      - 按此范围执行
+      - 我需要先调整范围
+    factKey: credit_scope
+    required: true
+
+limits:
+  maxParallelChildren: 4
+  executionTimeoutSeconds: 2400
+  requestTimeoutSeconds: 1200

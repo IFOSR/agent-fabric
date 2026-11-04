@@ -1,0 +1,176 @@
+projectId: af-bank-poc
+dataDir: var
+
+http:
+  host: 127.0.0.1
+  port: 8901
+  internalPort: 8902
+
+auth:
+  # Replace in production. AF trusts the office entry to authenticate users.
+  sessionSecret: dev-only-session-secret-change-me
+  sessionTtlSeconds: 43200
+  allowDevLogin: true
+  executionTokenTtlSeconds: 21600
+
+users:
+  - id: user_manager
+    name: 张经理（客户经理）
+    permissions: [task:create]
+  - id: user_outsider
+    name: 赵外部（无授权用户）
+    permissions: []
+
+policies:
+  # The task creator's permissions are granted explicitly at creation time.
+  grantCreatorPermissions: [view, operate, answer, approve, stop, audit, export]
+  # Single-user research flow: tasks stay private to their creator by default.
+  defaultTaskAccess: []
+  roleTools:
+    main:
+      - af.plan
+      - af.plan_update
+      - af.delegate
+      - af.update_assignment
+      - af.review_result
+      - af.context_read
+      - af.context_commit
+      - af.ask_user
+      - af.progress
+      - af.material_list
+      - af.material_read
+      - af.table_parse
+      - af.web_search
+      - af.web_fetch
+      - af.finding_commit
+      - af.report_render
+      - af.archive_report
+    company-analyst:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    industry-analyst:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    financial-analyst:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.table_parse
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    risk-analyst:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    technical-analyst:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    commercial-analyst:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.table_parse
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    compliance-analyst:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    financial:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.table_parse
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    business-risk:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+  approvalRequired:
+    - af.archive_report
+  limits:
+    maxParallelChildren: 4
+    executionTimeoutSeconds: 2400
+    requestTimeoutSeconds: 1200
+    maxToolCallsPerExecution: 100
+    maxToolCallsPerTask: 800
+    maxModelCallsPerTask: 400
+    maxModelTokensPerTask: 4000000
+  retentionDays: 90
+  requireCreatorApprover: false
+
+scenario:
+  dir: scenarios/bank-credit-research
+
+web:
+  # Hard budgets: the model cannot turn one report into an unbounded crawl.
+  maxSearchesPerExecution: 15
+  maxFetchesPerExecution: 10
+  maxSearchesPerTask: 60
+  maxFetchesPerTask: 50
+
+model:
+  profiles:
+    bank-default:
+      # Real model used by `pi --mode rpc`. The provider must be configured in
+      # the Pi installation of the AF host (pi auth/models), never in the
+      # scenario directory.
+      provider: code-cli
+      name: gpt-6-astra
+      maxTokens: 8192
+
+pi:
+  # real      = 真实 pi --mode rpc + 真实模型（业务验收默认）
+  # simulated = 确定性回放（仅自动化测试 / 离线演示，不产生真实模型决策）
+  mode: real
+  command: pi
+  fakePiScript: packages/fake-pi/index.mjs
+  extensionPath: packages/pi-extension/src/index.ts
+  startupTimeoutMs: 30000
+  stopGraceMs: 5000
+  # Docker mode forwards only these env var names into worker containers.
+  passthroughEnv: []
+
+runtime:
+  backend: local # local | docker
+  dockerImage: af-pi:local
+  dockerNetwork: af-internal

@@ -1,0 +1,90 @@
+/**
+ * crypto.randomUUID() is only available in secure contexts and newer browsers.
+ * AF must remain usable when the workbench is opened through a plain-HTTP LAN
+ * address, so fall back to getRandomValues / Math.random.
+ */
+export function clientId(prefix = 'id'): string {
+  const c = globalThis.crypto as Crypto | undefined;
+  if (c?.randomUUID) {
+    try {
+      return `${prefix}-${c.randomUUID()}`;
+    } catch {
+      /* fall through */
+    }
+  }
+  if (c?.getRandomValues) {
+    const bytes = new Uint8Array(12);
+    c.getRandomValues(bytes);
+    return `${prefix}-${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+  }
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  constructor(status: number, message: string, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function parse(res: Response) {
+  const text = await res.text();
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return text;
+  }
+}
+
+export async function api<T = any>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const { json, ...rest } = init;
+  const res = await fetch(path, {
+    ...rest,
+    headers: {
+      ...(json !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(rest.headers ?? {}),
+    },
+    body: json !== undefined ? JSON.stringify(json) : rest.body,
+  });
+  const data = await parse(res);
+  if (!res.ok) throw new ApiError(res.status, data?.message ?? `HTTP ${res.status}`, data?.code);
+  return data as T;
+}
+
+export const getMeta = () => api('/api/meta');
+export const getSession = (includeHidden = false) => api(`/api/session${includeHidden ? '?includeHidden=1' : ''}`);
+export const login = (userId: string) => api('/api/session/login', { method: 'POST', json: { userId } });
+export const logout = () => api('/api/session/logout', { method: 'POST' });
+export const createTask = (title: string, goal: string) =>
+  api('/api/tasks', { method: 'POST', json: { title, goal }, headers: { 'idempotency-key': clientId('task') } });
+export const getTask = (taskId: string) => api(`/api/tasks/${taskId}`);
+export const sendMessage = (taskId: string, content: string) =>
+  api(`/api/tasks/${taskId}/messages`, { method: 'POST', json: { content, clientMessageId: clientId('msg') } });
+export const answerRequest = (
+  taskId: string,
+  requestId: string,
+  body: { value?: string; decision?: 'approve' | 'reject'; note?: string },
+) => api(`/api/tasks/${taskId}/requests/${requestId}/answer`, { method: 'POST', json: { ...body, answerId: clientId('ans') } });
+export const stopTask = (taskId: string) => api(`/api/tasks/${taskId}/stop`, { method: 'POST' });
+export const recoverTask = (taskId: string) => api(`/api/tasks/${taskId}/recover`, { method: 'POST' });
+export const recoverExecution = (taskId: string, executionId: string, mode: 'review' | 'redelegate' | 'main' | 'skip') =>
+  api(`/api/tasks/${taskId}/executions/${executionId}/recover`, { method: 'POST', json: { mode } });
+export const hideTask = (taskId: string) => api(`/api/tasks/${taskId}/hide`, { method: 'POST' });
+export const unhideTask = (taskId: string) => api(`/api/tasks/${taskId}/unhide`, { method: 'POST' });
+export const confirmReport = (taskId: string) => api(`/api/tasks/${taskId}/report/confirm`, { method: 'POST' });
+export const exportAudit = (taskId: string) => api(`/api/tasks/${taskId}/audit-exports`, { method: 'POST' });
+export const getLineage = (taskId: string, findingId: string) => api(`/api/tasks/${taskId}/findings/${findingId}/lineage`);
+export const getArchives = (taskId: string) => api(`/api/tasks/${taskId}/archives`);
+
+export async function uploadMaterial(taskId: string, file: File) {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('clientMaterialId', `${file.name}:${file.size}:${file.lastModified}`);
+  const res = await fetch(`/api/tasks/${taskId}/materials`, { method: 'POST', body: form });
+  const data = await parse(res);
+  if (!res.ok) throw new ApiError(res.status, data?.message ?? 'upload failed', data?.code);
+  return data;
+}

@@ -1,0 +1,38 @@
+# AF Core image: one Node.js process (HTTP + SSE + internal tool API + dispatch).
+FROM node:22-bookworm-slim AS build
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends python3 make g++ ca-certificates \
+  && rm -rf /var/lib/apt/lists/* \
+  && corepack enable
+WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/server/package.json apps/server/
+COPY apps/workbench/package.json apps/workbench/
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/pi-extension/package.json packages/pi-extension/
+RUN pnpm install --frozen-lockfile
+COPY . .
+RUN pnpm --filter @af/contracts build \
+  && pnpm --filter @af/server build \
+  && pnpm --filter @af/pi-extension build \
+  && pnpm --filter @af/workbench build
+
+FROM node:22-bookworm-slim
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates tini \
+  && rm -rf /var/lib/apt/lists/* \
+  && useradd -m -u 10001 af \
+  && mkdir -p /opt/af/var && chown -R af:af /opt/af
+WORKDIR /app
+COPY --from=build /app /app
+RUN mkdir -p /var/lib/af && chown -R af:af /var/lib/af /app/var
+ENV NODE_ENV=production \
+    AF_CONFIG=/app/deploy/af.config.yaml \
+    AF_DATA_DIR=/var/lib/af \
+    AF_HTTP_PORT=8901 \
+    AF_INTERNAL_PORT=8902 \
+    AF_INTERNAL_HOST=127.0.0.1
+USER af
+EXPOSE 8901
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "apps/server/dist/index.js"]

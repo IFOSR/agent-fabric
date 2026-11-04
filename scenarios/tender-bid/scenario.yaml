@@ -1,0 +1,88 @@
+id: tender-bid
+version: 1.0.0
+runtime: pi
+modelProfile: bank-default
+
+# Example vertical scenario: tender / bid response drafting.
+# Copy this directory to bootstrap another vertical, then edit prompts,
+# knowledge, template and role tool lists.
+
+roles:
+  main:
+    prompt: prompts/main.md
+    tools:
+      - af.plan
+      - af.plan_update
+      - af.delegate
+      - af.update_assignment
+      - af.review_result
+      - af.context_read
+      - af.context_commit
+      - af.ask_user
+      - af.progress
+      - af.material_list
+      - af.material_read
+      - af.table_parse
+      - af.web_search
+      - af.web_fetch
+      - af.finding_commit
+      - af.report_render
+  technical-analyst:
+    prompt: prompts/technical.md
+    tools:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+  commercial-analyst:
+    prompt: prompts/commercial.md
+    tools:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.table_parse
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+  compliance-analyst:
+    prompt: prompts/compliance.md
+    tools:
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+
+knowledge:
+  - knowledge/tender-rules.md
+  - knowledge/evaluation-criteria.md
+
+reportTemplate: templates/bid.md
+approvalRequired: []
+
+checkpoints:
+  - id: bid_scope
+    title: 确认投标范围
+    question: >-
+      请确认本次投标的范围：招标人/项目、标段、投标截止时间、是否联合体、
+      以及本次只生成投标文件初稿还是需要同时给出报价策略。
+      如信息不完整，请补充；未确认前不会启动主 Agent。
+    options:
+      - 按当前材料生成初稿
+      - 我需要先补充/调整范围
+    factKey: bid_scope
+    required: true
+
+limits:
+  maxParallelChildren: 3
+  executionTimeoutSeconds: 2400
+  requestTimeoutSeconds: 1200

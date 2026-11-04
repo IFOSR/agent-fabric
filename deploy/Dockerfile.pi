@@ -1,0 +1,20 @@
+# Pi worker image. AF launches this image per execution with a read-only root,
+# no host network, no docker socket, and only the execution's mounts.
+#
+#   docker build -f deploy/Dockerfile.pi -t af-pi:1.5.0 .
+#
+# Model credentials are NOT baked in. When real model mode is enabled, AF
+# forwards only the env var names listed in `pi.passthroughEnv`.
+FROM node:22-bookworm-slim
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates \
+  && rm -rf /var/lib/apt/lists/* \
+  && useradd -m -u 1000 af \
+  && npm install -g @earendil-works/pi-coding-agent@1.5.0 \
+  && mkdir -p /opt/af
+COPY packages/pi-extension/dist/index.js /opt/af/pi-extension.js
+ENV HOME=/home/af \
+    NODE_ENV=production
+USER af
+WORKDIR /af/work
+# AF passes the full command (`pi --mode rpc …`), so no ENTRYPOINT here.
