@@ -4,7 +4,7 @@ import { answerRequest } from './api';
 
 const STATUS_LABEL: Record<string, string> = {
   CREATED: '已创建',
-  ACTIVE: '执行中',
+  ACTIVE: '进行中',
   REVIEWING: '待复核',
   DELIVERED: '已交付',
   STOPPING: '停止中',
@@ -144,12 +144,35 @@ function latestMainExecution(snap: Snapshot) {
   return [...snap.executions].filter((e) => e.role === 'main').slice(-1)[0];
 }
 
-function effectiveStatus(execution: Snapshot['executions'][number] | undefined): string {
-  if (!execution) return '';
-  if (execution.role === 'main' && execution.cleanupState === 'RELEASED' && execution.runState === 'IDLE' && execution.status === 'ACTIVE') {
-    return 'IDLE';
+function executionDisplay(execution: Snapshot['executions'][number] | undefined): { label: string; tone: string; detail: string } {
+  if (!execution) return { label: '未创建', tone: 'neutral', detail: '' };
+  if (execution.role === 'main') {
+    if (execution.cleanupState === 'RELEASED' && execution.runState === 'IDLE') {
+      return { label: '会话已释放', tone: 'neutral', detail: '需要继续时由 AF 从持久会话恢复' };
+    }
+    if (execution.runState === 'RUNNING') {
+      return { label: '正在执行', tone: 'warn', detail: '模型或工具正在处理' };
+    }
+    if (execution.runState === 'WAITING_USER' || execution.runState === 'WAITING_APPROVAL') {
+      return { label: '等待你确认', tone: 'warn', detail: '处理已暂停，等待卡片答复' };
+    }
+    if (execution.status === 'FAILED' || execution.status === 'UNKNOWN') {
+      return { label: '主会话异常', tone: 'bad', detail: execution.error ?? '需要唤醒或恢复' };
+    }
+    return { label: '在线待命', tone: 'ok', detail: '主会话保持在线，等待你的下一条消息' };
   }
-  return execution.status;
+  if (execution.status === 'SUBMITTED') return { label: '待主 Agent 验收', tone: 'warn', detail: '结果已保存，子进程已释放' };
+  if (execution.status === 'REWORK') return { label: '需返工', tone: 'bad', detail: '等待创建新的关联执行' };
+  if (execution.status === 'ACCEPTED') return { label: '已验收', tone: 'ok', detail: '执行结果已纳入任务' };
+  if (execution.status === 'FAILED' || execution.status === 'UNKNOWN') {
+    return { label: '执行失败', tone: 'bad', detail: execution.error ?? '需要恢复' };
+  }
+  if (execution.runState === 'WAITING_USER' || execution.runState === 'WAITING_APPROVAL') {
+    return { label: '等待用户', tone: 'warn', detail: '该执行正在等待你的卡片答复' };
+  }
+  if (execution.runState === 'RUNNING') return { label: '执行中', tone: 'warn', detail: '模型或工具正在处理' };
+  if (execution.status === 'ACTIVE') return { label: '在线待命', tone: 'neutral', detail: '等待下一步任务' };
+  return { label: label(execution.status), tone: statusTone(execution.status), detail: '' };
 }
 
 function executionForNode(snap: Snapshot, node: Snapshot['plan'] extends null ? never : any) {
@@ -288,8 +311,8 @@ export function PlanGraph({
             const execution = executionForNode(snap, node);
             const userNode = node.assignee === 'user';
             const mainNode = node.assignee === 'main';
-            const nodeStatus = effectiveStatus(execution) || node.status;
-            const tone = statusTone(nodeStatus);
+            const display = executionDisplay(execution);
+            const tone = display.tone;
             return (
               <button
                 key={node.nodeId}
@@ -299,7 +322,7 @@ export function PlanGraph({
               >
                 <div className="dag-node-top">
                   <span className="dag-role">{roleLabel(node.assignee)}</span>
-                  <span className={`pill tone-${tone}`}>{label(nodeStatus)}</span>
+                  <span className={`pill tone-${tone}`}>{display.label}</span>
                 </div>
                 <div className="dag-title">{node.title}</div>
                 <div className="dag-meta">
@@ -357,6 +380,7 @@ function NodeDetail({
   const requests = execution ? snap.requests.filter((r) => r.executionId === execution.id) : [];
   const pendingRequests = requests.filter((r) => r.status === 'PENDING');
   const findings = execution ? snap.findings.filter((f) => f.executionId === execution.id) : [];
+  const display = executionDisplay(execution);
   const canRecover = Boolean(
     execution &&
       execution.role !== 'main' &&
@@ -396,8 +420,8 @@ function NodeDetail({
         <>
           <div className="detail-meta">
             <span className="mono">{execution.id}</span>
-            <span className={`pill tone-${statusTone(effectiveStatus(execution))}`}>{label(effectiveStatus(execution))}</span>
-            <span className={`pill tone-${statusTone(execution.runState)}`}>{label(execution.runState)}</span>
+            <span className={`pill tone-${display.tone}`}>{display.label}</span>
+            <span className="hint">{display.detail}</span>
             <span>工具 {execution.toolCalls}</span>
             <span>结论 {execution.findings}</span>
             <span>环境 {label(execution.cleanupState)}</span>
@@ -516,11 +540,11 @@ export function ExecutionList({
           <div className="exec-card" key={execution.id}>
             <div className="exec-head">
               <span className="exec-role">{roleLabel(execution.role)}</span>
-              <span className={`pill tone-${statusTone(effectiveStatus(execution))}`}>{label(effectiveStatus(execution))}</span>
-              <span className={`pill tone-${statusTone(execution.runState)}`}>{label(execution.runState)}</span>
+              <span className={`pill tone-${executionDisplay(execution).tone}`}>{executionDisplay(execution).label}</span>
               <span className="hint">gen {execution.generation}</span>
             </div>
             <div className="exec-meta mono">{short(execution.id, 18)}</div>
+            <div className="hint">{executionDisplay(execution).detail}</div>
             <div className="exec-stats">
               <span>工具 {execution.toolCalls}</span>
               <span>结论 {execution.findings}</span>
