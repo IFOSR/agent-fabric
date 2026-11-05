@@ -93,14 +93,14 @@ export class Services {
     const stale = this.db.read((db) =>
       db
         .prepare(
-          `SELECT e.id, e.task_id, e.role FROM executions e
+          `SELECT e.id, e.task_id, e.role, e.run_state FROM executions e
              JOIN tasks t ON t.id = e.task_id
             WHERE e.status IN ('STARTING','ACTIVE','SUBMITTED')
               AND e.cleanup_state != 'RELEASED'
               AND t.status != 'CREATED'`,
         )
         .all(),
-    ) as Array<{ id: string; task_id: string; role: string }>;
+    ) as Array<{ id: string; task_id: string; role: string; run_state: string }>;
     for (const row of stale) {
       await this.db.write(row.task_id, 'boot.recover', (tx) => {
         tx.db.prepare("UPDATE executions SET status='UNKNOWN', cleanup_state='RELEASED', updated_at=? WHERE id=?").run(new Date().toISOString(), row.id);
@@ -110,16 +110,16 @@ export class Services {
           actor: { type: 'af', id: 'af-core' },
           payload: { reason: 'AF restarted; execution outcome needs verification' },
         });
-        if (row.role === 'main') {
-          // Completed reviews and delivered reports stay readable after a restart;
-          // only work that was actively running needs an explicit recovery action.
+        if (row.role === 'main' && row.run_state === 'RUNNING') {
+          // An idle main session that lost its process can be recovered on the
+          // next message; only a restart during active work needs attention.
           tx.db
             .prepare("UPDATE tasks SET status='NEEDS_ATTENTION', updated_at=? WHERE id=? AND status='ACTIVE'")
             .run(new Date().toISOString(), row.task_id);
           tx.audit({
             type: 'task.needs_attention',
             actor: { type: 'af', id: 'af-core' },
-            payload: { reason: 'AF restarted while the main execution was active', executionId: row.id },
+            payload: { reason: 'AF restarted while the main execution was actively running', executionId: row.id },
           });
         }
       });

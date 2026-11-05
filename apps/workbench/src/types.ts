@@ -3,6 +3,7 @@ export interface Meta {
   scenario: { id: string; version: string; digest: string; roles: Array<{ id: string; tools: string[] }>; approvalRequired: string[]; limits: Record<string, number> };
   piMode: string;
   runtime: string;
+  model: { profile: string; provider: string | null; name: string | null; maxTokens: number | null; credentialSource: string };
   limits: Record<string, number>;
   devLogin: boolean;
   users: Array<{ id: string; name: string; permissions: string[] }>;

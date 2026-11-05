@@ -46,6 +46,17 @@ export function registerPublicRoutes(app: FastifyInstance, services: Services, o
     })(),
     piMode: config.pi.mode,
     runtime: config.runtime.backend,
+    model: (() => {
+      const bundle = services.scenarios.get();
+      const profile = config.model.profiles[bundle.manifest.modelProfile];
+      return {
+        profile: bundle.manifest.modelProfile,
+        provider: profile?.provider ?? null,
+        name: profile?.name ?? null,
+        maxTokens: profile?.maxTokens ?? null,
+        credentialSource: 'pi-host',
+      };
+    })(),
     limits: config.policies.limits,
     devLogin: opts.devLogin,
     users: opts.devLogin ? config.users.map((u) => ({ id: u.id, name: u.name, permissions: u.permissions })) : [],

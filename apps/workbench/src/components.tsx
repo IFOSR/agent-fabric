@@ -330,17 +330,19 @@ export function PlanGraph({
                     <>
                       <span>{execution.toolCalls} 次工具</span>
                       <span>{execution.findings} 条结论</span>
-                      <span className={`pill tone-${statusTone(execution.runState)}`}>{label(execution.runState)}</span>
                     </>
                   ) : (
                     <span>{node.deps.length ? `依赖 ${node.deps.length} 步` : '起始步骤'}</span>
                   )}
                 </div>
-                {execution?.progress && (
+                {execution?.progress && execution.runState === 'RUNNING' && (
                   <div className="dag-progress">
                     <div className="progress-bar"><div style={{ width: `${execution.progress.percent ?? 30}%` }} /></div>
                     <span>{execution.progress.label}</span>
                   </div>
+                )}
+                {execution?.progress && execution.runState !== 'RUNNING' && (
+                  <div className="dag-last">上次进度：{execution.progress.label}</div>
                 )}
                 {execution?.error && <div className="dag-error">失败：{clip(humanizeError(execution.error), 42)}</div>}
               </button>
@@ -426,11 +428,14 @@ function NodeDetail({
             <span>结论 {execution.findings}</span>
             <span>环境 {label(execution.cleanupState)}</span>
           </div>
-          {execution.progress && (
+          {execution.progress && execution.runState === 'RUNNING' && (
             <div className="progress-row detail-progress">
               <div className="progress-bar"><div style={{ width: `${execution.progress.percent ?? 30}%` }} /></div>
               <span>{execution.progress.label}</span>
             </div>
+          )}
+          {execution.progress && execution.runState !== 'RUNNING' && (
+            <div className="hint">上次进度：{execution.progress.label}</div>
           )}
           {execution.error && (
             <div className="detail-error">
@@ -551,11 +556,14 @@ export function ExecutionList({
               <span>环境 {label(execution.cleanupState)}</span>
             </div>
             {execution.error && <div className="detail-error compact">失败原因：{clip(humanizeError(execution.error), 180)}</div>}
-            {execution.progress && (
+            {execution.progress && execution.runState === 'RUNNING' && (
               <div className="progress-row">
                 <div className="progress-bar"><div style={{ width: `${execution.progress.percent ?? 30}%` }} /></div>
                 <span>{execution.progress.label}</span>
               </div>
+            )}
+            {execution.progress && execution.runState !== 'RUNNING' && (
+              <div className="hint">上次进度：{execution.progress.label}</div>
             )}
             {recoverable && onRecover && (
               <div className="exec-actions">
@@ -612,6 +620,41 @@ export function RequestCards({
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+export function RequestCard({
+  request,
+  taskId,
+  onChanged,
+  canAnswer,
+}: {
+  request: Snapshot['requests'][number];
+  taskId: string;
+  onChanged: () => void;
+  canAnswer: boolean;
+}) {
+  if (request.status === 'PENDING') {
+    return <PendingCard request={request} taskId={taskId} onChanged={onChanged} canAnswer={canAnswer} />;
+  }
+  return (
+    <div className="card card-resolved" key={request.id}>
+      <div className="card-head">
+        <span className={`pill tone-${statusTone(request.status)}`}>
+          {request.isCheckpoint ? '范围确认' : request.kind === 'approval' ? '审批' : '问题'} · {label(request.status)}
+        </span>
+        <span className="pill tone-neutral">发起：{roleLabel(request.role)}</span>
+        <span className="mono">{short(request.id)}</span>
+      </div>
+      <div className="card-title">{request.title}</div>
+      <div className="card-body">{request.body}</div>
+      {request.answer && (
+        <div className="card-answer">
+          答复：{request.answer.value ?? (request.answer.decision === 'approve' ? '确认' : '拒绝')}
+          {request.answer.note ? `（${request.answer.note}）` : ''}
+        </div>
+      )}
     </div>
   );
 }
