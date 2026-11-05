@@ -47,6 +47,63 @@ export function registerPublicRoutes(app: FastifyInstance, services: Services, o
     });
   });
 
+  app.post('/api/settings/profiles', async (req) => {
+    checkOrigin(req);
+    const user = requireUser(services, req);
+    services.auth.requireGlobal(user, 'settings:manage');
+    const body = (req.body ?? {}) as { id?: string; provider?: string; name?: string; maxTokens?: number };
+    return services.settings.addProfile({
+      id: asString(body.id) ?? '',
+      provider: asString(body.provider) ?? '',
+      name: asString(body.name) ?? '',
+      maxTokens: typeof body.maxTokens === 'number' ? body.maxTokens : undefined,
+    });
+  });
+
+  app.delete('/api/settings/profiles/:profileId', async (req) => {
+    checkOrigin(req);
+    const user = requireUser(services, req);
+    services.auth.requireGlobal(user, 'settings:manage');
+    return services.settings.deleteProfile((req.params as any).profileId);
+  });
+
+  app.post('/api/settings/agents', async (req) => {
+    checkOrigin(req);
+    const user = requireUser(services, req);
+    services.auth.requireGlobal(user, 'settings:manage');
+    const body = (req.body ?? {}) as any;
+    return services.settings.saveAgent({
+      id: asString(body.id) ?? '',
+      name: asString(body.name),
+      description: asString(body.description),
+      prompt: asString(body.prompt),
+      tools: Array.isArray(body.tools) ? body.tools.filter((t: unknown) => typeof t === 'string') : undefined,
+      skills: Array.isArray(body.skills) ? body.skills.filter((s: unknown) => typeof s === 'string') : undefined,
+    });
+  });
+
+  app.put('/api/settings/agents/:agentId', async (req) => {
+    checkOrigin(req);
+    const user = requireUser(services, req);
+    services.auth.requireGlobal(user, 'settings:manage');
+    const body = (req.body ?? {}) as any;
+    return services.settings.saveAgent({
+      id: (req.params as any).agentId,
+      name: asString(body.name),
+      description: asString(body.description),
+      prompt: asString(body.prompt),
+      tools: Array.isArray(body.tools) ? body.tools.filter((t: unknown) => typeof t === 'string') : undefined,
+      skills: Array.isArray(body.skills) ? body.skills.filter((s: unknown) => typeof s === 'string') : undefined,
+    });
+  });
+
+  app.delete('/api/settings/agents/:agentId', async (req) => {
+    checkOrigin(req);
+    const user = requireUser(services, req);
+    services.auth.requireGlobal(user, 'settings:manage');
+    return services.settings.deleteAgent((req.params as any).agentId);
+  });
+
   app.get('/api/meta', async () => ({
     projectId: config.projectId,
     scenario: (() => {
@@ -64,7 +121,7 @@ export function registerPublicRoutes(app: FastifyInstance, services: Services, o
     runtime: config.runtime.backend,
     model: (() => {
       const active = services.settings.get();
-      const profile = config.model.profiles[active.modelProfile];
+      const profile = services.settings.profile(active.modelProfile);
       return {
         profile: active.modelProfile,
         provider: profile?.provider ?? null,

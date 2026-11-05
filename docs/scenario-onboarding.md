@@ -165,6 +165,21 @@ cp -R scenarios/tender-bid scenarios/bank-guarantee
 模板 key 会参与渲染校验：`af.report_render` 的 section key 必须与模板一致；
 非 `pending` 章节必须引用 finding，且正文里的数字必须能在证据原文中找到。
 
+### 步骤 4.5：也可以从设置页完成 Agent / 模型配置
+
+运行中的工作台「设置」支持（需要 `settings:manage` 权限）：
+
+- 模型 Profile：新增、删除、切换当前 Profile；Profile 只包含 provider/model/maxTokens，
+  凭据仍来自 Pi 宿主的 provider 配置；
+- 场景 Agent：新增、删除、编辑名称、说明、角色提示词和可用工具；
+  保存会更新当前场景源文件与角色工具白名单，并生成新的场景 digest；
+- Agent 的“擅长什么、何时调用、能用哪些工具”由说明 + 提示词 + 工具白名单表达；
+  新增 Agent 后，需要同时在主 Agent 提示词中说明何时调用它；
+- 修改只影响新任务；已有任务继续使用创建时的场景快照。
+
+设置页不是 Provider 凭据管理器：接入一个全新的 provider（baseUrl/API 类型/API Key）仍属于
+部署/服务端配置，需要后续补 per-execution Pi provider 配置；当前改动的是已配置 provider 上的模型 Profile。
+
 ### 步骤 5：登记服务端角色工具（最容易漏）
 
 在 `deploy/af.config.yaml` 添加：

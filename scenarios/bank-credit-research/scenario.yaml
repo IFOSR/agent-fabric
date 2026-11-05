@@ -5,6 +5,8 @@ modelProfile: bank-default
 
 roles:
   main:
+    name: 主 Agent
+    description: 接收客户经理需求，拆解报告、委派专业 Agent、验收结果并撰写报告。
     prompt: prompts/main.md
     tools:
       - af.plan
@@ -24,6 +26,8 @@ roles:
       - af.finding_commit
       - af.report_render
   company-analyst:
+    name: 公司分析 Agent
+    description: 调查主体资格、股权结构、实际控制人、治理和关联方。
     prompt: prompts/company.md
     tools:
       - af.context_read
@@ -35,6 +39,8 @@ roles:
       - af.progress
       - af.submit_result
   industry-analyst:
+    name: 行业分析 Agent
+    description: 分析行业景气度、竞争格局、政策、供需和标的竞争位置。
     prompt: prompts/industry.md
     tools:
       - af.context_read
@@ -46,6 +52,8 @@ roles:
       - af.progress
       - af.submit_result
   financial-analyst:
+    name: 财务分析 Agent
+    description: 核验财务数据、盈利质量、现金流、杠杆与偿债能力。
     prompt: prompts/financial.md
     tools:
       - af.context_read
@@ -58,6 +66,8 @@ roles:
       - af.progress
       - af.submit_result
   risk-analyst:
+    name: 风险与舆情 Agent
+    description: 整理诉讼、处罚、负面舆情、客户/供应链集中和合规缺口。
     prompt: prompts/risk.md
     tools:
       - af.context_read

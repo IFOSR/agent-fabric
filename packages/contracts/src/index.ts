@@ -272,6 +272,9 @@ export type ErrorCode = keyof typeof ERROR_CODES;
 
 const RoleDecl = z.object({
   prompt: z.string(),
+  /** Optional human-readable label/description for settings UI. */
+  name: z.string().optional(),
+  description: z.string().optional(),
   skills: z.array(z.string()).default([]),
   tools: z.array(z.string()).default([]),
   allowedMaterialScopes: z.array(z.string()).default([]),

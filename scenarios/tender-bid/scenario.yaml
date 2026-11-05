@@ -9,6 +9,8 @@ modelProfile: bank-default
 
 roles:
   main:
+    name: 投标文件主编
+    description: 拆解招标文件与评分点，组织技术/商务/合规 Agent，汇总投标初稿。
     prompt: prompts/main.md
     tools:
       - af.plan
@@ -28,6 +30,8 @@ roles:
       - af.finding_commit
       - af.report_render
   technical-analyst:
+    name: 技术方案 Agent
+    description: 技术响应、实施方案、团队、交付物和技术偏离表。
     prompt: prompts/technical.md
     tools:
       - af.context_read
@@ -39,6 +43,8 @@ roles:
       - af.progress
       - af.submit_result
   commercial-analyst:
+    name: 商务报价 Agent
+    description: 报价结构、付款、税费、保证金和合同条款响应。
     prompt: prompts/commercial.md
     tools:
       - af.context_read
@@ -51,6 +57,8 @@ roles:
       - af.progress
       - af.submit_result
   compliance-analyst:
+    name: 合规废标 Agent
+    description: 资格、强制条款、格式与废标风险矩阵。
     prompt: prompts/compliance.md
     tools:
       - af.context_read

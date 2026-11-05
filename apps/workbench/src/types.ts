@@ -106,5 +106,15 @@ export interface SettingsData {
   modelProfile: string;
   disabledRoles: string[];
   profiles: Array<{ id: string; provider: string; name: string; maxTokens: number }>;
-  roles: Array<{ id: string; enabled: boolean; tools: string[] }>;
+  roles: Array<{
+    id: string;
+    name: string;
+    description: string;
+    enabled: boolean;
+    tools: string[];
+    skills: string[];
+    prompt: string;
+    isMain: boolean;
+  }>;
+  availableTools: string[];
 }

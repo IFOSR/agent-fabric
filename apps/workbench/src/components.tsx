@@ -240,19 +240,20 @@ export function PlanGraph({
     if (!layers.has(d)) layers.set(d, []);
     layers.get(d)!.push(node);
   }
-  const NW = 184;
-  const NH = 106;
-  const GX = 44;
-  const GY = 18;
-  const PAD = 14;
+  const NW = 230;
+  const NH = 126;
+  const GX = 72;
+  const GY = 24;
+  const PAD = 16;
   const maxLayer = Math.max(0, ...Array.from(layers.keys()));
   const maxRows = Math.max(1, ...Array.from(layers.values()).map((l) => l.length));
   const width = PAD * 2 + (maxLayer + 1) * NW + maxLayer * GX;
   const height = PAD * 2 + maxRows * NH + (maxRows - 1) * GY;
   const pos = new Map<string, { x: number; y: number }>();
   for (const [layer, list] of layers) {
+    const offset = ((maxRows - list.length) * (NH + GY)) / 2;
     list.forEach((node, idx) => {
-      pos.set(node.nodeId, { x: PAD + layer * (NW + GX), y: PAD + idx * (NH + GY) });
+      pos.set(node.nodeId, { x: PAD + layer * (NW + GX), y: PAD + offset + idx * (NH + GY) });
     });
   }
   const selectedNode = selected ? nodeMap.get(selected) : null;
@@ -261,7 +262,7 @@ export function PlanGraph({
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const update = () => setScale(Math.max(0.45, Math.min(1, (el.clientWidth - 4) / width)));
+    const update = () => setScale(Math.max(0.45, Math.min(1.3, (el.clientWidth - 4) / width)));
     update();
     const observer = new ResizeObserver(update);
     observer.observe(el);
@@ -536,9 +537,11 @@ function NodeDetail({
 export function ExecutionList({
   snap,
   onRecover,
+  onRecoverTask,
 }: {
   snap: Snapshot;
   onRecover?: (executionId: string, mode: 'review' | 'redelegate' | 'main' | 'skip') => Promise<void>;
+  onRecoverTask?: () => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const act = async (executionId: string, mode: 'review' | 'redelegate' | 'main' | 'skip') => {
@@ -584,6 +587,16 @@ export function ExecutionList({
             {execution.progress && execution.runState !== 'RUNNING' && (
               <div className="hint">上次进度：{execution.progress.label}</div>
             )}
+            {execution.role === 'main' &&
+              onRecoverTask &&
+              (execution.cleanupState === 'RELEASED' || ['FAILED', 'UNKNOWN', 'STOPPED'].includes(execution.status)) && (
+                <div className="exec-actions">
+                  <button className="btn primary compact" disabled={busy === execution.id} onClick={() => { if (window.confirm('唤醒主 Agent 继续处理这个任务？')) onRecoverTask(); }}>
+                    唤醒主 Agent
+                  </button>
+                  <span className="hint">从持久会话恢复，不重跑已验收子 Agent</span>
+                </div>
+              )}
             {recoverable && onRecover && (
               <div className="exec-actions">
                 {execution.pendingResultId && (

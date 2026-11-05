@@ -7,6 +7,11 @@ import {
   getSession,
   getSettings,
   updateSettings,
+  addModelProfile,
+  deleteModelProfile,
+  saveAgentSettings,
+  createAgentSettings,
+  deleteAgentSettings,
   getTask,
   login,
   recoverTask,
@@ -29,6 +34,7 @@ import {
   UsageBar,
   humanizeError,
   label,
+  toolLabel,
   permissionLabels,
   roleLabel,
   short,
@@ -400,19 +406,38 @@ export default function App() {
     }
   };
 
-  const saveSettings = async (patch: { modelProfile?: string; disabledRoles?: string[] }) => {
+  const withSettings = async (fn: () => Promise<SettingsData>, success: string) => {
     setSettingsLoading(true);
     setSettingsError(null);
     try {
-      const next = await updateSettings(patch);
+      const next = await fn();
       setSettingsData(next);
-      setNotice('设置已保存；新的任务/委派会使用新配置。');
+      setNotice(success);
+      setMeta(await getMeta());
+      return next;
     } catch (err: any) {
       setSettingsError(err.message);
+      return null;
     } finally {
       setSettingsLoading(false);
     }
   };
+
+  const saveSettings = (patch: { modelProfile?: string; disabledRoles?: string[] }) =>
+    withSettings(() => updateSettings(patch), '设置已保存；新的任务/委派会使用新配置。');
+
+  const addProfile = (body: { id: string; provider: string; name: string; maxTokens?: number }) =>
+    withSettings(() => addModelProfile(body), '模型 Profile 已添加。');
+
+  const removeProfile = (id: string) => withSettings(() => deleteModelProfile(id), '模型 Profile 已删除。');
+
+  const saveAgent = (id: string, body: { name?: string; description?: string; prompt?: string; tools?: string[] }) =>
+    withSettings(() => saveAgentSettings(id, body), 'Agent 配置已保存；新任务会使用新的场景快照。');
+
+  const createAgent = (body: { id: string; name?: string; description?: string; prompt: string; tools: string[] }) =>
+    withSettings(() => createAgentSettings(body), 'Agent 已添加；请同时在主 Agent 提示词中说明何时调用它。');
+
+  const removeAgent = (id: string) => withSettings(() => deleteAgentSettings(id), 'Agent 已删除；已有任务仍使用旧快照。');
 
   return (
     <div className={`app ${collapsed ? 'sidebar-collapsed' : ''} ${mobileNav ? 'mobile-nav-open' : ''}`}>
@@ -683,7 +708,7 @@ export default function App() {
                           <p>进程释放后历史仍可查看；失败/待验收可在这里处理。</p>
                         </div>
                       </div>
-                      <ExecutionList snap={snap} onRecover={doRecoverExecution} />
+                      <ExecutionList snap={snap} onRecover={doRecoverExecution} onRecoverTask={doRecover} />
                       <div className="tab-section-head">
                         <div>
                           <h2>资源与限额</h2>
@@ -775,6 +800,11 @@ export default function App() {
           error={settingsError}
           canManage={session.user.permissions.includes('settings:manage')}
           onSave={saveSettings}
+          onAddProfile={addProfile}
+          onDeleteProfile={removeProfile}
+          onSaveAgent={saveAgent}
+          onCreateAgent={createAgent}
+          onDeleteAgent={removeAgent}
           onClose={() => setSettingsOpen(false)}
         />
       )}
@@ -975,6 +1005,11 @@ function SettingsDialog({
   error,
   canManage,
   onSave,
+  onAddProfile,
+  onDeleteProfile,
+  onSaveAgent,
+  onCreateAgent,
+  onDeleteAgent,
   onClose,
 }: {
   data: SettingsData | null;
@@ -982,10 +1017,21 @@ function SettingsDialog({
   error: string | null;
   canManage: boolean;
   onSave: (patch: { modelProfile?: string; disabledRoles?: string[] }) => void;
+  onAddProfile: (body: { id: string; provider: string; name: string; maxTokens?: number }) => void;
+  onDeleteProfile: (id: string) => void;
+  onSaveAgent: (id: string, body: { name?: string; description?: string; prompt?: string; tools?: string[] }) => void;
+  onCreateAgent: (body: { id: string; name?: string; description?: string; prompt: string; tools: string[] }) => void;
+  onDeleteAgent: (id: string) => void;
   onClose: () => void;
 }) {
+  const [section, setSection] = useState<'models' | 'agents'>('models');
   const [modelProfile, setModelProfile] = useState(data?.modelProfile ?? '');
   const [disabledRoles, setDisabledRoles] = useState<string[]>(data?.disabledRoles ?? []);
+  const [profileDraft, setProfileDraft] = useState({ id: '', provider: '', name: '', maxTokens: '8192' });
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [agentDraft, setAgentDraft] = useState({ name: '', description: '', prompt: '', tools: [] as string[] });
+  const [newAgent, setNewAgent] = useState({ id: '', name: '', description: '', prompt: '', tools: [] as string[] });
+  const [showNewAgent, setShowNewAgent] = useState(false);
 
   useEffect(() => {
     if (!data) return;
@@ -997,6 +1043,18 @@ function SettingsDialog({
   const toggleRole = (role: string, enabled: boolean) => {
     setDisabledRoles((prev) => (enabled ? prev.filter((r) => r !== role) : Array.from(new Set([...prev, role]))));
   };
+  const startEdit = (role: NonNullable<SettingsData['roles']>[number]) => {
+    setEditingId(role.id);
+    setAgentDraft({ name: role.name, description: role.description, prompt: role.prompt, tools: role.tools });
+    setShowNewAgent(false);
+  };
+  const toggleTool = (tool: string, target: 'agent' | 'new') => {
+    if (target === 'agent') {
+      setAgentDraft((d) => ({ ...d, tools: d.tools.includes(tool) ? d.tools.filter((t) => t !== tool) : [...d.tools, tool] }));
+    } else {
+      setNewAgent((d) => ({ ...d, tools: d.tools.includes(tool) ? d.tools.filter((t) => t !== tool) : [...d.tools, tool] }));
+    }
+  };
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -1004,87 +1062,191 @@ function SettingsDialog({
         <div className="modal-head">
           <div>
             <h2>设置</h2>
-            <p className="hint">当前场景的子 Agent 与模型配置。保存后对新任务和新的委派生效。</p>
+            <p className="hint">当前场景的模型、Provider 和专业 Agent。保存后对新任务和新的委派生效。</p>
           </div>
           <button className="link" onClick={onClose}>关闭</button>
+        </div>
+
+        <div className="settings-tabs">
+          <button className={`settings-tab ${section === 'models' ? 'active' : ''}`} onClick={() => setSection('models')}>模型与 Provider</button>
+          <button className={`settings-tab ${section === 'agents' ? 'active' : ''}`} onClick={() => setSection('agents')}>场景 Agent</button>
         </div>
 
         {loading && !data && <div className="empty">正在读取项目配置…</div>}
         {error && <div className="form-error">{error}</div>}
 
-        {data && (
-          <>
-            <section className="settings-section">
-              <div className="settings-section-head">
-                <div>
-                  <h3>模型与 Provider</h3>
-                  <p className="hint">用于该场景后续任务；密钥由服务端 Pi 配置管理，不在浏览器和仓库保存。</p>
+        {data && section === 'models' && (
+          <div className="settings-body">
+            <div className="settings-note">
+              当前模型凭据由服务端 Pi/部署环境管理，不会进入浏览器或仓库。这里管理可选的 Profile；Provider 和模型 ID 必须已在该 Pi 宿主上可用。
+            </div>
+            <div className="profile-list">
+              {data.profiles.map((profile) => (
+                <div className={`profile-row ${profile.id === modelProfile ? 'active' : ''}`} key={profile.id}>
+                  <label className="profile-choice">
+                    <input
+                      type="radio"
+                      name="model-profile"
+                      checked={profile.id === modelProfile}
+                      disabled={!canManage}
+                      onChange={() => setModelProfile(profile.id)}
+                    />
+                    <span className="profile-id">{profile.id}</span>
+                    <span className="hint">{profile.provider}/{profile.name}</span>
+                  </label>
+                  <span className="hint">max {profile.maxTokens}</span>
+                  <button
+                    className="link"
+                    disabled={!canManage || data.profiles.length <= 1 || loading}
+                    title={data.profiles.length <= 1 ? '至少保留一个 Profile' : '删除 Profile'}
+                    onClick={() => {
+                      if (window.confirm(`删除模型 Profile「${profile.id}」？`)) onDeleteProfile(profile.id);
+                    }}
+                  >
+                    删除
+                  </button>
                 </div>
-              </div>
-              <label className="field-label">
-                模型 Profile
-                <select
-                  className="input"
-                  value={modelProfile}
-                  disabled={!canManage || loading}
-                  onChange={(e) => setModelProfile(e.target.value)}
-                >
-                  {data.profiles.map((profile) => (
-                    <option key={profile.id} value={profile.id}>
-                      {profile.id} · {profile.provider}/{profile.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {selectedProfile && (
-                <div className="settings-inline">
-                  <span>Provider <strong>{selectedProfile.provider}</strong></span>
-                  <span>Model <strong>{selectedProfile.name}</strong></span>
-                  <span>max tokens <strong>{selectedProfile.maxTokens}</strong></span>
-                </div>
-              )}
-              {!canManage && <div className="hint">当前身份没有项目设置权限，只能查看。</div>}
-            </section>
+              ))}
+            </div>
 
-            <section className="settings-section">
-              <div className="settings-section-head">
-                <div>
-                  <h3>场景子 Agent</h3>
-                  <p className="hint">关闭某个角色后，主 Agent 不能委派它；会由主 Agent 兜底完成该部分。</p>
-                </div>
+            <div className="settings-subhead">添加模型 Profile</div>
+            <div className="profile-form">
+              <input className="input" placeholder="profile id，例如 bank-fast" value={profileDraft.id} disabled={!canManage} onChange={(e) => setProfileDraft({ ...profileDraft, id: e.target.value })} />
+              <input className="input" placeholder="provider，例如 openai" value={profileDraft.provider} disabled={!canManage} onChange={(e) => setProfileDraft({ ...profileDraft, provider: e.target.value })} />
+              <input className="input" placeholder="model id" value={profileDraft.name} disabled={!canManage} onChange={(e) => setProfileDraft({ ...profileDraft, name: e.target.value })} />
+              <input className="input" placeholder="max tokens" value={profileDraft.maxTokens} disabled={!canManage} onChange={(e) => setProfileDraft({ ...profileDraft, maxTokens: e.target.value })} />
+              <button
+                className="btn"
+                disabled={!canManage || loading || !profileDraft.id.trim() || !profileDraft.provider.trim() || !profileDraft.name.trim()}
+                onClick={() => {
+                  onAddProfile({ ...profileDraft, maxTokens: Number(profileDraft.maxTokens) || 8192 });
+                  setProfileDraft({ id: '', provider: '', name: '', maxTokens: '8192' });
+                }}
+              >
+                添加 Profile
+              </button>
+            </div>
+            {selectedProfile && (
+              <div className="settings-inline">
+                <span>当前 Provider <strong>{selectedProfile.provider}</strong></span>
+                <span>Model <strong>{selectedProfile.name}</strong></span>
+                <span>max tokens <strong>{selectedProfile.maxTokens}</strong></span>
               </div>
-              <div className="role-settings">
-                {data.roles.map((role) => (
-                  <label className={`role-setting ${role.enabled ? '' : 'is-disabled'}`} key={role.id}>
+            )}
+            {!canManage && <div className="hint">当前身份没有项目设置权限，只能查看。</div>}
+          </div>
+        )}
+
+        {data && section === 'agents' && (
+          <div className="settings-body">
+            <div className="settings-note">
+              每个 Agent 的能力来自：名称/说明、提示词（擅长什么、何时被调用、如何处理边界）和可用工具。
+              关闭角色后主 Agent 不能委派它，会自己兜底。
+            </div>
+            <div className="agent-settings-list">
+              {data.roles.map((role) => (
+                <div className="agent-settings-row" key={role.id}>
+                  <label className="agent-enable">
                     <input
                       type="checkbox"
                       checked={!disabledRoles.includes(role.id)}
-                      disabled={!canManage || loading}
+                      disabled={!canManage || role.isMain}
                       onChange={(e) => toggleRole(role.id, e.target.checked)}
                     />
-                    <span className="role-setting-main">
-                      <span className="role-setting-name">{roleLabel(role.id)}</span>
-                      <span className="hint mono">{role.id}</span>
-                    </span>
-                    <span className="hint">{role.tools.length} 个工具</span>
                   </label>
-                ))}
-                {data.roles.length === 0 && <div className="empty">该场景没有可配置的专业角色。</div>}
-              </div>
-            </section>
-
-            <div className="modal-actions settings-actions">
-              <span className="hint">场景 {data.scenarioId}@{data.scenarioVersion}</span>
-              <button
-                className="btn primary"
-                disabled={!canManage || loading}
-                onClick={() => onSave({ modelProfile, disabledRoles })}
-              >
-                {loading ? '保存中…' : '保存设置'}
-              </button>
+                  <div className="agent-settings-main">
+                    <div className="agent-settings-head">
+                      <strong>{role.name}</strong>
+                      <span className="hint mono">{role.id}</span>
+                      {role.isMain && <span className="pill tone-neutral">主角色</span>}
+                    </div>
+                    <div className="hint">{role.description || '未填写说明'}</div>
+                    <div className="hint">{role.tools.length} 个工具 · {role.skills.length} 个 skill</div>
+                  </div>
+                  <div className="agent-settings-actions">
+                    <button className="btn compact" disabled={!canManage} onClick={() => startEdit(role)}>编辑</button>
+                    {!role.isMain && (
+                      <button className="btn danger compact" disabled={!canManage} onClick={() => { if (window.confirm(`删除 Agent「${role.name}」？已有任务仍使用旧快照。`)) onDeleteAgent(role.id); }}>删除</button>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
-          </>
+
+            {editingId && (
+              <div className="agent-editor">
+                <div className="settings-subhead">编辑 Agent · {editingId}</div>
+                <div className="agent-form-grid">
+                  <label className="field-label">名称<input className="input" value={agentDraft.name} disabled={!canManage} onChange={(e) => setAgentDraft({ ...agentDraft, name: e.target.value })} /></label>
+                  <label className="field-label">说明<input className="input" value={agentDraft.description} disabled={!canManage} onChange={(e) => setAgentDraft({ ...agentDraft, description: e.target.value })} placeholder="擅长什么、何时使用" /></label>
+                </div>
+                <label className="field-label">角色提示词（能力、调用条件、输出要求、禁止事项）
+                  <textarea className="input" rows={9} value={agentDraft.prompt} disabled={!canManage} onChange={(e) => setAgentDraft({ ...agentDraft, prompt: e.target.value })} />
+                </label>
+                <div className="field-label">可用工具</div>
+                <div className="tool-picker">
+                  {data.availableTools.map((tool) => (
+                    <label className={`tool-chip ${agentDraft.tools.includes(tool) ? 'selected' : ''}`} key={tool}>
+                      <input type="checkbox" checked={agentDraft.tools.includes(tool)} disabled={!canManage} onChange={() => toggleTool(tool, 'agent')} />
+                      {toolLabel(tool)}
+                    </label>
+                  ))}
+                </div>
+                <div className="modal-actions">
+                  <button className="btn" onClick={() => setEditingId(null)}>取消</button>
+                  <button className="btn primary" disabled={!canManage || loading} onClick={() => onSaveAgent(editingId, agentDraft)}>保存 Agent</button>
+                </div>
+              </div>
+            )}
+
+            {showNewAgent ? (
+              <div className="agent-editor">
+                <div className="settings-subhead">添加 Agent</div>
+                <div className="agent-form-grid">
+                  <label className="field-label">Agent ID（小写/连字符）<input className="input" value={newAgent.id} disabled={!canManage} onChange={(e) => setNewAgent({ ...newAgent, id: e.target.value })} placeholder="例如 tax-analyst" /></label>
+                  <label className="field-label">名称<input className="input" value={newAgent.name} disabled={!canManage} onChange={(e) => setNewAgent({ ...newAgent, name: e.target.value })} /></label>
+                </div>
+                <label className="field-label">说明<input className="input" value={newAgent.description} disabled={!canManage} onChange={(e) => setNewAgent({ ...newAgent, description: e.target.value })} /></label>
+                <label className="field-label">角色提示词<textarea className="input" rows={7} value={newAgent.prompt} disabled={!canManage} onChange={(e) => setNewAgent({ ...newAgent, prompt: e.target.value })} /></label>
+                <div className="field-label">可用工具</div>
+                <div className="tool-picker">
+                  {data.availableTools.map((tool) => (
+                    <label className={`tool-chip ${newAgent.tools.includes(tool) ? 'selected' : ''}`} key={tool}>
+                      <input type="checkbox" checked={newAgent.tools.includes(tool)} disabled={!canManage} onChange={() => toggleTool(tool, 'new')} />
+                      {toolLabel(tool)}
+                    </label>
+                  ))}
+                </div>
+                <div className="hint">添加后还需要在「主 Agent」提示词中写明：什么情况下调用这个 Agent。可以直接编辑主 Agent 的角色提示词。</div>
+                <div className="modal-actions">
+                  <button className="btn" onClick={() => setShowNewAgent(false)}>取消</button>
+                  <button
+                    className="btn primary"
+                    disabled={!canManage || loading || !newAgent.id.trim() || !newAgent.prompt.trim()}
+                    onClick={() => onCreateAgent(newAgent)}
+                  >
+                    添加 Agent
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button className="btn" onClick={() => { setShowNewAgent(true); setEditingId(null); }} disabled={!canManage}>＋ 添加 Agent</button>
+            )}
+          </div>
         )}
+
+        <div className="modal-actions settings-actions">
+          <span className="hint">场景 {data?.scenarioId}@{data?.scenarioVersion} · Agent/模板变更只影响新任务</span>
+          {data && section === 'models' ? (
+            <button className="btn primary" disabled={!canManage || loading} onClick={() => onSave({ modelProfile, disabledRoles })}>
+              {loading ? '保存中…' : '保存模型设置'}
+            </button>
+          ) : (
+            <button className="btn primary" disabled={!canManage || loading} onClick={() => onSave({ modelProfile, disabledRoles })}>
+              {loading ? '保存中…' : '保存角色启停'}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

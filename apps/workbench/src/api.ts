@@ -58,6 +58,16 @@ export const getMeta = () => api('/api/meta');
 export const getSettings = () => api('/api/settings');
 export const updateSettings = (body: { modelProfile?: string; disabledRoles?: string[] }) =>
   api('/api/settings', { method: 'PUT', json: body });
+export const addModelProfile = (body: { id: string; provider: string; name: string; maxTokens?: number }) =>
+  api('/api/settings/profiles', { method: 'POST', json: body });
+export const deleteModelProfile = (profileId: string) =>
+  api(`/api/settings/profiles/${encodeURIComponent(profileId)}`, { method: 'DELETE' });
+export const saveAgentSettings = (id: string, body: { name?: string; description?: string; prompt?: string; tools?: string[] }) =>
+  api(`/api/settings/agents/${encodeURIComponent(id)}`, { method: 'PUT', json: body });
+export const createAgentSettings = (body: { id: string; name?: string; description?: string; prompt: string; tools: string[] }) =>
+  api('/api/settings/agents', { method: 'POST', json: body });
+export const deleteAgentSettings = (id: string) =>
+  api(`/api/settings/agents/${encodeURIComponent(id)}`, { method: 'DELETE' });
 export const getSession = (includeHidden = false) => api(`/api/session${includeHidden ? '?includeHidden=1' : ''}`);
 export const login = (userId: string) => api('/api/session/login', { method: 'POST', json: { userId } });
 export const logout = () => api('/api/session/logout', { method: 'POST' });

@@ -2012,7 +2012,7 @@ export class Coordinator implements RuntimeHost {
     }
 
     const profileName = task.model_profile ?? manifest.modelProfile;
-    const profile = config.model.profiles[profileName];
+    const profile = this.services.settings.profile(profileName) ?? this.services.settings.profile(manifest.modelProfile);
     const extensionPath = docker ? config.pi.containerExtensionPath : path.resolve(config.repoRoot, config.pi.extensionPath);
     const args: string[] = ['--mode', 'rpc', '--no-extensions', '-e', extensionPath];
     args.push('--no-skills');
