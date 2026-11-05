@@ -379,4 +379,14 @@ CREATE TABLE idempotency_keys (
       PRIMARY KEY (task_id, subject_id)
     );`,
   },
+  {
+    version: 4,
+    name: 'project-settings',
+    sql: `ALTER TABLE tasks ADD COLUMN model_profile TEXT;
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );`,
+  },
 ];

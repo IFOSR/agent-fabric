@@ -208,9 +208,11 @@ function reportSections(snap: Snapshot): Array<{ key: string; title: string; fin
 export function PlanGraph({
   snap,
   onRecover,
+  onRecoverTask,
 }: {
   snap: Snapshot;
   onRecover?: (executionId: string, mode: 'review' | 'redelegate' | 'main' | 'skip') => Promise<void>;
+  onRecoverTask?: () => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   if (!snap.plan) return <div className="empty">主 Agent 尚未提交任务图。</div>;
@@ -357,6 +359,7 @@ export function PlanGraph({
           node={selectedNode}
           execution={executionForNode(snap, selectedNode)}
           onRecover={onRecover}
+          onRecoverTask={onRecoverTask}
           onClose={() => setSelected(null)}
         />
       )}
@@ -369,12 +372,14 @@ function NodeDetail({
   node,
   execution,
   onRecover,
+  onRecoverTask,
   onClose,
 }: {
   snap: Snapshot;
   node: any;
   execution: Snapshot['executions'][number] | undefined;
   onRecover?: (executionId: string, mode: 'review' | 'redelegate' | 'main' | 'skip') => Promise<void>;
+  onRecoverTask?: () => void;
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -481,11 +486,25 @@ function NodeDetail({
                     <span className={`pill tone-${step.state === 'COMPLETED' ? 'ok' : step.state === 'RUNNING' ? 'warn' : 'bad'}`}>{label(step.state)}</span>
                     <span>{toolLabel(step.toolId)}</span>
                     {step.preview && <span className="hint step-preview">{clip(step.preview, 110)}</span>}
+                    {step.error && <span className="step-error">原因：{clip(step.error, 240)}</span>}
                   </div>
                 ))}
               </div>
             </details>
           )}
+          {execution.role === 'main' &&
+            onRecoverTask &&
+            (execution.cleanupState === 'RELEASED' || ['FAILED', 'UNKNOWN', 'STOPPED'].includes(execution.status)) && (
+              <div className="recovery-actions">
+                <div className="detail-label">主会话当前已释放</div>
+                <div className="option-row">
+                  <button className="btn primary" disabled={busy} onClick={() => { if (window.confirm('唤醒主 Agent 继续处理这个任务？')) onRecoverTask(); }}>
+                    唤醒主 Agent
+                  </button>
+                </div>
+                <div className="hint">AF 会从持久会话和任务上下文恢复主执行；子 Agent 的已验收结果不会重跑。</div>
+              </div>
+            )}
           {canRecover && (
             <div className="recovery-actions">
               <div className="detail-label">

@@ -55,6 +55,9 @@ export async function api<T = any>(path: string, init: RequestInit & { json?: un
 }
 
 export const getMeta = () => api('/api/meta');
+export const getSettings = () => api('/api/settings');
+export const updateSettings = (body: { modelProfile?: string; disabledRoles?: string[] }) =>
+  api('/api/settings', { method: 'PUT', json: body });
 export const getSession = (includeHidden = false) => api(`/api/session${includeHidden ? '?includeHidden=1' : ''}`);
 export const login = (userId: string) => api('/api/session/login', { method: 'POST', json: { userId } });
 export const logout = () => api('/api/session/logout', { method: 'POST' });

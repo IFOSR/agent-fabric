@@ -15,6 +15,7 @@ import { DeliveryDispatcher } from './dispatch/dispatcher';
 import { DockerRuntimeBackend, LocalRuntimeBackend, PiRuntimeManager } from './pi/runtime';
 import { ToolRegistry } from './tools/registry';
 import { WebService } from './web/service';
+import { SettingsService } from './core/settings';
 import { log } from './util/log';
 
 /**
@@ -33,6 +34,7 @@ export class Services {
   readonly usage: UsageMeter;
   readonly materials: MaterialService;
   readonly web: WebService;
+  readonly settings: SettingsService;
   readonly context: ContextService;
   readonly human: HumanService;
   readonly coordinator: Coordinator;
@@ -53,6 +55,7 @@ export class Services {
     this.usage = new UsageMeter(this.db, this.policy);
     this.materials = new MaterialService(this.db, this.blobs, this.taskFs);
     this.web = new WebService(config, this.db, this.blobs, this.materials);
+    this.settings = new SettingsService(config, this.db, this.scenarios);
     this.context = new ContextService(this.db, this.blobs, this.taskFs);
     this.human = new HumanService(this.db);
     this.coordinator = new Coordinator(this);

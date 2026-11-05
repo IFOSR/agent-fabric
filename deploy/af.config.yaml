@@ -16,7 +16,7 @@ auth:
 users:
   - id: user_manager
     name: 张经理（客户经理）
-    permissions: [task:create]
+    permissions: [task:create, settings:manage]
   - id: user_outsider
     name: 赵外部（无授权用户）
     permissions: []

@@ -5,9 +5,10 @@ import {
   getArchives,
   getMeta,
   getSession,
+  getSettings,
+  updateSettings,
   getTask,
   login,
-  logout,
   recoverTask,
   recoverExecution,
   hideTask,
@@ -17,7 +18,7 @@ import {
   stopTask,
   uploadMaterial,
 } from './api';
-import type { Meta, Session, Snapshot } from './types';
+import type { Meta, Session, SettingsData, Snapshot } from './types';
 import {
   ArtifactList,
   AuditTimeline,
@@ -64,6 +65,9 @@ export default function App() {
   const [exportFiles, setExportFiles] = useState<Array<{ path: string; url: string; sha256: string; size: number }> | null>(null);
   const [archives, setArchives] = useState<any[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsData, setSettingsData] = useState<SettingsData | null>(null);
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [collapsed, setCollapsed] = useState(() => {
@@ -177,13 +181,7 @@ export default function App() {
     }
   };
 
-  const doLogout = async () => {
-    await logout();
-    setSession(null);
-    setTaskId(null);
-    setSnap(null);
-    setSettingsOpen(false);
-  };
+
 
   const doCreateTask = async () => {
     setBusy(true);
@@ -388,9 +386,32 @@ export default function App() {
 
 
 
-  const openSettings = () => {
+  const openSettings = async () => {
     setMobileNav(false);
     setSettingsOpen(true);
+    setSettingsLoading(true);
+    setSettingsError(null);
+    try {
+      setSettingsData(await getSettings());
+    } catch (err: any) {
+      setSettingsError(err.message);
+    } finally {
+      setSettingsLoading(false);
+    }
+  };
+
+  const saveSettings = async (patch: { modelProfile?: string; disabledRoles?: string[] }) => {
+    setSettingsLoading(true);
+    setSettingsError(null);
+    try {
+      const next = await updateSettings(patch);
+      setSettingsData(next);
+      setNotice('设置已保存；新的任务/委派会使用新配置。');
+    } catch (err: any) {
+      setSettingsError(err.message);
+    } finally {
+      setSettingsLoading(false);
+    }
   };
 
   return (
@@ -468,7 +489,6 @@ export default function App() {
                 <span>设置</span>
                 <span className="hint">{session.user.name}</span>
               </button>
-              <button className="link sidebar-switch" onClick={doLogout}>切换用户</button>
             </div>
           </>
         )}
@@ -514,9 +534,6 @@ export default function App() {
                 </div>
               </div>
               <div className="task-actions">
-                {mainUnavailable && snap.task.status !== 'DELIVERED' && (
-                  <button className="btn" onClick={doRecover} disabled={busy || !canOperate}>唤醒主 Agent</button>
-                )}
                 <button className="btn danger" onClick={doStop} disabled={busy || !snap.access.permissions.includes('stop') || snap.task.status === 'STOPPED'}>
                   停止
                 </button>
@@ -659,7 +676,7 @@ export default function App() {
                         </div>
                         <UsageBar snap={snap} />
                       </div>
-                      <PlanGraph snap={snap} onRecover={doRecoverExecution} />
+                      <PlanGraph snap={snap} onRecover={doRecoverExecution} onRecoverTask={doRecover} />
                       <div className="tab-section-head">
                         <div>
                           <h2>执行实例</h2>
@@ -753,14 +770,12 @@ export default function App() {
       )}
       {settingsOpen && (
         <SettingsDialog
-          meta={meta}
-          session={session}
-          snap={snap}
-          collapsed={collapsed}
-          onToggleSidebar={() => setSidebarCollapsed(!collapsed)}
+          data={settingsData}
+          loading={settingsLoading}
+          error={settingsError}
+          canManage={session.user.permissions.includes('settings:manage')}
+          onSave={saveSettings}
           onClose={() => setSettingsOpen(false)}
-          onLogout={doLogout}
-          onHideTask={snap ? () => doHide(snap.task.id, false) : undefined}
         />
       )}
     </div>
@@ -955,88 +970,121 @@ function NewTaskDialog({
 }
 
 function SettingsDialog({
-  meta,
-  session,
-  snap,
-  collapsed,
-  onToggleSidebar,
+  data,
+  loading,
+  error,
+  canManage,
+  onSave,
   onClose,
-  onLogout,
-  onHideTask,
 }: {
-  meta: Meta | null;
-  session: Session;
-  snap: Snapshot | null;
-  collapsed: boolean;
-  onToggleSidebar: () => void;
+  data: SettingsData | null;
+  loading: boolean;
+  error: string | null;
+  canManage: boolean;
+  onSave: (patch: { modelProfile?: string; disabledRoles?: string[] }) => void;
   onClose: () => void;
-  onLogout: () => void;
-  onHideTask?: () => void;
 }) {
+  const [modelProfile, setModelProfile] = useState(data?.modelProfile ?? '');
+  const [disabledRoles, setDisabledRoles] = useState<string[]>(data?.disabledRoles ?? []);
+
+  useEffect(() => {
+    if (!data) return;
+    setModelProfile(data.modelProfile);
+    setDisabledRoles(data.disabledRoles);
+  }, [data]);
+
+  const selectedProfile = data?.profiles.find((p) => p.id === modelProfile);
+  const toggleRole = (role: string, enabled: boolean) => {
+    setDisabledRoles((prev) => (enabled ? prev.filter((r) => r !== role) : Array.from(new Set([...prev, role]))));
+  };
+
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal-card settings-card">
         <div className="modal-head">
           <div>
             <h2>设置</h2>
-            <p className="hint">项目、模型、权限和当前任务信息。</p>
+            <p className="hint">当前场景的子 Agent 与模型配置。保存后对新任务和新的委派生效。</p>
           </div>
           <button className="link" onClick={onClose}>关闭</button>
         </div>
 
-        <div className="settings-grid">
-          <section className="settings-section">
-            <h3>模型与 Provider</h3>
-            <dl className="settings-list">
-              <div><dt>Profile</dt><dd>{meta?.model?.profile ?? '—'}</dd></div>
-              <div><dt>Provider</dt><dd>{meta?.model?.provider ?? '—'}</dd></div>
-              <div><dt>Model</dt><dd>{meta?.model?.name ?? '—'}</dd></div>
-              <div><dt>凭据</dt><dd>由服务端 Pi 配置管理，不在浏览器或仓库保存</dd></div>
-            </dl>
-            <p className="hint">当前版本模型/Provider 为部署配置；接入企业后应扩展为服务端 Provider 设置和连接测试。</p>
-          </section>
+        {loading && !data && <div className="empty">正在读取项目配置…</div>}
+        {error && <div className="form-error">{error}</div>}
 
-          <section className="settings-section">
-            <h3>场景</h3>
-            <dl className="settings-list">
-              <div><dt>ID</dt><dd>{meta?.scenario.id}</dd></div>
-              <div><dt>版本</dt><dd>{meta?.scenario.version}</dd></div>
-              <div><dt>角色</dt><dd>{meta?.scenario.roles.map((r) => r.id).join(' · ')}</dd></div>
-            </dl>
-            <p className="hint">场景资产来自 <code>scenarios/</code>；切换垂类见 <code>docs/scenario-onboarding.md</code>。</p>
-          </section>
-
-          <section className="settings-section">
-            <h3>身份与权限</h3>
-            <dl className="settings-list">
-              <div><dt>用户</dt><dd>{session.user.name}</dd></div>
-              <div><dt>项目权限</dt><dd>{session.user.permissions.join(' · ') || '—'}</dd></div>
-              <div><dt>当前任务</dt><dd>{snap ? permissionLabels(snap.access.permissions) : '未选择任务'}</dd></div>
-            </dl>
-            <button className="btn danger" onClick={onLogout}>切换用户</button>
-          </section>
-
-          <section className="settings-section">
-            <h3>界面</h3>
-            <p className="hint">收起左侧任务栏，获得更宽的主对话区域。</p>
-            <button className="btn" onClick={onToggleSidebar}>{collapsed ? '展开任务栏' : '收起任务栏'}</button>
-          </section>
-
-          {snap && (
-            <section className="settings-section settings-wide">
-              <h3>任务技术信息</h3>
-              <dl className="settings-list two-col">
-                <div><dt>Task ID</dt><dd className="mono">{snap.task.id}</dd></div>
-                <div><dt>状态</dt><dd>{label(snap.task.status)}</dd></div>
-                <div><dt>需求版本</dt><dd>v{snap.task.requirementVersion}</dd></div>
-                <div><dt>上下文版本</dt><dd>v{snap.task.contextVersion}</dd></div>
-                <div><dt>计划版本</dt><dd>v{snap.task.planVersion}</dd></div>
-                <div><dt>创建时间</dt><dd>{new Date(snap.task.createdAt).toLocaleString('zh-CN')}</dd></div>
-              </dl>
-              {onHideTask && <button className="btn" onClick={() => { onHideTask(); onClose(); }}>从任务列表隐藏（保留审计）</button>}
+        {data && (
+          <>
+            <section className="settings-section">
+              <div className="settings-section-head">
+                <div>
+                  <h3>模型与 Provider</h3>
+                  <p className="hint">用于该场景后续任务；密钥由服务端 Pi 配置管理，不在浏览器和仓库保存。</p>
+                </div>
+              </div>
+              <label className="field-label">
+                模型 Profile
+                <select
+                  className="input"
+                  value={modelProfile}
+                  disabled={!canManage || loading}
+                  onChange={(e) => setModelProfile(e.target.value)}
+                >
+                  {data.profiles.map((profile) => (
+                    <option key={profile.id} value={profile.id}>
+                      {profile.id} · {profile.provider}/{profile.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {selectedProfile && (
+                <div className="settings-inline">
+                  <span>Provider <strong>{selectedProfile.provider}</strong></span>
+                  <span>Model <strong>{selectedProfile.name}</strong></span>
+                  <span>max tokens <strong>{selectedProfile.maxTokens}</strong></span>
+                </div>
+              )}
+              {!canManage && <div className="hint">当前身份没有项目设置权限，只能查看。</div>}
             </section>
-          )}
-        </div>
+
+            <section className="settings-section">
+              <div className="settings-section-head">
+                <div>
+                  <h3>场景子 Agent</h3>
+                  <p className="hint">关闭某个角色后，主 Agent 不能委派它；会由主 Agent 兜底完成该部分。</p>
+                </div>
+              </div>
+              <div className="role-settings">
+                {data.roles.map((role) => (
+                  <label className={`role-setting ${role.enabled ? '' : 'is-disabled'}`} key={role.id}>
+                    <input
+                      type="checkbox"
+                      checked={!disabledRoles.includes(role.id)}
+                      disabled={!canManage || loading}
+                      onChange={(e) => toggleRole(role.id, e.target.checked)}
+                    />
+                    <span className="role-setting-main">
+                      <span className="role-setting-name">{roleLabel(role.id)}</span>
+                      <span className="hint mono">{role.id}</span>
+                    </span>
+                    <span className="hint">{role.tools.length} 个工具</span>
+                  </label>
+                ))}
+                {data.roles.length === 0 && <div className="empty">该场景没有可配置的专业角色。</div>}
+              </div>
+            </section>
+
+            <div className="modal-actions settings-actions">
+              <span className="hint">场景 {data.scenarioId}@{data.scenarioVersion}</span>
+              <button
+                className="btn primary"
+                disabled={!canManage || loading}
+                onClick={() => onSave({ modelProfile, disabledRoles })}
+              >
+                {loading ? '保存中…' : '保存设置'}
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

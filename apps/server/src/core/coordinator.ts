@@ -69,6 +69,7 @@ export class Coordinator implements RuntimeHost {
     const policySnapshotId = `pol_${policyDigest.slice(0, 16)}`;
     const sessionId = newId('sess');
     const executionId = newId('exec');
+    const modelProfile = this.services.settings.modelProfileForNewTask(manifest.modelProfile);
     const now = nowIso();
 
     const created = await db.write(taskId, 'task.create', (tx) => {
@@ -85,10 +86,10 @@ export class Coordinator implements RuntimeHost {
         tx.db
           .prepare(
             `INSERT INTO tasks (id, title, goal, owner_id, status, scenario_id, scenario_snapshot_id, policy_snapshot_id,
-               requirement_version, context_version, plan_version, event_seq, stop_epoch, created_at, updated_at)
-             VALUES (?, ?, ?, ?, 'CREATED', ?, ?, ?, 1, 0, 0, 0, 0, ?, ?)`,
+               requirement_version, context_version, plan_version, event_seq, stop_epoch, model_profile, created_at, updated_at)
+             VALUES (?, ?, ?, ?, 'CREATED', ?, ?, ?, 1, 0, 0, 0, 0, ?, ?, ?)`,
           )
-          .run(taskId, input.title, input.goal, user.id, bundle.id, snapshot.snapshotId, policySnapshotId, now, now);
+          .run(taskId, input.title, input.goal, user.id, bundle.id, snapshot.snapshotId, policySnapshotId, modelProfile, now, now);
         tx.db
           .prepare('INSERT INTO agent_sessions (id, task_id, role, pi_session_id, session_rel_dir, execution_id, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?)')
           .run(sessionId, taskId, MAIN_ROLE, path.join('sessions', sessionId), executionId, now);
@@ -650,6 +651,9 @@ export class Coordinator implements RuntimeHost {
     const manifest = scenario.manifest;
     if (input.role === MAIN_ROLE) throw new AfError('INVALID_INPUT', 'cannot delegate to the main role');
     if (!manifest.roles[input.role]) throw new AfError('INVALID_INPUT', `scenario has no role ${input.role}`);
+    if (!this.services.settings.isRoleEnabled(input.role)) {
+      throw new AfError('FORBIDDEN', `role ${input.role} is disabled in project settings; complete this part yourself or enable it in settings`);
+    }
     if (!input.goal?.trim()) throw new AfError('INVALID_INPUT', 'delegation goal is required');
     const limits = policy.limitsFor(manifest);
     const tools = policy.effectiveTools(input.role, manifest, null);
@@ -2007,7 +2011,7 @@ export class Coordinator implements RuntimeHost {
       };
     }
 
-    const profileName = manifest.modelProfile;
+    const profileName = task.model_profile ?? manifest.modelProfile;
     const profile = config.model.profiles[profileName];
     const extensionPath = docker ? config.pi.containerExtensionPath : path.resolve(config.repoRoot, config.pi.extensionPath);
     const args: string[] = ['--mode', 'rpc', '--no-extensions', '-e', extensionPath];

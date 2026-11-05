@@ -31,6 +31,22 @@ export function registerPublicRoutes(app: FastifyInstance, services: Services, o
 
   /* ---------------- session ---------------- */
 
+  app.get('/api/settings', async (req) => {
+    requireUser(services, req);
+    return services.settings.get();
+  });
+
+  app.put('/api/settings', async (req) => {
+    checkOrigin(req);
+    const user = requireUser(services, req);
+    services.auth.requireGlobal(user, 'settings:manage');
+    const body = (req.body ?? {}) as { modelProfile?: string; disabledRoles?: string[] };
+    return services.settings.update({
+      modelProfile: asString(body.modelProfile),
+      disabledRoles: Array.isArray(body.disabledRoles) ? body.disabledRoles.filter((r) => typeof r === 'string') : undefined,
+    });
+  });
+
   app.get('/api/meta', async () => ({
     projectId: config.projectId,
     scenario: (() => {
@@ -47,10 +63,10 @@ export function registerPublicRoutes(app: FastifyInstance, services: Services, o
     piMode: config.pi.mode,
     runtime: config.runtime.backend,
     model: (() => {
-      const bundle = services.scenarios.get();
-      const profile = config.model.profiles[bundle.manifest.modelProfile];
+      const active = services.settings.get();
+      const profile = config.model.profiles[active.modelProfile];
       return {
-        profile: bundle.manifest.modelProfile,
+        profile: active.modelProfile,
         provider: profile?.provider ?? null,
         name: profile?.name ?? null,
         maxTokens: profile?.maxTokens ?? null,

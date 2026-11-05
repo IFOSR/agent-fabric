@@ -98,3 +98,13 @@ export interface Snapshot {
   cursor: number;
   access: { subjectId: string; permissions: string[] };
 }
+
+
+export interface SettingsData {
+  scenarioId: string;
+  scenarioVersion: string;
+  modelProfile: string;
+  disabledRoles: string[];
+  profiles: Array<{ id: string; provider: string; name: string; maxTokens: number }>;
+  roles: Array<{ id: string; enabled: boolean; tools: string[] }>;
+}
