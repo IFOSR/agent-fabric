@@ -1,6 +1,17 @@
 export interface Meta {
   projectId: string;
-  scenario: { id: string; version: string; digest: string; roles: Array<{ id: string; tools: string[] }>; approvalRequired: string[]; limits: Record<string, number | null> };
+  scenario: null | {
+    id: string;
+    version: string;
+    digest: string;
+    revisionId: string;
+    business?: { name: string; goal: string };
+    roles: Array<{ id: string; name?: string; enabled?: boolean; tools: string[] }>;
+    approvalRequired: string[];
+    limits: Record<string, number | null>;
+    gaps?: string[];
+  };
+  readiness?: ScenarioReadiness;
   piMode: string;
   piInstalled?: boolean;
   piCommand?: string;
@@ -54,7 +65,7 @@ export interface Snapshot {
     updatedAt: string;
     deadline: string | null;
   }>;
-  messages: Array<{ id: string; sender: string; role: string; content: string; createdAt: string; executionId: string | null }>;
+  messages: Array<{ id: string; sender: string; role: string; content: string; thinking?: string | null; createdAt: string; executionId: string | null }>;
   requests: Array<{
     id: string;
     executionId: string;
@@ -110,6 +121,11 @@ export interface Snapshot {
 export interface SettingsData {
   scenarioId: string;
   scenarioVersion: string;
+  readiness?: {
+    state: 'MODEL_REQUIRED' | 'BUILDING' | 'READY';
+    model: ScenarioReadiness['model'];
+    canCreateBusinessTask: boolean;
+  };
   modelProfile: string;
   disabledRoles: string[];
   providers: Array<{
@@ -144,4 +160,146 @@ export interface AgentSettingsInput {
   skills: string[];
   modelProfile: string | null;
   enabled: boolean;
+}
+
+
+export interface ScenarioReadiness {
+  state: 'MODEL_REQUIRED' | 'BUILDING' | 'READY';
+  model: {
+    state: 'NOT_CONFIGURED' | 'UNVERIFIED' | 'VERIFIED' | 'DEPLOYMENT';
+    profile: string | null;
+    provider?: string;
+    name?: string;
+    message?: string;
+    verifiedAt?: string | null;
+    error?: string | null;
+    canCallModel?: boolean;
+  };
+  reasons: string[];
+  canCreateBusinessTask: boolean;
+}
+
+export interface ScenarioWorkspaceState {
+  workspace: {
+    scenarioId: string;
+    activeRevisionId: string | null;
+    builderTaskId: string | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+  readiness: ScenarioReadiness;
+  current: null | {
+    revisionId: string;
+    scenarioId: string;
+    digest: string;
+    effectiveDigest: string;
+    createdAt: string;
+    business: { name: string; goal: string; scope: string; outOfScope: string; deliverables: string };
+    roles: Array<{
+      id: string;
+      name: string;
+      description: string;
+      whenToUse: string;
+      enabled: boolean;
+      isMain: boolean;
+      tools: string[];
+      skills: Array<{ extensionId: string; name: string; status: string; digest: string }> | string[];
+      modelProfile: string | null;
+    }>;
+    deliverySections: Array<{ key: string; title: string; requirement: string }>;
+    knowledgeCount: number;
+    gaps: string[];
+  };
+  draft: null | {
+    id: string;
+    seq: number;
+    status: string;
+    base_revision_id: string | null;
+    validation: string;
+    updated_at: string;
+  };
+  preview: null | ScenarioPreview;
+  messages: Array<{ id: string; sender: string; role: string; content: string; thinking?: string | null; createdAt: string }>;
+  requests: Array<{
+    id: string;
+    executionId: string;
+    kind: 'question' | 'approval';
+    status: string;
+    title: string;
+    body: string;
+    options: string[];
+    answer: null | { value?: string; decision?: string; note?: string };
+    createdAt: string;
+    answeredAt: string | null;
+  }>;
+  building: boolean;
+  stalled: boolean;
+  sources: Array<{
+    id: string;
+    name: string;
+    versionId: string;
+    state: string;
+    chars: number;
+    error: string | null;
+    excluded: boolean;
+    createdAt: string;
+  }>;
+  extensions: Array<{
+    id: string;
+    kind: 'skill' | 'plugin';
+    name: string;
+    description: string;
+    status: string;
+    digest: string;
+    manifest: any;
+  }>;
+  connections: Array<{
+    id: string;
+    name: string;
+    pluginId: string;
+    connectionType: string;
+    verifyState: string;
+    verifyError: string | null;
+    revokedAt?: string | null;
+    config: any;
+  }>;
+}
+
+export interface ScenarioPreview {
+  draftId: string;
+  draftSeq: number;
+  baseRevisionId: string | null;
+  previewDigest: string;
+  status: string;
+  applicable: boolean;
+  validation: { ok: boolean; errorCount: number; warningCount: number; issues: Array<{ pointer: string; code: string; message: string; severity: string }> };
+  gaps: string[];
+  groups: Array<{
+    key: string;
+    title: string;
+    items?: Array<{ label: string; value: string; source?: string }>;
+    roles?: Array<{
+      id: string;
+      name: string;
+      description: string;
+      whenToUse: string;
+      enabled: boolean;
+      isMain: boolean;
+      prompt: string;
+      promptDigest: string;
+      tools: string[];
+      requestedTools: string[];
+      skills: Array<{ id: string; name: string; status: string; digest: string; chars: number }>;
+      model: null | { profileId: string; provider: string; name: string };
+    }>;
+    knowledge?: Array<{ id: string; title: string; status: string; sourceVersionIds: string[]; chars: number }>;
+    tools?: Array<{ roleId: string; tools: string[]; requested: string[] }>;
+    plugins?: Array<{ pluginId: string; operationId: string; status: string; detail: string }>;
+    warnings?: string[];
+    template?: string;
+    summary?: string;
+    sections?: Array<{ key: string; title: string; requirement: string }>;
+    evidenceRequired?: boolean;
+    checkpoints?: Array<{ id: string; title: string; question: string; options: string[]; required: boolean }>;
+  }>;
 }

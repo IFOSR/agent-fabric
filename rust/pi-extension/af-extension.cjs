@@ -4516,5 +4516,40 @@ function afExtension(pi) {
     reportVersionId: typebox_exports.String(),
     note: typebox_exports.Optional(typebox_exports.String())
   }));
+  define("af_scenario_read", "\u8BFB\u53D6\u5F53\u524D\u573A\u666F\u3001\u8349\u7A3F\u3001\u7F3A\u53E3\u3001\u89D2\u8272\u3001\u6765\u6E90\u548C\u6269\u5C55\u72B6\u6001\u3002", Empty);
+  define("af_scenario_source_list", "\u5217\u51FA\u5BA2\u6237\u7A7A\u95F4\u7684\u53EF\u9009\u4E1A\u52A1\u8D44\u6599\u53CA\u62BD\u53D6\u72B6\u6001\u3002", Empty);
+  define("af_scenario_source_read", "\u5206\u9875\u8BFB\u53D6\u4E00\u4EFD\u4E1A\u52A1\u8D44\u6599\u5E76\u8FD4\u56DE\u5B9A\u4F4D\u3002sourceId, offset?, maxChars?", typebox_exports.Object({
+    sourceId: typebox_exports.String(),
+    offset: typebox_exports.Optional(typebox_exports.Number()),
+    maxChars: typebox_exports.Optional(typebox_exports.Number())
+  }));
+  define("af_scenario_propose", "\u63D0\u4EA4\u573A\u666F\u8349\u7A3F\u7684\u7ED3\u6784\u5316 patch\u3002patch, draftSeq?, draftId?, manual?", typebox_exports.Object({
+    patch: Loosely,
+    draftId: typebox_exports.Optional(typebox_exports.String()),
+    draftSeq: typebox_exports.Optional(typebox_exports.Number()),
+    manual: typebox_exports.Optional(typebox_exports.Boolean())
+  }));
+  define("af_scenario_validate", "\u6821\u9A8C\u5F53\u524D\u8349\u7A3F\u6216\u6307\u5B9A\u8349\u7A3F\uFF0C\u4E0D\u751F\u6548\u3002", typebox_exports.Object({ draftId: typebox_exports.Optional(typebox_exports.String()) }));
+  define("af_scenario_diff", "\u8FD4\u56DE\u8349\u7A3F\u4E0E\u5F53\u524D\u751F\u6548\u914D\u7F6E\u7684\u5DEE\u5F02\u548C\u4EBA\u5DE5\u7EF4\u62A4\u5B57\u6BB5\u3002", typebox_exports.Object({ draftId: typebox_exports.Optional(typebox_exports.String()) }));
+  define("af_scenario_apply", "\u5E94\u7528\u7528\u6237\u5DF2\u786E\u8BA4\u7684\u5F53\u524D\u8349\u7A3F\u9884\u89C8\uFF1B\u5FC5\u987B\u6709\u670D\u52A1\u7AEF\u53EF\u9A8C\u8BC1\u7684\u7528\u6237\u6388\u6743\u3002", typebox_exports.Object({
+    draftId: typebox_exports.Optional(typebox_exports.String())
+  }));
+  define("af_extension_inspect", "\u67E5\u8BE2\u5DF2\u4E0A\u4F20\u6269\u5C55\u3001Skill\u3001\u63D2\u4EF6\u548C\u5B89\u88C5/\u8FDE\u63A5\u72B6\u6001\u3002", Empty);
+  define("af_extension_bind", "\u5728\u8349\u7A3F\u4E2D\u628A Skill \u7ED1\u5B9A\u5230\u89D2\u8272\u3002roleId, extensionId, draftSeq?", typebox_exports.Object({
+    roleId: typebox_exports.String(),
+    extensionId: typebox_exports.String(),
+    draftSeq: typebox_exports.Optional(typebox_exports.Number())
+  }));
+  define("af_skill_read", "\u5206\u9875\u8BFB\u53D6\u5DF2\u5B89\u88C5 Skill \u6B63\u6587\u3002extensionId, offset?, maxChars?", typebox_exports.Object({
+    extensionId: typebox_exports.String(),
+    offset: typebox_exports.Optional(typebox_exports.Number()),
+    maxChars: typebox_exports.Optional(typebox_exports.Number())
+  }));
+  define("af_plugin_call", "\u8C03\u7528\u5DF2\u7ED1\u5B9A\u4E14\u8FDE\u63A5\u5DF2\u9A8C\u8BC1\u7684\u53EA\u8BFB\u63D2\u4EF6\u64CD\u4F5C\u3002pluginId, operationId, connectionId, args\u3002", typebox_exports.Object({
+    pluginId: typebox_exports.String(),
+    operationId: typebox_exports.String(),
+    connectionId: typebox_exports.String(),
+    args: Loosely
+  }));
 }
 module.exports = module.exports.default;

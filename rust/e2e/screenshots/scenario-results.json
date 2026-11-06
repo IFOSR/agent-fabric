@@ -1,0 +1,93 @@
+{
+  "base": "http://127.0.0.1:8923",
+  "username": "scenario_mw4xtfyy",
+  "draftId": "draft_f52e3f603aa0",
+  "businessTaskId": "task_9e594b0ffbfe",
+  "results": [
+    {
+      "name": "注册并登录客户账户",
+      "ok": true,
+      "detail": "scenario_mw4xtfyy"
+    },
+    {
+      "name": "未完成场景时业务任务创建被明确拒绝",
+      "ok": true,
+      "detail": "尚未完成业务场景配置；请先在设置 → 业务场景中与 AF 完成建设并应用"
+    },
+    {
+      "name": "设置页默认进入“业务场景”，显示未初始化状态",
+      "ok": true,
+      "detail": "无需上传文件即可开始对话"
+    },
+    {
+      "name": "从模糊描述开始多轮对话并生成草稿",
+      "ok": true,
+      "detail": "生成 3 个专业角色与交付结构"
+    },
+    {
+      "name": "补充规则后草稿更新，并记录人工确认与报价口径",
+      "ok": true,
+      "detail": "seq=3"
+    },
+    {
+      "name": "预览展示实际 Prompt、工具状态和交付模板",
+      "ok": true,
+      "detail": "Prompt 正文与工具/交付均可见"
+    },
+    {
+      "name": "在预览中人工修改职责与 Prompt，保存为人工维护字段",
+      "ok": true,
+      "detail": "1 项差异，人工字段已记录"
+    },
+    {
+      "name": "旧 seq 写入返回 409，不覆盖其他页面修改",
+      "ok": true,
+      "detail": "旧页面修改被拒绝"
+    },
+    {
+      "name": "预览后继续编辑会使旧预览确认失效",
+      "ok": true,
+      "detail": "SCENARIO_CONFLICT"
+    },
+    {
+      "name": "用户确认当前预览后原子应用，状态变为 READY",
+      "ok": true,
+      "detail": "rev_69964a0303da21a7"
+    },
+    {
+      "name": "业务角色列表不包含 AF 内置维护身份",
+      "ok": true,
+      "detail": "main, commercial, compliance, technical"
+    },
+    {
+      "name": "维护任务不出现在业务任务列表",
+      "ok": true,
+      "detail": "task_311b73a62364"
+    },
+    {
+      "name": "上传可选业务资料并显示抽取状态",
+      "ok": true,
+      "detail": "37 字已抽取"
+    },
+    {
+      "name": "上传 Skill 并绑定到角色（写入草稿）",
+      "ok": true,
+      "detail": "compliance ← 条款逐条核对"
+    },
+    {
+      "name": "再次应用后 Skill 进入生效配置",
+      "ok": true,
+      "detail": "条款逐条核对"
+    },
+    {
+      "name": "应用后可创建业务任务，任务绑定当前修订",
+      "ok": true,
+      "detail": "task_9e594b0ffbfe · roles=commercial,compliance,main,technical"
+    },
+    {
+      "name": "页面无运行期异常",
+      "ok": true,
+      "detail": "no pageerror"
+    }
+  ]
+}

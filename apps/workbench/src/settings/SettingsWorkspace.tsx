@@ -13,13 +13,15 @@ import {
   getSettings,
   saveAgentSettings,
   updateSettings,
+  verifyModelProfile,
 } from '../api';
 import type { AgentSettingsInput, SettingsData } from '../types';
 import { toolLabel } from '../components';
 import { Icon } from './Icon';
+import { ScenarioWorkspace } from './ScenarioWorkspace';
 import './settings.css';
 
-type Section = 'providers' | 'models' | 'agents';
+type Section = 'scenario' | 'providers' | 'models' | 'agents';
 type Editor = { kind: 'provider'; id?: string } | { kind: 'model'; provider?: string; id?: string } | { kind: 'agent'; id?: string } | null;
 type Confirmation = {
   title: string;
@@ -30,6 +32,7 @@ type Confirmation = {
 };
 type Mutation = (operation: () => Promise<SettingsData>, success: string) => Promise<boolean>;
 const sections = [
+  { id: 'scenario', title: '业务场景', subtitle: '通过持续对话建设并维护唯一的业务场景', icon: 'agent' },
   { id: 'providers', title: '服务与模型', subtitle: '连接模型服务并选择要启用的模型', icon: 'provider' },
   { id: 'agents', title: 'Agent', subtitle: '定义角色、能力与工具', icon: 'agent' },
 ] as const;
@@ -96,7 +99,7 @@ export function SettingsWorkspace({
   piCommand?: string;
 }) {
   const [data, setData] = useState<SettingsData | null>(null);
-  const [section, setSection] = useState<Section>('providers');
+  const [section, setSection] = useState<Section>('scenario');
   const [editor, setEditor] = useState<Editor>(null);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -187,6 +190,13 @@ export function SettingsWorkspace({
     setEditor(null);
   };
   const matches = (...parts: string[]) => parts.join(' ').toLowerCase().includes(search.trim().toLowerCase());
+  const sectionCount = (id: Section): string | number => {
+    if (!data) return '—';
+    if (id === 'providers') return data.providers.length;
+    if (id === 'models') return data.profiles.length;
+    if (id === 'agents') return data.roles.length;
+    return 'AF';
+  };
   const activeProfile = data?.profiles.find((p) => p.id === data.modelProfile);
   const sectionInfo = sections.find((item) => item.id === section)!;
   const title =
@@ -230,13 +240,7 @@ export function SettingsWorkspace({
               <Icon name={item.icon} />
               <span>{item.title}</span>
               <small>
-                {data
-                  ? item.id === 'providers'
-                    ? data.providers.length
-                    : item.id === 'models'
-                      ? data.profiles.length
-                      : data.roles.length
-                  : '—'}
+                {data ? sectionCount(item.id) : '—'}
               </small>
             </button>
           ))}
@@ -281,7 +285,7 @@ export function SettingsWorkspace({
                     : sectionInfo.subtitle + '。所有配置集中管理，按需分配给 Agent。'}
                 </p>
               </div>
-              {!editor && data && canManage && (
+              {!editor && data && canManage && section !== 'scenario' && (
                 <button
                   className="btn primary"
                   disabled={busy}
@@ -340,6 +344,13 @@ export function SettingsWorkspace({
                 请检查服务连接后重试。
               </Empty>
             )}
+            {data && !editor && section === 'scenario' && (
+              <ScenarioWorkspace
+                canManage={canManage}
+                onOpenProviders={() => navigate('providers')}
+                onChanged={onChanged}
+              />
+            )}
             {data && editor?.kind === 'provider' && (
               <ProviderForm
                 provider={editor.id ? data.providers.find((item) => item.id === editor.id) : undefined}
@@ -391,7 +402,7 @@ export function SettingsWorkspace({
                 }}
               />
             )}
-            {data && !editor && (
+            {data && !editor && section !== 'scenario' && (
               <>
                 {section === 'providers' && piInstalled === false && (
                   <div className="settings-notice is-warning">
@@ -415,7 +426,45 @@ export function SettingsWorkspace({
                       <strong>{activeProfile?.name ?? '未设置'}</strong>
                       <span>{activeProfile?.provider} · 未单独指定模型的 Agent 将使用此配置</span>
                     </div>
-                    <span className="settings-badge positive">默认</span>
+                    <div className="settings-inline-actions">
+                      <span
+                        className={
+                          'settings-badge ' +
+                          (data.readiness?.model.state === 'VERIFIED' ? 'positive' : '')
+                        }
+                      >
+                        {data.readiness?.model.state === 'VERIFIED'
+                          ? '已验证'
+                          : data.readiness?.model.state === 'DEPLOYMENT'
+                            ? '部署侧模型'
+                            : data.readiness?.model.state === 'UNVERIFIED'
+                              ? '待验证'
+                              : '未配置'}
+                      </span>
+                      {data.readiness?.model.state === 'UNVERIFIED' && activeProfile && (
+                        <button
+                          className="btn"
+                          disabled={!canManage || busy}
+                          onClick={() =>
+                            void run(
+                              async () => {
+                                await verifyModelProfile(activeProfile.id);
+                                return getSettings();
+                              },
+                              '模型已完成真实调用验证',
+                            )
+                          }
+                        >
+                          验证模型
+                        </button>
+                      )}
+                      {data.readiness?.model.state !== 'VERIFIED' &&
+                        data.readiness?.model.error && (
+                          <span className="settings-muted" title={data.readiness.model.error}>
+                            上次验证失败
+                          </span>
+                        )}
+                    </div>
                   </div>
                 )}
                 <div className="settings-list-toolbar">

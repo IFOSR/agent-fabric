@@ -1,9 +1,9 @@
 == Legacy bank-credit governance E2E on http://127.0.0.1:8922
 PASS  legacy scenario loaded — bank-credit
 PASS  archive requires approval — af.archive_report
-PASS  financial agent asks revenue-basis question — req_a4381eb93df9
+PASS  financial agent asks revenue-basis question — req_63a530ceb574
 PASS  question exposes both revenue bases — 采用审计报告（13,950万元） | 采用经营情况说明（15,200万元）
-PASS  report archive waits for approval — req_be1ba4b81696
+PASS  report archive waits for approval — req_2b7177eccd9c
 PASS  follow-up advances requirement version — 2
 PASS  answer commits shared fact — 1
 PASS  approval delivers task — DELIVERED
@@ -12,10 +12,10 @@ PASS  archive created once — 1
 PASS  all plan nodes done after delivery — DONE
 PASS  all sub-results accepted — ACCEPTED
 PASS  duplicate approval cannot archive twice — 409
-PASS  second task reaches approval — req_fc4115119f38
+PASS  second task reaches approval — req_0a8dd31e869f
 PASS  rejection keeps draft in REVIEWING — REVIEWING
 PASS  rejection does not archive — 0 archives
 PASS  rejection is audited — 1 event
 
 Legacy E2E summary: passed=17 failed=0
-approvedTask=task_b0c450fe21ae rejectedTask=task_c4a2090875a7
+approvedTask=task_c97a12064a83 rejectedTask=task_4dc7a8747ca2

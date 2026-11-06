@@ -1,5 +1,5 @@
 PASS  用户注册并登录本地账户 — 本地账户注册并登录
-PASS  新建任务（先让用户描述需求，不弹预置范围卡） — task_b71e88c242dc · 输入框可用，无预置标的
+PASS  新建任务（先让用户描述需求，不弹预置范围卡） — task_05305b2f2e76 · 输入框可用，无预置标的
 PASS  通过 API 为当前任务准备材料（界面不再提供示例入口） — 材料已通过 API 写入，界面无示例按钮
 PASS  首次发送需求后才生成范围确认卡，内容来自当前任务 — 卡片来自当前任务，未出现无关标的
 PASS  确认范围后主 Agent 启动，专业 Agent 并行执行 — 主 Agent 与 4 个专业 Agent 完成执行并生成报告
@@ -21,7 +21,7 @@ PASS  另一个本地账户看不到他人任务 — 本地账户间列表隔离
   "passed": 18,
   "failed": 0,
   "total": 18,
-  "taskId": "task_b71e88c242dc",
+  "taskId": "task_05305b2f2e76",
   "screenshots": [
     "01-login.png",
     "02-execution-graph.png",
@@ -41,6 +41,12 @@ PASS  另一个本地账户看不到他人任务 — 本地账户间列表隔离
     "13-sources-clean.png",
     "14-review-in-chat.png",
     "15-download-format.png",
-    "16-download-menu.png"
+    "16-download-menu.png",
+    "scenario-01-login.png",
+    "scenario-02-empty-workspace.png",
+    "scenario-03-conversation.png",
+    "scenario-04-preview.png",
+    "scenario-05-applied.png",
+    "scenario-06-business-task.png"
   ]
 }

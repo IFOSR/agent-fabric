@@ -1,3 +1,10 @@
+pub mod builder;
+pub mod schema;
+pub mod service;
+pub mod sources;
+
+pub use service::{ApplyCommand, ScenarioService};
+
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -65,6 +72,7 @@ pub struct Scenario {
     #[allow(dead_code)]
     pub report_template: String,
     pub template_text: String,
+    #[allow(dead_code)]
     pub limits: ScenarioLimits,
 }
 

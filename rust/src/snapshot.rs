@@ -421,6 +421,7 @@ pub fn build_snapshot(
             "sender": m["sender"],
             "role": m["role"],
             "content": m["content"],
+            "thinking": m["thinking"],
             "createdAt": m["created_at"],
             "executionId": m["execution_id"],
         })

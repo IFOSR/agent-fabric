@@ -132,3 +132,73 @@ export async function uploadMaterial(taskId: string, file: File) {
   if (!res.ok) throw new ApiError(res.status, data?.message ?? 'upload failed', data?.code);
   return data;
 }
+
+
+/* ------------------------------ scenario ------------------------------ */
+export const getScenario = () => api<import('./types').ScenarioWorkspaceState>('/api/scenario');
+export const createScenarioSession = () => api('/api/scenario/session', { method: 'POST' });
+export const answerScenarioRequest = (
+  requestId: string,
+  body: { value?: string; selected?: string[]; decision?: string; note?: string },
+) =>
+  api(`/api/scenario/requests/${encodeURIComponent(requestId)}/answer`, {
+    method: 'POST',
+    json: { ...body, answerId: clientId('ans') },
+  });
+export const recoverScenario = () => api('/api/scenario/recover', { method: 'POST' });
+export const sendScenarioMessage = (content: string) =>
+  api('/api/scenario/messages', { method: 'POST', json: { content, clientMessageId: clientId('scnmsg') } });
+export async function uploadScenarioSource(file: File) {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('clientSourceId', `${file.name}:${file.size}:${file.lastModified}`);
+  const res = await fetch('/api/scenario/sources', { method: 'POST', body: form });
+  const data = await parse(res);
+  if (!res.ok) throw new ApiError(res.status, data?.message ?? 'upload failed', data?.code);
+  return data;
+}
+export const excludeScenarioSource = (id: string, excluded = true) =>
+  api(`/api/scenario/sources/${encodeURIComponent(id)}/exclude`, { method: 'POST', json: { excluded } });
+export const createScenarioDraft = () => api('/api/scenario/drafts', { method: 'POST' });
+export const getScenarioPreview = (draftId: string) =>
+  api<import('./types').ScenarioPreview>(`/api/scenario/drafts/${encodeURIComponent(draftId)}/preview`);
+export const patchScenarioDraft = (
+  draftId: string,
+  baseSeq: number,
+  patch: unknown,
+  manual = true,
+) =>
+  api(`/api/scenario/drafts/${encodeURIComponent(draftId)}`, {
+    method: 'PATCH',
+    json: { baseSeq, patch, manual },
+  });
+export const getScenarioDiff = (draftId: string) =>
+  api(`/api/scenario/drafts/${encodeURIComponent(draftId)}/diff`);
+export const applyScenarioDraft = (draftId: string, baseSeq: number, previewDigest: string) =>
+  api(`/api/scenario/drafts/${encodeURIComponent(draftId)}/apply`, {
+    method: 'POST',
+    json: { baseSeq, previewDigest, idempotencyKey: clientId('apply') },
+  });
+export async function uploadScenarioExtension(file: File, id?: string) {
+  const form = new FormData();
+  form.append('file', file);
+  if (id) form.append('id', id);
+  const res = await fetch('/api/scenario/extensions', { method: 'POST', body: form });
+  const data = await parse(res);
+  if (!res.ok) throw new ApiError(res.status, data?.message ?? 'upload failed', data?.code);
+  return data;
+}
+export const verifyModelProfile = (profileId: string) =>
+  api(`/api/settings/profiles/${encodeURIComponent(profileId)}/verify`, { method: 'POST', json: {} });
+export const createScenarioConnection = (body: {
+  name: string;
+  pluginId: string;
+  connectionType: string;
+  baseUrl: string;
+  headers?: Record<string, string>;
+  credential?: string;
+}) => api('/api/scenario/connections', { method: 'POST', json: body });
+export const verifyScenarioConnection = (id: string) =>
+  api(`/api/scenario/connections/${encodeURIComponent(id)}/verify`, { method: 'POST' });
+export const revokeScenarioConnection = (id: string) =>
+  api(`/api/scenario/connections/${encodeURIComponent(id)}/revoke`, { method: 'POST' });

@@ -1,0 +1,16 @@
+== Real-runtime prompt assembly on http://127.0.0.1:8924
+PASS  scenario applied — rev_4a97add03f08dbf6
+PASS  business task created — task_39d6caabc2d1
+PASS  execution uses task-bound model — mock/mock-1
+PASS  system prompt contains 设备投标响应
+PASS  system prompt contains 根据招标文件生成响应
+PASS  system prompt contains 可用专业角色目录
+PASS  system prompt contains 合规 Agent
+PASS  system prompt contains 条款逐条核对
+PASS  system prompt contains 技术响应
+PASS  execution exposes granted AF tools
+PASS  scenario builder streams text deltas — SSE message.delta
+PASS  scenario builder streams reasoning deltas — SSE thinking channel
+PASS  stream completion emits persisted assistant event
+PASS  thinking content is persisted with the message — history readable
+Real-runtime prompt summary: passed=14 failed=0

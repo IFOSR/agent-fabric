@@ -104,12 +104,36 @@ fn insert_message(
     role: &str,
     content: &str,
 ) -> Result<()> {
+    insert_message_with_thinking(db, task_id, execution_id, sender, role, content, None).map(|_| ())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn insert_message_with_thinking(
+    db: &Db,
+    task_id: &str,
+    execution_id: &str,
+    sender: &str,
+    role: &str,
+    content: &str,
+    thinking: Option<&str>,
+) -> Result<String> {
     let session_id = session_id_for(db, execution_id)?;
+    let message_id = new_id("msg");
     db.write(|tx| {
         tx.tx.execute(
-            "INSERT INTO messages (id,task_id,session_id,execution_id,sender,role,content,client_message_id,created_at)
-             VALUES (?,?,?,?,?,?,?,NULL,?)",
-            params![new_id("msg"), task_id, session_id, execution_id, sender, role, content, now()],
+            "INSERT INTO messages (id,task_id,session_id,execution_id,sender,role,content,thinking,client_message_id,created_at)
+             VALUES (?,?,?,?,?,?,?,?,NULL,?)",
+            params![
+                message_id,
+                task_id,
+                session_id,
+                execution_id,
+                sender,
+                role,
+                content,
+                thinking.filter(|t| !t.trim().is_empty()),
+                now()
+            ],
         )?;
         tx.audit(
             task_id,
@@ -120,77 +144,135 @@ fn insert_message(
                 Actor::af()
             },
             if sender == "assistant" { "message.assistant" } else { "task.updated" },
-            json!({ "chars": content.chars().count() }),
+            json!({
+                "chars": content.chars().count(),
+                "thinkingChars": thinking.map(|t| t.chars().count()).unwrap_or(0),
+            }),
         )?;
         Ok(())
     })?;
-    Ok(())
+    Ok(message_id)
 }
 
 fn build_system_prompt(state: &AppState, task_id: &str, execution_id: &str) -> Result<String> {
     let task = task_row(&state.db, task_id)?;
     let exec = execution_row(&state.db, execution_id)?;
     let role = exec["role"].as_str().unwrap_or("main");
-    let scenario = crate::db::get_json(
-        &state.db.read_conn(),
-        "SELECT * FROM scenario_snapshots WHERE id=?",
-        params![task["scenario_snapshot_id"].as_str().unwrap_or("")],
-    )?
-    .ok_or_else(|| anyhow!("scenario snapshot missing"))?;
-    let manifest: Value = serde_json::from_str(scenario["manifest"].as_str().unwrap_or("{}"))
-        .unwrap_or_else(|_| json!({}));
-    let snapshot_rel = scenario["root_rel_dir"].as_str().unwrap_or("");
-    let snapshot_dir = state.task_fs.snapshot_dir(task_id, snapshot_rel);
-    let roles = manifest.get("roles").and_then(Value::as_object);
-    let role_decl = roles
-        .and_then(|r| r.get(role))
-        .cloned()
-        .unwrap_or_else(|| json!({}));
-    let prompt_rel = role_decl["prompt"].as_str().unwrap_or("");
-    let role_prompt = std::fs::read_to_string(snapshot_dir.join(prompt_rel)).unwrap_or_default();
-    let knowledge_paths: Vec<String> = manifest
-        .get("knowledge")
-        .and_then(Value::as_array)
-        .map(|a| {
-            a.iter()
-                .filter_map(Value::as_str)
-                .map(ToString::to_string)
-                .collect()
-        })
-        .unwrap_or_default();
-    let mut knowledge = String::new();
-    for path in knowledge_paths {
-        if let Ok(text) = std::fs::read_to_string(snapshot_dir.join(&path)) {
-            knowledge.push_str(&format!("\n\n### {}\n{}", path, text));
-        }
-    }
-    let template = if role == "main" {
-        manifest
-            .get("reportTemplate")
-            .and_then(Value::as_str)
-            .and_then(|p| std::fs::read_to_string(snapshot_dir.join(p)).ok())
-            .unwrap_or_default()
-    } else {
-        String::new()
-    };
+    let is_builder = task["kind"].as_str() == Some(crate::scenario::service::BUILDER_TASK_KIND);
     let mut allowed_tools = exec["allowed_tools"]
         .as_str()
         .and_then(|s| serde_json::from_str::<Vec<String>>(s).ok())
         .unwrap_or_default();
-    if role == "main" {
-        for tool in ["af.progress_snapshot", "af.apply_requirement"] {
-            if !allowed_tools.iter().any(|t| t == tool) {
-                allowed_tools.push(tool.to_string());
-            }
-        }
-    }
     let tool_lines = allowed_tools
         .iter()
         .map(|t| format!("- {}", t.replace('.', "_")))
         .collect::<Vec<_>>()
         .join("\n");
-    let mut prompt = format!(
-        "{}\n\n## AF 执行规则（Rust 服务端强制）\n\
+
+    let mut prompt = if is_builder {
+        // The internal builder role definition comes from the AF-owned
+        // bootstrap snapshot, not from customer configuration.
+        let snapshot = crate::db::get_json(
+            &state.db.read_conn(),
+            "SELECT * FROM scenario_snapshots WHERE id=?",
+            params![task["scenario_snapshot_id"].as_str().unwrap_or("")],
+        )?
+        .ok_or_else(|| anyhow!("builder snapshot missing"))?;
+        let manifest: Value =
+            serde_json::from_str(snapshot["manifest"].as_str().unwrap_or("{}")).unwrap_or_default();
+        let snapshot_rel = snapshot["root_rel_dir"].as_str().unwrap_or("");
+        let snapshot_dir = state.task_fs.snapshot_dir(task_id, snapshot_rel);
+        let prompt_rel = manifest["roles"]["main"]["prompt"]
+            .as_str()
+            .unwrap_or("prompts/builder.md");
+        let role_prompt =
+            std::fs::read_to_string(snapshot_dir.join(prompt_rel)).unwrap_or_default();
+        let workspace = state
+            .scenarios
+            .workspace()
+            .map_err(|e| anyhow!(e.message))?
+            .map(|w| w.scenario_id)
+            .unwrap_or_default();
+        let current = state.scenarios.export_current().unwrap_or_else(|_| json!({}));
+        let drafts = state
+            .db
+            .read(|c| {
+                crate::db::get_all_json(
+                    c,
+                    "SELECT id,seq,status,validation FROM scenario_drafts WHERE scenario_id=? AND status NOT IN ('APPLIED','DISCARDED') ORDER BY updated_at DESC LIMIT 1",
+                    params![workspace],
+                )
+            })
+            .unwrap_or_default();
+        let draft_value = drafts.first().cloned().unwrap_or(Value::Null);
+        let sources = state.scenarios.source_list().unwrap_or_default();
+        format!(
+            "{}\n\n## AF 执行规则（Rust 服务端强制）\n\
+- 你是 AF 的内置能力，对用户统一显示为 AF；不要介绍独立 Agent 名称，不要提供场景/版本选择。\n\
+- 只能使用本执行被授予的 af_* 工具；不能用 bash/read/write/edit 写文件，也不能调用业务报告工具。\n\
+- 配置修改只能通过 af_scenario_propose 提交结构化 patch，并带 baseRevision/draftSeq；应用只能通过 af_scenario_apply，且必须消费用户对当前预览的明确授权。\n\
+- 不能自行扩大平台工具权限、批准自己的应用或读取密钥。上传资料先形成建议，未安装/未连接的扩展不能描述为可用。\n\
+- 用中文简洁回复，并明确当前是草稿还是已生效配置、还缺什么、下一步可以做什么。\n\n## 本执行可用工具\n{}\n\n## 当前客户空间\nscenarioId={}\n最近草稿={}\n当前生效配置摘要={}\n可选资料={}",
+            role_prompt.trim(),
+            tool_lines,
+            workspace,
+            draft_value,
+            current.get("scenario").cloned().unwrap_or(Value::Null),
+            serde_json::to_string(&sources).unwrap_or_else(|_| "[]".into()),
+        )
+    } else {
+        let effective = state
+            .scenarios
+            .for_task(task_id)
+            .map_err(|e| anyhow!(e.message))?
+            .ok_or_else(|| anyhow!("task scenario definition missing"))?;
+        let role_def = effective
+            .roles
+            .get(role)
+            .cloned()
+            .unwrap_or_else(|| crate::scenario::schema::EffectiveRole {
+                id: role.to_string(),
+                name: role.to_string(),
+                enabled: true,
+                ..Default::default()
+            });
+        let mut knowledge = String::new();
+        for entry in &effective.knowledge {
+            knowledge.push_str(&format!("\n\n### {}\n{}", entry.title, entry.text));
+        }
+        let mut skills = String::new();
+        for skill in &role_def.skills {
+            if skill.content.trim().is_empty() {
+                continue;
+            }
+            skills.push_str(&format!(
+                "\n\n## Skill：{}（{}）\n{}",
+                skill.name, skill.extension_id, skill.content
+            ));
+        }
+        let template = if role == "main" {
+            if effective.delivery.template.trim().is_empty() {
+                crate::scenario::service::render_template_from_sections(&effective.delivery)
+            } else {
+                effective.delivery.template.clone()
+            }
+        } else {
+            String::new()
+        };
+        if role == "main" {
+            for tool in ["af.progress_snapshot", "af.apply_requirement"] {
+                if !allowed_tools.iter().any(|t| t == tool) {
+                    allowed_tools.push(tool.to_string());
+                }
+            }
+        }
+        let tool_lines = allowed_tools
+            .iter()
+            .map(|t| format!("- {}", t.replace('.', "_")))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let mut prompt = format!(
+            "{}\n\n## AF 执行规则（Rust 服务端强制）\n\
 - 你只能使用本执行被授予的 af_* 工具；不要尝试 bash/read/write/edit，也不要创建子进程。\n\
 - 所有数字、结论和报告正文必须来自材料或公开来源，并引用 evidenceId；没有证据的信息标记为“缺失/待确认”，禁止编造。\n\
 - 需要用户决定时使用 af_ask_user；确认业务口径时传 factKey。\n\
@@ -201,17 +283,45 @@ fn build_system_prompt(state: &AppState, task_id: &str, execution_id: &str) -> R
 - 子 Agent：完成分配范围后用 af_submit_result 提交 findings、evidenceRefs 和 unresolved；不要声称已经验收。用户直接 @ 你时只回答/执行当前请求，不擅自修改已验收结果。\n\
 - 公开年报和公开数据要主动检索；网络错误可换来源或重试，不要要求用户补件。\n\
 - 用中文回复，简洁、结构化。\n\n## 本执行可用工具\n{}\n",
-        role_prompt.trim(),
-        tool_lines
-    );
-    if !knowledge.trim().is_empty() {
-        prompt.push_str("\n## 场景知识（只读）");
-        prompt.push_str(&knowledge);
-    }
-    if !template.trim().is_empty() {
-        prompt.push_str("\n\n## 报告模板（章节 key 必须一致）\n");
-        prompt.push_str(&template);
-    }
+            role_def.prompt.trim(),
+            tool_lines
+        );
+        if !knowledge.trim().is_empty() {
+            prompt.push_str("\n## 场景知识（只读）");
+            prompt.push_str(&knowledge);
+        }
+        if !skills.trim().is_empty() {
+            prompt.push_str("\n\n## 已绑定 Skill（只读，按需引用）");
+            prompt.push_str(&skills);
+            prompt.push_str("\n\n大段 Skill 资源可用 af_skill_read 分页读取。");
+        }
+        if role == "main" {
+            prompt.push_str("\n\n");
+            prompt.push_str(&effective.role_catalog);
+            if !effective.gaps.is_empty() {
+                prompt.push_str(&format!(
+                    "\n\n## 当前配置中的待确认事项\n{}",
+                    effective
+                        .gaps
+                        .iter()
+                        .map(|g| format!("- {}", g))
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                ));
+            }
+        }
+        if !template.trim().is_empty() {
+            prompt.push_str("\n\n## 报告模板（章节 key 必须一致）\n");
+            prompt.push_str(&template);
+        }
+        if !effective.business.name.trim().is_empty() {
+            prompt.push_str(&format!(
+                "\n\n## 业务背景\n{}\n{}",
+                effective.business.name, effective.business.goal
+            ));
+        }
+        prompt
+    };
     if !task["goal"].as_str().unwrap_or("").trim().is_empty() {
         prompt.push_str(&format!(
             "\n\n## 当前任务目标\n{}\nrequirementVersion={}\n",
@@ -222,14 +332,37 @@ fn build_system_prompt(state: &AppState, task_id: &str, execution_id: &str) -> R
     Ok(prompt)
 }
 
-fn profile_for(state: &AppState, task_id: &str) -> (String, String) {
-    let _ = task_id;
+fn profile_for(state: &AppState, task_id: &str, role: &str) -> (String, String) {
     if let (Ok(provider), Ok(name)) = (
         std::env::var("AF_MODEL_PROVIDER"),
         std::env::var("AF_MODEL_NAME"),
     ) {
         if !provider.is_empty() && !name.is_empty() {
             return (provider, name);
+        }
+    }
+    // The task's frozen definition wins over any current global setting.
+    if let Ok(Some(effective)) = state.scenarios.for_task(task_id) {
+        let model = effective
+            .roles
+            .get(role)
+            .and_then(|r| r.model.clone())
+            .or_else(|| effective.roles.values().find_map(|r| r.model.clone()));
+        if let Some(model) = model {
+            if !model.provider.is_empty() && !model.name.is_empty() {
+                return (model.provider, model.name);
+            }
+        }
+    }
+    if let Ok(Some(task)) = state.db.get_task(task_id) {
+        if let Some(profile_id) = task["model_profile"].as_str().filter(|s| !s.is_empty()) {
+            if let Some(profile) = state.settings.profile(profile_id) {
+                let provider = profile["provider"].as_str().unwrap_or("").to_string();
+                let name = profile["name"].as_str().unwrap_or("").to_string();
+                if !provider.is_empty() && !name.is_empty() {
+                    return (provider, name);
+                }
+            }
         }
     }
     let active = state.settings.model_profile();
@@ -305,7 +438,7 @@ pub fn spawn_execution(
         .map(|t| t.replace('.', "_"))
         .collect::<Vec<_>>()
         .join(",");
-    let (provider, model) = profile_for(state, task_id);
+    let (provider, model) = profile_for(state, task_id, &role);
     let args: Vec<String> = vec![
         "--mode".into(),
         "rpc".into(),
@@ -490,29 +623,41 @@ fn on_record(
         }
         "message_update" => {
             let delta = &record["assistantMessageEvent"];
-            if delta["type"].as_str() == Some("text_delta") {
-                if let Some(text) = delta["delta"].as_str() {
-                    if !text.is_empty() {
-                        let message_id = process
-                            .current_message
-                            .lock()
-                            .unwrap_or_else(|e| e.into_inner())
-                            .clone()
-                            .unwrap_or_else(|| {
-                                let id = new_id("turn");
-                                *process
-                                    .current_message
-                                    .lock()
-                                    .unwrap_or_else(|e| e.into_inner()) = Some(id.clone());
-                                id
-                            });
-                        let _ = state.delta_hub.send(json!({
-                            "taskId": task_id,
-                            "executionId": execution_id,
-                            "messageId": message_id,
-                            "delta": text,
-                        }));
+            let event_type = delta["type"].as_str().unwrap_or("");
+            let (channel, payload) = match event_type {
+                "text_delta" => ("text", delta["delta"].as_str()),
+                "thinking_delta" => ("thinking", delta["delta"].as_str()),
+                "text_end" => ("text", delta["content"].as_str()),
+                "thinking_end" => ("thinking", delta["content"].as_str()),
+                _ => ("", None),
+            };
+            if let Some(text) = payload {
+                if !text.is_empty() {
+                    let message_id = process
+                        .current_message
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .clone()
+                        .unwrap_or_else(|| {
+                            let id = new_id("turn");
+                            *process
+                                .current_message
+                                .lock()
+                                .unwrap_or_else(|e| e.into_inner()) = Some(id.clone());
+                            id
+                        });
+                    let mut payload = json!({
+                        "taskId": task_id,
+                        "executionId": execution_id,
+                        "messageId": message_id,
+                        "channel": channel,
+                        "delta": text,
+                    });
+                    if event_type == "thinking_end" || event_type == "text_end" {
+                        payload["replace"] = json!(true);
+                        payload["content"] = json!(text);
                     }
+                    let _ = state.delta_hub.send(payload);
                 }
             }
         }
@@ -544,17 +689,26 @@ fn on_record(
                 return;
             }
             let mut text = String::new();
+            let mut thinking = String::new();
             if let Some(items) = message["content"].as_array() {
                 for item in items {
-                    if item["type"].as_str() == Some("text") {
-                        if let Some(t) = item["text"].as_str() {
-                            text.push_str(t);
+                    match item["type"].as_str() {
+                        Some("text") => {
+                            if let Some(t) = item["text"].as_str() {
+                                text.push_str(t);
+                            }
                         }
+                        Some("thinking") => {
+                            if let Some(t) = item["thinking"].as_str() {
+                                thinking.push_str(t);
+                            }
+                        }
+                        _ => {}
                     }
                 }
             }
-            if !text.trim().is_empty() {
-                let _ = insert_message(
+            if !text.trim().is_empty() || !thinking.trim().is_empty() {
+                let _ = insert_message_with_thinking(
                     &state.db,
                     task_id,
                     execution_id,
@@ -563,6 +717,7 @@ fn on_record(
                         .map(|e| e["role"].as_str().unwrap_or("main").to_string())
                         .unwrap_or_else(|_| "main".into()),
                     &text,
+                    Some(&thinking),
                 );
             }
             if let Some(usage) = message.get("usage") {
@@ -1071,13 +1226,47 @@ pub fn authenticate(state: &AppState, headers: &axum::http::HeaderMap) -> ApiRes
             "execution token required",
         )
     })?;
-    auth::parse_execution_token(&state.config, token).ok_or_else(|| {
+    let identity = auth::parse_execution_token(&state.config, token).ok_or_else(|| {
         ApiError::new(
             axum::http::StatusCode::UNAUTHORIZED,
             "UNAUTHENTICATED",
             "invalid execution token",
         )
-    })
+    })?;
+    // A signed token is not enough: the execution must still exist, belong to
+    // the same task/generation and the task must not be stopped.
+    let row = state.db.read(|c| {
+        get_json(
+            c,
+            "SELECT e.task_id, e.role, e.generation, e.status, t.status AS task_status, COALESCE(t.kind,'business') AS task_kind
+               FROM executions e JOIN tasks t ON t.id=e.task_id WHERE e.id=?",
+            params![identity.execution_id],
+        )
+    })?;
+    let Some(row) = row else {
+        return Err(ApiError::new(
+            axum::http::StatusCode::UNAUTHORIZED,
+            "EXECUTION_REVOKED",
+            "execution no longer exists",
+        ));
+    };
+    if row["task_id"].as_str() != Some(identity.task_id.as_str())
+        || row["role"].as_str() != Some(identity.role.as_str())
+        || row["generation"].as_i64() != Some(identity.generation)
+    {
+        return Err(ApiError::new(
+            axum::http::StatusCode::UNAUTHORIZED,
+            "EXECUTION_MISMATCH",
+            "token does not match the execution record",
+        ));
+    }
+    if matches!(
+        row["task_status"].as_str().unwrap_or(""),
+        "STOPPED" | "STOPPING"
+    ) {
+        return Err(ApiError::conflict("EXECUTION_STOPPED", "task is stopped"));
+    }
+    Ok(identity)
 }
 
 pub fn renew(state: &AppState, headers: &axum::http::HeaderMap) -> ApiResult<Value> {
@@ -1104,6 +1293,37 @@ pub async fn handle_tool(
         .trim_start_matches("af.")
         .to_string();
     let tool_id = format!("af.{}", tool);
+    let task = task_row(&state.db, &identity.task_id)?;
+    let is_builder = task["kind"].as_str() == Some(crate::scenario::service::BUILDER_TASK_KIND);
+    let builder_tools = crate::scenario::service::builder_tool_names();
+    let builder_only = builder_tools
+        .iter()
+        .any(|t| t == &tool_id && t.starts_with("af.scenario_"))
+        || tool_id.starts_with("af.extension_");
+    if is_builder && !builder_tools.contains(&tool_id) {
+        return Err(ApiError::forbidden("该工具不对场景维护执行开放"));
+    }
+    if !is_builder && builder_only {
+        return Err(ApiError::forbidden("业务执行不能修改场景配置"));
+    }
+    let execution = execution_row(&state.db, &identity.execution_id)?;
+    let mut allowed: Vec<String> = execution["allowed_tools"]
+        .as_str()
+        .and_then(|s| serde_json::from_str(s).ok())
+        .unwrap_or_default();
+    if identity.role == "main" && !is_builder {
+        for extra in ["af.progress_snapshot", "af.apply_requirement"] {
+            if !allowed.iter().any(|t| t == extra) {
+                allowed.push(extra.to_string());
+            }
+        }
+    }
+    if !allowed.iter().any(|t| t == &tool_id) {
+        return Err(ApiError::forbidden(format!(
+            "tool {} is not granted to this execution",
+            tool_id
+        )));
+    }
     let call_row = new_id("tc");
     state.db.write(|tx| {
         tx.tx.execute(
@@ -1154,12 +1374,34 @@ pub async fn handle_tool(
         "archive_report" => tool_archive_report(state, &identity, &args).await,
         "update_assignment" => tool_update_assignment(state, &identity, &args),
         "recover_execution" => Ok(json!({ "ok": true, "message": "recovery handled by AF" })),
+        "scenario_read" => tool_scenario_read(state, &identity),
+        "scenario_source_list" => Ok(json!({ "sources": state.scenarios.source_list()? })),
+        "scenario_source_read" => tool_scenario_source_read(state, &identity, &args),
+        "scenario_propose" => tool_scenario_propose(state, &identity, &args),
+        "scenario_validate" => tool_scenario_validate(state, &args),
+        "scenario_diff" => tool_scenario_diff(state, &args),
+        "scenario_apply" => tool_scenario_apply(state, &identity, &args),
+        "extension_inspect" => Ok(json!({ "extensions": state.scenarios.extension_list()? })),
+        "extension_bind" => tool_extension_bind(state, &identity, &args),
+        "skill_read" => tool_skill_read(state, &args),
+        "plugin_call" => tool_plugin_call(state, &identity, &args),
         other => Err(anyhow!("unknown AF tool: {}", other)),
     };
 
     match &result {
         Ok(value) => {
             let _ = state.db.write(|tx| {
+                if tool_id == "af.plugin_call" {
+                    tx.tx.execute(
+                        "UPDATE tool_calls SET extension_digest=?, operation_id=?, connection_id=? WHERE id=?",
+                        params![
+                            value["pluginDigest"].as_str(),
+                            value["operationId"].as_str(),
+                            value["connectionId"].as_str(),
+                            call_row
+                        ],
+                    )?;
+                }
                 tx.tx.execute(
                     "UPDATE tool_calls SET state='COMPLETED', result=?, completed_at=? WHERE id=?",
                     params![value.to_string(), now(), call_row],
@@ -1187,6 +1429,425 @@ pub async fn handle_tool(
         }
     }
     result.map_err(ApiError::from)
+}
+
+
+fn builder_only(state: &AppState, id: &ExecIdentity) -> Result<()> {
+    let task = task_row(&state.db, &id.task_id)?;
+    if task["kind"].as_str() != Some(crate::scenario::service::BUILDER_TASK_KIND) {
+        bail!("该工具只对场景维护执行开放");
+    }
+    Ok(())
+}
+
+fn latest_builder_draft(state: &AppState) -> Result<Value> {
+    let workspace = state
+        .scenarios
+        .workspace()
+        .map_err(|e| anyhow!(e.message))?
+        .ok_or_else(|| anyhow!("workspace not initialized"))?;
+    if let Some(draft) = state.db.read(|c| {
+        get_json(
+            c,
+            "SELECT * FROM scenario_drafts WHERE scenario_id=? AND status NOT IN ('APPLIED','DISCARDED') ORDER BY updated_at DESC LIMIT 1",
+            params![workspace.scenario_id],
+        )
+    })? {
+        return Ok(draft);
+    }
+    state
+        .scenarios
+        .create_draft("af-core", true)
+        .map_err(|e| anyhow!(e.message))
+}
+
+fn tool_scenario_read(state: &AppState, id: &ExecIdentity) -> Result<Value> {
+    builder_only(state, id)?;
+    let draft = latest_builder_draft(state)?;
+    let draft_id = draft["id"].as_str().unwrap_or("").to_string();
+    let editable = state
+        .scenarios
+        .editable_from_draft(&draft_id)
+        .map_err(|e| anyhow!(e.message))?;
+    let validation = state.scenarios.validate(&editable);
+    let preview = state
+        .scenarios
+        .preview(&draft_id)
+        .map_err(|e| anyhow!(e.message))?;
+    let current = state.scenarios.export_current().unwrap_or_else(|_| json!({}));
+    Ok(json!({
+        "current": current.get("scenario").cloned().unwrap_or(Value::Null),
+        "currentRevisionId": current.get("revisionId").cloned().unwrap_or(Value::Null),
+        "draft": {
+            "id": draft_id,
+            "seq": draft["seq"],
+            "status": draft["status"],
+            "editable": editable,
+            "gaps": editable.gaps,
+            "validation": validation,
+            "previewDigest": preview["previewDigest"],
+            "applicable": preview["applicable"],
+        },
+        "sources": state.scenarios.source_list().unwrap_or_default(),
+        "extensions": state.scenarios.extension_list().unwrap_or_default(),
+        "roleIds": editable.roles.keys().cloned().collect::<Vec<_>>(),
+    }))
+}
+
+fn tool_scenario_source_read(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
+    builder_only(state, id)?;
+    let source_id = args["sourceId"].as_str().unwrap_or("");
+    let offset = args["offset"].as_u64().unwrap_or(0) as usize;
+    let max_chars = args["maxChars"].as_u64().unwrap_or(20000).clamp(200, 60000) as usize;
+    let Some((text, row)) = state
+        .scenarios
+        .source_text(source_id)
+        .map_err(|e| anyhow!(e.message))?
+    else {
+        bail!("source {} 不存在、被排除或尚未完成文本抽取", source_id);
+    };
+    let total = text.chars().count();
+    let slice: String = text.chars().skip(offset).take(max_chars).collect();
+    Ok(json!({
+        "sourceId": source_id,
+        "name": row["name"],
+        "offset": offset,
+        "totalChars": total,
+        "nextOffset": if offset + slice.chars().count() < total { json!(offset + slice.chars().count()) } else { Value::Null },
+        "text": slice,
+        "citation": format!("source:{}#chars:{}-{}", source_id, offset, offset + slice.chars().count()),
+    }))
+}
+
+fn tool_scenario_propose(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
+    builder_only(state, id)?;
+    let draft = latest_builder_draft(state)?;
+    let draft_id = args["draftId"]
+        .as_str()
+        .or_else(|| draft["id"].as_str())
+        .unwrap_or("")
+        .to_string();
+    let seq = args["draftSeq"]
+        .as_i64()
+        .or_else(|| draft["seq"].as_i64())
+        .unwrap_or(0);
+    let patch = args.get("patch").cloned().unwrap_or_else(|| json!({}));
+    let manual = args["manual"].as_bool().unwrap_or(false);
+    let out = state
+        .scenarios
+        .patch_draft(&draft_id, seq, &patch, "af-core", manual, None)
+        .map_err(|e| anyhow!("{}: {}", e.code, e.message))?;
+    Ok(json!({
+        "draftId": out["id"],
+        "seq": out["seq"],
+        "status": out["status"],
+        "validation": out["validation"],
+        "manualConflicts": out["manualConflicts"],
+    }))
+}
+
+fn tool_scenario_validate(state: &AppState, args: &Value) -> Result<Value> {
+    let draft_id = args["draftId"].as_str().unwrap_or("");
+    let editable = if draft_id.is_empty() {
+        let draft = latest_builder_draft(state)?;
+        state
+            .scenarios
+            .editable_from_draft(draft["id"].as_str().unwrap_or(""))
+            .map_err(|e| anyhow!(e.message))?
+    } else {
+        state
+            .scenarios
+            .editable_from_draft(draft_id)
+            .map_err(|e| anyhow!(e.message))?
+    };
+    Ok(json!({ "validation": state.scenarios.validate(&editable) }))
+}
+
+fn tool_scenario_diff(state: &AppState, args: &Value) -> Result<Value> {
+    let draft_id = args["draftId"].as_str().unwrap_or("");
+    let draft = if draft_id.is_empty() {
+        latest_builder_draft(state)?
+    } else {
+        state
+            .scenarios
+            .get_draft(draft_id)
+            .map_err(|e| anyhow!(e.message))?
+    };
+    Ok(state
+        .scenarios
+        .diff(draft["id"].as_str().unwrap_or(""))
+        .map_err(|e| anyhow!(e.message))?)
+}
+
+fn tool_scenario_apply(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
+    builder_only(state, id)?;
+    let draft = latest_builder_draft(state)?;
+    let draft_id = args["draftId"]
+        .as_str()
+        .or_else(|| draft["id"].as_str())
+        .unwrap_or("")
+        .to_string();
+    let preview = state
+        .scenarios
+        .preview(&draft_id)
+        .map_err(|e| anyhow!(e.message))?;
+    let preview_digest = preview["previewDigest"].as_str().unwrap_or("").to_string();
+    let seq = preview["draftSeq"].as_i64().unwrap_or(0);
+    let auth = state.db.read(|c| {
+        get_json(
+            c,
+            "SELECT actor_id FROM scenario_apply_authorizations
+              WHERE draft_id=? AND draft_seq=? AND preview_digest=? AND consumed=0
+              ORDER BY created_at DESC LIMIT 1",
+            params![draft_id, seq, preview_digest],
+        )
+    })?;
+    let Some(auth) = auth else {
+        bail!("APPLY_AUTHORIZATION_REQUIRED: 用户尚未确认当前预览，不能应用")
+    };
+    let actor = auth["actor_id"].as_str().unwrap_or("af-core").to_string();
+    let applied = state
+        .scenarios
+        .apply(crate::scenario::ApplyCommand {
+            draft_id,
+            expected_seq: seq,
+            preview_digest: Some(preview_digest),
+            actor_id: actor,
+            source: "builder_tool".into(),
+            source_ref: Some(id.execution_id.clone()),
+            idempotency_key: None,
+        })
+        .map_err(|e| anyhow!("{}: {}", e.code, e.message))?;
+    Ok(json!({ "applied": true, "revision": applied }))
+}
+
+fn tool_extension_bind(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
+    builder_only(state, id)?;
+    let draft = latest_builder_draft(state)?;
+    let draft_id = draft["id"].as_str().unwrap_or("").to_string();
+    let seq = args["draftSeq"].as_i64().unwrap_or_else(|| draft["seq"].as_i64().unwrap_or(0));
+    let role_id = args["roleId"].as_str().unwrap_or("");
+    let extension_id = args["extensionId"].as_str().unwrap_or("");
+    if role_id.is_empty() || extension_id.is_empty() {
+        bail!("roleId and extensionId are required");
+    }
+    let out = state
+        .scenarios
+        .patch_draft(
+            &draft_id,
+            seq,
+            &json!({ "roles": { role_id: { "skills": [{ "extensionId": extension_id }] } } }),
+            "af-core",
+            false,
+            None,
+        )
+        .map_err(|e| anyhow!("{}: {}", e.code, e.message))?;
+    Ok(json!({ "draftId": out["id"], "seq": out["seq"], "validation": out["validation"] }))
+}
+
+fn tool_skill_read(state: &AppState, args: &Value) -> Result<Value> {
+    let extension_id = args["extensionId"].as_str().or_else(|| args["skillId"].as_str()).unwrap_or("");
+    let offset = args["offset"].as_u64().unwrap_or(0) as usize;
+    let max_chars = args["maxChars"].as_u64().unwrap_or(12000).clamp(500, 40000) as usize;
+    let (content, name, status) = state
+        .scenarios
+        .skill_content(extension_id)
+        .map_err(|e| anyhow!(e.message))?
+        .ok_or_else(|| anyhow!("skill {} not installed", extension_id))?;
+    let total = content.chars().count();
+    let slice: String = content.chars().skip(offset).take(max_chars).collect();
+    Ok(json!({
+        "extensionId": extension_id,
+        "name": name,
+        "status": status,
+        "offset": offset,
+        "totalChars": total,
+        "nextOffset": if offset + slice.chars().count() < total { json!(offset + slice.chars().count()) } else { Value::Null },
+        "content": slice,
+    }))
+}
+
+
+fn json_schema_validate_basic(schema: &Value, args: &Value) -> Result<()> {
+    if schema.is_null() || schema.as_object().map(|o| o.is_empty()).unwrap_or(true) {
+        return Ok(());
+    }
+    if let Some(required) = schema["required"].as_array() {
+        for key in required.iter().filter_map(Value::as_str) {
+            if args.get(key).is_none() {
+                bail!("缺少必填参数 {}", key);
+            }
+        }
+    }
+    if schema["type"].as_str() == Some("object") {
+        if !args.is_object() {
+            bail!("参数必须是 JSON 对象");
+        }
+        if schema["additionalProperties"].as_bool() == Some(false) {
+            if let Some(props) = schema["properties"].as_object() {
+                for key in args.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()).unwrap_or_default() {
+                    if !props.contains_key(&key) {
+                        bail!("不允许的参数 {}", key);
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn tool_plugin_call(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
+    let plugin_id = args["pluginId"].as_str().unwrap_or("");
+    let operation_id = args["operationId"].as_str().unwrap_or("");
+    let connection_id = args["connectionId"].as_str().unwrap_or("");
+    if plugin_id.is_empty() || operation_id.is_empty() || connection_id.is_empty() {
+        bail!("pluginId, operationId and connectionId are required");
+    }
+    let effective = state
+        .scenarios
+        .for_task(&id.task_id)
+        .map_err(|e| anyhow!(e.message))?
+        .ok_or_else(|| anyhow!("task scenario definition missing"))?;
+    let binding = effective
+        .plugins
+        .iter()
+        .find(|p| {
+            p.plugin_id == plugin_id
+                && p.operation_id == operation_id
+                && p.connection_id.as_deref() == Some(connection_id)
+        })
+        .ok_or_else(|| anyhow!("该操作未绑定到当前任务"))?;
+    if binding.status == "REVOKED" {
+        bail!("CONNECTION_REVOKED: 连接已撤销");
+    }
+    if binding.status != "READY" {
+        bail!("EXTENSION_NOT_READY: 当前绑定状态为 {}", binding.status);
+    }
+    // Revocation and verification are checked live, so an old task cannot keep
+    // using a permission that was withdrawn after it was created.
+    let connection = state.db.read(|c| {
+        get_json(
+            c,
+            "SELECT id, config, credential_ref, verify_state, revoked_at FROM scenario_connections WHERE id=?",
+            params![connection_id],
+        )
+    })?
+    .ok_or_else(|| anyhow!("连接不存在"))?;
+    if connection["revoked_at"].as_str().is_some() {
+        bail!("CONNECTION_REVOKED: 连接已撤销");
+    }
+    if connection["verify_state"].as_str() != Some("VERIFIED") {
+        bail!("EXTENSION_NOT_READY: 连接尚未验证");
+    }
+    let version = state.db.read(|c| {
+        get_json(
+            c,
+            "SELECT v.digest, v.manifest FROM scenario_extensions e JOIN extension_versions v ON v.id=e.extension_version_id WHERE e.id=?",
+            params![plugin_id],
+        )
+    })?
+    .ok_or_else(|| anyhow!("插件未安装"))?;
+    let manifest: Value = version["manifest"]
+        .as_str()
+        .and_then(|s| serde_json::from_str(s).ok())
+        .unwrap_or_else(|| json!({}));
+    let operation = manifest["operations"]
+        .as_array()
+        .and_then(|a| a.iter().find(|op| op["id"].as_str() == Some(operation_id)))
+        .cloned()
+        .ok_or_else(|| anyhow!("插件未声明该操作"))?;
+    let call_args = args.get("args").cloned().unwrap_or_else(|| json!({}));
+    json_schema_validate_basic(&operation["inputSchema"], &call_args)?;
+    let config: Value = connection["config"]
+        .as_str()
+        .and_then(|s| serde_json::from_str(s).ok())
+        .unwrap_or_else(|| json!({}));
+    let base_url = config["baseUrl"].as_str().unwrap_or("");
+    let path = operation["path"].as_str().unwrap_or("");
+    let url = if path.is_empty() {
+        base_url.to_string()
+    } else if path.starts_with("http") {
+        path.to_string()
+    } else {
+        format!("{}{}", base_url.trim_end_matches('/'), path)
+    };
+    if url.is_empty() {
+        bail!("连接缺少服务地址");
+    }
+    let method = operation["method"].as_str().unwrap_or("GET").to_uppercase();
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(
+            operation["timeoutSeconds"].as_u64().unwrap_or(30).min(120),
+        ))
+        .build()
+        .map_err(|e| anyhow!("http client: {}", e))?;
+    let mut request = match method.as_str() {
+        "GET" => {
+            let query: Vec<(String, String)> = call_args
+                .as_object()
+                .map(|o| {
+                    o.iter()
+                        .map(|(k, v)| {
+                            (
+                                k.clone(),
+                                v.as_str()
+                                    .map(ToString::to_string)
+                                    .unwrap_or_else(|| v.to_string()),
+                            )
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            client.get(&url).query(&query)
+        }
+        "POST" => client.post(&url).json(&call_args),
+        other => bail!("首期只支持只读 GET/POST 连接器调用，收到 {}", other),
+    };
+    if operation["effect"].as_str().unwrap_or("read") != "read" {
+        bail!("写操作需要单独的副作用授权，当前未开放");
+    }
+    if let Some(headers) = config["headers"].as_object() {
+        for (key, value) in headers {
+            if let Some(value) = value.as_str() {
+                request = request.header(key, value);
+            }
+        }
+    }
+    if let Some(secret_ref) = connection["credential_ref"].as_str().filter(|s| !s.is_empty()) {
+        let path = state.config.data_dir.join(secret_ref);
+        if let Ok(text) = std::fs::read_to_string(path) {
+            if let Ok(secret) = serde_json::from_str::<Value>(&text) {
+                if let Some(token) = secret["credential"].as_str() {
+                    request = request.header("authorization", format!("Bearer {}", token));
+                }
+            }
+        }
+    }
+    let response = request
+        .send()
+        .map_err(|e| anyhow!("插件连接失败：{}", e))?;
+    let status = response.status().as_u16();
+    let body = response.text().unwrap_or_default();
+    if !(200..300).contains(&status) {
+        bail!("插件返回 HTTP {}", status);
+    }
+    let parsed: Value = serde_json::from_str(&body).unwrap_or_else(|_| json!({ "text": body.chars().take(20000).collect::<String>() }));
+    let result_text = parsed.to_string();
+    let digest = crate::scenario::digest_text(&result_text);
+    let truncated = result_text.chars().count() > 20000;
+    Ok(json!({
+        "pluginId": plugin_id,
+        "pluginDigest": version["digest"],
+        "operationId": operation_id,
+        "connectionId": connection_id,
+        "httpStatus": status,
+        "effect": "read",
+        "result": if truncated { json!({ "text": result_text.chars().take(20000).collect::<String>() }) } else { parsed },
+        "digest": digest,
+        "truncated": truncated,
+        "citation": format!("plugin:{}:{}#{}", plugin_id, operation_id, &digest[..12]),
+        "retrievedAt": now(),
+    }))
 }
 
 fn tool_plan(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
@@ -1357,14 +2018,24 @@ fn tool_delegate(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Va
         }
     }
     let role = args["role"].as_str().unwrap_or("");
-    if !state.scenario.roles.contains_key(role) {
-        bail!("unknown role {}", role);
+    let task = task_row(&state.db, &id.task_id)?;
+    if task["kind"].as_str() == Some(crate::scenario::service::BUILDER_TASK_KIND) {
+        bail!("内置维护执行不能委派业务角色");
+    }
+    let effective = state
+        .scenarios
+        .for_task(&id.task_id)
+        .map_err(|e| anyhow!(e.message))?
+        .ok_or_else(|| anyhow!("task scenario definition missing"))?;
+    let role_def = effective
+        .enabled_role(role)
+        .ok_or_else(|| anyhow!("unknown or disabled role {}", role))?;
+    if role.starts_with("af-") {
+        bail!("内置身份不能作为业务角色被委派");
     }
     let node_id = args["nodeId"].as_str().unwrap_or("");
     let goal = args["goal"].as_str().unwrap_or("");
-    let tools = state
-        .scenario
-        .role_tools(role, &state.settings.role_tool_map());
+    let tools = role_def.tools.clone();
     let execution_id = new_id("exec");
     let session_id = new_id("sess");
     let now = now();
@@ -2242,4 +2913,309 @@ fn tool_update_assignment(state: &AppState, id: &ExecIdentity, args: &Value) -> 
         &format!("【AF 补充要求】requirementVersion={}。{}", version, note),
     );
     Ok(json!({ "requirementVersion": version }))
+}
+
+#[cfg(test)]
+mod scenario_runtime_tests {
+    use super::*;
+    use crate::scenario::schema::{DeliveryDef, DeliverySectionDef};
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    fn temp_dir(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "af-test-{}-{}",
+            tag,
+            uuid::Uuid::new_v4().simple()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn task_scoped_prompt_and_plugin_call_enforce_bindings() {
+        let data_dir = temp_dir("runtime");
+        let config_path = data_dir.join("af.yaml");
+        std::fs::write(
+            &config_path,
+            format!(
+                "projectId: af-test\ndataDir: {}\nscenario:\n  dir: {}/missing\npolicies:\n  disabledTools: [af.web_search]\n  roleTools:\n    main: [af.plan, af.delegate, af.review_result, af.report_render, af.ask_user, af.context_read, af.progress, af.plugin_call, af.skill_read]\n    compliance: [af.context_read, af.plugin_call, af.submit_result, af.skill_read]\nmodel:\n  profiles:\n    test:\n      provider: mock\n      name: mock-1\n",
+                data_dir.display(),
+                data_dir.display()
+            ),
+        )
+        .unwrap();
+        let config = crate::config::load_config(Some(config_path.to_str().unwrap()), None).unwrap();
+        let state = AppState::new(config).unwrap();
+
+        // Mock read-only HTTP connector.
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            for _ in 0..2 {
+                let (mut stream, _) = match listener.accept() {
+                    Ok(pair) => pair,
+                    Err(_) => return,
+                };
+                let mut buf = [0u8; 4096];
+                let _ = stream.read(&mut buf);
+                let body = r#"{"ok":true,"cashflow":123}"#;
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+            }
+        });
+
+        state
+            .scenarios
+            .install_plugin_manifest(
+                &json!({
+                    "schemaVersion": 1,
+                    "id": "finance-query",
+                    "name": "财务查询",
+                    "runner": "http-connector",
+                    "operations": [{
+                        "id": "read_cashflow",
+                        "effect": "read",
+                        "method": "GET",
+                        "connectionType": "finance-system",
+                        "inputSchema": { "type": "object", "additionalProperties": false, "properties": { "companyId": { "type": "string" } } }
+                    }]
+                }),
+                "test",
+            )
+            .unwrap();
+        let connection = state
+            .scenarios
+            .create_connection(
+                "test",
+                "mock finance",
+                "finance-query",
+                "finance-system",
+                &format!("http://127.0.0.1:{}/finance", port),
+                &json!({}),
+                None,
+            )
+            .unwrap();
+        let connection_id = connection["id"].as_str().unwrap().to_string();
+        assert_eq!(
+            state.scenarios.verify_connection(&connection_id).unwrap()["state"],
+            "VERIFIED"
+        );
+        state
+            .scenarios
+            .install_skill_text("clause-check", "条款逐条核对", "# 条款逐条核对\n\n逐条核对强制条款。", "test")
+            .unwrap();
+
+        let draft = state.scenarios.create_draft("test", true).unwrap();
+        let draft_id = draft["id"].as_str().unwrap().to_string();
+        let seq = draft["seq"].as_i64().unwrap();
+        state
+            .scenarios
+            .patch_draft(
+                &draft_id,
+                seq,
+                &json!({
+                    "business": {"name": "设备投标响应", "goal": "生成可复核的投标响应"},
+                    "roles": {
+                        "main": {"prompt": "你是投标主 Agent。", "tools": ["af.plan","af.delegate","af.review_result","af.report_render","af.ask_user","af.context_read","af.progress","af.plugin_call","af.skill_read"]},
+                        "compliance": {"name": "合规 Agent", "description": "核对强制条款", "whenToUse": "需要合规审查时", "prompt": "你是合规 Agent。", "tools": ["af.context_read","af.material_list","af.web_search","af.plugin_call","af.submit_result","af.skill_read"], "skills": [{"extensionId": "clause-check", "name": "条款逐条核对", "status": "INSTALLED"}]}
+                    },
+                    "delivery": {
+                        "sections": [
+                            {"key": "technical", "title": "技术响应", "requirement": "逐条响应"},
+                            {"key": "compliance", "title": "合规审查", "requirement": "核对条款"}
+                        ]
+                    },
+                    "pluginBindings": [{
+                        "pluginId": "finance-query",
+                        "operationId": "read_cashflow",
+                        "connectionId": connection_id
+                    }]
+                }),
+                "test",
+                true,
+                Some("test"),
+            )
+            .unwrap();
+        let preview = state.scenarios.preview(&draft_id).unwrap();
+        let digest = preview["previewDigest"].as_str().unwrap().to_string();
+        let seq = preview["draftSeq"].as_i64().unwrap();
+        state
+            .scenarios
+            .authorize_apply(&draft_id, seq, &digest, "test", "test", None)
+            .unwrap();
+        state
+            .scenarios
+            .apply(crate::scenario::ApplyCommand {
+                draft_id,
+                expected_seq: seq,
+                preview_digest: Some(digest),
+                actor_id: "test".into(),
+                source: "test".into(),
+                source_ref: None,
+                idempotency_key: None,
+            })
+            .unwrap();
+        let effective = state.scenarios.current_effective().unwrap().unwrap();
+        assert!(effective.roles["compliance"].prompt.contains("合规 Agent"));
+        assert_eq!(effective.roles["compliance"].skills.len(), 1);
+        // Role tools are authoritative within the registered platform; an
+        // unrelated business policy entry must not silently narrow them.
+        assert!(effective.roles["compliance"]
+            .tools
+            .contains(&"af.material_list".to_string()));
+        // Explicit deployment-wide disable still applies.
+        assert!(!effective.roles["compliance"]
+            .tools
+            .contains(&"af.web_search".to_string()));
+        let template = &effective.delivery;
+        assert!(!template.sections.is_empty());
+
+        // Bind a task to the applied revision.
+        let task_id = "task_test";
+        let execution_id = "exec_test";
+        let now = now();
+        state.task_fs.prepare_task_dirs(task_id).unwrap();
+        let (snapshot_id, snapshot_rel) = state
+            .scenarios
+            .materialize_task_snapshot(&effective, &state.task_fs.task_dir(task_id))
+            .unwrap();
+        state
+            .db
+            .write(|tx| {
+                tx.tx.execute(
+                    "INSERT INTO scenario_snapshots (id,scenario_id,version,digest,manifest,root_rel_dir,created_at,schema_version,effective_digest,revision_id)
+                     VALUES (?,?,?,?,?,?,?,1,?,?)",
+                    params![snapshot_id, effective.scenario_id, "rev-test", effective.digest, serde_json::to_string(&effective.snapshot_manifest()).unwrap(), snapshot_rel, now, effective.digest, effective.revision_id],
+                )?;
+                tx.tx.execute(
+                    "INSERT INTO tasks (id,title,goal,owner_id,status,scenario_id,scenario_snapshot_id,kind,scenario_revision_id,requirement_version,context_version,plan_version,event_seq,stop_epoch,model_profile,sim_state,created_at,updated_at)
+                     VALUES (?,?,?,?, 'ACTIVE',?,?,'business',?,1,0,0,0,0,'test','{}',?,?)",
+                    params![task_id, "投标任务", "根据招标文件生成响应", "test", effective.scenario_id, snapshot_id, effective.revision_id, now, now],
+                )?;
+                tx.tx.execute(
+                    "INSERT INTO agent_sessions (id,task_id,role,pi_session_id,session_rel_dir,execution_id,created_at) VALUES ('sess_test',?,'main',NULL,'sessions/sess_test',?,?)",
+                    params![task_id, execution_id, now],
+                )?;
+                tx.tx.execute(
+                    "INSERT INTO executions (id,task_id,session_id,plan_node_id,role,status,run_state,cleanup_state,generation,deadline,predecessor_execution_id,progress,allowed_tools,created_at,updated_at)
+                     VALUES (?,?,'sess_test',NULL,'main','ACTIVE','IDLE','PRESENT',1,NULL,NULL,NULL,?,?,?)",
+                    params![execution_id, task_id, serde_json::to_string(&effective.roles["main"].tools).unwrap(), now, now],
+                )?;
+                tx.tx.execute(
+                    "INSERT INTO executions (id,task_id,session_id,plan_node_id,role,status,run_state,cleanup_state,generation,deadline,predecessor_execution_id,progress,allowed_tools,created_at,updated_at)
+                     VALUES ('exec_compliance',?,'sess_test',NULL,'compliance','ACTIVE','IDLE','PRESENT',1,NULL,NULL,NULL,?,?,?)",
+                    params![task_id, serde_json::to_string(&effective.roles["compliance"].tools).unwrap(), now, now],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+
+        let prompt = build_system_prompt(&state, task_id, execution_id).unwrap();
+        assert!(prompt.contains("设备投标响应"), "business missing from prompt");
+        assert!(prompt.contains("可用专业角色目录"), "role catalog missing");
+        assert!(prompt.contains("合规 Agent"), "specialist catalog missing");
+        assert!(prompt.contains("技术响应"), "delivery template missing");
+        assert!(prompt.contains("根据招标文件生成响应"), "task goal missing");
+        let compliance_prompt =
+            build_system_prompt(&state, task_id, "exec_compliance").unwrap();
+        assert!(compliance_prompt.contains("条款逐条核对"), "skill body missing");
+        assert!(compliance_prompt.contains("合规 Agent"), "role prompt missing");
+        assert!(!compliance_prompt.contains("可用专业角色目录"), "catalog should be main-only");
+
+        let identity = ExecIdentity {
+            task_id: task_id.to_string(),
+            execution_id: execution_id.to_string(),
+            role: "main".to_string(),
+            generation: 1,
+        };
+        let result = tool_plugin_call(
+            &state,
+            &identity,
+            &json!({
+                "pluginId": "finance-query",
+                "operationId": "read_cashflow",
+                "connectionId": connection_id,
+                "args": {"companyId": "A1"}
+            }),
+        )
+        .unwrap();
+        assert_eq!(result["result"]["cashflow"], 123);
+        assert_eq!(result["effect"], "read");
+        assert!(result["citation"].as_str().unwrap().starts_with("plugin:finance-query"));
+
+        let invalid = tool_plugin_call(
+            &state,
+            &identity,
+            &json!({
+                "pluginId": "finance-query",
+                "operationId": "read_cashflow",
+                "connectionId": connection_id,
+                "args": {"companyId": "A1", "unexpected": true}
+            }),
+        );
+        assert!(invalid.is_err(), "unknown args must be rejected");
+
+        state
+            .scenarios
+            .revoke_connection(&connection_id, "test")
+            .unwrap();
+        let revoked = tool_plugin_call(
+            &state,
+            &identity,
+            &json!({
+                "pluginId": "finance-query",
+                "operationId": "read_cashflow",
+                "connectionId": connection_id,
+                "args": {"companyId": "A1"}
+            }),
+        );
+        assert!(
+            revoked.unwrap_err().to_string().contains("CONNECTION_REVOKED"),
+            "revocation must block an old task"
+        );
+        // Regression: the internal builder must keep its own write tools and
+        // never be narrowed by the business main role's policy intersection.
+        let builder_id = state
+            .scenarios
+            .workspace()
+            .unwrap()
+            .unwrap()
+            .builder_task_id
+            .unwrap();
+        let builder_tools = |state: &AppState, task_id: &str| -> Vec<String> {
+            state
+                .db
+                .read(|c| {
+                    get_json(
+                        c,
+                        "SELECT allowed_tools FROM executions WHERE task_id=? AND role='main' ORDER BY created_at DESC LIMIT 1",
+                        params![task_id],
+                    )
+                })
+                .unwrap()
+                .and_then(|row| {
+                    row["allowed_tools"]
+                        .as_str()
+                        .and_then(|s| serde_json::from_str::<Vec<String>>(s).ok())
+                })
+                .unwrap_or_default()
+        };
+        let tools = builder_tools(&state, &builder_id);
+        assert!(tools.contains(&"af.scenario_propose".to_string()));
+        assert!(tools.contains(&"af.scenario_apply".to_string()));
+        state
+            .scenarios
+            .ensure_builder_task(&effective.scenario_id)
+            .unwrap();
+        let tools_after = builder_tools(&state, &builder_id);
+        assert!(tools_after.contains(&"af.scenario_propose".to_string()));
+        assert!(tools_after.contains(&"af.scenario_apply".to_string()));
+
+        let _ = server.join();
+    }
 }

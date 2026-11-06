@@ -1,0 +1,3 @@
+[2m2026-11-06T12:15:15.142761Z[0m [32m INFO[0m no business scenario directory; starting with an uninitialized workspace [3mdir[0m[2m=[0m/tmp/af-e2e-no-scenario-64240 [3mreason[0m[2m=[0mread scenario manifest /tmp/af-e2e-no-scenario-64240/scenario.yaml
+[2m2026-11-06T12:15:15.147999Z[0m [32m INFO[0m AF server listening [3maddress[0m[2m=[0m127.0.0.1:8923 [3mdata_dir[0m[2m=[0m/tmp/af-rust-e2e-scenario.oY6YRb [3mworkbench[0m[2m=[0m/Users/yuanjubian/program/agent-fabric/apps/workbench/dist [3mengine[0m[2m=[0m"rust"
+AF (Rust) listening on http://127.0.0.1:8923  data=/tmp/af-rust-e2e-scenario.oY6YRb  scenario=/tmp/af-e2e-no-scenario-64240

@@ -174,4 +174,30 @@ export default function afExtension(pi: PiLike) {
   define('af_archive_report', '申请归档报告；服务端等待用户审批后执行。', Type.Object({
     reportVersionId: Type.String(), note: Type.Optional(Type.String()),
   }));
+
+  // AF built-in scenario builder tools (never granted to business executions).
+  define('af_scenario_read', '读取当前场景、草稿、缺口、角色、来源和扩展状态。', Empty);
+  define('af_scenario_source_list', '列出客户空间的可选业务资料及抽取状态。', Empty);
+  define('af_scenario_source_read', '分页读取一份业务资料并返回定位。sourceId, offset?, maxChars?', Type.Object({
+    sourceId: Type.String(), offset: Type.Optional(Type.Number()), maxChars: Type.Optional(Type.Number()),
+  }));
+  define('af_scenario_propose', '提交场景草稿的结构化 patch。patch, draftSeq?, draftId?, manual?', Type.Object({
+    patch: Loosely, draftId: Type.Optional(Type.String()), draftSeq: Type.Optional(Type.Number()), manual: Type.Optional(Type.Boolean()),
+  }));
+  define('af_scenario_validate', '校验当前草稿或指定草稿，不生效。', Type.Object({ draftId: Type.Optional(Type.String()) }));
+  define('af_scenario_diff', '返回草稿与当前生效配置的差异和人工维护字段。', Type.Object({ draftId: Type.Optional(Type.String()) }));
+  define('af_scenario_apply', '应用用户已确认的当前草稿预览；必须有服务端可验证的用户授权。', Type.Object({
+    draftId: Type.Optional(Type.String()),
+  }));
+  define('af_extension_inspect', '查询已上传扩展、Skill、插件和安装/连接状态。', Empty);
+  define('af_extension_bind', '在草稿中把 Skill 绑定到角色。roleId, extensionId, draftSeq?', Type.Object({
+    roleId: Type.String(), extensionId: Type.String(), draftSeq: Type.Optional(Type.Number()),
+  }));
+  define('af_skill_read', '分页读取已安装 Skill 正文。extensionId, offset?, maxChars?', Type.Object({
+    extensionId: Type.String(), offset: Type.Optional(Type.Number()), maxChars: Type.Optional(Type.Number()),
+  }));
+  define('af_plugin_call', '调用已绑定且连接已验证的只读插件操作。pluginId, operationId, connectionId, args。', Type.Object({
+    pluginId: Type.String(), operationId: Type.String(), connectionId: Type.String(), args: Loosely,
+  }));
+
 }

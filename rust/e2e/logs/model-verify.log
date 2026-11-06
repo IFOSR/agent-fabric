@@ -1,0 +1,8 @@
+== Model verification E2E on http://127.0.0.1:8921
+PASS  provider and profile saved — verify-mock::verify-model
+PASS  real minimal completion verifies model — latency=1ms
+PASS  readiness reports verified model — verify-model
+/Users/yuanjubian/program/agent-fabric/rust/e2e/model_verify_test.sh: line 67: 65449 Terminated: 15          python3 "$TMP/mock.py" "$PORT"
+PASS  failed call is not marked verified — HTTP 502
+PASS  business task blocked until model verified — MODEL_NOT_VERIFIED
+Model verification E2E summary: passed=5 failed=0

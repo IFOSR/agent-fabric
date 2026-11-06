@@ -17,7 +17,7 @@ hex = "0.4"
 pdf-extract = "0.7"
 pulldown-cmark = "0.12"
 regex = "1"
-reqwest = { version = "0.12", features = ["blocking", "rustls-tls", "cookies"] }
+reqwest = { version = "0.12", features = ["blocking", "rustls-tls", "cookies", "json"] }
 rusqlite = { version = "0.41", features = ["bundled", "backup"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

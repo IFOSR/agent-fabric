@@ -329,6 +329,179 @@ CREATE TABLE IF NOT EXISTS idempotency_keys (
   created_at TEXT NOT NULL,
   PRIMARY KEY(scope, key)
 );
+
+-- ------------------------------------------------------------------
+-- Scenario workspace (one immutable identity per data directory)
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS scenario_workspace (
+  singleton_key INTEGER PRIMARY KEY CHECK(singleton_key=1),
+  scenario_id TEXT NOT NULL UNIQUE,
+  active_revision_id TEXT,
+  builder_task_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS scenario_revisions (
+  id TEXT PRIMARY KEY,
+  scenario_id TEXT NOT NULL,
+  parent_revision_id TEXT,
+  schema_version INTEGER NOT NULL,
+  editable TEXT NOT NULL,
+  effective TEXT NOT NULL,
+  digest TEXT NOT NULL,
+  effective_digest TEXT NOT NULL,
+  sources_digest TEXT NOT NULL DEFAULT '',
+  actor_id TEXT NOT NULL,
+  builder_task_id TEXT,
+  applied_from_draft_id TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE(scenario_id, digest)
+);
+CREATE INDEX IF NOT EXISTS scenario_revisions_scenario ON scenario_revisions(scenario_id, created_at);
+
+CREATE TABLE IF NOT EXISTS scenario_drafts (
+  id TEXT PRIMARY KEY,
+  scenario_id TEXT NOT NULL,
+  base_revision_id TEXT,
+  seq INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  editable TEXT NOT NULL,
+  validation TEXT NOT NULL DEFAULT '{}',
+  generated_from TEXT NOT NULL DEFAULT '{}',
+  applied_revision_id TEXT,
+  created_by TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS scenario_drafts_scenario ON scenario_drafts(scenario_id, updated_at);
+
+CREATE TABLE IF NOT EXISTS scenario_sources (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'file',
+  current_version_id TEXT,
+  excluded INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS scenario_source_versions (
+  id TEXT PRIMARY KEY,
+  source_id TEXT NOT NULL,
+  blob_digest TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  extraction_state TEXT NOT NULL,
+  extracted_digest TEXT,
+  extracted_chars INTEGER NOT NULL DEFAULT 0,
+  extraction_error TEXT,
+  uploaded_by TEXT NOT NULL,
+  message_ref TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS scenario_source_versions_source ON scenario_source_versions(source_id, created_at);
+
+CREATE TABLE IF NOT EXISTS scenario_field_provenance (
+  id TEXT PRIMARY KEY,
+  owner_kind TEXT NOT NULL,
+  owner_id TEXT NOT NULL,
+  pointer TEXT NOT NULL,
+  source_kind TEXT NOT NULL,
+  source_ref TEXT,
+  manual INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  UNIQUE(owner_kind, owner_id, pointer)
+);
+
+CREATE TABLE IF NOT EXISTS scenario_jobs (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  status TEXT NOT NULL,
+  task_id TEXT,
+  execution_id TEXT,
+  draft_id TEXT,
+  input_digest TEXT,
+  progress TEXT NOT NULL DEFAULT '{}',
+  output_digest TEXT,
+  error TEXT,
+  lease_owner TEXT,
+  lease_expires_at TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  idempotency_key TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(kind, idempotency_key)
+);
+
+CREATE TABLE IF NOT EXISTS scenario_apply_authorizations (
+  id TEXT PRIMARY KEY,
+  draft_id TEXT NOT NULL,
+  draft_seq INTEGER NOT NULL,
+  preview_digest TEXT NOT NULL,
+  actor_id TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'ui',
+  source_ref TEXT,
+  consumed INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  consumed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS scenario_apply_auth_draft ON scenario_apply_authorizations(draft_id, draft_seq);
+
+CREATE TABLE IF NOT EXISTS scenario_extensions (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  extension_version_id TEXT,
+  status TEXT NOT NULL,
+  digest TEXT NOT NULL,
+  manifest TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS extension_versions (
+  id TEXT PRIMARY KEY,
+  extension_id TEXT NOT NULL,
+  digest TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL,
+  blob_digest TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  manifest TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL,
+  validation TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  UNIQUE(extension_id, digest)
+);
+
+CREATE TABLE IF NOT EXISTS scenario_connections (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  plugin_id TEXT NOT NULL,
+  connection_type TEXT NOT NULL,
+  config TEXT NOT NULL DEFAULT '{}',
+  credential_ref TEXT,
+  config_digest TEXT NOT NULL,
+  verify_state TEXT NOT NULL DEFAULT 'UNVERIFIED',
+  verify_error TEXT,
+  verified_at TEXT,
+  revoked_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS connection_grants (
+  id TEXT PRIMARY KEY,
+  connection_id TEXT NOT NULL,
+  role_id TEXT,
+  operations TEXT NOT NULL DEFAULT '[]',
+  granted_by TEXT NOT NULL,
+  source_ref TEXT,
+  revoked_at TEXT,
+  created_at TEXT NOT NULL
+);
 "#;
 
 pub struct Db {
@@ -417,16 +590,87 @@ impl Db {
         conn.pragma_update(None, "busy_timeout", 10_000)?;
         conn.execute_batch(MIGRATIONS)
             .context("schema migrations")?;
-        let has_review_record: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM pragma_table_info('execution_results') WHERE name='review_record_id'",
-            [],
-            |row| row.get(0),
-        )?;
-        if has_review_record == 0 {
-            conn.execute(
+        for (table, column, decl) in [
+            (
+                "execution_results",
+                "review_record_id",
                 "ALTER TABLE execution_results ADD COLUMN review_record_id TEXT",
-                [],
+            ),
+            (
+                "tasks",
+                "kind",
+                "ALTER TABLE tasks ADD COLUMN kind TEXT NOT NULL DEFAULT 'business'",
+            ),
+            (
+                "tasks",
+                "scenario_revision_id",
+                "ALTER TABLE tasks ADD COLUMN scenario_revision_id TEXT",
+            ),
+            (
+                "tasks",
+                "effective_config",
+                "ALTER TABLE tasks ADD COLUMN effective_config TEXT",
+            ),
+            (
+                "scenario_snapshots",
+                "schema_version",
+                "ALTER TABLE scenario_snapshots ADD COLUMN schema_version INTEGER",
+            ),
+            (
+                "scenario_snapshots",
+                "effective_digest",
+                "ALTER TABLE scenario_snapshots ADD COLUMN effective_digest TEXT",
+            ),
+            (
+                "scenario_snapshots",
+                "revision_id",
+                "ALTER TABLE scenario_snapshots ADD COLUMN revision_id TEXT",
+            ),
+            (
+                "executions",
+                "effective_config_digest",
+                "ALTER TABLE executions ADD COLUMN effective_config_digest TEXT",
+            ),
+            (
+                "executions",
+                "resolved_model",
+                "ALTER TABLE executions ADD COLUMN resolved_model TEXT",
+            ),
+            (
+                "tool_calls",
+                "extension_digest",
+                "ALTER TABLE tool_calls ADD COLUMN extension_digest TEXT",
+            ),
+            (
+                "tool_calls",
+                "operation_id",
+                "ALTER TABLE tool_calls ADD COLUMN operation_id TEXT",
+            ),
+            (
+                "tool_calls",
+                "connection_id",
+                "ALTER TABLE tool_calls ADD COLUMN connection_id TEXT",
+            ),
+            (
+                "tool_calls",
+                "action_key",
+                "ALTER TABLE tool_calls ADD COLUMN action_key TEXT",
+            ),
+            (
+                "messages",
+                "thinking",
+                "ALTER TABLE messages ADD COLUMN thinking TEXT",
+            ),
+        ] {
+            let exists: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name=?",
+                params![table, column],
+                |row| row.get(0),
             )?;
+            if exists == 0 {
+                conn.execute(decl, [])
+                    .with_context(|| format!("add {}.{}", table, column))?;
+            }
         }
         let (hub, _) = broadcast::channel(4096);
         Ok(Self {
@@ -462,6 +706,29 @@ impl Db {
         let out = f(&mut ctx)?;
         let TxCtx { tx, events } = ctx;
         tx.commit().context("commit transaction")?;
+        for event in events {
+            let _ = self.hub.send(event);
+        }
+        Ok(out)
+    }
+
+    /// Transactional write whose closure may return a structured API error
+    /// (conflict codes etc.). Used by the scenario configuration service.
+    pub fn write_api<T>(
+        &self,
+        f: impl FnOnce(&mut TxCtx<'_>) -> crate::error::ApiResult<T>,
+    ) -> crate::error::ApiResult<T> {
+        let mut conn = self.lock();
+        let tx = conn
+            .transaction()
+            .map_err(crate::error::ApiError::from)?;
+        let mut ctx = TxCtx {
+            tx,
+            events: Vec::new(),
+        };
+        let out = f(&mut ctx)?;
+        let TxCtx { tx, events } = ctx;
+        tx.commit().map_err(crate::error::ApiError::from)?;
         for event in events {
             let _ = self.hub.send(event);
         }

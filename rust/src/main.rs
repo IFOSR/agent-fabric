@@ -112,17 +112,9 @@ async fn main() -> Result<()> {
     if let Some(port) = args.port {
         config.http.port = port;
     }
-    let scenario = scenario::load_scenario(&config.scenario_dir)?;
-    let scenario_id = scenario.id.clone();
-    let scenario_version = scenario.version.clone();
-    tracing::info!(
-        scenario = %scenario.id,
-        version = %scenario.version,
-        digest = %scenario.digest,
-        root = %scenario.root.display(),
-        "scenario loaded"
-    );
+    let scenario = scenario::load_scenario(&config.scenario_dir);
     if args.validate_only {
+        let scenario = scenario.context("scenario directory required for --validate")?;
         println!(
             "scenario valid: {}@{} digest={} roles={:?}",
             scenario.id,
@@ -131,6 +123,20 @@ async fn main() -> Result<()> {
             scenario.role_ids()
         );
         return Ok(());
+    }
+    match &scenario {
+        Ok(scenario) => tracing::info!(
+            scenario = %scenario.id,
+            version = %scenario.version,
+            digest = %scenario.digest,
+            root = %scenario.root.display(),
+            "legacy scenario directory available as import source"
+        ),
+        Err(err) => tracing::info!(
+            dir = %config.scenario_dir.display(),
+            reason = %err,
+            "no business scenario directory; starting with an uninitialized workspace"
+        ),
     }
 
     let state = AppState::new(config.clone()).context("initialize AF services")?;
@@ -149,11 +155,10 @@ async fn main() -> Result<()> {
         "AF server listening"
     );
     println!(
-        "AF (Rust) listening on http://{}  data={}  scenario={}@{}",
+        "AF (Rust) listening on http://{}  data={}  scenario={}",
         addr,
         config.data_dir.display(),
-        scenario_id,
-        scenario_version
+        config.scenario_dir.display()
     );
     axum::serve(listener, router)
         .with_graceful_shutdown(async {

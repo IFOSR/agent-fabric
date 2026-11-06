@@ -81,8 +81,14 @@ fn default_approval_timeout() -> u64 {
 pub struct PoliciesConfig {
     #[serde(default = "default_creator_permissions")]
     pub grant_creator_permissions: Vec<String>,
+    /// Deployment-level tool names. Retained for compatibility/documentation;
+    /// role authorization no longer intersects with it.
     #[serde(default)]
     pub role_tools: std::collections::HashMap<String, Vec<String>>,
+    /// Explicit deployment-wide emergency disable. Only these names are
+    /// subtracted from the platform registry.
+    #[serde(default, rename = "disabledTools")]
+    pub disabled_tools: Vec<String>,
     #[serde(default)]
     pub approval_required: Vec<String>,
     #[serde(default)]

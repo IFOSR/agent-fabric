@@ -1,6 +1,6 @@
 {
-  "base": "http://127.0.0.1:8931",
-  "taskId": "task_8f862bbae70f",
+  "base": "http://127.0.0.1:8921",
+  "taskId": "task_05305b2f2e76",
   "passed": 18,
   "failed": 0,
   "total": 18,
@@ -23,7 +23,13 @@
     "13-sources-clean.png",
     "14-review-in-chat.png",
     "15-download-format.png",
-    "16-download-menu.png"
+    "16-download-menu.png",
+    "scenario-01-login.png",
+    "scenario-02-empty-workspace.png",
+    "scenario-03-conversation.png",
+    "scenario-04-preview.png",
+    "scenario-05-applied.png",
+    "scenario-06-business-task.png"
   ],
   "results": [
     {
@@ -34,7 +40,7 @@
     {
       "name": "新建任务（先让用户描述需求，不弹预置范围卡）",
       "ok": true,
-      "detail": "task_8f862bbae70f · 输入框可用，无预置标的"
+      "detail": "task_05305b2f2e76 · 输入框可用，无预置标的"
     },
     {
       "name": "通过 API 为当前任务准备材料（界面不再提供示例入口）",
@@ -117,5 +123,5 @@
       "detail": "本地账户间列表隔离 + 直接访问 403"
     }
   ],
-  "finishedAt": "2026-11-06T04:48:06.785Z"
+  "finishedAt": "2026-11-06T12:15:00.387Z"
 }

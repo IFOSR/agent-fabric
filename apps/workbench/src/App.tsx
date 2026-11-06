@@ -20,6 +20,7 @@ import { SettingsWorkspace } from './settings/SettingsWorkspace';
 import { currentReport } from './report-review';
 import { ReportReviewPanel } from './ReportReviewPanel';
 import { Markdown } from './Markdown';
+import { groupThinkingMessages } from './thinking';
 import { Icon } from './settings/Icon';
 import {
   ArtifactList,
@@ -60,7 +61,12 @@ export default function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [tab, setTab] = useState<Tab>('chat');
   const [showAllTasks, setShowAllTasks] = useState(false);
-  const [streaming, setStreaming] = useState<{ messageId: string; text: string; executionId: string } | null>(null);
+  const [streaming, setStreaming] = useState<{
+    messageId: string;
+    text: string;
+    thinking: string;
+    executionId: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [composer, setComposer] = useState('');
@@ -82,8 +88,12 @@ export default function App() {
     }
   });
   const [mobileNav, setMobileNav] = useState(false);
+  const [showChatJump, setShowChatJump] = useState(false);
+  const [newWhileAway, setNewWhileAway] = useState(false);
   const refreshTimer = useRef<number | null>(null);
   const chatRef = useRef<HTMLDivElement | null>(null);
+  const chatStickRef = useRef(true);
+  const chatSignalRef = useRef(0);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
   const refresh = useCallback(async (id: string) => {
@@ -140,11 +150,18 @@ export default function App() {
     source.addEventListener('message.delta', (event) => {
       try {
         const delta = JSON.parse((event as MessageEvent).data);
-        setStreaming((prev) =>
-          prev && prev.messageId === delta.messageId
-            ? { ...prev, text: prev.text + delta.delta }
-            : { messageId: delta.messageId, text: delta.delta, executionId: delta.executionId },
-        );
+        const channel = delta.channel === 'thinking' ? 'thinking' : 'text';
+        const value = delta.replace ? delta.content : delta.delta;
+        if (!value) return;
+        setStreaming((prev) => {
+          const base =
+            prev && prev.messageId === delta.messageId
+              ? prev
+              : { messageId: delta.messageId, text: '', thinking: '', executionId: delta.executionId };
+          return channel === 'thinking'
+            ? { ...base, thinking: delta.replace ? value : base.thinking + value }
+            : { ...base, text: delta.replace ? value : base.text + value };
+        });
       } catch {
         /* ignore */
       }
@@ -152,10 +169,49 @@ export default function App() {
     return () => source.close();
   }, [taskId, refresh, scheduleRefresh]);
 
+  const chatSignal =
+    (snap?.messages.length ?? 0) +
+    (snap?.requests.length ?? 0) +
+    (snap?.executions.length ?? 0) +
+    (snap?.artifacts.length ?? 0) +
+    (streaming?.text.length ?? 0) +
+    (streaming?.thinking.length ?? 0) +
+    (sendingMessage ? 1 : 0);
   useEffect(() => {
-    if (tab !== 'chat' || !chatRef.current) return;
-    chatRef.current.scrollTop = chatRef.current.scrollHeight;
-  }, [tab, snap?.messages.length, snap?.requests.length, snap?.executions.length, snap?.artifacts.length, streaming?.text]);
+    const element = chatRef.current;
+    const changed = chatSignal !== chatSignalRef.current;
+    chatSignalRef.current = chatSignal;
+    if (tab !== 'chat' || !element) return;
+    if (chatStickRef.current) {
+      element.scrollTop = element.scrollHeight;
+      setShowChatJump(false);
+      setNewWhileAway(false);
+    } else if (changed) {
+      setShowChatJump(true);
+      setNewWhileAway(true);
+    }
+  }, [chatSignal, tab]);
+  const jumpChatToLatest = () => {
+    const element = chatRef.current;
+    if (!element) return;
+    element.scrollTop = element.scrollHeight;
+    chatStickRef.current = true;
+    setShowChatJump(false);
+    setNewWhileAway(false);
+  };
+  const handleChatScroll = () => {
+    const element = chatRef.current;
+    if (!element) return;
+    const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
+    const stick = distance <= 80;
+    chatStickRef.current = stick;
+    if (stick) {
+      setShowChatJump(false);
+      setNewWhileAway(false);
+    } else {
+      setShowChatJump(true);
+    }
+  };
 
   const setSidebarCollapsed = (value: boolean) => {
     setCollapsed(value);
@@ -255,6 +311,9 @@ export default function App() {
     setComposer('');
     setBusy(true);
     setSendingMessage(true);
+    chatStickRef.current = true;
+    setShowChatJump(false);
+    setNewWhileAway(false);
     try {
       await sendMessage(snap.task.id, content, targetRole);
       setTargetRole('main');
@@ -348,8 +407,9 @@ export default function App() {
   const chatItems = useMemo(() => {
     if (!snap) return [] as Array<{ type: 'message' | 'request'; at: string; id: string; data: any }>;
     const historyRequests = snap.requests.filter((r) => r.status !== 'PENDING');
+    const messages = groupThinkingMessages(snap.messages);
     return [
-      ...snap.messages.map((m) => ({ type: 'message' as const, at: m.createdAt, id: m.id, data: m })),
+      ...messages.map((m) => ({ type: 'message' as const, at: m.createdAt, id: m.id, data: m })),
       ...historyRequests.map((r) => ({ type: 'request' as const, at: r.createdAt, id: r.id, data: r })),
     ].sort((a, b) => a.at.localeCompare(b.at));
   }, [snap]);
@@ -359,7 +419,7 @@ export default function App() {
 
   const visibleTasks = showAllTasks
     ? session.tasks
-    : session.tasks.filter((task) => !meta?.scenario.id || task.scenarioId === meta.scenario.id);
+    : session.tasks.filter((task) => !meta?.scenario || task.scenarioId === meta.scenario.id);
   const tasks = visibleTasks;
   const canCreate = session.user.permissions.includes('task:create');
   const canOperate = snap?.access.permissions.includes('operate') ?? false;
@@ -518,7 +578,14 @@ export default function App() {
             <div className="welcome-mark">AF</div>
             <h1>开始一项企业研究任务</h1>
             <p>选择左侧任务，或新建任务，在主对话中描述需求、上传材料。</p>
-            <button className="btn primary" onClick={() => setNewTaskOpen(true)} disabled={!canCreate}>＋ 新建任务</button>
+            <button
+              className="btn primary"
+              onClick={() => setNewTaskOpen(true)}
+              disabled={!canCreate}
+              title={meta?.readiness && !meta.readiness.canCreateBusinessTask ? '请先在设置 → 业务场景中完成配置并应用' : undefined}
+            >
+              ＋ 新建任务
+            </button>
           </div>
         ) : (
           <>
@@ -548,7 +615,7 @@ export default function App() {
 
             {tab === 'chat' && (
               <div className="chat-layout">
-                <div className="chat-scroll" ref={chatRef}>
+                <div className="chat-scroll" ref={chatRef} onScroll={handleChatScroll}>
                   <div className="chat-stream">
                     {chatItems.map((item) =>
                       item.type === 'message' ? (
@@ -574,7 +641,13 @@ export default function App() {
                           <span className="hint">正在输出</span>
                         </div>
                         <div className="msg-body">
-                          <Markdown text={streaming.text} />
+                          {streaming.thinking && (
+                            <div className="thinking-live">
+                              <span className="thinking-label">正在思考</span>
+                              <pre>{streaming.thinking}</pre>
+                            </div>
+                          )}
+                          {streaming.text ? <Markdown text={streaming.text} /> : null}
                           <span className="caret" />
                         </div>
                       </div>
@@ -693,6 +766,11 @@ export default function App() {
                     </div>
                   </div>
                 </div>
+                {showChatJump && (
+                  <button type="button" className="chat-jump" onClick={jumpChatToLatest}>
+                    {newWhileAway ? '有新内容 · 回到最新' : '回到最新'}
+                  </button>
+                )}
               </div>
             )}
 
@@ -812,7 +890,7 @@ export default function App() {
   );
 }
 
-function MessageItem({ message }: { message: Snapshot['messages'][number] }) {
+function MessageItem({ message }: { message: Snapshot['messages'][number] & { thinkingCount?: number } }) {
   const sender = message.sender === 'user' ? '您' : message.sender === 'system' ? 'AF' : message.role === 'main' ? '主 Agent' : roleLabel(message.role);
   return (
     <div className={`msg ${message.sender} agent-${message.role ?? 'unknown'}`}>
@@ -821,6 +899,19 @@ function MessageItem({ message }: { message: Snapshot['messages'][number] }) {
         <span className="hint">{time(message.createdAt)}</span>
       </div>
       <div className="msg-body">
+        {message.thinking && message.sender !== 'user' && (
+          <details className="thinking-history">
+            <summary>
+              思考过程
+              {message.thinkingCount && message.thinkingCount > 1
+                ? ` · ${message.thinkingCount} 段`
+                : ''}
+              {' · '}
+              {message.thinking.length} 字
+            </summary>
+            <pre>{message.thinking}</pre>
+          </details>
+        )}
         {message.sender === 'user' ? message.content : <Markdown text={message.content} />}
       </div>
     </div>
@@ -1195,7 +1286,7 @@ function Login({
           </button>
         </form>
         <div className="login-foot hint">
-          场景 {meta?.scenario.id}@{meta?.scenario.version} · 运行时 {meta?.piMode}
+          场景 {meta?.scenario ? `${meta.scenario.id}@${meta.scenario.version}` : '尚未初始化'} · 运行时 {meta?.piMode}
         </div>
       </div>
     </div>

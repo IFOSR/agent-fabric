@@ -235,6 +235,7 @@ await check('材料 Tab 展示按版本保存的上传材料', async () => {
 await check('设置工作台把服务与模型合并，Agent 仍独立管理', async () => {
   await page.getByRole('button', { name: /设置/ }).first().click();
   await page.getByText('工作台设置').waitFor({ timeout: 10000 });
+  await page.locator('.settings-nav-item', { hasText: '服务与模型' }).click();
   await page.getByText('当前默认模型').waitFor({ timeout: 10000 });
   const body = await page.locator('body').innerText();
   assert(body.includes('服务与模型'), 'missing merged service/model section');
@@ -254,6 +255,7 @@ await check('设置工作台把服务与模型合并，Agent 仍独立管理', a
 
 await check('已添加的服务和模型可直接编辑', async () => {
   await page.getByRole('button', { name: /设置/ }).first().click();
+  await page.locator('.settings-nav-item', { hasText: '服务与模型' }).click();
   await page.getByText('当前默认模型').waitFor({ timeout: 10000 });
   if (await page.locator('.provider-record').count() === 0) {
     await page.getByRole('button', { name: /添加服务与模型/ }).click();

@@ -2,22 +2,24 @@ use crate::config::Config;
 use crate::db::Db;
 use crate::error::{ApiError, ApiResult};
 use crate::models::AgentInput;
-use crate::scenario::Scenario;
 use serde_json::{json, Map, Value};
-use std::collections::HashMap;
 
 pub struct SettingsService {
     pub config: Config,
     pub db: Db,
-    pub scenario: Scenario,
+    pub scenarios: std::sync::Arc<crate::scenario::ScenarioService>,
 }
 
 impl SettingsService {
-    pub fn new(config: Config, db: Db, scenario: Scenario) -> Self {
+    pub fn new(
+        config: Config,
+        db: Db,
+        scenarios: std::sync::Arc<crate::scenario::ScenarioService>,
+    ) -> Self {
         Self {
             config,
             db,
-            scenario,
+            scenarios,
         }
     }
 
@@ -183,18 +185,6 @@ impl SettingsService {
             .cloned()
     }
 
-    fn disabled_roles(&self) -> Vec<String> {
-        self.get_value("disabledRoles", json!([]))
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .filter_map(Value::as_str)
-                    .map(ToString::to_string)
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
-
     fn agent_overrides(&self) -> Map<String, Value> {
         self.get_value("agents", json!({}))
             .as_object()
@@ -203,83 +193,68 @@ impl SettingsService {
     }
 
     pub fn get(&self) -> Value {
-        let disabled = self.disabled_roles();
-        let overrides = self.agent_overrides();
-        let skills_dir = self.scenario.root.join("skills");
-        let available_skills = scan_skills(&skills_dir);
-        let mut roles: Vec<Value> = Vec::new();
-        let mut ids: Vec<String> = self.scenario.roles.keys().cloned().collect();
-        ids.sort();
-        for id in ids {
-            let decl = &self.scenario.roles[&id];
-            let prompt =
-                std::fs::read_to_string(self.scenario.root.join(&decl.prompt)).unwrap_or_default();
-            let override_val = overrides.get(&id).cloned().unwrap_or_else(|| json!({}));
-            let mut role = json!({
-                "id": id,
-                "name": decl.name.clone().unwrap_or_else(|| if id == "main" { "主 Agent".into() } else { id.clone() }),
-                "description": decl.description.clone().unwrap_or_default(),
-                "enabled": !disabled.contains(&id),
-                "tools": decl.tools,
-                "skills": decl.skills,
-                "prompt": prompt,
-                "isMain": id == "main",
-                "modelProfile": decl.model_profile,
-            });
-            if let Value::Object(obj) = &mut role {
-                if let Some(Value::Object(saved)) =
-                    override_val.as_object().map(|o| Value::Object(o.clone()))
-                {
-                    for (k, v) in saved {
-                        if k == "id" || k == "isMain" {
-                            continue;
-                        }
-                        obj.insert(k.clone(), v);
-                    }
-                }
-                if disabled.contains(&id) {
-                    obj.insert("enabled".into(), json!(false));
-                }
-            }
-            roles.push(role);
-        }
-        for (id, saved) in &overrides {
-            if self.scenario.roles.contains_key(id) {
-                continue;
-            }
-            let mut role = json!({
-                "id": id,
-                "name": saved.get("name").and_then(Value::as_str).unwrap_or(id),
-                "description": saved.get("description").and_then(Value::as_str).unwrap_or(""),
-                "enabled": saved.get("enabled").and_then(Value::as_bool).unwrap_or(true) && !disabled.contains(id),
-                "tools": saved.get("tools").cloned().unwrap_or_else(|| json!([])),
-                "skills": saved.get("skills").cloned().unwrap_or_else(|| json!([])),
-                "prompt": saved.get("prompt").and_then(Value::as_str).unwrap_or(""),
-                "isMain": false,
-                "modelProfile": saved.get("modelProfile").cloned().unwrap_or(Value::Null),
-            });
-            if let Value::Object(obj) = &mut role {
-                obj.insert("id".into(), json!(id));
-            }
-            roles.push(role);
-        }
-        let mut tools: Vec<String> = self
-            .config
-            .policies
-            .role_tools
-            .values()
-            .flatten()
-            .cloned()
+        let effective = self.scenarios.current_effective().ok().flatten();
+        let workspace = self.scenarios.workspace().ok().flatten();
+        let roles: Vec<Value> = self
+            .scenarios
+            .agent_list()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|r| {
+                let skills: Vec<Value> = r["skills"]
+                    .as_array()
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|s| s["id"].as_str().map(|id| json!(id)))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                json!({
+                    "id": r["id"],
+                    "name": r["name"],
+                    "description": r["description"],
+                    "whenToUse": r["whenToUse"],
+                    "enabled": r["enabled"],
+                    "tools": r["tools"],
+                    "skills": skills,
+                    "prompt": r["prompt"],
+                    "isMain": r["isMain"],
+                    "modelProfile": r["modelProfile"],
+                    "model": r["model"],
+                })
+            })
             .collect();
-        for role in self.scenario.roles.values() {
-            tools.extend(role.tools.clone());
-        }
+        let available_skills: Vec<Value> = self
+            .scenarios
+            .extension_list()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|e| e["kind"].as_str() == Some("skill"))
+            .map(|e| json!({
+                "id": e["id"],
+                "name": e["name"],
+                "description": e["description"],
+                "status": e["status"],
+            }))
+            .collect();
+        let disabled: Vec<String> = roles
+            .iter()
+            .filter(|r| !r["enabled"].as_bool().unwrap_or(true))
+            .filter_map(|r| r["id"].as_str().map(ToString::to_string))
+            .collect();
+        let mut tools = self.scenarios.platform_tools();
         tools.sort();
-        tools.dedup();
-
         json!({
-            "scenarioId": self.scenario.id,
-            "scenarioVersion": self.scenario.version,
+            "scenarioId": workspace.as_ref().map(|w| w.scenario_id.clone()).unwrap_or_default(),
+            "scenarioVersion": effective
+                .as_ref()
+                .map(|e| format!("rev-{}", e.revision_id.trim_start_matches("rev_")))
+                .unwrap_or_else(|| "—".into()),
+            "readiness": self.scenarios.readiness().ok().map(|r| json!({
+                "state": r.state,
+                "model": r.model,
+                "canCreateBusinessTask": r.can_create_business_task,
+            })),
             "modelProfile": self.model_profile(),
             "disabledRoles": disabled,
             "providers": self.public_providers(),
@@ -347,6 +322,7 @@ impl SettingsService {
             obj.insert("apiKey".into(), json!(key));
         }
         self.put_value("providers", &providers)?;
+        self.put_value("modelVerifications", &json!({}))?;
         Ok(self.get())
     }
 
@@ -385,6 +361,7 @@ impl SettingsService {
         }
         arr.push(provider);
         self.put_value("providers", &providers)?;
+        self.put_value("modelVerifications", &json!({}))?;
         let mut first_profile: Option<String> = None;
         for model in models {
             let model = model.trim();
@@ -406,13 +383,20 @@ impl SettingsService {
             let current_is_configured = current_provider
                 .as_deref()
                 .map(|provider_id| {
-                    self.providers().as_array().into_iter().flatten().any(|p| {
+                    let saved_provider = self.providers().as_array().into_iter().flatten().any(|p| {
                         p["id"].as_str() == Some(provider_id)
                             && p["baseUrl"]
                                 .as_str()
                                 .map(|v| !v.is_empty())
                                 .unwrap_or(false)
-                    })
+                    });
+                    let deployment_provider = self
+                        .config
+                        .model
+                        .profiles
+                        .values()
+                        .any(|p| p.provider == provider_id);
+                    saved_provider || deployment_provider
                 })
                 .unwrap_or(false);
             if !current_is_configured {
@@ -452,6 +436,7 @@ impl SettingsService {
             }
         }
         self.put_value("profiles", &Value::Array(remaining))?;
+        self.put_value("modelVerifications", &json!({}))?;
         let mut providers = self.providers();
         if let Some(arr) = providers.as_array_mut() {
             arr.retain(|p| p["id"].as_str() != Some(id));
@@ -487,6 +472,7 @@ impl SettingsService {
             "maxTokens": max_tokens.unwrap_or(8192),
         }));
         self.put_value("profiles", &profiles)?;
+        self.put_value("modelVerifications", &json!({}))?;
         Ok(self.get())
     }
 
@@ -518,6 +504,7 @@ impl SettingsService {
             arr.push(updated);
         }
         self.put_value("profiles", &profiles)?;
+        self.put_value("modelVerifications", &json!({}))?;
         Ok(self.get())
     }
 
@@ -553,114 +540,46 @@ impl SettingsService {
         Ok(self.get())
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub fn save_agent(&self, input: AgentInput, create: bool) -> ApiResult<Value> {
-        if input.id.trim().is_empty() {
-            return Err(ApiError::bad_request("agent id is required"));
-        }
-        let mut overrides = self.agent_overrides();
-        if create && overrides.contains_key(&input.id) {
-            return Err(ApiError::conflict("STATE_CONFLICT", "agent already exists"));
-        }
-        let decl = self.scenario.roles.get(&input.id);
-        if !create && decl.is_none() && !overrides.contains_key(&input.id) {
-            return Err(ApiError::not_found("agent not found"));
-        }
-        let existing = overrides.get(&input.id).cloned().unwrap_or_else(|| {
-            let decl = decl.cloned().unwrap_or_default();
-            json!({
-                "id": input.id,
-                "name": decl.name.unwrap_or_else(|| input.id.clone()),
-                "description": decl.description.unwrap_or_default(),
-                "prompt": std::fs::read_to_string(self.scenario.root.join(&decl.prompt)).unwrap_or_default(),
-                "tools": decl.tools,
-                "skills": decl.skills,
-                "modelProfile": decl.model_profile,
-                "enabled": true,
-            })
+    pub fn save_agent(
+        &self,
+        actor_id: &str,
+        input: AgentInput,
+        create: bool,
+    ) -> ApiResult<Value> {
+        let mut body = json!({
+            "name": input.name,
+            "description": input.description,
+            "prompt": input.prompt,
+            "tools": input.tools,
+            "skills": input.skills,
+            "modelProfile": input.model_profile,
+            "enabled": input.enabled,
         });
-        let mut merged = existing.as_object().cloned().unwrap_or_default();
-        if let Some(name) = input.name {
-            merged.insert("name".into(), json!(name));
+        if let Some(obj) = body.as_object_mut() {
+            obj.retain(|_, v| !v.is_null());
         }
-        if let Some(desc) = input.description {
-            merged.insert("description".into(), json!(desc));
-        }
-        if let Some(prompt) = input.prompt {
-            merged.insert("prompt".into(), json!(prompt));
-        }
-        if let Some(tools) = input.tools {
-            merged.insert("tools".into(), json!(tools));
-        }
-        if let Some(skills) = input.skills {
-            merged.insert("skills".into(), json!(skills));
-        }
-        if let Some(profile) = input.model_profile {
-            merged.insert("modelProfile".into(), json!(profile));
-        }
-        if let Some(enabled) = input.enabled {
-            merged.insert("enabled".into(), json!(enabled));
-        }
-        merged.insert("id".into(), json!(input.id));
-        overrides.insert(input.id.clone(), Value::Object(merged));
-        self.put_value("agents", &Value::Object(overrides))?;
-        if let Some(enabled) = input.enabled {
-            let mut disabled = self.disabled_roles();
-            disabled.retain(|r| r != &input.id);
-            if !enabled {
-                disabled.push(input.id);
-            }
-            self.put_value("disabledRoles", &json!(disabled))?;
-        }
+        self.scenarios.update_agent(actor_id, &input.id, &body, create)?;
         Ok(self.get())
     }
 
-    pub fn delete_agent(&self, id: &str) -> ApiResult<Value> {
-        if id == "main" {
-            return Err(ApiError::conflict(
-                "STATE_CONFLICT",
-                "the main agent cannot be deleted",
-            ));
-        }
-        if self.scenario.roles.contains_key(id) {
-            // Hiding a built-in scenario role is a disable, not a destructive delete.
-            let mut disabled = self.disabled_roles();
-            if !disabled.contains(&id.to_string()) {
-                disabled.push(id.to_string());
-            }
-            self.put_value("disabledRoles", &json!(disabled))?;
-        }
-        let mut overrides = self.agent_overrides();
-        overrides.remove(id);
-        self.put_value("agents", &Value::Object(overrides))?;
+    pub fn delete_agent(&self, actor_id: &str, id: &str) -> ApiResult<Value> {
+        self.scenarios.delete_agent(actor_id, id)?;
         Ok(self.get())
     }
 
     pub fn enabled_roles(&self) -> Vec<String> {
-        let disabled = self.disabled_roles();
-        let mut roles: Vec<String> = self
-            .scenario
-            .roles
-            .keys()
-            .filter(|r| !disabled.contains(r))
-            .cloned()
-            .collect();
-        for (id, saved) in self.agent_overrides() {
-            let enabled = saved
-                .get("enabled")
-                .and_then(Value::as_bool)
-                .unwrap_or(true);
-            if enabled && !self.scenario.roles.contains_key(&id) {
-                roles.push(id);
-            }
-        }
-        roles.sort();
-        roles.dedup();
-        roles
-    }
-
-    pub fn role_tool_map(&self) -> HashMap<String, Vec<String>> {
-        self.config.policies.role_tools.clone()
+        self.scenarios
+            .current_effective()
+            .ok()
+            .flatten()
+            .map(|e| {
+                e.roles
+                    .iter()
+                    .filter(|(_, r)| r.enabled)
+                    .map(|(id, _)| id.clone())
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default()
     }
 
     pub fn default_profile_for_new_task(&self) -> String {
@@ -668,28 +587,141 @@ impl SettingsService {
     }
 }
 
-fn scan_skills(dir: &std::path::Path) -> Vec<Value> {
-    let mut out = Vec::new();
-    if let Ok(entries) = std::fs::read_dir(dir) {
-        for entry in entries.flatten() {
-            if !entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
-                continue;
-            }
-            let id = entry.file_name().to_string_lossy().to_string();
-            let text = std::fs::read_to_string(entry.path().join("SKILL.md")).unwrap_or_default();
-            let description = text
-                .lines()
-                .find(|l| !l.trim().is_empty() && !l.starts_with('#'))
-                .unwrap_or("")
-                .trim()
-                .to_string();
-            let name = text
-                .lines()
-                .find(|l| l.starts_with('#'))
-                .map(|l| l.trim_start_matches('#').trim().to_string())
-                .unwrap_or_else(|| id.clone());
-            out.push(json!({ "id": id, "name": name, "description": description }));
-        }
+
+/// A real, minimal model call. Listing models is not verification: the provider
+/// must answer this completion. Only sanitized metadata is persisted.
+pub fn verify_model_profile(
+    settings: &SettingsService,
+    profile_id: &str,
+    prompt: &str,
+) -> ApiResult<serde_json::Value> {
+    let profile = settings
+        .profile(profile_id)
+        .ok_or_else(|| ApiError::not_found("model profile not found"))?;
+    let provider_id = profile["provider"].as_str().unwrap_or("");
+    let provider = settings
+        .provider(provider_id)
+        .ok_or_else(|| ApiError::bad_request("该模型所属 Provider 尚未登记"))?;
+    let base_url = provider["baseUrl"]
+        .as_str()
+        .unwrap_or("")
+        .trim()
+        .trim_end_matches('/');
+    if base_url.is_empty() {
+        return Err(ApiError::bad_request("Provider 缺少服务地址"));
     }
-    out
+    let api_key = provider["apiKey"].as_str().unwrap_or("");
+    let api = provider["api"].as_str().unwrap_or("openai-completions");
+    let model = profile["name"].as_str().unwrap_or("");
+    let anthropic = api.contains("anthropic");
+    let url = if base_url.ends_with("/chat/completions") || base_url.ends_with("/messages") {
+        base_url.to_string()
+    } else if anthropic {
+        format!("{}/v1/messages", base_url)
+    } else {
+        format!("{}/chat/completions", base_url)
+    };
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+    let started = std::time::Instant::now();
+    let request = if anthropic {
+        client
+            .post(&url)
+            .header("x-api-key", api_key)
+            .header("anthropic-version", "2023-06-01")
+            .json(&json!({
+                "model": model,
+                "max_tokens": 16,
+                "messages": [{ "role": "user", "content": prompt }]
+            }))
+    } else {
+        let mut req = client.post(&url).json(&json!({
+            "model": model,
+            "messages": [{ "role": "user", "content": prompt }],
+            "max_tokens": 16,
+            "temperature": 0,
+            "stream": false
+        }));
+        if !api_key.is_empty() {
+            req = req.bearer_auth(api_key);
+        }
+        req
+    };
+    let response = request.send().map_err(|e| {
+        ApiError::new(
+            axum::http::StatusCode::BAD_GATEWAY,
+            "MODEL_NOT_VERIFIED",
+            format!("模型调用失败：{}", e),
+        )
+    })?;
+    let status = response.status();
+    let body = response.text().unwrap_or_default();
+    let fingerprint = crate::scenario::digest_text(&format!(
+        "{}|{}|{}",
+        provider_id, model, base_url
+    ));
+    if !status.is_success() {
+        let message = format!(
+            "模型调用返回 HTTP {}：{}",
+            status.as_u16(),
+            body.chars().take(300).collect::<String>()
+        );
+        let mut verifications = settings
+            .db
+            .get_setting("modelVerifications")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| json!({}));
+        if let Some(obj) = verifications.as_object_mut() {
+            obj.insert(
+                profile_id.to_string(),
+                json!({
+                    "state": "FAILED",
+                    "at": crate::db::now_iso(),
+                    "fingerprint": fingerprint,
+                    "error": message.chars().take(300).collect::<String>(),
+                }),
+            );
+        }
+        let _ = settings
+            .db
+            .set_setting("modelVerifications", &verifications.to_string());
+        return Err(ApiError::new(
+            axum::http::StatusCode::BAD_GATEWAY,
+            "MODEL_NOT_VERIFIED",
+            message,
+        ));
+    }
+    let parsed: serde_json::Value = serde_json::from_str(&body).unwrap_or_else(|_| json!({}));
+    let reply = parsed["choices"][0]["message"]["content"]
+        .as_str()
+        .or_else(|| parsed["content"][0]["text"].as_str())
+        .unwrap_or("");
+    let latency = started.elapsed().as_millis() as i64;
+    let result = json!({
+        "state": "VERIFIED",
+        "profile": profile_id,
+        "provider": provider_id,
+        "name": model,
+        "at": crate::db::now_iso(),
+        "fingerprint": fingerprint,
+        "latencyMs": latency,
+        "replyChars": reply.chars().count(),
+    });
+    let mut verifications = settings
+        .db
+        .get_setting("modelVerifications")
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| json!({}));
+    if let Some(obj) = verifications.as_object_mut() {
+        obj.insert(profile_id.to_string(), result.clone());
+    }
+    settings
+        .db
+        .set_setting("modelVerifications", &verifications.to_string())
+        .map_err(ApiError::from)?;
+    Ok(result)
 }

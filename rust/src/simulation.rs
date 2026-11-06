@@ -23,6 +23,7 @@ pub struct AppState {
     pub config: Arc<Config>,
     pub db: Db,
     pub scenario: Arc<Scenario>,
+    pub scenarios: Arc<crate::scenario::ScenarioService>,
     pub settings: Arc<SettingsService>,
     pub blobs: Arc<BlobStore>,
     pub task_fs: Arc<TaskFs>,
@@ -35,13 +36,26 @@ pub struct AppState {
 impl AppState {
     pub fn new(config: Config) -> Result<Self> {
         let db = Db::open(&config.data_dir.join("db").join("af.sqlite"))?;
-        let scenario = crate::scenario::load_scenario(&config.scenario_dir)?;
         let blobs = Arc::new(BlobStore::new(&config.data_dir));
         let task_fs = Arc::new(TaskFs::new(&config.data_dir));
+        let config_arc = Arc::new(config.clone());
+        let scenarios = Arc::new(crate::scenario::ScenarioService::new(
+            config_arc.clone(),
+            db.clone(),
+            blobs.clone(),
+        ));
+        // A missing business scenario must not prevent the service from
+        // starting. The workspace imports the legacy directory when present and
+        // otherwise starts empty, driven by the scenario builder.
+        scenarios
+            .bootstrap()
+            .map_err(|e| anyhow!("bootstrap scenario workspace: {}", e.message))?;
+        let scenario = crate::scenario::load_scenario(&config.scenario_dir)
+            .unwrap_or_else(|_| fallback_scenario());
         let settings = Arc::new(SettingsService::new(
             config.clone(),
             db.clone(),
-            scenario.clone(),
+            scenarios.clone(),
         ));
         std::fs::create_dir_all(config.data_dir.join("db"))?;
         let (delta_hub, _) = broadcast::channel(2048);
@@ -49,9 +63,10 @@ impl AppState {
             hub: db.hub(),
             delta_hub,
             real: Arc::new(crate::real::RealRuntime::new()),
-            config: Arc::new(config),
+            config: config_arc,
             db,
             scenario: Arc::new(scenario),
+            scenarios,
             settings,
             blobs,
             task_fs,
@@ -72,6 +87,37 @@ impl AppState {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .contains(key)
+    }
+}
+
+fn fallback_scenario() -> Scenario {
+    use std::collections::HashMap;
+    let mut roles = HashMap::new();
+    roles.insert(
+        "main".to_string(),
+        crate::scenario::RoleDecl {
+            prompt: String::new(),
+            name: Some("主 Agent".into()),
+            description: Some("承接业务任务并组织交付".into()),
+            model_profile: None,
+            skills: Vec::new(),
+            tools: Vec::new(),
+            allowed_material_scopes: Vec::new(),
+        },
+    );
+    Scenario {
+        id: "scn_uninitialized".into(),
+        version: "0.0.0".into(),
+        digest: "".into(),
+        snapshot_id: "scn_uninitialized".into(),
+        root: std::path::PathBuf::from("."),
+        manifest: json!({ "id": "scn_uninitialized", "roles": { "main": { "name": "主 Agent" } } }),
+        roles,
+        approval_required: Vec::new(),
+        checkpoints: Vec::new(),
+        report_template: "templates/report.md".into(),
+        template_text: "# 交付文档\n\n## 结论摘要 {#summary}\n\n## 待核实事项 {#missing}\n".into(),
+        limits: crate::scenario::ScenarioLimits { max_parallel_children: 10 },
     }
 }
 
@@ -965,8 +1011,16 @@ fn create_child_execution(
     goal: &str,
 ) -> Result<String> {
     let tools = state
-        .scenario
-        .role_tools(role, &state.settings.role_tool_map());
+        .scenarios
+        .for_task(task_id)
+        .ok()
+        .flatten()
+        .and_then(|effective| effective.roles.get(role).map(|r| r.tools.clone()))
+        .unwrap_or_else(|| {
+            state
+                .scenario
+                .role_tools(role, &std::collections::HashMap::new())
+        });
     let now = now_iso();
     let execution_id = new_id("exec");
     let session_id = new_id("sess");
@@ -1882,9 +1936,14 @@ fn render_and_store_report(
         )
         .unwrap_or(1);
     drop(conn);
+    let runtime = state
+        .scenarios
+        .runtime_scenario(task_id)
+        .map_err(|e| anyhow!("load task scenario: {}", e.message))?
+        .unwrap_or_else(|| (*state.scenario).clone());
     let build = render_report(
         &state.db,
-        &state.scenario,
+        &runtime,
         &task,
         &title,
         next_version,
@@ -3886,10 +3945,15 @@ pub fn sample_materials(state: &AppState, task_id: &str, user_id: &str) -> Resul
         .as_str()
         .map(|id| format!("snapshots/{}", id))
         .unwrap_or_default();
-    let dir = state
+    let mut dir = state
         .task_fs
         .snapshot_dir(task_id, &snapshot_rel)
         .join("samples");
+    if !dir.exists() {
+        // Dev/demo compatibility: bundled sample materials are fixture data and
+        // stay in the deployment's legacy scenario directory.
+        dir = state.scenario.root.join("samples");
+    }
     if !dir.exists() {
         return Err(anyhow!("scenario has no bundled samples"));
     }

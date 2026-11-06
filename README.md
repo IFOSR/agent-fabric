@@ -290,7 +290,10 @@ cargo build --manifest-path rust/Cargo.toml
 
 ## 11. 文档
 
-- [场景接入指南：迁移一个垂类](./docs/scenario-onboarding.md) ← 换垂类先看这个
+- [Scenario 持续构建、配置管理与 AF 融合方案](./docs/scenario-workspace-design.md)（产品与逻辑架构，首期已实施）
+- [Scenario 工作空间技术实施方案](./docs/scenario-workspace-implementation.md)（数据结构、实施阶段、验收与落地对照）
+- [Scenario 工作空间测试报告](./docs/scenario-workspace-test-report.md)（端到端、真实运行时、模型验证与限制）
+- [场景包接入指南](./docs/scenario-onboarding.md)（开发者目录导入参考，部分说明待按当前 Rust 实现修订）
 - [可复制示例：投标场景](./scenarios/tender-bid/README.md)
 - [产品背景与详细技术方案](./docs/af-technical-design.md)
 - [执行生命周期与状态-动作模型](./docs/execution-state-model.md)
