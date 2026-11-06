@@ -42,7 +42,8 @@ pub fn scaffold(from: &Path, to: &Path, id: &str, force: bool) -> Result<()> {
     }
     let mut updated = lines.join("\n");
     updated.push('\n');
-    fs::write(&scenario_path, updated).with_context(|| format!("write {}", scenario_path.display()))?;
+    fs::write(&scenario_path, updated)
+        .with_context(|| format!("write {}", scenario_path.display()))?;
     Ok(())
 }
 

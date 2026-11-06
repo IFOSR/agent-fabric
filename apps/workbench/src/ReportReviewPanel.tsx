@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { currentReport, reviewSections } from './report-review';
 import { roleLabel } from './components';
 import type { Snapshot } from './types';
@@ -6,6 +7,7 @@ export function ReportReviewPanel({ snap, reviewer, busy, canOperate, onConfirm,
   snap: Snapshot; reviewer: string; busy: boolean; canOperate: boolean;
   onConfirm: () => void; onRequestChange: () => void; onEvidence: () => void;
 }) {
+  const [downloadOpen, setDownloadOpen] = useState(false);
   const current = currentReport(snap);
   if (!current) return null;
   const { version, state } = current;
@@ -21,7 +23,23 @@ export function ReportReviewPanel({ snap, reviewer, busy, canOperate, onConfirm,
       <div><span className={`pill tone-${state === 'confirmed' ? 'ok' : 'warn'}`}>{stopped ? '任务已停止' : state === 'superseded' ? '等待新版报告' : state === 'confirmed' ? '报告已复核' : '需要用户复核'}</span>
         <h3>{version.name}</h3>
         <p className="hint">报告 v{version.version} · {new Date(version.createdAt).toLocaleString('zh-CN')}</p></div>
-      <a className="btn" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`} target="_blank" rel="noreferrer">{state === 'superseded' ? '查看旧版报告' : '打开报告全文'}</a>
+      <div className="option-row">
+        <div className="download-control">
+          <button className="btn" type="button" onClick={() => setDownloadOpen((open) => !open)} aria-haspopup="menu" aria-expanded={downloadOpen}>
+            {state === 'superseded' ? '查看旧版报告' : '打开报告全文'}
+          </button>
+          {downloadOpen && (
+            <div className="download-menu" role="menu">
+              <a role="menuitem" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`} target="_blank" rel="noreferrer" onClick={() => setDownloadOpen(false)}>
+                <span>Markdown</span><small>.md</small>
+              </a>
+              <a role="menuitem" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}?format=pdf`} target="_blank" rel="noreferrer" onClick={() => setDownloadOpen(false)}>
+                <span>PDF</span><small>.pdf</small>
+              </a>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
     <div className="review-responsibility"><strong>复核责任：{reviewer}</strong><span>有任务操作权限的协作者也可确认；专业 Agent 的分项结果由主 Agent 验收。</span></div>
     {state === 'superseded' ? <p className="review-callout">你已提出新的修改要求，旧版报告不再等待确认。主 Agent 需要完成修订并生成新版本，届时这里会更新复核内容。{mainUnavailable && ' 当前主会话已释放，可在对话中发送继续处理的要求以恢复执行。'}</p> : <>

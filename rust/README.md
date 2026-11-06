@@ -12,8 +12,11 @@ audit, the real Pi runtime and the deterministic engine.
 
 Real mode is the default: the server spawns one `pi --mode rpc` process per AF
 execution and the AF extension turns every AF capability into an `af_*` tool.
-The model profile defaults to **deepseek/deepseek-flash**; change it in Settings or
-with `AF_MODEL_PROVIDER` / `AF_MODEL_NAME`.
+The model profile defaults to **deepseek/deepseek-flash**; choose a provider and
+models in **Settings → 服务与模型** (or override with `AF_MODEL_PROVIDER` /
+`AF_MODEL_NAME`). AF writes the selected providers to its own
+`<data-dir>/pi-agent/models.json`; it does not read or modify the native Pi model
+configuration.
 
 ```bash
 # 1) build the Pi extension once (or after editing rust/pi-extension/af-extension.ts)
@@ -24,12 +27,14 @@ cd rust
 cargo build
 ./target/debug/af-server --data-dir ../var-rust --port 8901
 # open http://127.0.0.1:8901
+# first visit: create a local account (register), then use Settings → 服务与模型
 ```
 
 Requirements for real mode:
 
 - `pi` 1.5+ on `PATH` (override with `AF_PI_COMMAND`);
-- a configured provider/model with usable credentials on the Pi host;
+- a provider/model configured in AF Settings with usable credentials (AF owns its
+  Pi model directory; native Pi settings are not required);
 - the bundled extension at `rust/pi-extension/af-extension.cjs`
   (override with `AF_PI_EXTENSION`).
 
@@ -51,7 +56,7 @@ Environment overrides:
 
 `AF_CONFIG`, `AF_DATA_DIR`, `AF_SCENARIO_DIR`, `AF_HTTP_HOST`, `AF_HTTP_PORT`,
 `AF_PI_MODE`, `AF_PI_COMMAND`, `AF_PI_EXTENSION`, `AF_MODEL_PROVIDER`,
-`AF_MODEL_NAME`, `AF_SESSION_SECRET`.
+`AF_MODEL_NAME`, `AF_SESSION_SECRET`, `AF_CHROME`.
 
 ## What is implemented
 
@@ -101,6 +106,12 @@ Two engines share the same API, database and control plane:
   the main Agent: progress uses `af_progress_snapshot`, child constraints use
   `af_update_assignment`, and requirement changes use `af_apply_requirement` (server
   validates the DAG). There is no keyword router or second server-side queue.
+  Chat messages are rendered as React Markdown (headings, tables, lists, code, links),
+  including the live streaming bubble; each Agent role has its own accent color and
+  left border so multi-agent conversations stay scannable. Result acceptance/rework
+  decisions are also appended to the chat as main-Agent review records. Report downloads
+  can be requested as Markdown or PDF; PDF export uses the configured Chrome/Chromium
+  executable (`AF_CHROME`, otherwise auto-detected).
 - **`simulated`** — the deterministic actor engine used by the E2E suite
   (`AF_PI_MODE=simulated`). It exercises the same transitions without credentials,
   network or spawning Pi, so contract tests are fast and reproducible.
@@ -109,7 +120,9 @@ Real public web research is implemented in both modes: `af_web_search` uses Sogo
 360 → Bing fallback, `af_web_fetch` retrieves pages with SSRF/private-host blocking,
 timeouts and size limits, and stores the page as an artifact with URL/quote evidence.
 If a page blocks automated fetching, the audited search snippet is used and explicitly
-labelled “未抓取正文，不能替代原文核验”. No external URL or statistic is fabricated.
+labelled “未抓取正文，不能替代原文核验”. `web::fetch` is charset-aware (UTF-8 /
+GB18030 / Big5); historical source names with broken encoding fall back to a clean
+URL host. No external URL or statistic is fabricated.
 
 Real mode was validated end-to-end with `deepseek/deepseek-flash`: 4 specialist agents,
 68 evidence-backed findings, 263 source artifacts, and a 155 KB report v5 after a
@@ -181,8 +194,23 @@ AF_BASE_URL=http://127.0.0.1:8922 ./e2e/legacy_scenario_test.sh
 - Real mode launches local Pi processes; the historical "Docker worker" runtime of the
   TypeScript server is not ported (set `AF_PI_MODE=simulated` for the deterministic
   engine).
-- Settings are persisted in `app_settings`; model credentials are still owned by the
-  Pi host and are never written by AF.
+- Settings are persisted in `app_settings`. Provider credentials entered in AF are
+  stored server-side and written only to AF's own `<data-dir>/pi-agent/models.json`;
+  they are not exposed to the browser and do not touch the native Pi config.
+- Local auth uses a `local_users` table (`/api/session/register` and
+  `/api/session/login`); every local account gets full task/settings permissions, but
+  task access is still isolated per account. The first local account adopts tasks that
+  predate local registration.
+- The materials tab groups **用户上传 / Agent 中间产物 / 最终交付** and supports inline
+  preview (Markdown/HTML/text/PDF/images); task deletion is permanent (`DELETE
+  /api/tasks/{id}`) and removes the task directory, rows, reports, chat and audit.
+- Settings merges provider connection and model selection into one flow: enter base
+  URL/API key/API type, fetch `/models`, check the models to enable, and save. Existing
+  providers can be edited in place (name, base URL, API type, key; leave key blank to
+  keep it), and model profiles can be edited (model ID / token budget) without deleting
+  and recreating them. The model ID field is a combobox: type any model ID manually, or
+  open the arrow to pick from models already added or discovered from the provider
+  (existing models are marked “已添加”). Provider and model credentials are separate from native Pi config.
 - The frontend is served from the Vite build; rebuild it with
   `pnpm --filter @af/workbench build` if you change the UI.
 - Data-directory backup / restore drill: `cargo run --bin af-backup -- backup|verify`

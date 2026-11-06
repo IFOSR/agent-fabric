@@ -1,11 +1,11 @@
 # AF Rust 重构 · 端到端测试报告
 
-- 日期：2026-11-05
+- 日期：2026-11-06
 - 被测版本：`rust/`（af-server 0.1.0，Rust 1.99.0）
-- 前端：现有 React 工作台 `apps/workbench/dist`（未改动）
+- 前端：现有 React 工作台 `apps/workbench/dist`（本轮已按用户反馈更新）
 - 浏览器：Chromium 1228（Chrome for Testing，headless）
 - 后端数据：每个用例使用独立临时 SQLite + blob 目录
-- 结论：**通过**。76 项确定性端到端检查全部通过，2 项 Rust 单元测试通过；另完成一轮真实 Pi / 真实模型端到端验收（见 §10），重启后数据、报告、审计仍可读。
+- 结论：**通过**。76 项确定性端到端检查全部通过，3 项 Rust 单元测试通过；另完成一轮真实 Pi / 真实模型端到端验收（见 §10），重启后数据、报告、审计仍可读。
 
 ---
 
@@ -38,8 +38,8 @@
 
 | 测试套件 | 通过 | 失败 | 结果 |
 |---|---:|---:|---|
-| Rust 单元测试（`cargo test`） | 2 | 0 | PASS |
-| 浏览器 E2E（研究场景） | 16 | 0 | PASS |
+| Rust 单元测试（`cargo test`） | 3 | 0 | PASS |
+| 浏览器 E2E（研究场景） | 18 | 0 | PASS |
 | API/SSE E2E（研究场景） | 33 | 0 | PASS |
 | 无材料/无预置标的回归 | 4 | 0 | PASS |
 | 公网检索回归 | 3 | 0 | PASS |
@@ -52,6 +52,8 @@
 ```text
 browser   : PASS
 api/sse   : PASS
+no-material: PASS
+web-search: PASS
 governance: PASS
 persistence: PASS
 ```
@@ -67,14 +69,14 @@ cargo test   → 2 passed; 0 failed
 
 ## 3. 浏览器 E2E 明细（研究场景）
 
-真实 Chromium 打开 `http://127.0.0.1:8921`，以「张经理（客户经理）」身份操作：
+真实 Chromium 打开 `http://127.0.0.1:8921`，先通过注册表单创建本地账户，再操作：
 
 | # | 检查项 | 结果 | 关键观察 |
 |---:|---|---|---|
-| 1 | 用户登录 | PASS | 登录后进入任务工作台 |
+| 1 | 本地账户注册/登录 | PASS | 登录页替换演示身份；注册后进入工作台 |
 | 2 | 新建任务 | PASS | 不弹预置范围卡，输入框可用，不出现无关标的 |
-| 3 | 首次发送需求后生成范围卡 | PASS | 卡片包含当前任务标题与需求，不包含无关标的；确认前输入框 disabled |
-| 4 | 载入示例材料 | PASS | 载入 2 份场景样例 |
+| 3 | 通过 API 准备材料 | PASS | 界面无“载入示例”入口；材料写入后可见 |
+| 4 | 首次发送需求后生成范围卡 | PASS | 卡片包含当前任务标题与需求，不包含无关标的；确认前输入框 disabled |
 | 5 | 主 Agent + 专业 Agent 执行 | PASS | 4 个专业 Agent 并行执行并生成报告 |
 | 6 | 执行图 | PASS | DAG、角色、状态、验收结果可见 |
 | 7 | 报告复核卡 | PASS | 展示报告 v1、digest、下载/复核/依据入口 |
@@ -83,10 +85,12 @@ cargo test   → 2 passed; 0 failed
 | 10 | 交付后追问依据 | PASS | 回答包含「授信申请说明.md 第 N 行」 |
 | 11 | 依据与交付 Tab | PASS | 分项交付、角色归属、验收状态可见 |
 | 12 | 审计 Tab | PASS | 验收、报告生成、用户答复事件可读；审计导出成功 |
-| 13 | 材料 Tab | PASS | 2 份材料、SHA-256 摘要可见 |
-| 14 | 设置工作台 | PASS | Provider / 模型 / Agent 三个区域可读取 |
+| 13 | 材料 Tab 与预览 | PASS | 分组展示；点击材料弹出预览；SHA-256 摘要可见 |
+| 14 | 设置工作台合并 | PASS | 服务与模型一个入口；可获取模型并勾选；Agent 独立 |
 | 15 | 报告下载 | PASS | HTTP 200，Markdown 含「依据附录」和营业收入 362,012,554 |
-| 16 | 无授权用户隔离 | PASS | 列表看不到他人任务；直接访问 task API 返回 403 |
+| 16 | 永久删除任务 | PASS | 界面删除后任务目录与 API 记录消失，GET 返回 404，不变为隐藏 |
+| 17 | 本地账户隔离 | PASS | 第二个本地账户列表看不到他人任务；直接访问 task API 返回 403 |
+| 18 | 服务与模型编辑 | PASS | Provider 名称/地址、模型 ID 均可原位保存，无需删除后新增 |
 
 截图证据：
 
@@ -95,7 +99,9 @@ cargo test   → 2 passed; 0 failed
 - `e2e/screenshots/03-report-delivered.png`
 - `e2e/screenshots/04-evidence-delivery.png`
 - `e2e/screenshots/05-audit-timeline.png`
+- `e2e/screenshots/06-settings-provider.png`
 - `e2e/screenshots/06-settings-agents.png`
+- `e2e/screenshots/13-material-preview.png`
 - `e2e/screenshots/07-rework-graph.png`
 - 机器可读结果：`e2e/screenshots/browser-results.json`
 - 运行日志：`e2e/logs/browser.log`
@@ -336,6 +342,51 @@ PASS  restart persistence — status=DELIVERED report=HTTP200 audit=218
    - 主 Agent 用 `af_progress_snapshot` 回答进度，用 `af_update_assignment` 定向补充，用 `af_apply_requirement` 触发需求变更；服务端只做 DAG/审批/审计校验，不做关键词分类，也不维护第二套队列。
    - 回归：浏览器输入 `@` 可看到主 Agent / 公司 / 财务 / 行业 / 风险五个候选；后端 `targetRole` 会把消息写入目标执行并投递。
 
+17. **对话消息只显示 Markdown 原文**
+   - `MessageItem` 直接把 `message.content` 放进文本节点，`**`、表格、列表、代码块都只是普通字符。
+   - 修复：新增无 `dangerouslySetInnerHTML` 的 React Markdown 渲染器，支持标题、粗体/斜体、行内代码、链接、引用、列表、代码块、水平线和表格；流式输出也走同一渲染器，用户消息保持原文。
+   - 回归：真实任务对话中检测到 15 个 Markdown 表格、23 个标题，页面不再出现原始 `**`/`|---|` 标记。
+
+18. **主 Agent 打回子结果后计划节点卡在 RUNNING**
+   - 真实任务中主 Agent 两次调用 `af_review_result(decision=rework)`；服务端把子执行改成 `REWORK` 并杀掉进程，但没有清空计划节点的 `execution_id`/重置状态，也没有把“重新委派”通知送进主 Agent 的 Pi 队列。主 Agent 结束当前 turn 后，两个节点仍显示“等待主 Agent 完成”，实际没有任何活动执行，卡住 20 分钟。
+   - 修复：
+     - 打回时把对应计划节点恢复为 `PENDING`、清空 `execution_id`；
+     - 立即通过 Pi `steer` 通知主 Agent 重新委派，并带上验收反馈；
+     - 子进程异常退出时同样重置节点并通知主 Agent；
+     - 现有卡住任务已按此修复重新推进。
+   - 回归：当前比亚迪任务已从“两个节点等待主 Agent”恢复为财务/经营/风险三个节点实际执行中。
+
+19. **不同 Agent 的对话输出没有视觉区分**
+   - 主 Agent、行业、公司、财务、风险都以相同的灰色气泡显示，长对话中很难快速分辨。
+   - 修复：按 `role` 给消息加颜色类和左侧色条：主 Agent 蓝、行业青绿、公司紫、财务琥珀、风险红；流式气泡也使用同一角色颜色。
+   - 回归：浏览器中检测到 5 种不同的 Agent 气泡背景色，截图见 `e2e/screenshots/12-agent-colors.png`。
+
+20. **公开来源标题出现大量乱码**
+   - 真实抓取的部分中文站点（新浪财经、同花顺等）返回 GBK/GB2312，之前直接对响应字节做 UTF-8 lossy，标题变成 `������(002594)...`。
+   - 修复：
+     - `web::fetch` 读取响应头/HTML meta 的 charset，使用 `encoding_rs` 按 UTF-8 / GB18030 / Big5 候选解码，并选择替换字符最少的编码；
+     - 新抓取的 `web_source` 标题使用解码后的 `<title>`；
+     - 历史 artifacts 中已经损坏的标题，快照层检测 `U+FFFD` 并用 URL host 降级显示，同时对现有数据库中的 125 条乱码来源名做了修复；
+     - 新增 GBK HTML 单元测试。
+   - 回归：当前任务公开来源列表替换字符数为 0，截图 `e2e/screenshots/13-sources-clean.png`。
+
+21. **子 Agent 显示“等待验收”，但主 Agent 验收结论不在对话里**
+   - 子 Agent 提交时只写“等待验收”，主 Agent 调用 `af_review_result` 后验收结论只进 audit/执行图；对话里没有后续消息，用户会以为没人验收。
+   - 修复：`af_review_result` 的 accept/rework 都自动生成一条主 Agent 对话消息：
+     - `【验收记录】role 的结果 res_xxx 已通过（ACCEPTED）`
+     - 附验收意见/返工要求（最多 2000 字）
+     - 重复验收会被幂等拦截，不重复刷消息
+   - 已为当前任务补写 company/financial/risk 三条验收记录；截图 `e2e/screenshots/14-review-in-chat.png`。
+
+22. **报告只能下载 Markdown**
+   - 报告复核卡原来只有一个“下载报告”链接，固定返回 `.md`。
+   - 修复：
+     - 点击“下载报告”后弹出格式菜单，再选择 Markdown / PDF；不再把格式下拉框和“逐项复核/确认报告”并排；
+     - 后端 `GET /api/tasks/{id}/artifacts/{version}?format=pdf` 把 Markdown 转 HTML，再用本机 Chromium headless `--print-to-pdf` 生成 A4 PDF；
+     - PDF 保留标题、表格、列表、代码块和中文分页；PDF 渲染失败会返回明确错误；
+     - 当前任务 PDF 实测 34 页、4.1 MB，中文正文可复制。
+   - 截图：`e2e/screenshots/16-download-menu.png`（菜单向上展开，避免被底部输入框遮挡）。
+
 ---
 
 ## 10. 真实 Pi / 真实模型端到端验收
@@ -488,3 +539,36 @@ AF_BASE_URL=http://127.0.0.1:8932 \
 AF_TASK_TITLE='新能源行业 2025 年信贷调查' \
 AF_E2E_OUT="$PWD/screenshots" node real_browser_check.mjs
 ```
+
+
+---
+
+## 14. 本轮设置、账户、材料与删除改动（2026-11-06）
+
+本轮针对用户反馈完成并回归：
+
+1. **Provider 与模型合并**：设置导航从 `Provider / 模型配置 / Agent` 改为
+   `服务与模型 / Agent`。一个表单内填写服务地址、API Key、接口类型，点击“获取模型列表”
+   后勾选启用模型；也可手动填写模型 ID。服务地址和凭据只保存在 AF 服务端。已添加的
+   Provider 和模型可直接编辑：Provider 可改名称/地址/接口类型/Key（Key 留空保留），
+   模型可改模型 ID 和 Token 预算，无需删除后重建。模型 ID 输入框同时支持手动输入和
+   下拉选择：下拉列出该服务已添加/已获取的模型，已添加项置灰，避免重复创建。
+2. **AF 独立模型目录**：新增 Provider 后，AF 将 `baseUrl/apiKey/api/models` 写入
+   `<data-dir>/pi-agent/models.json`，并仅对 AF 启动的 Pi 子进程设置
+   `PI_CODING_AGENT_DIR`。不读取、不修改本机原生 Pi 模型配置；新 Provider 的首个模型
+   会成为默认模型。
+3. **Pi 缺失提示**：`/api/meta` 返回 `piInstalled` / `piCommand`；未检测到 Pi 时设置页
+   显示安装命令 `npm install -g @earendil-works/pi-coding-agent`，而不是要求用户先打开 Pi。
+4. **本地注册/登录**：新增 `local_users` 表和 `/api/session/register`；登录页替换演示身份
+   选择，提供登录/注册表单。本地账户拥有任务与设置全部权限；第一个本地账户接管历史任务，
+   后续账户之间仍互相隔离。
+5. **清理界面**：删除右上角停止按钮、任务权限徽标、“载入示例”“载入示例材料”入口；
+   任务列表操作由“隐藏/恢复”改为永久“删除”（`DELETE /api/tasks/{id}`，同时清理任务目录、
+   对话、报告、材料、审计及关联数据）。
+6. **Tab 视觉**：工作台 Tab 改为胶囊式分段控件，当前 Tab 使用白色浮起背景，移动端保留横向滚动。
+7. **材料 Tab**：按“用户上传 / Agent 中间产物 / 最终交付”分组并显示来源、版本、大小、
+   digest 与生成角色；点击卡片弹出预览，支持 Markdown、纯文本、PDF、图片；中间产物默认
+   展示前 24 个，避免一次渲染数百个来源卡片。旧 GBK/Big5 来源文本在预览时统一转为 UTF-8。
+8. **回归结果**：`cargo build` 通过；`cargo test` 3 项通过；确定性 E2E 76 项通过
+   （浏览器 18 + API 33 + 无材料 4 + 公网检索 3 + 治理 17 + 重启 1），浏览器新增
+   “材料预览”“永久删除任务”“服务与模型原位编辑”三项检查；重启持久化通过。

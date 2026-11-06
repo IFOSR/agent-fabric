@@ -6,6 +6,7 @@ mod db;
 mod error;
 mod materials;
 mod models;
+mod pdf;
 mod real;
 mod report;
 mod scaffold;

@@ -38,6 +38,71 @@ impl SettingsService {
         self.get_value("providers", json!([]))
     }
 
+    /// Browser-safe provider list. API keys never leave the server.
+    fn public_providers(&self) -> Value {
+        let mut providers = self.providers();
+        if let Some(arr) = providers.as_array_mut() {
+            for provider in arr.iter_mut() {
+                let has_key = provider["apiKey"]
+                    .as_str()
+                    .map(|k| !k.is_empty())
+                    .unwrap_or(false);
+                if let Some(obj) = provider.as_object_mut() {
+                    obj.remove("apiKey");
+                    obj.insert("hasApiKey".into(), json!(has_key));
+                }
+            }
+        }
+        providers
+    }
+
+    /// Write the Pi models file from AF's own provider configuration. This keeps
+    /// AF model choices independent from the user's native Pi config directory.
+    pub fn pi_models_config(&self) -> Option<Value> {
+        let providers = self.providers();
+        let profiles = self.profiles();
+        let mut result = Map::new();
+        for provider in providers.as_array().into_iter().flatten() {
+            let id = provider["id"].as_str().unwrap_or("");
+            let base_url = provider["baseUrl"].as_str().unwrap_or("");
+            if id.is_empty() || base_url.is_empty() {
+                continue;
+            }
+            let models: Vec<Value> = profiles
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|p| p["provider"].as_str() == Some(id))
+                .filter_map(|p| p["name"].as_str())
+                .map(|name| json!({ "id": name, "name": name }))
+                .collect();
+            if models.is_empty() {
+                continue;
+            }
+            let mut entry = Map::new();
+            entry.insert(
+                "name".into(),
+                json!(provider["name"].as_str().unwrap_or(id)),
+            );
+            entry.insert("baseUrl".into(), json!(base_url));
+            if let Some(api) = provider["api"].as_str().filter(|v| !v.is_empty()) {
+                entry.insert("api".into(), json!(api));
+            }
+            if let Some(key) = provider["apiKey"].as_str().filter(|v| !v.is_empty()) {
+                entry.insert("apiKey".into(), json!(key));
+            }
+            entry.insert("models".into(), json!(models));
+            result.insert(id.to_string(), Value::Object(entry));
+        }
+        if result.is_empty() {
+            None
+        } else {
+            Some(
+                json!({ "$schema": "https://pi.dev/schemas/models.schema.json", "providers": result }),
+            )
+        }
+    }
+
     pub fn profiles(&self) -> Value {
         let from_config: Vec<Value> = {
             let mut items: Vec<_> = self.config.model.profiles.iter().collect();
@@ -59,7 +124,10 @@ impl SettingsService {
             if let Some(arr) = saved.as_array() {
                 for item in arr {
                     let id = item["id"].as_str().unwrap_or("");
-                    if !merged.iter().any(|m| m["id"].as_str() == Some(id)) {
+                    if let Some(existing) = merged.iter_mut().find(|m| m["id"].as_str() == Some(id))
+                    {
+                        *existing = item.clone();
+                    } else {
                         merged.push(item.clone());
                     }
                 }
@@ -214,7 +282,7 @@ impl SettingsService {
             "scenarioVersion": self.scenario.version,
             "modelProfile": self.model_profile(),
             "disabledRoles": disabled,
-            "providers": self.providers(),
+            "providers": self.public_providers(),
             "availableSkills": available_skills,
             "profiles": self.profiles(),
             "roles": roles,
@@ -242,7 +310,56 @@ impl SettingsService {
         Ok(self.get())
     }
 
-    pub fn add_provider(&self, id: String, name: String) -> ApiResult<Value> {
+    pub fn provider(&self, id: &str) -> Option<Value> {
+        self.providers()
+            .as_array()?
+            .iter()
+            .find(|p| p["id"].as_str() == Some(id))
+            .cloned()
+    }
+
+    pub fn update_provider(
+        &self,
+        id: &str,
+        name: String,
+        base_url: String,
+        api: String,
+        api_key: Option<String>,
+    ) -> ApiResult<Value> {
+        if name.trim().is_empty() {
+            return Err(ApiError::bad_request("provider name is required"));
+        }
+        let mut providers = self.providers();
+        let arr = providers
+            .as_array_mut()
+            .ok_or_else(|| ApiError::internal("bad providers"))?;
+        let provider = arr
+            .iter_mut()
+            .find(|p| p["id"].as_str() == Some(id))
+            .ok_or_else(|| ApiError::not_found("provider not found"))?;
+        let obj = provider
+            .as_object_mut()
+            .ok_or_else(|| ApiError::internal("bad provider"))?;
+        obj.insert("name".into(), json!(name));
+        obj.insert("baseUrl".into(), json!(base_url));
+        obj.insert("api".into(), json!(api));
+        if let Some(key) = api_key.filter(|key| !key.trim().is_empty()) {
+            obj.insert("apiKey".into(), json!(key));
+        }
+        self.put_value("providers", &providers)?;
+        Ok(self.get())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_provider(
+        &self,
+        id: String,
+        name: String,
+        base_url: Option<String>,
+        api_key: Option<String>,
+        api: Option<String>,
+        models: Vec<String>,
+    ) -> ApiResult<Value> {
         if id.trim().is_empty() || name.trim().is_empty() {
             return Err(ApiError::bad_request("provider id and name are required"));
         }
@@ -256,23 +373,85 @@ impl SettingsService {
                 "provider already exists",
             ));
         }
-        arr.push(json!({ "id": id, "name": name }));
+        let mut provider = json!({
+            "id": id,
+            "name": name,
+            "baseUrl": base_url.unwrap_or_default(),
+            "apiKey": api_key.unwrap_or_default(),
+            "api": api.unwrap_or_else(|| "openai-completions".into()),
+        });
+        if let Some(obj) = provider.as_object_mut() {
+            obj.insert("models".into(), json!(models.clone()));
+        }
+        arr.push(provider);
         self.put_value("providers", &providers)?;
+        let mut first_profile: Option<String> = None;
+        for model in models {
+            let model = model.trim();
+            if model.is_empty() {
+                continue;
+            }
+            let profile_id = format!("{}::{}", id, model);
+            if first_profile.is_none() {
+                first_profile = Some(profile_id.clone());
+            }
+            if self.profile(&profile_id).is_none() {
+                self.add_profile(profile_id.clone(), id.clone(), model.to_string(), None)?;
+            }
+        }
+        if let Some(first) = first_profile {
+            let current_provider = self
+                .profile(&self.model_profile())
+                .and_then(|p| p["provider"].as_str().map(ToString::to_string));
+            let current_is_configured = current_provider
+                .as_deref()
+                .map(|provider_id| {
+                    self.providers().as_array().into_iter().flatten().any(|p| {
+                        p["id"].as_str() == Some(provider_id)
+                            && p["baseUrl"]
+                                .as_str()
+                                .map(|v| !v.is_empty())
+                                .unwrap_or(false)
+                    })
+                })
+                .unwrap_or(false);
+            if !current_is_configured {
+                self.put_value("modelProfile", &json!(first))?;
+            }
+        }
         Ok(self.get())
     }
 
     pub fn delete_provider(&self, id: &str) -> ApiResult<Value> {
-        if self
-            .profiles()
+        let profiles = self.profiles();
+        let provider_profiles: Vec<String> = profiles
             .as_array()
-            .map(|a| a.iter().any(|p| p["provider"].as_str() == Some(id)))
-            .unwrap_or(false)
-        {
-            return Err(ApiError::conflict(
-                "STATE_CONFLICT",
-                "provider is referenced by a model profile",
-            ));
+            .into_iter()
+            .flatten()
+            .filter(|p| p["provider"].as_str() == Some(id))
+            .filter_map(|p| p["id"].as_str().map(ToString::to_string))
+            .collect();
+        let mut remaining = profiles.as_array().cloned().unwrap_or_default();
+        remaining.retain(|p| p["provider"].as_str() != Some(id));
+        for profile in &provider_profiles {
+            if self.model_profile() == *profile {
+                if let Some(next) = remaining.first().and_then(|p| p["id"].as_str()) {
+                    self.put_value("modelProfile", &json!(next))?;
+                }
+            }
+            for (role_id, agent) in self.agent_overrides() {
+                if agent["modelProfile"].as_str() == Some(profile) {
+                    let mut next = agent.clone();
+                    if let Some(obj) = next.as_object_mut() {
+                        obj.remove("modelProfile");
+                    }
+                    let mut overrides = self.agent_overrides();
+                    overrides.insert(role_id, next);
+                    self.put_value("agents", &Value::Object(overrides))?;
+                }
+            }
         }
+        self.put_value("profiles", &Value::Array(remaining))?;
         let mut providers = self.providers();
         if let Some(arr) = providers.as_array_mut() {
             arr.retain(|p| p["id"].as_str() != Some(id));
@@ -307,6 +486,37 @@ impl SettingsService {
             "name": name,
             "maxTokens": max_tokens.unwrap_or(8192),
         }));
+        self.put_value("profiles", &profiles)?;
+        Ok(self.get())
+    }
+
+    pub fn update_profile(
+        &self,
+        id: &str,
+        name: String,
+        max_tokens: Option<u32>,
+    ) -> ApiResult<Value> {
+        if name.trim().is_empty() {
+            return Err(ApiError::bad_request("model name is required"));
+        }
+        let existing = self
+            .profile(id)
+            .ok_or_else(|| ApiError::not_found("model profile not found"))?;
+        let updated = json!({
+            "id": id,
+            "provider": existing["provider"],
+            "name": name,
+            "maxTokens": max_tokens.unwrap_or_else(|| existing["maxTokens"].as_u64().unwrap_or(8192) as u32),
+        });
+        let mut profiles = self.get_value("profiles", json!([]));
+        let arr = profiles
+            .as_array_mut()
+            .ok_or_else(|| ApiError::internal("bad profiles"))?;
+        if let Some(existing) = arr.iter_mut().find(|p| p["id"].as_str() == Some(id)) {
+            *existing = updated;
+        } else {
+            arr.push(updated);
+        }
         self.put_value("profiles", &profiles)?;
         Ok(self.get())
     }

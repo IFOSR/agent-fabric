@@ -45,16 +45,6 @@ pub fn cookie_value<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     None
 }
 
-pub fn user_from_headers(config: &Config, headers: &HeaderMap) -> Option<User> {
-    let token = cookie_value(headers, "af_session")?;
-    let user_id = parse_session_token(config, token)?;
-    config.users.iter().find(|u| u.id == user_id).map(|u| User {
-        id: u.id.clone(),
-        name: u.name.clone(),
-        permissions: u.permissions.clone(),
-    })
-}
-
 pub fn permissions_for(db: &Db, user: &User, task_id: &str) -> Vec<String> {
     let mut out: Vec<String> = db.grants(task_id, &user.id).unwrap_or_default();
     if user.has("settings:manage") && !out.contains(&"view".to_string()) {
@@ -136,4 +126,37 @@ pub fn execution_token_from_headers<'a>(headers: &'a axum::http::HeaderMap) -> O
     headers
         .get("x-af-execution-token")
         .and_then(|v| v.to_str().ok())
+}
+
+pub fn session_user_id(config: &Config, headers: &HeaderMap) -> Option<String> {
+    let token = cookie_value(headers, "af_session")?;
+    parse_session_token(config, token)
+}
+
+pub fn local_user_permissions(config: &Config) -> Vec<String> {
+    let mut out = config.policies.grant_creator_permissions.clone();
+    out.push("task:create".into());
+    out.push("settings:manage".into());
+    out.sort();
+    out.dedup();
+    out
+}
+
+pub fn new_password_salt() -> String {
+    uuid::Uuid::new_v4().simple().to_string()
+}
+
+pub fn hash_password(password: &str, salt: &str) -> String {
+    let mut digest = Sha256::digest(format!("{}:{}", salt, password).as_bytes()).to_vec();
+    for _ in 0..50_000 {
+        let mut hasher = Sha256::new();
+        hasher.update(salt.as_bytes());
+        hasher.update(&digest);
+        digest = hasher.finalize().to_vec();
+    }
+    hex::encode(digest)
+}
+
+pub fn verify_password(password: &str, salt: &str, expected: &str) -> bool {
+    hash_password(password, salt) == expected
 }

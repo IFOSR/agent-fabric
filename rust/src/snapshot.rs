@@ -2,6 +2,31 @@ use crate::db::{get_all_json, get_json, Db};
 use anyhow::Result;
 use serde_json::{json, Value};
 
+fn sanitize_artifact_name(name: &str, versions: &[Value]) -> String {
+    let garbled =
+        name.contains('\u{FFFD}') || name.chars().filter(|c| *c == '\u{FFFD}').count() > 1;
+    if !garbled && !name.trim().is_empty() {
+        return name.to_string();
+    }
+    let url = versions.iter().find_map(|v| {
+        v.get("meta")
+            .and_then(|m| m.get("url"))
+            .and_then(Value::as_str)
+    });
+    if let Some(url) = url {
+        if let Ok(parsed) = reqwest::Url::parse(url) {
+            if let Some(host) = parsed.host_str() {
+                return format!("公开来源 · {}", host);
+            }
+        }
+    }
+    if name.trim().is_empty() {
+        "公开来源".into()
+    } else {
+        "公开来源（原始标题编码异常）".into()
+    }
+}
+
 fn stage_child(
     status: &str,
     run_state: &str,
@@ -455,7 +480,7 @@ pub fn build_snapshot(
     )?;
     let mut artifacts = Vec::new();
     for a in artifact_rows {
-        let versions = get_all_json(
+        let versions: Vec<Value> = get_all_json(
             &conn,
             "SELECT * FROM artifact_versions WHERE artifact_id=? ORDER BY version",
             rusqlite::params![a["id"].as_str().unwrap_or("")],
@@ -475,11 +500,20 @@ pub fn build_snapshot(
                 "createdByRole": created_by.and_then(|id| role_by_execution.get(id)),
                 "meta": parse_json(v.get("meta").and_then(Value::as_str).unwrap_or("{}"), json!({})),
             })
-        }).collect::<Vec<_>>();
+        }).collect();
+        let artifact_name = sanitize_artifact_name(a["name"].as_str().unwrap_or(""), &versions);
+        let versions: Vec<Value> = versions
+            .into_iter()
+            .map(|mut v| {
+                let clean = sanitize_artifact_name(v["name"].as_str().unwrap_or(""), &[v.clone()]);
+                v["name"] = json!(clean);
+                v
+            })
+            .collect();
         artifacts.push(json!({
             "id": a["id"],
             "kind": a["kind"],
-            "name": a["name"],
+            "name": artifact_name,
             "currentVersion": a["current_version"],
             "versions": versions,
         }));

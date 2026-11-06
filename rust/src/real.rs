@@ -364,6 +364,18 @@ pub fn spawn_execution(
         .env("AF_SESSION_DIR", session_dir.to_string_lossy().to_string())
         .env("AF_WORK_DIR", run_dir.to_string_lossy().to_string())
         .env("AF_TASK_GOAL", task["goal"].as_str().unwrap_or(""));
+    // AF owns its Pi model directory. Providers configured in AF are written to
+    // models.json here, so selecting a model in AF never mutates the user's
+    // native ~/.pi configuration or depends on its model list.
+    if let Some(models) = state.settings.pi_models_config() {
+        let pi_dir = state.config.data_dir.join("pi-agent");
+        std::fs::create_dir_all(&pi_dir)?;
+        std::fs::write(
+            pi_dir.join("models.json"),
+            serde_json::to_vec_pretty(&models).unwrap_or_default(),
+        )?;
+        command.env("PI_CODING_AGENT_DIR", pi_dir);
+    }
     let mut child = command
         .spawn()
         .map_err(|e| anyhow!("spawn Pi failed: {}", e))?;
@@ -614,6 +626,11 @@ fn on_exit(state: &AppState, task_id: &str, execution_id: &str) {
         tx.tx.execute(
             "UPDATE executions SET status='UNKNOWN', run_state='IDLE', cleanup_state='RELEASED', updated_at=? WHERE id=?",
             params![now(), execution_id],
+        )?;
+        tx.tx.execute(
+            "UPDATE plan_nodes SET status='PENDING', execution_id=NULL, updated_at=?
+              WHERE task_id=? AND plan_version=(SELECT plan_version FROM tasks WHERE id=?) AND execution_id=?",
+            params![now(), task_id, task_id, execution_id],
         )?;
         tx.audit(task_id, Some(execution_id), Actor::af(), "execution.unknown", json!({ "reason": "Pi process exited" }))?;
         Ok(())
@@ -1614,6 +1631,14 @@ fn tool_web_fetch(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<V
     let url = args["url"].as_str().unwrap_or("");
     let opts = web::WebOptions::from_config(&state.config);
     let page = web::fetch(url, &opts)?;
+    let title = if page.title.contains('\u{FFFD}') {
+        reqwest::Url::parse(&page.url)
+            .ok()
+            .and_then(|u| u.host_str().map(|h| format!("公开来源 · {}", h)))
+            .unwrap_or_else(|| "公开来源".into())
+    } else {
+        page.title.clone()
+    };
     let full = page.text;
     let offset = args["offset"].as_u64().unwrap_or(0) as usize;
     let max_chars = args["maxChars"]
@@ -1633,13 +1658,13 @@ fn tool_web_fetch(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<V
     let version_id = new_id("artv");
     let artifact_id = new_id("art");
     let now = now();
-    let meta = json!({ "url": page.url, "title": page.title, "retrievedAt": now });
+    let meta = json!({ "url": page.url, "title": title, "retrievedAt": now });
     state.db.write(|tx| {
-        tx.tx.execute("INSERT INTO artifacts (id,task_id,kind,name,current_version,created_at) VALUES (?,?, 'web_source', ?,1,?)", params![artifact_id, id.task_id, page.title, now])?;
+        tx.tx.execute("INSERT INTO artifacts (id,task_id,kind,name,current_version,created_at) VALUES (?,?, 'web_source', ?,1,?)", params![artifact_id, id.task_id, title, now])?;
         tx.tx.execute(
             "INSERT INTO artifact_versions (id,artifact_id,task_id,version,kind,name,blob_digest,mime,size,created_by_execution_id,record_id,meta,created_at)
              VALUES (?,?,?,1,'web_source',?,?, 'text/plain', ?,?,NULL,?,?)",
-            params![version_id, artifact_id, id.task_id, page.title, digest, size as i64, id.execution_id, meta.to_string(), now],
+            params![version_id, artifact_id, id.task_id, title, digest, size as i64, id.execution_id, meta.to_string(), now],
         )?;
         Ok(())
     })?;
@@ -1788,6 +1813,52 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
     Ok(json!({ "resultId": result_id, "status": "SUBMITTED" }))
 }
 
+fn notify_main(state: &AppState, task_id: &str, text: &str) {
+    if let Ok(main) = latest_main(state, task_id) {
+        if state.real.is_alive(&main) {
+            let _ = send_prompt(state, &main, text);
+        } else {
+            let _ = start_main(state, task_id, Some(text));
+        }
+    }
+}
+
+fn insert_review_record(
+    state: &AppState,
+    task_id: &str,
+    main_execution: &str,
+    result_id: &str,
+    role: &str,
+    decision: &str,
+    feedback: &str,
+) {
+    let verdict = if decision == "rework" {
+        "已打回（REWORK）"
+    } else {
+        "已通过（ACCEPTED）"
+    };
+    let detail = feedback.trim();
+    let text = if detail.is_empty() {
+        format!("【验收记录】{} 的结果 `{}` {}。", role, result_id, verdict)
+    } else {
+        format!(
+            "【验收记录】{} 的结果 `{}` {}。\n\n验收意见：{}",
+            role,
+            result_id,
+            verdict,
+            detail.chars().take(2000).collect::<String>()
+        )
+    };
+    let _ = insert_message(
+        &state.db,
+        task_id,
+        main_execution,
+        "assistant",
+        "main",
+        &text,
+    );
+}
+
 fn tool_review_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
     if id.role != "main" {
         bail!("af_review_result is main-only");
@@ -1806,6 +1877,12 @@ fn tool_review_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         })?
         .ok_or_else(|| anyhow!("result not found"))?;
     let execution_id = row["execution_id"].as_str().unwrap_or("").to_string();
+    if decision != "rework" && row["review_state"].as_str() == Some("ACCEPTED") {
+        return Ok(json!({ "status": "ACCEPTED", "already": true }));
+    }
+    if decision == "rework" && row["review_state"].as_str() == Some("REWORK") {
+        return Ok(json!({ "status": "REWORK", "already": true }));
+    }
     if decision != "rework" {
         let blocker = {
             let conn = state.db.read_conn();
@@ -1832,6 +1909,11 @@ fn tool_review_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         state.db.write(|tx| {
             tx.tx.execute("UPDATE execution_results SET review_state='REWORK' WHERE id=?", params![result_id])?;
             tx.tx.execute("UPDATE executions SET status='REWORK', run_state='IDLE', cleanup_state='RELEASED', updated_at=? WHERE id=?", params![now(), execution_id])?;
+            tx.tx.execute(
+                "UPDATE plan_nodes SET status='PENDING', execution_id=NULL, updated_at=?
+                  WHERE task_id=? AND plan_version=(SELECT plan_version FROM tasks WHERE id=?) AND execution_id=?",
+                params![now(), id.task_id, id.task_id, execution_id],
+            )?;
             tx.audit(&id.task_id, Some(&execution_id), Actor::agent(&id.execution_id, "main"), "result.reviewed", json!({ "resultId": result_id, "decision": "rework", "feedback": feedback }))?;
             Ok(())
         })?;
@@ -1840,6 +1922,27 @@ fn tool_review_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
                 let _ = c.kill();
             }
         }
+        let role = execution_row(&state.db, &execution_id)
+            .ok()
+            .and_then(|e| e["role"].as_str().map(ToString::to_string))
+            .unwrap_or_else(|| "子 Agent".into());
+        insert_review_record(
+            state,
+            &id.task_id,
+            &id.execution_id,
+            result_id,
+            &role,
+            "rework",
+            feedback,
+        );
+        notify_main(
+            state,
+            &id.task_id,
+            &format!(
+                "【AF 返工通知】结果 {} 已被打回（execution {} / role {}），计划节点已恢复为 PENDING。请立即重新委派该节点，并把下面的验收意见作为本轮要求；不要结束本轮：\n{}",
+                result_id, execution_id, role, feedback
+            ),
+        );
         return Ok(json!({ "status": "REWORK" }));
     }
     state.db.write(|tx| {
@@ -1856,6 +1959,19 @@ fn tool_review_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
             let _ = c.kill();
         }
     }
+    let role = execution_row(&state.db, &execution_id)
+        .ok()
+        .and_then(|e| e["role"].as_str().map(ToString::to_string))
+        .unwrap_or_else(|| "子 Agent".into());
+    insert_review_record(
+        state,
+        &id.task_id,
+        &id.execution_id,
+        result_id,
+        &role,
+        "accept",
+        feedback,
+    );
     // If this was the last outstanding result and the report predates it, wake main to render a new version.
     {
         let state = state.clone();

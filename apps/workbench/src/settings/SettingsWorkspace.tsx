@@ -7,6 +7,9 @@ import {
   deleteAgentSettings,
   deleteModelProfile,
   deleteProvider,
+  discoverModels,
+  updateModelProfile,
+  updateProvider,
   getSettings,
   saveAgentSettings,
   updateSettings,
@@ -17,7 +20,7 @@ import { Icon } from './Icon';
 import './settings.css';
 
 type Section = 'providers' | 'models' | 'agents';
-type Editor = { kind: 'provider' } | { kind: 'model'; provider?: string } | { kind: 'agent'; id?: string } | null;
+type Editor = { kind: 'provider'; id?: string } | { kind: 'model'; provider?: string; id?: string } | { kind: 'agent'; id?: string } | null;
 type Confirmation = {
   title: string;
   description: string;
@@ -27,8 +30,7 @@ type Confirmation = {
 };
 type Mutation = (operation: () => Promise<SettingsData>, success: string) => Promise<boolean>;
 const sections = [
-  { id: 'providers', title: 'Provider', subtitle: '管理模型服务来源', icon: 'provider' },
-  { id: 'models', title: '模型配置', subtitle: '选择默认模型与参数', icon: 'model' },
+  { id: 'providers', title: '服务与模型', subtitle: '连接模型服务并选择要启用的模型', icon: 'provider' },
   { id: 'agents', title: 'Agent', subtitle: '定义角色、能力与工具', icon: 'agent' },
 ] as const;
 
@@ -84,10 +86,14 @@ export function SettingsWorkspace({
   canManage,
   onClose,
   onChanged,
+  piInstalled,
+  piCommand,
 }: {
   canManage: boolean;
   onClose: () => void;
   onChanged: () => void;
+  piInstalled?: boolean;
+  piCommand?: string;
 }) {
   const [data, setData] = useState<SettingsData | null>(null);
   const [section, setSection] = useState<Section>('providers');
@@ -185,9 +191,13 @@ export function SettingsWorkspace({
   const sectionInfo = sections.find((item) => item.id === section)!;
   const title =
     editor?.kind === 'provider'
-      ? '添加 Provider'
+      ? editor.id
+        ? '编辑服务与模型'
+        : '添加服务与模型'
       : editor?.kind === 'model'
-        ? '添加模型'
+        ? editor.id
+          ? '编辑模型'
+          : '添加模型'
         : editor?.kind === 'agent'
           ? editor.id
             ? data?.roles.find((r) => r.id === editor.id)?.name || editor.id
@@ -286,7 +296,7 @@ export function SettingsWorkspace({
                   }
                 >
                   <Icon name="plus" size={17} />
-                  {section === 'providers' ? '添加 Provider' : section === 'models' ? '添加模型' : '创建 Agent'}
+                  {section === 'providers' ? '添加服务与模型' : section === 'models' ? '添加模型' : '创建 Agent'}
                 </button>
               )}
             </div>
@@ -332,6 +342,7 @@ export function SettingsWorkspace({
             )}
             {data && editor?.kind === 'provider' && (
               <ProviderForm
+                provider={editor.id ? data.providers.find((item) => item.id === editor.id) : undefined}
                 busy={busy}
                 canManage={canManage}
                 run={run}
@@ -344,6 +355,7 @@ export function SettingsWorkspace({
               <ModelForm
                 data={data}
                 provider={editor.provider}
+                profile={editor.id ? data.profiles.find((item) => item.id === editor.id) : undefined}
                 busy={busy}
                 canManage={canManage}
                 run={run}
@@ -381,7 +393,19 @@ export function SettingsWorkspace({
             )}
             {data && !editor && (
               <>
-                {section === 'models' && (
+                {section === 'providers' && piInstalled === false && (
+                  <div className="settings-notice is-warning">
+                    <Icon name="info" />
+                    <div>
+                      <strong>未检测到 Pi 运行时</strong>
+                      <p>
+                        AF 需要 Pi 来启动 Agent。请在终端执行 <code>npm install -g @earendil-works/pi-coding-agent</code>，
+                        然后确认 <code>{piCommand || 'pi'} --version</code> 可用；安装完成后刷新本页。
+                      </p>
+                    </div>
+                  </div>
+                )}
+                {(section === 'models' || section === 'providers') && (
                   <div className="settings-default">
                     <div className="settings-entity-icon">
                       <Icon name="model" size={22} />
@@ -394,23 +418,12 @@ export function SettingsWorkspace({
                     <span className="settings-badge positive">默认</span>
                   </div>
                 )}
-                {section === 'providers' && (
-                  <div className="settings-notice">
-                    <Icon name="info" />
-                    <div>
-                      <strong>连接由 Pi 宿主提供</strong>
-                      <p>
-                        在此登记 Provider 并管理它的模型。API Key 和服务地址继续由服务端配置；已登记不代表已验证连接。
-                      </p>
-                    </div>
-                  </div>
-                )}
                 <div className="settings-list-toolbar">
                   <span>
                     {section === 'providers'
                       ? '已登记的服务商'
                       : section === 'models'
-                        ? '可用模型配置'
+                        ? '可用模型'
                         : '场景中的 Agent'}
                     <small>
                       {section === 'providers'
@@ -448,28 +461,63 @@ export function SettingsWorkspace({
                               </div>
                               <span className="settings-badge">{profiles.length} 个模型</span>
                             </div>
+                            <div className="provider-endpoint">
+                              <code>{provider.baseUrl || '未设置服务地址'}</code>
+                              <span>{provider.api || 'openai-completions'} · {provider.hasApiKey ? '已保存 API Key' : '未设置 API Key'}</span>
+                            </div>
                             <div className="provider-models">
                               {profiles.length ? (
-                                profiles.map((p) => (
-                                  <span key={p.id}>
-                                    {p.name}
-                                    {p.id === data.modelProfile && <small>默认</small>}
-                                  </span>
-                                ))
+                                profiles.map((p) => {
+                                  const isDefault = p.id === data.modelProfile;
+                                  const assigned = data.roles.filter((r) => r.modelProfile === p.id);
+                                  return (
+                                    <span key={p.id} className={isDefault ? 'is-default' : ''}>
+                                      <span className="provider-model-name">{p.name}{isDefault && <small>默认</small>}</span>
+                                      <span className="provider-model-actions">
+                                        <button type="button" className="link" disabled={!canManage || busy}
+                                          onClick={() => openEditor({ kind: 'model', provider: provider.id, id: p.id })}>
+                                          编辑
+                                        </button>
+                                        {!isDefault && (
+                                          <button type="button" className="link" disabled={!canManage || busy}
+                                            onClick={() => void run(() => updateSettings({ modelProfile: p.id }), '默认模型已更新')}>
+                                            设为默认
+                                          </button>
+                                        )}
+                                        <button type="button" className="link danger-text" disabled={!canManage || busy || isDefault || assigned.length > 0 || data.profiles.length <= 1}
+                                          title={isDefault ? '默认模型不可删除' : assigned.length ? '正在被 Agent 使用' : '删除模型'}
+                                          onClick={() => setConfirmation({
+                                            title: '删除模型？',
+                                            description: '移除「' + p.name + '」后，新任务将无法选择这个模型。',
+                                            label: '删除模型',
+                                            danger: true,
+                                            action: async () => { await run(() => deleteModelProfile(p.id), '模型已删除'); },
+                                          })}>
+                                          删除
+                                        </button>
+                                      </span>
+                                    </span>
+                                  );
+                                })
                               ) : (
-                                <span className="settings-muted">尚未添加模型，添加后即可分配给 Agent</span>
+                                <span className="settings-muted">尚未选择模型，添加后即可分配给 Agent</span>
                               )}
                             </div>
                             <div className="settings-record-footer">
-                              <span>凭据由服务端管理</span>
+                              <span>{profiles.length} 个可用模型</span>
                               <div className="settings-inline-actions">
                                 <button
                                   className="btn"
                                   disabled={!canManage || busy}
-                                  onClick={() => {
-                                    setSection('models');
-                                    openEditor({ kind: 'model', provider: provider.id });
-                                  }}
+                                  onClick={() => openEditor({ kind: 'provider', id: provider.id })}
+                                >
+                                  <Icon name="edit" size={15} />
+                                  编辑
+                                </button>
+                                <button
+                                  className="btn"
+                                  disabled={!canManage || busy}
+                                  onClick={() => openEditor({ kind: 'model', provider: provider.id })}
                                 >
                                   <Icon name="plus" size={15} />
                                   添加模型
@@ -504,7 +552,7 @@ export function SettingsWorkspace({
                       })}
                     {!data.providers.some((p) => matches(p.id, p.name)) && (
                       <Empty title={search ? '没有匹配的 Provider' : '添加你的第一个 Provider'}>
-                        {search ? '试试其他名称或清空搜索。' : '登记服务商后，继续添加模型配置。'}
+                        {search ? '试试其他名称或清空搜索。' : '登记服务商后，继续添加模型。'}
                       </Empty>
                     )}
                   </div>
@@ -567,12 +615,12 @@ export function SettingsWorkspace({
                                   disabled={!canManage || busy || !!deletionReason || data.profiles.length <= 1}
                                   onClick={() =>
                                     setConfirmation({
-                                      title: '删除模型配置？',
+                                      title: '删除模型？',
                                       description: '移除「' + profile.name + '」后，新任务将无法选择这个配置。',
                                       label: '删除模型',
                                       danger: true,
                                       action: async () => {
-                                        await run(() => deleteModelProfile(profile.id), '模型配置已删除');
+                                        await run(() => deleteModelProfile(profile.id), '模型已删除');
                                       },
                                     })
                                   }
@@ -733,57 +781,7 @@ function FormActions({
     </div>
   );
 }
-function ProviderForm({ busy, canManage, run, onDone, onCancel, onDirty }: FormProps) {
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    if (
-      await run(
-        () => addProvider({ id: String(form.get('id')).trim(), name: String(form.get('name')).trim() }),
-        'Provider 已添加，接下来可以为它添加模型',
-      )
-    )
-      onDone();
-  };
-  return (
-    <form className="settings-form" onSubmit={submit} onChange={() => onDirty(true)}>
-      <fieldset disabled={busy || !canManage}>
-        <section className="settings-form-section">
-          <h2>服务商信息</h2>
-          <p>使用与 Pi 宿主一致的 Provider ID，确保模型能被正确调用。</p>
-          <div className="settings-form-grid">
-            <Field label="显示名称" help="用于列表中识别服务商。">
-              <input className="input" name="name" required placeholder="例如：团队模型服务" maxLength={100} />
-            </Field>
-            <Field label="Provider ID" help="字母、数字、点、下划线或连字符；例如 openai、anthropic。">
-              <input
-                className="input mono"
-                name="id"
-                required
-                pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]*"
-                placeholder="与服务端注册 ID 一致"
-                maxLength={100}
-              />
-            </Field>
-          </div>
-        </section>
-        <div className="settings-notice">
-          <Icon name="info" />
-          <div>
-            <strong>服务端连接配置</strong>
-            <p>
-              此操作登记服务商，不会创建远程连接。请先在 Pi 宿主配置 API Key
-              与服务地址，再添加可用模型。凭据不会发送到浏览器。
-            </p>
-          </div>
-        </div>
-      </fieldset>
-      <FormActions busy={busy} disabled={!canManage} label="添加 Provider" onCancel={onCancel} />
-    </form>
-  );
-}
-function ModelForm({
-  data,
+function ProviderForm({
   provider,
   busy,
   canManage,
@@ -791,20 +789,85 @@ function ModelForm({
   onDone,
   onCancel,
   onDirty,
-}: FormProps & { data: SettingsData; provider?: string }) {
-  const [profileId] = useState(() => clientId('model'));
+}: FormProps & { provider?: SettingsData['providers'][number] }) {
+  const editing = !!provider;
+  const [baseUrl, setBaseUrl] = useState(provider?.baseUrl ?? '');
+  const [apiKey, setApiKey] = useState('');
+  const [api, setApi] = useState(provider?.api || 'openai-completions');
+  const [available, setAvailable] = useState<Array<{ id: string; name: string }>>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [manual, setManual] = useState('');
+  const [discovering, setDiscovering] = useState(false);
+  const [discoverError, setDiscoverError] = useState('');
+  const discover = async () => {
+    if (!baseUrl.trim() && !editing) {
+      setDiscoverError('请先填写服务地址');
+      return;
+    }
+    setDiscovering(true);
+    setDiscoverError('');
+    try {
+      const result = await discoverModels({
+        baseUrl: baseUrl.trim(),
+        apiKey,
+        api,
+        providerId: provider?.id,
+      });
+      setAvailable(result.models);
+      setSelected(result.models.map((m) => m.id));
+      onDirty(true);
+      if (!result.models.length) setDiscoverError('服务返回空模型列表，可以手动填写模型 ID');
+    } catch (err) {
+      setDiscoverError(err instanceof Error ? err.message : '无法获取模型列表，可以手动填写模型 ID');
+    } finally {
+      setDiscovering(false);
+    }
+  };
+  const toggle = (id: string) => {
+    setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+    onDirty(true);
+  };
+  const addManual = () => {
+    const id = manual.trim();
+    if (!id) return;
+    if (!available.some((m) => m.id === id)) setAvailable((current) => [...current, { id, name: id }]);
+    if (!selected.includes(id)) setSelected((current) => [...current, id]);
+    setManual('');
+    onDirty(true);
+  };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const name = String(form.get('name')).trim();
+    if (editing) {
+      if (
+        await run(
+          () =>
+            updateProvider(provider.id, {
+              name,
+              baseUrl: baseUrl.trim(),
+              apiKey: apiKey.trim() || undefined,
+              api,
+            }),
+          '服务配置已更新，将在新启动的 Agent 中生效',
+        )
+      )
+        onDone();
+      return;
+    }
+    const chosen = Array.from(new Set([...selected, ...available.filter((m) => selected.includes(m.id)).map((m) => m.id)]));
     if (
       await run(
         () =>
-          addModelProfile({
-            id: profileId,
-            provider: String(form.get('provider')),
-            name: String(form.get('name')).trim(),
+          addProvider({
+            id: String(form.get('id')).trim(),
+            name,
+            baseUrl: baseUrl.trim(),
+            apiKey: apiKey.trim() || undefined,
+            api,
+            models: chosen,
           }),
-        '模型已添加，可在模型列表设为默认或分配给 Agent',
+        '服务与模型已保存，主 Agent 将直接使用选中的模型',
       )
     )
       onDone();
@@ -813,11 +876,205 @@ function ModelForm({
     <form className="settings-form" onSubmit={submit} onChange={() => onDirty(true)}>
       <fieldset disabled={busy || !canManage}>
         <section className="settings-form-section">
-          <h2>模型信息</h2>
-          <p>选择 Provider，填写要使用的模型名称。</p>
+          <h2>{editing ? '编辑模型服务' : '连接模型服务'}</h2>
+          <p>{editing ? '修改服务地址、接口类型或凭据；模型可在服务卡片中逐个编辑、添加或删除。' : '先填写服务地址和凭据，再获取该服务下的模型并勾选启用。配置保存在 AF 内，不会写入本机 Pi。'}</p>
           <div className="settings-form-grid">
-            <Field label="Provider">
-              <select className="input" name="provider" required defaultValue={provider ?? ''}>
+            <Field label="显示名称" help="用于列表中识别服务商。">
+              <input className="input" name="name" required defaultValue={provider?.name ?? ''} placeholder="例如：团队模型服务" maxLength={100} />
+            </Field>
+            <Field label="Provider ID" help={editing ? '创建后不可修改。' : '用于区分服务商，建议使用 openai、deepseek 或自定义名称。'}>
+              <input
+                className="input mono"
+                name="id"
+                required
+                defaultValue={provider?.id ?? ''}
+                disabled={editing}
+                pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]*"
+                placeholder="例如：team-gateway"
+                maxLength={100}
+              />
+            </Field>
+            <Field label="服务地址" help={editing ? '修改后，后续新启动的 Agent 会使用新地址。' : 'OpenAI 兼容服务通常以 /v1 结尾；AF 会自动尝试 /models。'}>
+              <input
+                className="input mono"
+                value={baseUrl}
+                onChange={(event) => { setBaseUrl(event.target.value); onDirty(true); }}
+                required={!editing}
+                placeholder="https://api.example.com/v1"
+                maxLength={500}
+              />
+            </Field>
+            <Field label="API Key" help={editing ? `留空表示保留现有 Key${provider?.hasApiKey ? '（已保存）' : ''}；填写则替换。` : '只保存在 AF 服务端，不会回显到浏览器。'}>
+              <input
+                className="input mono"
+                type="password"
+                value={apiKey}
+                onChange={(event) => { setApiKey(event.target.value); onDirty(true); }}
+                placeholder={editing ? '留空保留现有 Key' : 'sk-…'}
+                autoComplete="new-password"
+                maxLength={1000}
+              />
+            </Field>
+            <Field label="接口类型" help="服务端需要支持对应的请求格式。">
+              <select className="input" value={api} onChange={(event) => { setApi(event.target.value); onDirty(true); }}>
+                <option value="openai-completions">OpenAI 兼容 · Chat Completions</option>
+                <option value="openai-responses">OpenAI · Responses</option>
+                <option value="anthropic-messages">Anthropic Messages</option>
+                <option value="google-generative-ai">Google Generative AI</option>
+              </select>
+            </Field>
+          </div>
+          {editing ? (
+            <p className="hint">返回列表后，可在服务卡片的模型行继续编辑、添加或删除模型。</p>
+          ) : (
+            <>
+              <div className="provider-discover">
+                <button type="button" className="btn" onClick={() => void discover()} disabled={busy || discovering}>
+                  {discovering ? '正在获取…' : '获取模型列表'}
+                </button>
+                <span className="hint">获取后勾选真正要启用的模型；也可以手动填写模型 ID。</span>
+              </div>
+              {discoverError && <div className="settings-feedback is-error">{discoverError}</div>}
+              {available.length > 0 && (
+                <div className="model-picker" role="group" aria-label="选择要启用的模型">
+                  {available.map((model) => (
+                    <label className="model-option" key={model.id}>
+                      <input type="checkbox" checked={selected.includes(model.id)} onChange={() => toggle(model.id)} />
+                      <span>
+                        <strong>{model.name}</strong>
+                        {model.name !== model.id && <code>{model.id}</code>}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
+              <div className="model-manual">
+                <input
+                  className="input mono"
+                  value={manual}
+                  onChange={(event) => setManual(event.target.value)}
+                  placeholder="手动填写模型 ID，例如 deepseek-chat"
+                  maxLength={200}
+                />
+                <button type="button" className="btn" onClick={addManual} disabled={!manual.trim()}>添加模型</button>
+              </div>
+            </>
+          )}
+        </section>
+        {!editing && (
+          <div className="settings-notice">
+            <Icon name="info" />
+            <div>
+              <strong>独立于本机 Pi</strong>
+              <p>
+                AF 会为每个任务使用自己的模型配置。你不需要先打开 Pi 设置模型；在 AF 中选中的模型会直接提供给 Agent。
+              </p>
+            </div>
+          </div>
+        )}
+      </fieldset>
+      <FormActions busy={busy} disabled={!canManage} label={editing ? '保存服务修改' : '保存服务与模型'} onCancel={onCancel} />
+    </form>
+  );
+}
+function ModelForm({
+  data,
+  provider,
+  profile,
+  busy,
+  canManage,
+  run,
+  onDone,
+  onCancel,
+  onDirty,
+}: FormProps & {
+  data: SettingsData;
+  provider?: string;
+  profile?: SettingsData['profiles'][number];
+}) {
+  const editing = !!profile;
+  const [profileId] = useState(() => profile?.id ?? clientId('model'));
+  const [selectedProvider, setSelectedProvider] = useState(profile?.provider ?? provider ?? data.providers[0]?.id ?? '');
+  const [modelName, setModelName] = useState(profile?.name ?? '');
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const known = data.profiles
+      .filter((item) => item.provider === selectedProvider)
+      .map((item) => item.name)
+      .filter(Boolean);
+    if (profile?.name) known.push(profile.name);
+    setSuggestions(Array.from(new Set(known)));
+    if (!selectedProvider) return;
+    setLoadingSuggestions(true);
+    discoverModels({ providerId: selectedProvider })
+      .then((result) => {
+        if (cancelled) return;
+        setSuggestions((current) => Array.from(new Set([...current, ...result.models.map((item) => item.id)])));
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setLoadingSuggestions(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedProvider, data.profiles, profile?.name]);
+  const chooseModel = (name: string) => {
+    setModelName(name);
+    setPickerOpen(false);
+    onDirty(true);
+  };
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const name = modelName.trim();
+    if (!name) return;
+    const form = new FormData(event.currentTarget);
+    const maxTokensRaw = String(form.get('maxTokens') ?? '').trim();
+    const maxTokens = maxTokensRaw ? Number(maxTokensRaw) : undefined;
+    if (maxTokens !== undefined && (!Number.isFinite(maxTokens) || maxTokens < 1)) return;
+    if (editing) {
+      if (
+        await run(
+          () => updateModelProfile(profile.id, { name, maxTokens }),
+          '模型已更新，后续新启动的 Agent 将使用新的模型名称',
+        )
+      )
+        onDone();
+      return;
+    }
+    if (
+      await run(
+        () =>
+          addModelProfile({
+            id: profileId,
+            provider: selectedProvider,
+            name,
+            maxTokens,
+          }),
+        '模型已添加，可在服务卡片中设为默认或分配给 Agent',
+      )
+    )
+      onDone();
+  };
+  return (
+    <form className="settings-form" onSubmit={submit} onChange={() => onDirty(true)}>
+      <fieldset disabled={busy || !canManage}>
+        <section className="settings-form-section">
+          <h2>{editing ? '编辑模型' : '模型信息'}</h2>
+          <p>{editing ? '修改模型名称或 Token 预算，不会改变它所属的服务。' : '选择服务，然后从服务模型列表中选择，或直接手动填写模型 ID。'}</p>
+          <div className="settings-form-grid">
+            <Field label="服务" help={editing ? '模型所属服务创建后不可修改；如需更换，请添加新模型。' : undefined}>
+              <select
+                className="input"
+                name="provider"
+                required
+                value={selectedProvider}
+                disabled={editing}
+                onChange={(event) => { setSelectedProvider(event.target.value); onDirty(true); }}
+              >
                 <option value="" disabled>
                   选择已登记的 Provider
                 </option>
@@ -828,17 +1085,66 @@ function ModelForm({
                 ))}
               </select>
             </Field>
-            <Field label="模型 ID" help="填写服务端可用的精确模型名称。">
-              <input className="input mono" name="name" required placeholder="模型名称或部署 ID" maxLength={200} />
+            <Field label="模型 ID" help="可手动填写，也可点击右侧箭头从该服务已获取的模型中选择。">
+              <div className="model-id-combo" onBlur={() => window.setTimeout(() => setPickerOpen(false), 120)}>
+                <input
+                  className="input mono"
+                  name="name"
+                  required
+                  value={modelName}
+                  onChange={(event) => { setModelName(event.target.value); onDirty(true); }}
+                  placeholder="模型名称或部署 ID"
+                  maxLength={200}
+                  autoComplete="off"
+                />
+                <button
+                  type="button"
+                  className="model-id-toggle"
+                  aria-label="选择模型"
+                  aria-haspopup="listbox"
+                  aria-expanded={pickerOpen}
+                  onClick={() => setPickerOpen((open) => !open)}
+                >
+                  ▾
+                </button>
+                {pickerOpen && (
+                  <div className="model-id-menu" role="listbox" aria-label="该服务可用的模型">
+                    {suggestions.map((name) => {
+                      const duplicate = !editing && data.profiles.some((item) => item.provider === selectedProvider && item.name === name);
+                      return (
+                        <button
+                          key={name}
+                          type="button"
+                          role="option"
+                          aria-selected={modelName === name}
+                          className={modelName === name ? 'selected' : ''}
+                          disabled={duplicate}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => chooseModel(name)}
+                        >
+                          <span>{name}</span>
+                          {duplicate && <small>已添加</small>}
+                        </button>
+                      );
+                    })}
+                    {loadingSuggestions && <div className="model-id-empty">正在获取模型列表…</div>}
+                    {!loadingSuggestions && suggestions.length === 0 && (
+                      <div className="model-id-empty">该服务暂无模型列表，可直接手动填写模型 ID。</div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </Field>
+            <Field label="Token 预算" help="单次执行的最大输出 token；留空使用默认值 8192。">
+              <input className="input mono" name="maxTokens" type="number" min={1} defaultValue={profile?.maxTokens ?? ''} placeholder="8192" />
             </Field>
           </div>
         </section>
       </fieldset>
-      <FormActions busy={busy} disabled={!canManage || !data.providers.length} label="添加模型" onCancel={onCancel} />
+      <FormActions busy={busy} disabled={!canManage || (!editing && !data.providers.length)} label={editing ? '保存模型修改' : '添加模型'} onCancel={onCancel} />
     </form>
   );
 }
-
 const toolGroups = [
   {
     title: '研究与材料',

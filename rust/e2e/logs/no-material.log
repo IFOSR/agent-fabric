@@ -5,4 +5,4 @@ PASS  no-material task asks for materials instead of generating a report — rep
 PASS  uploading materials auto-resumes and renders the report — REVIEWING + report v1
 
 No-material E2E summary: passed=4 failed=0
-task=task_c035daa29096
+task=task_6dad594aabf7

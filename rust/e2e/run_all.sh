@@ -105,7 +105,7 @@ PERSIST_RC=1
 if [ -n "$TASK_ID" ]; then
   COOKIE="$(mktemp)"
   curl -s -c "$COOKIE" -X POST "http://127.0.0.1:$PORT_RESEARCH/api/session/login" \
-    -H 'content-type: application/json' -d '{"userId":"user_manager"}' >/dev/null
+    -H 'content-type: application/json' -d '{"username":"e2e_user","password":"e2e-password"}' >/dev/null
   SNAP=$(curl -s -b "$COOKIE" "http://127.0.0.1:$PORT_RESEARCH/api/tasks/$TASK_ID")
   STATUS=$(echo "$SNAP" | jq -r '.task.status' 2>/dev/null)
   RID=$(echo "$SNAP" | jq -r '.artifacts[]|select(.kind=="report")|.versions[-1].id' 2>/dev/null | head -1)

@@ -363,6 +363,54 @@ pub fn search(query: &str, max_results: usize, opts: &WebOptions) -> Result<Vec<
     Ok(Vec::new())
 }
 
+fn charset_label(content_type: &str, raw: &str) -> Option<String> {
+    let lower = content_type.to_lowercase();
+    if let Some(pos) = lower.find("charset=") {
+        let value = lower[pos + 8..]
+            .split(|c: char| c == ';' || c.is_whitespace() || c == '"' || c == '\'')
+            .next()
+            .unwrap_or("")
+            .trim();
+        if !value.is_empty() {
+            return Some(value.to_string());
+        }
+    }
+    let re = Regex::new(r#"(?i)<meta[^>]+charset\s*=\s*["']?([a-z0-9_-]+)"#).ok()?;
+    re.captures(raw)
+        .and_then(|c| c.get(1).map(|m| m.as_str().to_string()))
+}
+
+/// Decode HTML bytes using the declared charset, then fall back to the encoding
+/// with the fewest replacement characters. Many Chinese government/company pages
+/// are GBK/GB18030 even when the server sends no charset in the header.
+pub(crate) fn decode_html_bytes(bytes: &[u8], content_type: &str) -> String {
+    let sniff = String::from_utf8_lossy(&bytes[..bytes.len().min(4096)]).to_string();
+    let mut labels = Vec::new();
+    if let Some(label) = charset_label(content_type, &sniff) {
+        labels.push(label);
+    }
+    labels.push("utf-8".into());
+    labels.push("gb18030".into());
+    labels.push("big5".into());
+    let mut best: Option<(usize, String)> = None;
+    for label in labels {
+        let Some(enc) = encoding_rs::Encoding::for_label(label.as_bytes()) else {
+            continue;
+        };
+        let (decoded, _, _) = enc.decode(bytes);
+        let text = decoded.into_owned();
+        let score = text.matches('\u{FFFD}').count();
+        if best.as_ref().map(|(s, _)| score < *s).unwrap_or(true) {
+            best = Some((score, text));
+        }
+        if score == 0 {
+            break;
+        }
+    }
+    best.map(|(_, text)| text)
+        .unwrap_or_else(|| String::from_utf8_lossy(bytes).to_string())
+}
+
 pub fn fetch(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
     if !is_public_url(url) {
         bail!("refusing non-public URL: {}", url);
@@ -392,7 +440,7 @@ pub fn fetch(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
     if bytes.len() > opts.max_bytes {
         bail!("response too large");
     }
-    let raw = String::from_utf8_lossy(&bytes);
+    let raw = decode_html_bytes(&bytes, &content_type);
     let text = if content_type.contains("text/plain") {
         raw.chars().take(opts.max_fetch_chars).collect()
     } else {
@@ -467,4 +515,18 @@ pub fn query_from_brief(brief: &str) -> String {
         }
     };
     format!("{} {} 发展 报告 数据 官网", base, year)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decode_html_bytes;
+
+    #[test]
+    fn decodes_gbk_html_without_header_charset() {
+        let (bytes, _, _) =
+            encoding_rs::GBK.encode("<html><title>比亚迪股份有限公司</title></html>");
+        let text = decode_html_bytes(&bytes, "text/html");
+        assert!(text.contains("比亚迪股份有限公司"));
+        assert!(!text.contains('\u{FFFD}'));
+    }
 }

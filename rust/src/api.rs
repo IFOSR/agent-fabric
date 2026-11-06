@@ -1,4 +1,7 @@
-use crate::auth::{check_origin, create_session_token, permissions_for, user_from_headers};
+use crate::auth::{
+    check_origin, create_session_token, hash_password, local_user_permissions, new_password_salt,
+    permissions_for, session_user_id, verify_password,
+};
 use crate::db::{get_all_json, get_json, new_id, now_iso, Db};
 use crate::error::{ApiError, ApiResult};
 use crate::materials;
@@ -16,7 +19,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use futures_util::Stream;
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -24,13 +27,41 @@ use std::convert::Infallible;
 use tower_http::services::{ServeDir, ServeFile};
 
 fn require_user(state: &AppState, headers: &HeaderMap) -> ApiResult<User> {
-    user_from_headers(&state.config, headers).ok_or_else(|| {
+    let user_id = session_user_id(&state.config, headers).ok_or_else(|| {
         ApiError::new(
             StatusCode::UNAUTHORIZED,
             "UNAUTHENTICATED",
             "login required",
         )
-    })
+    })?;
+    if let Some(user) = state.config.users.iter().find(|u| u.id == user_id) {
+        return Ok(User {
+            id: user.id.clone(),
+            name: user.name.clone(),
+            permissions: user.permissions.clone(),
+        });
+    }
+    let local = state.db.read(|conn| {
+        conn.query_row(
+            "SELECT id, display_name FROM local_users WHERE id=?",
+            params![user_id],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+        )
+        .optional()
+    })?;
+    local
+        .map(|(id, name)| User {
+            id,
+            name,
+            permissions: local_user_permissions(&state.config),
+        })
+        .ok_or_else(|| {
+            ApiError::new(
+                StatusCode::UNAUTHORIZED,
+                "UNAUTHENTICATED",
+                "session user no longer exists",
+            )
+        })
 }
 
 fn ensure_origin(headers: &HeaderMap) -> ApiResult<()> {
@@ -111,6 +142,11 @@ async fn health(State(state): State<AppState>) -> ApiResult<Json<Value>> {
 
 async fn meta(State(state): State<AppState>) -> Json<Value> {
     let active = state.settings.model_profile();
+    let pi_available = std::process::Command::new(&state.config.pi.command)
+        .arg("--version")
+        .output()
+        .map(|output| output.status.success())
+        .unwrap_or(false);
     let profile = state.settings.profile(&active);
     let roles: Vec<Value> = {
         let mut ids: Vec<String> = state.scenario.roles.keys().cloned().collect();
@@ -135,6 +171,8 @@ async fn meta(State(state): State<AppState>) -> Json<Value> {
             "limits": state.scenario.limits,
         },
         "piMode": state.config.pi.mode,
+        "piInstalled": pi_available,
+        "piCommand": state.config.pi.command,
         "runtime": state.config.runtime.backend,
         "model": {
             "profile": active,
@@ -204,8 +242,34 @@ async fn session(
 
 #[derive(Deserialize)]
 struct LoginInput {
-    #[serde(rename = "userId")]
-    user_id: String,
+    #[serde(rename = "userId", default)]
+    user_id: Option<String>,
+    #[serde(default)]
+    username: Option<String>,
+    #[serde(default)]
+    password: Option<String>,
+}
+
+fn session_response(
+    state: &AppState,
+    user_id: &str,
+    name: &str,
+    permissions: &[String],
+) -> Response {
+    let token = create_session_token(&state.config, user_id);
+    let cookie = format!(
+        "af_session={}; Path=/; HttpOnly; SameSite=Lax; Max-Age={}",
+        token, state.config.auth.session_ttl_seconds
+    );
+    let body = json!({ "user": { "id": user_id, "name": name, "permissions": permissions } });
+    let mut response = json_response(body);
+    response.headers_mut().insert(
+        header::SET_COOKIE,
+        cookie
+            .parse()
+            .unwrap_or_else(|_| header::HeaderValue::from_static("")),
+    );
+    response
 }
 
 async fn login(
@@ -214,30 +278,143 @@ async fn login(
     Json(body): Json<LoginInput>,
 ) -> ApiResult<Response> {
     ensure_origin(&headers)?;
-    if !state.config.auth.allow_dev_login {
-        return Err(ApiError::forbidden("dev login is disabled"));
+    if let Some(user_id) = body.user_id.as_deref().filter(|v| !v.is_empty()) {
+        if !state.config.auth.allow_dev_login {
+            return Err(ApiError::forbidden("demo login is disabled"));
+        }
+        let user = state
+            .config
+            .users
+            .iter()
+            .find(|u| u.id == user_id)
+            .ok_or_else(|| ApiError::not_found("unknown user"))?;
+        return Ok(session_response(
+            &state,
+            &user.id,
+            &user.name,
+            &user.permissions,
+        ));
     }
-    let user = state
-        .config
-        .users
-        .iter()
-        .find(|u| u.id == body.user_id)
-        .ok_or_else(|| ApiError::not_found("unknown user"))?;
-    let token = create_session_token(&state.config, &user.id);
-    let cookie = format!(
-        "af_session={}; Path=/; HttpOnly; SameSite=Lax; Max-Age={}",
-        token, state.config.auth.session_ttl_seconds
-    );
-    let body =
-        json!({ "user": { "id": user.id, "name": user.name, "permissions": user.permissions } });
-    let mut response = json_response(body);
-    response.headers_mut().insert(
-        header::SET_COOKIE,
-        cookie
-            .parse()
-            .unwrap_or_else(|_| header::HeaderValue::from_static("")),
-    );
-    Ok(response)
+    let username = body.username.unwrap_or_default().trim().to_lowercase();
+    let password = body.password.unwrap_or_default();
+    if username.is_empty() || password.is_empty() {
+        return Err(ApiError::bad_request("username and password are required"));
+    }
+    let row = state.db.read(|conn| {
+        conn.query_row(
+            "SELECT id, display_name, password_salt, password_hash FROM local_users WHERE username=?",
+            params![username],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                ))
+            },
+        )
+        .optional()
+    })?;
+    let Some((id, name, salt, expected)) = row else {
+        return Err(ApiError::new(
+            StatusCode::UNAUTHORIZED,
+            "INVALID_CREDENTIALS",
+            "用户名或密码不正确",
+        ));
+    };
+    if !verify_password(&password, &salt, &expected) {
+        return Err(ApiError::new(
+            StatusCode::UNAUTHORIZED,
+            "INVALID_CREDENTIALS",
+            "用户名或密码不正确",
+        ));
+    }
+    let permissions = local_user_permissions(&state.config);
+    Ok(session_response(&state, &id, &name, &permissions))
+}
+
+#[derive(Deserialize)]
+struct RegisterInput {
+    #[serde(default)]
+    username: String,
+    #[serde(default)]
+    password: String,
+    #[serde(default)]
+    name: String,
+}
+
+async fn register(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<RegisterInput>,
+) -> ApiResult<Response> {
+    ensure_origin(&headers)?;
+    let username = body.username.trim().to_lowercase();
+    let password = body.password;
+    let name = body.name.trim().to_string();
+    if username.len() < 2 || username.len() > 64 {
+        return Err(ApiError::bad_request("用户名长度需要为 2-64 个字符"));
+    }
+    if !username
+        .chars()
+        .all(|c| c.is_alphanumeric() || c == '_' || c == '-' || c == '.')
+    {
+        return Err(ApiError::bad_request(
+            "用户名只能包含字母、数字、下划线、连字符和点",
+        ));
+    }
+    if password.chars().count() < 6 {
+        return Err(ApiError::bad_request("密码至少需要 6 个字符"));
+    }
+    let name = if name.is_empty() {
+        username.clone()
+    } else {
+        name
+    };
+    if name.chars().count() > 40 {
+        return Err(ApiError::bad_request("显示名称不能超过 40 个字符"));
+    }
+    let id = new_id("user");
+    let salt = new_password_salt();
+    let hash = hash_password(&password, &salt);
+    let created_at = now_iso();
+    let permissions = local_user_permissions(&state.config);
+    let result = state.db.write(|tx| {
+        let local_count: i64 =
+            tx.tx
+                .query_row("SELECT COUNT(*) FROM local_users", [], |row| row.get(0))?;
+        tx.tx.execute(
+            "INSERT INTO local_users (id,username,display_name,password_salt,password_hash,created_at) VALUES (?,?,?,?,?,?)",
+            params![id, username, name, salt, hash, created_at],
+        )?;
+        // The first local account adopts tasks that predate local registration
+        // (demo or legacy work). Later accounts start isolated and only see tasks
+        // they create or are explicitly granted.
+        if local_count == 0 {
+            let task_ids: Vec<String> = {
+                let mut stmt = tx.tx.prepare("SELECT id FROM tasks")?;
+                let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+                rows.collect::<rusqlite::Result<Vec<_>>>()?
+            };
+            for task_id in task_ids {
+                for permission in &permissions {
+                    tx.tx.execute(
+                        "INSERT OR IGNORE INTO task_access (task_id,subject_id,permission) VALUES (?,?,?)",
+                        params![task_id, id, permission],
+                    )?;
+                }
+            }
+        }
+        Ok(())
+    });
+    if let Err(err) = result {
+        let message = err.to_string();
+        if message.contains("UNIQUE constraint failed") {
+            return Err(ApiError::conflict("USERNAME_TAKEN", "这个用户名已经被注册"));
+        }
+        return Err(ApiError::from(err));
+    }
+    Ok(session_response(&state, &id, &name, &permissions))
 }
 
 async fn logout(headers: HeaderMap) -> ApiResult<Response> {
@@ -278,6 +455,14 @@ struct ProviderInput {
     id: String,
     #[serde(default)]
     name: String,
+    #[serde(rename = "baseUrl", default)]
+    base_url: Option<String>,
+    #[serde(rename = "apiKey", default)]
+    api_key: Option<String>,
+    #[serde(default)]
+    api: Option<String>,
+    #[serde(default)]
+    models: Vec<String>,
 }
 
 async fn add_provider(
@@ -290,7 +475,196 @@ async fn add_provider(
     if !user.has("settings:manage") {
         return Err(ApiError::forbidden("missing settings:manage"));
     }
-    Ok(Json(state.settings.add_provider(body.id, body.name)?))
+    Ok(Json(state.settings.add_provider(
+        body.id,
+        body.name,
+        body.base_url,
+        body.api_key,
+        body.api,
+        body.models,
+    )?))
+}
+
+#[derive(Deserialize)]
+struct DiscoverInput {
+    #[serde(rename = "baseUrl", default)]
+    base_url: String,
+    #[serde(rename = "apiKey", default)]
+    api_key: String,
+    #[serde(default)]
+    api: Option<String>,
+    #[serde(rename = "providerId", default)]
+    provider_id: Option<String>,
+}
+
+fn normalize_model_list(value: &Value) -> Vec<Value> {
+    let items = value
+        .get("data")
+        .and_then(Value::as_array)
+        .or_else(|| value.as_array());
+    let mut models: Vec<Value> = Vec::new();
+    for item in items.into_iter().flatten() {
+        let id = item
+            .get("id")
+            .and_then(Value::as_str)
+            .or_else(|| item.get("name").and_then(Value::as_str))
+            .or_else(|| item.as_str())
+            .unwrap_or("");
+        if id.is_empty() {
+            continue;
+        }
+        let name = item
+            .get("display_name")
+            .and_then(Value::as_str)
+            .or_else(|| item.get("name").and_then(Value::as_str))
+            .unwrap_or(id);
+        models.push(json!({ "id": id, "name": name }));
+    }
+    models.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
+    models.dedup_by(|a, b| a["id"] == b["id"]);
+    models
+}
+
+async fn discover_models(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<DiscoverInput>,
+) -> ApiResult<Json<Value>> {
+    ensure_origin(&headers)?;
+    let user = require_user(&state, &headers)?;
+    if !user.has("settings:manage") {
+        return Err(ApiError::forbidden("missing settings:manage"));
+    }
+    let saved = body
+        .provider_id
+        .as_deref()
+        .and_then(|id| state.settings.provider(id));
+    let base = if body.base_url.trim().is_empty() {
+        saved
+            .as_ref()
+            .and_then(|p| p["baseUrl"].as_str())
+            .unwrap_or("")
+            .to_string()
+    } else {
+        body.base_url.trim().to_string()
+    }
+    .trim_end_matches('/')
+    .to_string();
+    if base.is_empty() {
+        return Err(ApiError::bad_request("baseUrl is required"));
+    }
+    let api = body
+        .api
+        .or_else(|| {
+            saved
+                .as_ref()
+                .and_then(|p| p["api"].as_str())
+                .map(ToString::to_string)
+        })
+        .unwrap_or_else(|| "openai-completions".into());
+    let key = if body.api_key.trim().is_empty() {
+        saved
+            .as_ref()
+            .and_then(|p| p["apiKey"].as_str())
+            .unwrap_or("")
+            .to_string()
+    } else {
+        body.api_key.trim().to_string()
+    };
+    let candidates = if base.ends_with("/models") {
+        vec![base.clone()]
+    } else if base.ends_with("/v1") {
+        vec![format!("{}/models", base)]
+    } else {
+        vec![format!("{}/models", base), format!("{}/v1/models", base)]
+    };
+    let result = tokio::task::spawn_blocking(move || -> Result<Vec<Value>, String> {
+        let client = reqwest::blocking::Client::builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .build()
+            .map_err(|e| e.to_string())?;
+        let mut last_error = String::new();
+        for url in candidates {
+            let mut request = client.get(&url);
+            if !key.is_empty() {
+                if api.contains("anthropic") {
+                    request = request
+                        .header("x-api-key", &key)
+                        .header("anthropic-version", "2023-06-01");
+                } else {
+                    request = request.header("authorization", format!("Bearer {}", key));
+                }
+            }
+            match request.send() {
+                Ok(response) if response.status().is_success() => {
+                    let text = response.text().unwrap_or_default();
+                    let value: Value = serde_json::from_str(&text)
+                        .map_err(|e| format!("模型列表不是合法 JSON: {}", e))?;
+                    let models = normalize_model_list(&value);
+                    if models.is_empty() {
+                        last_error = "服务返回了空模型列表".into();
+                    } else {
+                        return Ok(models);
+                    }
+                }
+                Ok(response) => {
+                    let status = response.status();
+                    let text = response.text().unwrap_or_default();
+                    last_error = format!(
+                        "HTTP {}: {}",
+                        status,
+                        text.chars().take(180).collect::<String>()
+                    );
+                }
+                Err(err) => last_error = err.to_string(),
+            }
+        }
+        Err(if last_error.is_empty() {
+            "无法获取模型列表".into()
+        } else {
+            last_error
+        })
+    })
+    .await
+    .map_err(|e| ApiError::internal(format!("模型列表请求失败: {}", e)))?;
+    let models = result.map_err(ApiError::bad_request)?;
+    Ok(Json(json!({ "models": models })))
+}
+
+async fn update_provider(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(body): Json<ProviderInput>,
+) -> ApiResult<Json<Value>> {
+    ensure_origin(&headers)?;
+    let user = require_user(&state, &headers)?;
+    if !user.has("settings:manage") {
+        return Err(ApiError::forbidden("missing settings:manage"));
+    }
+    let existing = state
+        .settings
+        .provider(&id)
+        .ok_or_else(|| ApiError::not_found("provider not found"))?;
+    Ok(Json(
+        state.settings.update_provider(
+            &id,
+            if body.name.trim().is_empty() {
+                existing["name"].as_str().unwrap_or(&id).to_string()
+            } else {
+                body.name
+            },
+            body.base_url
+                .unwrap_or_else(|| existing["baseUrl"].as_str().unwrap_or("").to_string()),
+            body.api.unwrap_or_else(|| {
+                existing["api"]
+                    .as_str()
+                    .unwrap_or("openai-completions")
+                    .to_string()
+            }),
+            body.api_key,
+        )?,
+    ))
 }
 
 async fn delete_provider(
@@ -332,6 +706,41 @@ async fn add_profile(
         body.id,
         body.provider,
         body.name,
+        body.max_tokens,
+    )?))
+}
+
+#[derive(Deserialize)]
+struct ProfileUpdateInput {
+    #[serde(default)]
+    name: String,
+    #[serde(rename = "maxTokens", default)]
+    max_tokens: Option<u32>,
+}
+
+async fn update_profile(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(body): Json<ProfileUpdateInput>,
+) -> ApiResult<Json<Value>> {
+    ensure_origin(&headers)?;
+    let user = require_user(&state, &headers)?;
+    if !user.has("settings:manage") {
+        return Err(ApiError::forbidden("missing settings:manage"));
+    }
+    let existing = state
+        .settings
+        .profile(&id)
+        .ok_or_else(|| ApiError::not_found("model profile not found"))?;
+    let name = if body.name.trim().is_empty() {
+        existing["name"].as_str().unwrap_or("").to_string()
+    } else {
+        body.name
+    };
+    Ok(Json(state.settings.update_profile(
+        &id,
+        name,
         body.max_tokens,
     )?))
 }
@@ -1016,6 +1425,50 @@ async fn recover_execution(
     Ok(Json(snapshot_for(&state, &user, &task_id)?))
 }
 
+async fn delete_task(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(task_id): Path<String>,
+) -> ApiResult<Json<Value>> {
+    ensure_origin(&headers)?;
+    let user = require_user(&state, &headers)?;
+    require_task_perm(&state, &user, &task_id, "operate")?;
+    crate::real::stop_task(&state, &task_id);
+    let task_dir = state.task_fs.task_dir(&task_id);
+    state.db.write(|tx| {
+        for table in [
+            "artifact_versions",
+            "artifacts",
+            "evidence",
+            "findings",
+            "execution_results",
+            "tool_calls",
+            "human_requests",
+            "messages",
+            "context_entries",
+            "context_snapshots",
+            "plan_nodes",
+            "plan_versions",
+            "executions",
+            "agent_sessions",
+            "archives",
+            "hidden_tasks",
+            "usage_ledger",
+            "task_access",
+        ] {
+            tx.tx.execute(
+                &format!("DELETE FROM {} WHERE task_id=?", table),
+                params![task_id],
+            )?;
+        }
+        tx.tx
+            .execute("DELETE FROM tasks WHERE id=?", params![task_id])?;
+        Ok(())
+    })?;
+    let _ = std::fs::remove_dir_all(&task_dir);
+    Ok(Json(json!({ "ok": true, "deleted": task_id })))
+}
+
 async fn hide_task(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -1237,6 +1690,7 @@ async fn artifact_download(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path((task_id, version_id)): Path<(String, String)>,
+    Query(query): Query<HashMap<String, String>>,
 ) -> ApiResult<Response> {
     let user = require_user(&state, &headers)?;
     require_task_perm(&state, &user, &task_id, "view")?;
@@ -1249,13 +1703,45 @@ async fn artifact_download(
     })?;
     let version = version.ok_or_else(|| ApiError::not_found("artifact version not found"))?;
     let digest = version["blob_digest"].as_str().unwrap_or("");
-    let bytes = state
+    let mut bytes = state
         .blobs
         .read(digest)
         .map_err(|_| ApiError::not_found("blob not found"))?;
     let mut name = version["name"].as_str().unwrap_or("download").to_string();
-    if version["kind"].as_str() == Some("report") && !name.to_lowercase().ends_with(".md") {
+    let is_report = version["kind"].as_str() == Some("report");
+    let wants_pdf = is_report
+        && query
+            .get("format")
+            .map(|f| f.eq_ignore_ascii_case("pdf"))
+            .unwrap_or(false);
+    let mut mime = version["mime"]
+        .as_str()
+        .unwrap_or("application/octet-stream")
+        .to_string();
+    if wants_pdf {
+        let markdown = String::from_utf8_lossy(&bytes).to_string();
+        bytes = crate::pdf::markdown_to_pdf(&markdown)
+            .map_err(|e| ApiError::internal(format!("PDF export failed: {}", e)))?;
+        if !name.to_lowercase().ends_with(".pdf") {
+            name.push_str(".pdf");
+        }
+        mime = "application/pdf".into();
+    } else if is_report && !name.to_lowercase().ends_with(".md") {
         name.push_str(".md");
+    }
+    // Old web artifacts may still be stored in the source page's charset. Inline
+    // previews are served as UTF-8 so the browser does not render mojibake.
+    let inline = query
+        .get("inline")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    if inline
+        && !mime.starts_with("application/pdf")
+        && (mime.starts_with("text/") || mime.contains("json") || mime.contains("xml"))
+    {
+        let decoded = crate::web::decode_html_bytes(&bytes, &mime);
+        bytes = decoded.into_bytes();
+        mime = "text/plain; charset=utf-8".into();
     }
     let ascii: String = name
         .chars()
@@ -1269,12 +1755,11 @@ async fn artifact_download(
         .collect();
     let encoded = percent_encode(&name);
     let disposition = format!(
-        "attachment; filename=\"{}\"; filename*=UTF-8''{}",
-        ascii, encoded
+        "{}; filename=\"{}\"; filename*=UTF-8''{}",
+        if inline { "inline" } else { "attachment" },
+        ascii,
+        encoded
     );
-    let mime = version["mime"]
-        .as_str()
-        .unwrap_or("application/octet-stream");
     let mut response = Response::new(Body::from(bytes));
     response.headers_mut().insert(
         header::CONTENT_TYPE,
@@ -1443,17 +1928,19 @@ pub fn router(state: AppState) -> Router {
         .route("/api/meta", get(meta))
         .route("/api/session", get(session))
         .route("/api/session/login", post(login))
+        .route("/api/session/register", post(register))
         .route("/api/session/logout", post(logout))
         .route("/api/settings", get(get_settings).put(put_settings))
         .route("/api/settings/providers", post(add_provider))
+        .route("/api/settings/providers/discover", post(discover_models))
         .route(
             "/api/settings/providers/{provider_id}",
-            delete(delete_provider),
+            put(update_provider).delete(delete_provider),
         )
         .route("/api/settings/profiles", post(add_profile))
         .route(
             "/api/settings/profiles/{profile_id}",
-            delete(delete_profile),
+            put(update_profile).delete(delete_profile),
         )
         .route("/api/settings/agents", post(create_agent))
         .route(
@@ -1476,6 +1963,7 @@ pub fn router(state: AppState) -> Router {
             "/api/tasks/{task_id}/executions/{execution_id}/recover",
             post(recover_execution),
         )
+        .route("/api/tasks/{task_id}", delete(delete_task))
         .route("/api/tasks/{task_id}/hide", post(hide_task))
         .route("/api/tasks/{task_id}/unhide", post(unhide_task))
         .route("/api/tasks/{task_id}/report/confirm", post(confirm_report))

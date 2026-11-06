@@ -1,9 +1,9 @@
 {
-  "base": "http://127.0.0.1:8921",
-  "taskId": "task_80a993ef40e3",
-  "passed": 16,
+  "base": "http://127.0.0.1:8931",
+  "taskId": "task_8f862bbae70f",
+  "passed": 18,
   "failed": 0,
-  "total": 16,
+  "total": 18,
   "screenshots": [
     "01-login.png",
     "02-execution-graph.png",
@@ -11,25 +11,35 @@
     "04-evidence-delivery.png",
     "05-audit-timeline.png",
     "06-settings-agents.png",
+    "06-settings-edit.png",
+    "06-settings-provider.png",
     "07-rework-graph.png",
     "08-real-agent.png",
-    "09-mention.png"
+    "09-mention.png",
+    "10-markdown.png",
+    "11-markdown-table.png",
+    "12-agent-colors.png",
+    "13-material-preview.png",
+    "13-sources-clean.png",
+    "14-review-in-chat.png",
+    "15-download-format.png",
+    "16-download-menu.png"
   ],
   "results": [
     {
-      "name": "用户登录（客户经理）",
+      "name": "用户注册并登录本地账户",
       "ok": true,
-      "detail": "张经理已登录"
+      "detail": "本地账户注册并登录"
     },
     {
       "name": "新建任务（先让用户描述需求，不弹预置范围卡）",
       "ok": true,
-      "detail": "task_80a993ef40e3 · 输入框可用，无预置标的"
+      "detail": "task_8f862bbae70f · 输入框可用，无预置标的"
     },
     {
-      "name": "载入示例材料",
+      "name": "通过 API 为当前任务准备材料（界面不再提供示例入口）",
       "ok": true,
-      "detail": "2 份示例材料"
+      "detail": "材料已通过 API 写入，界面无示例按钮"
     },
     {
       "name": "首次发送需求后才生成范围确认卡，内容来自当前任务",
@@ -49,7 +59,7 @@
     {
       "name": "报告复核卡展示版本、digest 和依据入口",
       "ok": true,
-      "detail": "v1 · 报告已生成，等待你复核 复核责任：张经理（客户经理） · 报告 v1 新能源行业信贷研究 · Rust E2E 请核对主体与期间口径、关键数字和证据、风险建议及待补充事项。执行图中…"
+      "detail": "v1 · 报告已生成，等待你复核 复核责任：E2E 测试用户 · 报告 v1 新能源行业信贷研究 · Rust E2E 请核对主体与期间口径、关键数字和证据、风险建议及待补充事项。执行图中的…"
     },
     {
       "name": "客户经理确认报告后任务交付",
@@ -79,12 +89,17 @@
     {
       "name": "材料 Tab 展示按版本保存的上传材料",
       "ok": true,
-      "detail": "2 份材料与 SHA-256 摘要可见"
+      "detail": "2 份材料、SHA-256 摘要与点击预览可见"
     },
     {
-      "name": "设置工作台可打开并读取 Provider / 模型 / Agent",
+      "name": "设置工作台把服务与模型合并，Agent 仍独立管理",
       "ok": true,
-      "detail": "Provider / 模型 / Agent 设置可读取"
+      "detail": "服务与模型合并，可获取模型并勾选；Agent 配置保留"
+    },
+    {
+      "name": "已添加的服务和模型可直接编辑",
+      "ok": true,
+      "detail": "Provider 名称/地址与模型 ID 均已原位保存"
     },
     {
       "name": "报告下载返回 Markdown 且含依据附录",
@@ -92,10 +107,15 @@
       "detail": "4101 chars · 含依据附录与营业收入"
     },
     {
-      "name": "无授权用户看不到他人任务",
+      "name": "任务删除是永久删除，不再变为隐藏",
       "ok": true,
-      "detail": "列表隔离 + 直接访问 403"
+      "detail": "任务与目录永久删除，GET 返回 404"
+    },
+    {
+      "name": "另一个本地账户看不到他人任务",
+      "ok": true,
+      "detail": "本地账户间列表隔离 + 直接访问 403"
     }
   ],
-  "finishedAt": "2026-11-06T02:52:24.786Z"
+  "finishedAt": "2026-11-06T04:48:06.785Z"
 }

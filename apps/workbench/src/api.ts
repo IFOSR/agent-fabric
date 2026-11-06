@@ -60,10 +60,28 @@ export const updateSettings = (body: { modelProfile?: string; disabledRoles?: st
   api('/api/settings', { method: 'PUT', json: body });
 export const addModelProfile = (body: { id: string; provider: string; name: string; maxTokens?: number }) =>
   api('/api/settings/profiles', { method: 'POST', json: body });
+export const updateModelProfile = (profileId: string, body: { name?: string; maxTokens?: number }) =>
+  api(`/api/settings/profiles/${encodeURIComponent(profileId)}`, { method: 'PUT', json: body });
 export const deleteModelProfile = (profileId: string) =>
   api(`/api/settings/profiles/${encodeURIComponent(profileId)}`, { method: 'DELETE' });
-export const addProvider = (body: { id: string; name: string }) =>
-  api('/api/settings/providers', { method: 'POST', json: body });
+export const addProvider = (body: {
+  id: string;
+  name: string;
+  baseUrl?: string;
+  apiKey?: string;
+  api?: string;
+  models?: string[];
+}) => api('/api/settings/providers', { method: 'POST', json: body });
+export const discoverModels = (body: {
+  baseUrl?: string;
+  apiKey?: string;
+  api?: string;
+  providerId?: string;
+}) => api<{ models: Array<{ id: string; name: string }> }>('/api/settings/providers/discover', { method: 'POST', json: body });
+export const updateProvider = (
+  id: string,
+  body: { name?: string; baseUrl?: string; apiKey?: string; api?: string },
+) => api(`/api/settings/providers/${encodeURIComponent(id)}`, { method: 'PUT', json: body });
 export const deleteProvider = (id: string) =>
   api(`/api/settings/providers/${encodeURIComponent(id)}`, { method: 'DELETE' });
 export const saveAgentSettings = (id: string, body: import('./types').AgentSettingsInput) =>
@@ -73,7 +91,11 @@ export const createAgentSettings = (body: import('./types').AgentSettingsInput &
 export const deleteAgentSettings = (id: string) =>
   api(`/api/settings/agents/${encodeURIComponent(id)}`, { method: 'DELETE' });
 export const getSession = (includeHidden = false) => api(`/api/session${includeHidden ? '?includeHidden=1' : ''}`);
-export const login = (userId: string) => api('/api/session/login', { method: 'POST', json: { userId } });
+export type LoginInput = { userId?: string; username?: string; password?: string };
+export const login = (input: LoginInput | string) =>
+  api('/api/session/login', { method: 'POST', json: typeof input === 'string' ? { userId: input } : input });
+export const register = (input: { username: string; password: string; name?: string }) =>
+  api('/api/session/register', { method: 'POST', json: input });
 export const logout = () => api('/api/session/logout', { method: 'POST' });
 export const createTask = (title: string, goal: string) =>
   api('/api/tasks', { method: 'POST', json: { title, goal }, headers: { 'idempotency-key': clientId('task') } });
@@ -92,6 +114,7 @@ export const stopTask = (taskId: string) => api(`/api/tasks/${taskId}/stop`, { m
 export const recoverTask = (taskId: string) => api(`/api/tasks/${taskId}/recover`, { method: 'POST' });
 export const recoverExecution = (taskId: string, executionId: string, mode: 'review' | 'redelegate' | 'main' | 'skip') =>
   api(`/api/tasks/${taskId}/executions/${executionId}/recover`, { method: 'POST', json: { mode } });
+export const deleteTask = (taskId: string) => api(`/api/tasks/${taskId}`, { method: 'DELETE' });
 export const hideTask = (taskId: string) => api(`/api/tasks/${taskId}/hide`, { method: 'POST' });
 export const unhideTask = (taskId: string) => api(`/api/tasks/${taskId}/unhide`, { method: 'POST' });
 export const confirmReport = (taskId: string, reportVersionId: string) =>

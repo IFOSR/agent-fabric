@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   createTask,
   exportAudit,
@@ -7,8 +7,9 @@ import {
   getSession,
   getTask,
   login,
-  hideTask,
-  unhideTask,
+  logout,
+  register,
+  deleteTask,
   confirmReport,
   sendMessage,
   stopTask,
@@ -18,6 +19,7 @@ import type { Meta, Session, Snapshot } from './types';
 import { SettingsWorkspace } from './settings/SettingsWorkspace';
 import { currentReport } from './report-review';
 import { ReportReviewPanel } from './ReportReviewPanel';
+import { Markdown } from './Markdown';
 import { Icon } from './settings/Icon';
 import {
   ArtifactList,
@@ -58,7 +60,6 @@ export default function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [tab, setTab] = useState<Tab>('chat');
   const [showAllTasks, setShowAllTasks] = useState(false);
-  const [showHidden, setShowHidden] = useState(false);
   const [streaming, setStreaming] = useState<{ messageId: string; text: string; executionId: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -109,7 +110,7 @@ export default function App() {
     (async () => {
       try {
         setMeta(await getMeta());
-        setSession(await getSession());
+        setSession(await getSession(true));
       } catch {
         /* not logged in */
       } finally {
@@ -165,25 +166,48 @@ export default function App() {
     }
   };
 
-  const reloadSession = async (includeHidden = showHidden) => {
+  const reloadSession = async () => {
     try {
-      setSession(await getSession(includeHidden));
+      setSession(await getSession(true));
     } catch {
       /* ignore */
     }
   };
 
-  const doLogin = async (userId: string) => {
+  const finishAuth = async () => {
+    setSession(await getSession(true));
+    setError(null);
+  };
+
+  const doLogin = async (input: { username: string; password: string }) => {
     setBusy(true);
     try {
-      await login(userId);
-      setSession(await getSession(showHidden));
-      setError(null);
+      await login(input);
+      await finishAuth();
     } catch (err: any) {
       setError(err.message);
     } finally {
       setBusy(false);
     }
+  };
+
+  const doRegister = async (input: { username: string; password: string; name?: string }) => {
+    setBusy(true);
+    try {
+      await register(input);
+      await finishAuth();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doLogout = async () => {
+    await logout().catch(() => undefined);
+    setSession(null);
+    setSnap(null);
+    setTaskId(null);
   };
 
 
@@ -207,25 +231,22 @@ export default function App() {
     }
   };
 
-  const doHide = async (targetTaskId: string, hidden: boolean) => {
+  const doDelete = async (targetTaskId: string) => {
+    if (!window.confirm('删除后任务、对话、报告、材料和审计记录都会被永久删除，确认删除？')) return;
+    setBusy(true);
     try {
-      if (hidden) await unhideTask(targetTaskId);
-      else await hideTask(targetTaskId);
-      if (!hidden && targetTaskId === taskId) {
+      await deleteTask(targetTaskId);
+      if (targetTaskId === taskId) {
         setTaskId(null);
         setSnap(null);
       }
       await reloadSession();
-      setNotice(hidden ? '任务已恢复显示' : '任务已从列表隐藏；审计与历史仍保留');
+      setNotice('任务已删除');
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setBusy(false);
     }
-  };
-
-  const toggleHiddenTasks = async () => {
-    const next = !showHidden;
-    setShowHidden(next);
-    await reloadSession(next);
   };
 
   const doSend = async () => {
@@ -334,7 +355,7 @@ export default function App() {
   }, [snap]);
 
   if (booting) return <div className="boot">正在连接 AF…</div>;
-  if (!session) return <Login meta={meta} onLogin={doLogin} busy={busy} error={error} />;
+  if (!session) return <Login meta={meta} onLogin={doLogin} onRegister={doRegister} busy={busy} error={error} />;
 
   const visibleTasks = showAllTasks
     ? session.tasks
@@ -434,7 +455,6 @@ export default function App() {
                 <button className="link" onClick={() => setShowAllTasks((v) => !v)}>
                   {showAllTasks ? '当前场景' : `全部 (${session.tasks.length})`}
                 </button>
-                <button className="link" onClick={toggleHiddenTasks}>{showHidden ? '隐藏' : '已隐藏'}</button>
               </div>
             </div>
             <div className="task-list">
@@ -450,18 +470,17 @@ export default function App() {
                     <span className="task-title">{task.title}</span>
                     <span className="task-meta">
                       <span className={`pill tone-${statusTone(task.status)}`}>{label(task.status)}</span>
-                      {task.hidden && <span className="pill tone-neutral">已隐藏</span>}
                     </span>
                   </button>
                   <button
-                    className="task-hide"
-                    title={task.hidden ? '恢复显示（保留审计）' : '从列表隐藏（保留审计）'}
+                    className="task-delete"
+                    title="永久删除任务"
                     onClick={(e) => {
                       e.stopPropagation();
-                      void doHide(task.id, task.hidden);
+                      void doDelete(task.id);
                     }}
                   >
-                    {task.hidden ? '恢复' : '隐藏'}
+                    删除
                   </button>
                 </div>
               ))}
@@ -473,6 +492,7 @@ export default function App() {
                 <span className="sidebar-settings-label"><Icon name="settings" /> 设置</span>
                 <span className="hint">{session.user.name}</span>
               </button>
+              <button className="sidebar-logout" onClick={() => void doLogout()}>退出登录</button>
             </div>
           </>
         )}
@@ -511,29 +531,20 @@ export default function App() {
                     <span className={`pill tone-${statusTone(snap.task.status)}`}>{label(snap.task.status)}</span>
                   </div>
                   <div className="task-subline">
-                    <span className="pill tone-neutral" title="当前登录身份在该任务上的权限">
-                      我的权限：{permissionLabels(snap.access.permissions)}
-                    </span>
                     {pendingRequests.length > 0 && <span className="pill tone-warn">{pendingRequests.length} 个待确认</span>}
                   </div>
                 </div>
               </div>
-              <div className="task-actions">
-                <button className="btn danger" onClick={doStop} disabled={busy || !snap.access.permissions.includes('stop') || snap.task.status === 'STOPPED'}>
-                  停止
-                </button>
-              </div>
+              <nav className="workspace-tabs" aria-label="任务视图">
+                {TABS.map((item) => (
+                  <button key={item.id} className={`workspace-tab ${tab === item.id ? 'active' : ''}`} onClick={() => setTab(item.id)}>
+                    {item.name}
+                    {item.id === 'materials' && materialCount > 0 && <span className="tab-count">{materialCount}</span>}
+                    {item.id === 'chat' && pendingRequests.length > 0 && <span className="tab-count warn">{pendingRequests.length}</span>}
+                  </button>
+                ))}
+              </nav>
             </header>
-
-            <nav className="workspace-tabs">
-              {TABS.map((item) => (
-                <button key={item.id} className={`workspace-tab ${tab === item.id ? 'active' : ''}`} onClick={() => setTab(item.id)}>
-                  {item.name}
-                  {item.id === 'materials' && materialCount > 0 && <span className="tab-count">{materialCount}</span>}
-                  {item.id === 'chat' && pendingRequests.length > 0 && <span className="tab-count warn">{pendingRequests.length}</span>}
-                </button>
-              ))}
-            </nav>
 
             {tab === 'chat' && (
               <div className="chat-layout">
@@ -553,7 +564,7 @@ export default function App() {
                       ),
                     )}
                     {streaming && (
-                      <div className="msg assistant streaming">
+                      <div className={`msg assistant streaming agent-${snap?.executions.find((execution) => execution.id === streaming.executionId)?.role ?? 'unknown'}`}>
                         <div className="msg-head">
                           <span className="msg-role">
                             {roleLabel(
@@ -563,7 +574,7 @@ export default function App() {
                           <span className="hint">正在输出</span>
                         </div>
                         <div className="msg-body">
-                          {streaming.text}
+                          <Markdown text={streaming.text} />
                           <span className="caret" />
                         </div>
                       </div>
@@ -675,9 +686,6 @@ export default function App() {
                         上传材料
                         <input type="file" multiple hidden disabled={!canOperate} onChange={(e) => void doUpload(e.target.files)} />
                       </label>
-                      {meta?.scenario && meta.devLogin && (
-                        <button className="btn" onClick={doLoadSamples} disabled={busy || !canOperate}>载入示例</button>
-                      )}
                       {materialCount > 0 && <span className="hint material-count">材料 {materialCount}</span>}
                       <button className="btn primary" onClick={doSend} disabled={busy || !composer.trim() || !canOperate || Boolean(blockingCheckpoint)}>
                         发送
@@ -770,9 +778,6 @@ export default function App() {
                           <h2>材料</h2>
                           <p>材料按版本保存；子 Agent 只能读取委派范围内的内容。</p>
                         </div>
-                        {meta?.devLogin && (
-                          <button className="btn" onClick={doLoadSamples} disabled={busy || !canOperate}>载入示例材料</button>
-                        )}
                       </div>
                       <MaterialsPanel snap={snap} />
                     </>
@@ -799,6 +804,8 @@ export default function App() {
           canManage={session.user.permissions.includes('settings:manage')}
           onChanged={() => { void getMeta().then(setMeta).catch(() => undefined); }}
           onClose={() => setSettingsOpen(false)}
+          piInstalled={meta?.piInstalled}
+          piCommand={meta?.piCommand}
         />
       )}
     </div>
@@ -808,12 +815,14 @@ export default function App() {
 function MessageItem({ message }: { message: Snapshot['messages'][number] }) {
   const sender = message.sender === 'user' ? '您' : message.sender === 'system' ? 'AF' : message.role === 'main' ? '主 Agent' : roleLabel(message.role);
   return (
-    <div className={`msg ${message.sender}`}>
+    <div className={`msg ${message.sender} agent-${message.role ?? 'unknown'}`}>
       <div className="msg-head">
         <span className="msg-role">{sender}</span>
         <span className="hint">{time(message.createdAt)}</span>
       </div>
-      <div className="msg-body">{message.content}</div>
+      <div className="msg-body">
+        {message.sender === 'user' ? message.content : <Markdown text={message.content} />}
+      </div>
     </div>
   );
 }
@@ -841,6 +850,7 @@ function ReportReviewCard({
   onConfirm: () => void;
   onRequestChange: () => void;
 }) {
+  const [downloadOpen, setDownloadOpen] = useState(false);
   return (
     <div className="card report-review-panel">
       <div className="card-head">
@@ -856,7 +866,21 @@ function ReportReviewCard({
         {version.meta?.missingSections?.length ? ` · ${version.meta.missingSections.length} 个章节待补充` : ''}
       </div>
       <div className="option-row">
-        <a className="btn" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`} target="_blank" rel="noreferrer">下载报告</a>
+        <div className="download-control">
+          <button className="btn" type="button" onClick={() => setDownloadOpen((open) => !open)} aria-haspopup="menu" aria-expanded={downloadOpen}>
+            下载报告
+          </button>
+          {downloadOpen && (
+            <div className="download-menu" role="menu">
+              <a role="menuitem" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`} target="_blank" rel="noreferrer" onClick={() => setDownloadOpen(false)}>
+                <span>Markdown</span><small>.md</small>
+              </a>
+              <a role="menuitem" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}?format=pdf`} target="_blank" rel="noreferrer" onClick={() => setDownloadOpen(false)}>
+                <span>PDF</span><small>.pdf</small>
+              </a>
+            </div>
+          )}
+        </div>
         <button className="btn" onClick={onReview}>逐项复核</button>
         <button className="btn" onClick={onEvidence}>查看依据</button>
         {snap.task.status !== 'DELIVERED' && (
@@ -971,40 +995,169 @@ function NewTaskDialog({
 }
 
 function MaterialsPanel({ snap }: { snap: Snapshot }) {
-  const materials = snap.artifacts.filter((a) => a.kind === 'material');
+  const [preview, setPreview] = useState<{ artifact: Snapshot['artifacts'][number]; version: Snapshot['artifacts'][number]['versions'][number] } | null>(null);
+  const [expandedIntermediate, setExpandedIntermediate] = useState(false);
+  const groups = [
+    {
+      id: 'user',
+      title: '用户上传',
+      description: '你提供给 Agent 的原始材料，按版本保存。',
+      items: snap.artifacts.filter((a) => a.kind === 'material'),
+    },
+    {
+      id: 'intermediate',
+      title: 'Agent 中间产物',
+      description: '研究过程中抓取的公开资料和工作文件，可能仍在更新。',
+      items: snap.artifacts.filter((a) => a.kind !== 'material' && a.kind !== 'report'),
+    },
+    {
+      id: 'final',
+      title: '最终交付',
+      description: '通过验收后生成的报告与可交付文件。',
+      items: snap.artifacts.filter((a) => a.kind === 'report'),
+    },
+  ];
   return (
-    <div>
-      <div className="hint" style={{ marginBottom: 12 }}>
-        共 {materials.length} 份材料。材料按版本保存并计算 SHA-256；子执行只能读取委派范围内的内容。
+    <div className="materials-view">
+      <div className="hint materials-summary">
+        共 {snap.artifacts.length} 个文件，分为用户上传、Agent 中间产物和最终交付。所有文件按版本保存并计算 SHA-256。
       </div>
-      {materials.length === 0 && <div className="empty">尚未上传材料。</div>}
-      <div className="material-grid">
-        {materials.map((artifact) => {
-          const version = artifact.versions[artifact.versions.length - 1];
-          return (
-            <div className="material" key={artifact.id}>
-              <div className="material-name">{artifact.name}</div>
-              <div className="hint mono">{version?.digest.slice(0, 16)}…</div>
-              <div className="hint">{version?.size} bytes · {new Date(artifact.versions[0].createdAt).toLocaleDateString('zh-CN')}</div>
+      {snap.artifacts.length === 0 && <div className="empty">尚未上传材料，Agent 也还没有生成中间文件。</div>}
+      {groups.map((group) => (
+        <section className={`material-group material-group-${group.id}`} key={group.id}>
+          <div className="material-group-head">
+            <div>
+              <h3>{group.title}<span className="material-group-count">{group.items.length}</span></h3>
+              <p className="hint">{group.description}</p>
             </div>
-          );
-        })}
-      </div>
+          </div>
+          {group.items.length === 0 ? (
+            <div className="empty small">{group.id === 'user' ? '还没有上传材料' : group.id === 'intermediate' ? '还没有生成中间产物' : '还没有生成最终报告'}</div>
+          ) : (
+            <>
+            <div className="material-grid">
+              {(group.id === 'intermediate' && !expandedIntermediate ? group.items.slice(0, 24) : group.items).map((artifact) => {
+                const version = artifact.versions[artifact.versions.length - 1];
+                if (!version) return null;
+                return (
+                  <div className="material clickable" key={artifact.id} role="button" tabIndex={0}
+                    onClick={() => setPreview({ artifact, version })}
+                    onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setPreview({ artifact, version }); } }}>
+                    <div className="material-topline">
+                      <span className={`pill tone-${group.id === 'final' ? 'ok' : group.id === 'user' ? 'neutral' : 'info'}`}>{group.title}</span>
+                      <span className="hint">v{version.version}</span>
+                    </div>
+                    <div className="material-name">{artifact.name}</div>
+                    <div className="hint material-meta">
+                      {formatBytes(version.size)} · {new Date(version.createdAt).toLocaleString('zh-CN')}
+                      {version.createdByRole ? ` · ${version.createdByRole === 'main' ? '主 Agent' : roleLabel(version.createdByRole)}` : ''}
+                    </div>
+                    <div className="material-actions">
+                      <span className="hint mono">{version.digest.slice(0, 12)}…</span>
+                      <a className="link" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`} onClick={(event) => event.stopPropagation()}>下载</a>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {group.id === 'intermediate' && group.items.length > 24 && (
+              <button className="btn material-expand" onClick={() => setExpandedIntermediate((value) => !value)}>
+                {expandedIntermediate ? '收起中间产物' : `显示全部 ${group.items.length} 个中间产物`}
+              </button>
+            )}
+            </>
+          )}
+        </section>
+      ))}
+      {preview && <MaterialPreview snap={snap} artifact={preview.artifact} version={preview.version} onClose={() => setPreview(null)} />}
     </div>
   );
 }
 
+function formatBytes(size: number) {
+  if (!Number.isFinite(size)) return '—';
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function MaterialPreview({ snap, artifact, version, onClose }: {
+  snap: Snapshot;
+  artifact: Snapshot['artifacts'][number];
+  version: Snapshot['artifacts'][number]['versions'][number];
+  onClose: () => void;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const url = `/api/tasks/${snap.task.id}/artifacts/${version.id}?inline=1`;
+  const mime = version.mime || '';
+  const isText = mime.startsWith('text/') || /json|xml|javascript|csv|markdown/.test(mime) || /\.(md|txt|csv|json|html?|xml|log)$/i.test(artifact.name);
+  const isPdf = mime === 'application/pdf' || /\.pdf$/i.test(artifact.name);
+  const isImage = mime.startsWith('image/') || /\.(png|jpe?g|gif|webp)$/i.test(artifact.name);
+  useEffect(() => {
+    if (!isText) return;
+    let cancelled = false;
+    fetch(url)
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.text();
+      })
+      .then((value) => { if (!cancelled) setText(value); })
+      .catch((err) => { if (!cancelled) setError(err.message); });
+    return () => { cancelled = true; };
+  }, [url, isText]);
+  return (
+    <div className="preview-backdrop" role="dialog" aria-modal="true" aria-label={`预览 ${artifact.name}`} onClick={onClose}>
+      <div className="preview-modal" onClick={(event) => event.stopPropagation()}>
+        <div className="preview-head">
+          <div>
+            <div className="preview-title">{artifact.name}</div>
+            <div className="hint">v{version.version} · {formatBytes(version.size)} · {version.digest.slice(0, 16)}…</div>
+          </div>
+          <div className="preview-actions">
+            <a className="btn" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`}>下载原文件</a>
+            <button className="btn" onClick={onClose}>关闭</button>
+          </div>
+        </div>
+        <div className="preview-body">
+          {isPdf ? (
+            <iframe className="preview-frame" src={url} title={artifact.name} />
+          ) : isImage ? (
+            <img className="preview-image" src={url} alt={artifact.name} />
+          ) : isText ? (
+            error ? <div className="empty">无法预览：{error}</div> :
+            text === null ? <div className="empty">正在加载…</div> :
+            /\.md$/i.test(artifact.name) || mime.includes('markdown') ? <Markdown text={text} /> : <pre className="preview-text">{text}</pre>
+          ) : (
+            <div className="empty">此文件类型暂不支持内嵌预览，请下载后查看。</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 function Login({
   meta,
   onLogin,
+  onRegister,
   busy,
   error,
 }: {
   meta: Meta | null;
-  onLogin: (id: string) => void;
+  onLogin: (input: { username: string; password: string }) => void;
+  onRegister: (input: { username: string; password: string; name?: string }) => void;
   busy: boolean;
   error: string | null;
 }) {
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (mode === 'login') onLogin({ username: username.trim(), password });
+    else onRegister({ username: username.trim(), password, name: name.trim() || undefined });
+  };
   return (
     <div className="login">
       <div className="login-card">
@@ -1015,18 +1168,32 @@ function Login({
             <div className="brand-sub">企业研究工作台</div>
           </div>
         </div>
-        <h2>选择演示身份</h2>
-        {error && <div className="form-error">{error}</div>}
-        <p className="hint">首版由可信办公入口签发会话；此处为本地演示登录。</p>
-        <div className="login-users">
-          {(meta?.users ?? []).map((user) => (
-            <button key={user.id} className="login-user" disabled={busy} onClick={() => onLogin(user.id)}>
-              <span className="login-user-name">{user.name}</span>
-              <span className="hint mono">{user.id}</span>
-              <span className="hint">{user.permissions.join(' · ') || '无项目权限'}</span>
-            </button>
-          ))}
+        <div className="login-tabs" role="tablist" aria-label="登录或注册">
+          <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'active' : ''} onClick={() => setMode('login')}>登录</button>
+          <button type="button" role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'active' : ''} onClick={() => setMode('register')}>注册</button>
         </div>
+        <h2>{mode === 'login' ? '登录工作台' : '创建本地账户'}</h2>
+        {error && <div className="form-error">{error}</div>}
+        <p className="hint">{mode === 'login' ? '使用你自己的账户继续；注册后的账户拥有本机全部任务与设置权限。' : '这是本地单用户部署，不需要邀请码或角色审批。'}</p>
+        <form className="login-form" onSubmit={submit}>
+          <label className="settings-field">
+            <span>用户名</span>
+            <input className="input" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" required minLength={2} maxLength={64} placeholder="例如 zhangsan" />
+          </label>
+          {mode === 'register' && (
+            <label className="settings-field">
+              <span>显示名称</span>
+              <input className="input" value={name} onChange={(event) => setName(event.target.value)} maxLength={40} placeholder="例如 张三" />
+            </label>
+          )}
+          <label className="settings-field">
+            <span>密码</span>
+            <input className="input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={6} placeholder="至少 6 个字符" />
+          </label>
+          <button className="btn primary block" type="submit" disabled={busy || !username.trim() || password.length < 6}>
+            {busy ? '请稍候…' : mode === 'login' ? '登录' : '注册并进入'}
+          </button>
+        </form>
         <div className="login-foot hint">
           场景 {meta?.scenario.id}@{meta?.scenario.version} · 运行时 {meta?.piMode}
         </div>

@@ -4,4 +4,4 @@ PASS  does not loop back to upload demand — no upload-only response
 PASS  public sources are cited and used — report=1 publicFindings=4
 
 Web research E2E summary: passed=3 failed=0
-task=task_b9258d8e7b5e
+task=task_91d9b38252d5

@@ -64,9 +64,7 @@ fn parse_args(args: &[String]) -> Result<Vec<(String, String)>> {
 }
 
 fn arg_value<'a>(args: &'a [(String, String)], key: &str) -> Option<&'a str> {
-    args.iter()
-        .find(|(k, _)| k == key)
-        .map(|(_, v)| v.as_str())
+    args.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
 }
 
 fn sha256_file(path: &Path) -> Result<String> {
@@ -130,11 +128,8 @@ fn run_backup(args: &[String]) -> Result<()> {
     // Consistent snapshot through the SQLite online backup API.
     let snapshot_path = out_dir.join("af.sqlite");
     {
-        let src = Connection::open_with_flags(
-            &live_db,
-            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-        )
-        .with_context(|| format!("open {}", live_db.display()))?;
+        let src = Connection::open_with_flags(&live_db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .with_context(|| format!("open {}", live_db.display()))?;
         let mut dst = Connection::open(&snapshot_path)
             .with_context(|| format!("create {}", snapshot_path.display()))?;
         let backup = Backup::new(&src, &mut dst).context("sqlite backup")?;
@@ -150,12 +145,12 @@ fn run_backup(args: &[String]) -> Result<()> {
         "runs": copy_tree(&data_dir.join("runs"), &out_dir.join("runs"))?,
     });
 
-    let conn = Connection::open_with_flags(
-        &snapshot_path,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-    )?;
+    let conn =
+        Connection::open_with_flags(&snapshot_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let integrity: String = conn.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
-    let fk_violations = conn.query_row("PRAGMA foreign_key_check", [], |_| Ok(1)).optional()?;
+    let fk_violations = conn
+        .query_row("PRAGMA foreign_key_check", [], |_| Ok(1))
+        .optional()?;
     let stats = json!({
         "tasks": count_rows(&conn, "tasks")?,
         "executions": count_rows(&conn, "executions")?,
@@ -207,20 +202,18 @@ fn run_backup(args: &[String]) -> Result<()> {
 fn run_verify(args: &[String]) -> Result<()> {
     let args = parse_args(args)?;
     let backup_dir = PathBuf::from(
-        arg_value(&args, "backup")
-            .context("usage: af-backup verify --backup=<dir>")?,
+        arg_value(&args, "backup").context("usage: af-backup verify --backup=<dir>")?,
     );
     let db_path = backup_dir.join("af.sqlite");
     if !db_path.exists() {
         bail!("missing {}", db_path.display());
     }
 
-    let conn = Connection::open_with_flags(
-        &db_path,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-    )?;
+    let conn = Connection::open_with_flags(&db_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let integrity: String = conn.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
-    let fk_violations = conn.query_row("PRAGMA foreign_key_check", [], |_| Ok(1)).optional()?;
+    let fk_violations = conn
+        .query_row("PRAGMA foreign_key_check", [], |_| Ok(1))
+        .optional()?;
     let stats = json!({
         "tasks": count_rows(&conn, "tasks")?,
         "auditEvents": count_rows(&conn, "audit_events")?,
@@ -260,12 +253,18 @@ fn run_verify(args: &[String]) -> Result<()> {
         }
     }
     for (id, manifest_digest) in &archives {
-        let file = blob_root.join(&manifest_digest[..2]).join(&manifest_digest[2..]);
+        let file = blob_root
+            .join(&manifest_digest[..2])
+            .join(&manifest_digest[2..]);
         if !file.exists() {
             missing.push(format!("manifest:{id}"));
         }
     }
-    if let Some(manifest_path) = backup_dir.join("manifest.json").exists().then(|| backup_dir.join("manifest.json")) {
+    if let Some(manifest_path) = backup_dir
+        .join("manifest.json")
+        .exists()
+        .then(|| backup_dir.join("manifest.json"))
+    {
         let text = fs::read_to_string(&manifest_path)?;
         let manifest: serde_json::Value = serde_json::from_str(&text)?;
         if let Some(expected) = manifest.get("dbSha256").and_then(|v| v.as_str()) {
@@ -275,7 +274,8 @@ fn run_verify(args: &[String]) -> Result<()> {
         }
     }
 
-    let ok = integrity == "ok" && fk_violations.is_none() && missing.is_empty() && mismatched.is_empty();
+    let ok =
+        integrity == "ok" && fk_violations.is_none() && missing.is_empty() && mismatched.is_empty();
     let report = json!({
         "ok": ok,
         "backup": backup_dir.display().to_string(),

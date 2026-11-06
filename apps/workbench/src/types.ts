@@ -2,6 +2,8 @@ export interface Meta {
   projectId: string;
   scenario: { id: string; version: string; digest: string; roles: Array<{ id: string; tools: string[] }>; approvalRequired: string[]; limits: Record<string, number | null> };
   piMode: string;
+  piInstalled?: boolean;
+  piCommand?: string;
   runtime: string;
   model: { profile: string; provider: string | null; name: string | null; maxTokens: number | null; credentialSource: string };
   limits: Record<string, number | null>;
@@ -110,7 +112,14 @@ export interface SettingsData {
   scenarioVersion: string;
   modelProfile: string;
   disabledRoles: string[];
-  providers: Array<{ id: string; name: string }>;
+  providers: Array<{
+    id: string;
+    name: string;
+    baseUrl?: string;
+    api?: string;
+    hasApiKey?: boolean;
+    models?: string[];
+  }>;
   availableSkills: Array<{ id: string; name: string; description: string }>;
   profiles: Array<{ id: string; provider: string; name: string; maxTokens: number }>;
   roles: Array<{
