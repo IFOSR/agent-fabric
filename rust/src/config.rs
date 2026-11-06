@@ -5,6 +5,7 @@ use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct UserConfig {
     pub id: String,
     pub name: String,
@@ -13,6 +14,7 @@ pub struct UserConfig {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct HttpConfig {
     #[serde(default = "default_host")]
     pub host: String,
@@ -28,6 +30,7 @@ fn default_port() -> u16 {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AuthConfig {
     #[serde(default = "default_session_secret")]
     pub session_secret: String,
@@ -35,6 +38,8 @@ pub struct AuthConfig {
     pub session_ttl_seconds: u64,
     #[serde(default = "default_true")]
     pub allow_dev_login: bool,
+    #[serde(default = "default_execution_token_ttl")]
+    pub execution_token_ttl_seconds: u64,
 }
 
 fn default_session_secret() -> String {
@@ -46,8 +51,12 @@ fn default_session_ttl() -> u64 {
 fn default_true() -> bool {
     true
 }
+fn default_execution_token_ttl() -> u64 {
+    6 * 3600
+}
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LimitsConfig {
     #[serde(default = "default_parallel")]
     pub max_parallel_children: u32,
@@ -68,6 +77,7 @@ fn default_approval_timeout() -> u64 {
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct PoliciesConfig {
     #[serde(default = "default_creator_permissions")]
     pub grant_creator_permissions: Vec<String>,
@@ -96,6 +106,7 @@ fn default_retention() -> u32 {
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct ScenarioConfig {
     #[serde(default = "default_scenario_dir")]
     pub dir: String,
@@ -105,6 +116,7 @@ fn default_scenario_dir() -> String {
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct MaterialsConfig {
     #[serde(default = "default_max_file")]
     pub max_file_bytes: usize,
@@ -114,6 +126,7 @@ fn default_max_file() -> usize {
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct ProfileConfig {
     #[serde(default)]
     pub provider: String,
@@ -127,12 +140,14 @@ fn default_max_tokens() -> u32 {
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct ModelConfig {
     #[serde(default)]
     pub profiles: std::collections::HashMap<String, ProfileConfig>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PiConfig {
     #[serde(default = "default_pi_mode")]
     pub mode: String,
@@ -142,6 +157,10 @@ pub struct PiConfig {
     pub extension_path: String,
     #[serde(default = "default_pi_startup")]
     pub startup_timeout_ms: u64,
+    #[serde(default = "default_pi_stop_grace")]
+    pub stop_grace_ms: u64,
+    #[serde(default)]
+    pub passthrough_env: Vec<String>,
 }
 
 fn default_pi_command() -> String {
@@ -153,6 +172,9 @@ fn default_pi_extension() -> String {
 fn default_pi_startup() -> u64 {
     30_000
 }
+fn default_pi_stop_grace() -> u64 {
+    5_000
+}
 
 impl Default for PiConfig {
     fn default() -> Self {
@@ -161,6 +183,8 @@ impl Default for PiConfig {
             command: default_pi_command(),
             extension_path: default_pi_extension(),
             startup_timeout_ms: default_pi_startup(),
+            stop_grace_ms: default_pi_stop_grace(),
+            passthrough_env: Vec::new(),
         }
     }
 }
@@ -169,6 +193,7 @@ fn default_pi_mode() -> String {
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct RuntimeConfig {
     #[serde(default = "default_runtime_backend")]
     pub backend: String,
@@ -178,15 +203,42 @@ fn default_runtime_backend() -> String {
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct WebConfig {
     #[serde(default = "default_web_results")]
     pub max_results: u32,
+    #[serde(default = "default_web_fetch_timeout_ms")]
+    pub fetch_timeout_ms: u64,
+    #[serde(default = "default_web_max_bytes")]
+    pub max_bytes: usize,
+    #[serde(default = "default_web_max_pdf_bytes")]
+    pub max_pdf_bytes: usize,
+    #[serde(default = "default_web_max_fetch_chars")]
+    pub max_fetch_chars: usize,
+    #[serde(default = "default_web_cache_ttl")]
+    pub cache_ttl_seconds: u64,
 }
 fn default_web_results() -> u32 {
     10
 }
+fn default_web_fetch_timeout_ms() -> u64 {
+    120_000
+}
+fn default_web_max_bytes() -> usize {
+    32 * 1024 * 1024
+}
+fn default_web_max_pdf_bytes() -> usize {
+    128 * 1024 * 1024
+}
+fn default_web_max_fetch_chars() -> usize {
+    120_000
+}
+fn default_web_cache_ttl() -> u64 {
+    86_400
+}
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FileConfig {
     #[serde(default = "default_project")]
     pub project_id: String,
@@ -224,6 +276,7 @@ impl Default for FileConfig {
                 session_secret: default_session_secret(),
                 session_ttl_seconds: default_session_ttl(),
                 allow_dev_login: true,
+                execution_token_ttl_seconds: default_execution_token_ttl(),
             },
             users: vec![],
             policies: PoliciesConfig {
@@ -254,6 +307,7 @@ impl Default for AuthConfig {
             session_secret: default_session_secret(),
             session_ttl_seconds: default_session_ttl(),
             allow_dev_login: true,
+            execution_token_ttl_seconds: default_execution_token_ttl(),
         }
     }
 }
@@ -372,6 +426,9 @@ pub fn load_config(explicit_path: Option<&str>, data_dir_override: Option<&str>)
     }
     if let Some(port) = env_string("AF_HTTP_PORT") {
         file.http.port = port.parse().context("AF_HTTP_PORT")?;
+    }
+    if let Some(host) = env_string("AF_HTTP_HOST") {
+        file.http.host = host;
     }
     if let Some(mode) = env_string("AF_PI_MODE") {
         file.pi.mode = mode;

@@ -1,6 +1,6 @@
 {
   "base": "http://127.0.0.1:8921",
-  "taskId": "task_1ba58ee1c502",
+  "taskId": "task_80a993ef40e3",
   "passed": 16,
   "failed": 0,
   "total": 16,
@@ -24,7 +24,7 @@
     {
       "name": "新建任务（先让用户描述需求，不弹预置范围卡）",
       "ok": true,
-      "detail": "task_1ba58ee1c502 · 输入框可用，无预置标的"
+      "detail": "task_80a993ef40e3 · 输入框可用，无预置标的"
     },
     {
       "name": "载入示例材料",
@@ -97,5 +97,5 @@
       "detail": "列表隔离 + 直接访问 403"
     }
   ],
-  "finishedAt": "2026-11-06T02:29:16.355Z"
+  "finishedAt": "2026-11-06T02:52:24.786Z"
 }

@@ -1594,13 +1594,17 @@ async fn tool_ask_user(state: &AppState, id: &ExecIdentity, args: &Value) -> Res
     bail!("question timed out")
 }
 
-fn tool_web_search(_state: &AppState, args: &Value) -> Result<Value> {
+fn tool_web_search(state: &AppState, args: &Value) -> Result<Value> {
     let query = args["query"].as_str().unwrap_or("");
     if query.is_empty() {
         bail!("query required");
     }
-    let limit = args["limit"].as_u64().unwrap_or(8).min(20) as usize;
-    let results = web::search(query, limit)?;
+    let opts = web::WebOptions::from_config(&state.config);
+    let limit = args["limit"]
+        .as_u64()
+        .unwrap_or(opts.max_results as u64)
+        .min(opts.max_results as u64) as usize;
+    let results = web::search(query, limit, &opts)?;
     Ok(
         json!({ "query": query, "results": results.iter().map(|r| json!({ "title": r.title, "url": r.url, "snippet": r.snippet })).collect::<Vec<_>>() }),
     )
@@ -1608,10 +1612,14 @@ fn tool_web_search(_state: &AppState, args: &Value) -> Result<Value> {
 
 fn tool_web_fetch(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
     let url = args["url"].as_str().unwrap_or("");
-    let page = web::fetch(url)?;
+    let opts = web::WebOptions::from_config(&state.config);
+    let page = web::fetch(url, &opts)?;
     let full = page.text;
     let offset = args["offset"].as_u64().unwrap_or(0) as usize;
-    let max_chars = args["maxChars"].as_u64().unwrap_or(120_000).min(120_000) as usize;
+    let max_chars = args["maxChars"]
+        .as_u64()
+        .unwrap_or(opts.max_fetch_chars as u64)
+        .min(opts.max_fetch_chars as u64) as usize;
     let chars: Vec<char> = full.chars().collect();
     let end = (offset + max_chars).min(chars.len());
     let chunk: String = chars[offset.min(chars.len())..end].iter().collect();

@@ -9,11 +9,11 @@
 
 - **real（默认）**：真实 `pi --mode rpc` + 真实模型 + AF 扩展。Agent 的规划、工具调用、
   提问、验收、报告写作由模型真实产生；AF 只负责边界、上下文、审批、审计和生命周期。
-- **simulated**：`packages/fake-pi` 确定性回放，**仅用于自动化测试/CI/离线演示**，不能作为
-  Agent 逻辑的验收证据。
+- **simulated**：Rust 内置的确定性执行引擎（`rust/src/simulation.rs`），**仅用于自动化测试/CI/离线演示**，
+  不能作为 Agent 逻辑的验收证据。
 
-- **AF Core**：`apps/server`，TypeScript + Fastify + better-sqlite3 + 本地文件卷。
-- **Pi 接入**：`packages/pi-extension`（真实 Pi 工具桥）+ `packages/fake-pi`（测试替身）。
+- **AF Core**：`rust/`，Rust + axum + rusqlite + 本地文件卷。
+- **Pi 接入**：`rust/pi-extension`（真实 Pi 工具桥）+ Rust 确定性引擎（测试替身）。
 - **工作页**：`apps/workbench`（React + Vite），构建产物由 AF 直接托管。
 - **主场景**：`scenarios/bank-credit-research`，单人信贷研究：真实公网检索 + 4 个专业子 Agent
   + 主编汇总/验收/修订；`scenarios/bank-credit` 是旧审批链路，保留作治理回归。
@@ -257,7 +257,7 @@ af.finding_commit  af.report_render  af.archive_report(旧场景)
 
 ## 4.5 真实模型验收记录（含旧审批链路）
 
-以下任务使用真实模型（`code-cli/gpt-6-astra`，通过 Pi 的 `~/.pi/agent` 凭据）完成，不是 fake-pi：
+以下任务使用真实模型（`code-cli/gpt-6-astra`，通过 Pi 的 `~/.pi/agent` 凭据）完成，不是确定性引擎：
 
 | 任务 | 结果 | 证据 |
 |---|---|---|
@@ -344,7 +344,7 @@ AF 取消的是**平台配额**（工具调用次数、模型调用次数、累�
 | 验收项 | 实现与验证 |
 |---|---|
 | 已有 Pi 企业级接入 | 真实 Pi 以 `-ne -e <bundle>` 加载扩展（已验证可启动并 `get_state`）；工具事件经内部 API 入审计；`tool_call` 钩子阻断非 AF 工具；服务端三重工具交集 + 角色校验 |
-| 可审计 | 追加式事件、事务内 seq、`policy.denied`/`tool.*`/`request.*`/`action.*` 全链；`pnpm demo:legacy` 输出事件类型覆盖；导出包含 manifest 与摘要 |
+| 可审计 | 追加式事件、事务内 seq、`policy.denied`/`tool.*`/`request.*`/`action.*` 全链；`rust/e2e/run_all.sh` 覆盖事件类型；导出包含 manifest 与摘要 |
 | 可回溯 | finding → evidence → 材料版本/定位/原文/digest；报告附录；lineage API；修订/重试保留历史；归档保存报告版本、批准人与 manifest |
 | 透明化 | 工作页执行图/执行实例/进度/卡片/依据链/时间线/额度；SSE 按 seq 续传；关闭页面不停止任务 |
 | 可治理 | task_access 越权 403、审批权限、未登记工具拒绝、审批两阶段复核、停止屏障、工具/模型/并行额度（测试覆盖越权、停止、额度、拒批） |
@@ -383,8 +383,9 @@ AF 取消的是**平台配额**（工具调用次数、模型调用次数、累�
 
 - **换业务场景**：复制 `scenarios/bank-credit-research`，修改角色提示词、知识、模板与工具声明；
   服务端只需在 `policies.roleTools` 注册工具。AF 核心不感知行业字段。
-- **加业务工具**：在 `packages/contracts` 增加工具 id，在 `ToolRegistry` 实现，在场景与
-  服务端白名单声明；服务端 HTTP 边界自动获得授权、审计、幂等与额度。
+- **加业务工具**：在 `rust/src/api.rs` 的内部工具 API 增加工具 id 与 handler，在
+  `rust/pi-extension/af-extension.ts` 注册工具，并在场景与服务端白名单声明；
+  服务端 HTTP 边界自动获得授权、审计、幂等与额度。
 - **换模型/供应商**：改 `model.profiles` 与 Pi 启动参数；长期应接入模型出口代理。
 - **换运行后端**：实现 `RuntimeBackend`（spawn/stop），保持 `LaunchSpec` 与 JSONL 协议；
   K8s 可按同一接口扩展，不需要改编排与治理层。
@@ -394,12 +395,13 @@ AF 取消的是**平台配额**（工具调用次数、模型调用次数、累�
 ## 8. 验证命令
 
 ```bash
-pnpm build            # contracts + server + pi-extension bundle + workbench
-pnpm test             # 20 tests（单元 + HTTP/JSONL 端到端 + 网页抽取，simulated）
-pnpm demo:legacy      # 旧审批链路（simulated，仅治理/链路回归）
-node scripts/backup.mjs --data-dir=var --out=backups/check
-node scripts/verify-backup.mjs --backup=backups/check
+pnpm build                              # pi-extension bundle + workbench dist
+cargo build --manifest-path rust/Cargo.toml
+cd rust/e2e && ./run_all.sh             # 浏览器 + API/SSE + 联网检索 + 治理 + 持久化
+cargo run --manifest-path rust/Cargo.toml --bin af-backup -- backup \
+  --data-dir var-rust --out backups/check
+cargo run --manifest-path rust/Cargo.toml --bin af-backup -- verify --backup backups/check
 
 # 真实模型（需要 Pi 已配置 provider/model 凭据）
-pnpm dev:server       # 读取 deploy/af.config.yaml，pi.mode=real
+./rust/target/debug/af-server --config deploy/af.config.yaml --data-dir var-rust
 ```

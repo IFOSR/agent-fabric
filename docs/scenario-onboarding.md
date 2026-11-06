@@ -23,10 +23,10 @@
 
 ```text
 scenarios/<your-scenario>/       ← 业务资产（本指南的主角）
-apps/server/src/core/            ← 通用编排/生命周期
-apps/server/src/pi/              ← Pi RPC 驱动
-apps/server/src/tools/           ← 通用 AF 工具实现
-packages/pi-extension/           ← 暴露给 Pi 的工具
+rust/src/simulation.rs           ← 确定性编排/生命周期（simulated）
+rust/src/real.rs                 ← Pi RPC 驱动（real）
+rust/src/api.rs                  ← 通用 AF 工具实现（/internal/tools/*）
+rust/pi-extension/               ← 暴露给 Pi 的工具
 deploy/af.config.yaml            ← 项目级角色工具白名单、限额、当前场景、模型 profile
 ```
 
@@ -99,7 +99,7 @@ limits:                         # 只能比服务端更严格
 ### 步骤 1：创建场景骨架
 
 ```bash
-pnpm scenario:new -- --id=bank-guarantee --name="银行保函审查"
+./rust/target/debug/af-server --new-scenario=bank-guarantee --name="银行保函审查"
 ```
 
 该命令会复制 `scenarios/tender-bid` 到 `scenarios/bank-guarantee`，替换 `id`，并打印需要登记到
@@ -210,7 +210,7 @@ policies:
 ### 步骤 6：校验，不改运行中的服务
 
 ```bash
-pnpm scenario:validate -- --scenario=scenarios/bank-guarantee
+./rust/target/debug/af-server --validate --config deploy/af.config.yaml
 ```
 
 输出会列出：
@@ -233,9 +233,9 @@ scenario:
 
 ```bash
 # 重启 AF 服务（示例）
-kill $(cat var-server.pid)
-nohup env AF_DATA_DIR=var AF_PI_MODE=real node apps/server/dist/index.js >var-server.log 2>&1 &
-echo $! > var-server.pid
+kill $(cat var-rust-server.pid)
+nohup env AF_DATA_DIR=var-rust AF_PI_MODE=real ./rust/target/release/af-server >var-rust-server.log 2>&1 &
+echo $! > var-rust-server.pid
 ```
 
 行为：
@@ -264,10 +264,9 @@ echo $! > var-server.pid
 
 例如标书要导出 DOCX、算评分、生成偏离表：
 
-1. `packages/contracts`：增加工具 id/schema；
-2. `apps/server/src/tools/registry.ts`：实现 handler；
-3. `packages/pi-extension`：注册工具；
-4. `deploy/af.config.yaml` 的 `roleTools` 与场景 `roles[].tools` 声明使用。
+1. `rust/src/api.rs`（内部工具 API）：增加工具 id/schema 与 handler；
+2. `rust/pi-extension/af-extension.ts`：注册工具并转发到 AF 内部 API；
+3. `deploy/af.config.yaml` 的 `roleTools` 与场景 `roles[].tools` 声明使用。
 
 工具的实现仍走 AF 的鉴权、审计、幂等、额度、停止检查，不要绕过。
 
@@ -323,7 +322,7 @@ echo $! > var-server.pid
 - [ ] `prompts/<specialist>.md` 写清专业问题、来源要求、输出格式
 - [ ] `knowledge/`、`skills/`、`templates/`、`samples/`
 - [ ] `deploy/af.config.yaml` 的 `policies.roleTools` 登记所有角色
-- [ ] `pnpm scenario:validate -- --scenario=scenarios/<id>` → errors 为空
+- [ ] `af-server --validate --config deploy/af.config.yaml` → errors 为空
 - [ ] 切换 `scenario.dir` 并重启
 - [ ] 新建任务、回答 checkpoint、跑通真实任务
 - [ ] 检查报告、依据链、审计、失败/待验收入口

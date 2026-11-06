@@ -8,6 +8,7 @@ mod materials;
 mod models;
 mod real;
 mod report;
+mod scaffold;
 mod scenario;
 mod settings;
 mod simulation;
@@ -19,6 +20,7 @@ use anyhow::{Context, Result};
 use clap_lite::Args;
 use simulation::AppState;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use tracing_subscriber::EnvFilter;
 
 mod clap_lite {
@@ -29,6 +31,10 @@ mod clap_lite {
         pub port: Option<u16>,
         pub validate_only: bool,
         pub help: bool,
+        pub new_scenario: Option<String>,
+        pub name: Option<String>,
+        pub from: Option<String>,
+        pub force: bool,
     }
 
     impl Args {
@@ -47,6 +53,15 @@ mod clap_lite {
                     }
                     other if other.starts_with("--data-dir=") => {
                         out.data_dir = Some(other["--data-dir=".len()..].to_string())
+                    }
+                    other if other.starts_with("--new-scenario=") => {
+                        out.new_scenario = Some(other["--new-scenario=".len()..].to_string())
+                    }
+                    other if other.starts_with("--name=") => {
+                        out.name = Some(other["--name=".len()..].to_string())
+                    }
+                    other if other.starts_with("--from=") => {
+                        out.from = Some(other["--from=".len()..].to_string())
                     }
                     other if other.starts_with("--port=") => {
                         out.port = other["--port=".len()..].parse().ok()
@@ -77,6 +92,20 @@ async fn main() -> Result<()> {
         .with_target(false)
         .compact()
         .init();
+
+    if let Some(id) = args.new_scenario.as_deref() {
+        let repo_root = config::find_repo_root(std::path::Path::new("."));
+        let from = args
+            .from
+            .as_deref()
+            .map(PathBuf::from)
+            .unwrap_or_else(|| repo_root.join("scenarios").join("tender-bid"));
+        let out = scaffold::scenario_out_dir(&repo_root, id);
+        scaffold::scaffold(&from, &out, id, args.force)?;
+        let scenario = scenario::load_scenario(&out)?;
+        scaffold::print_role_tools(&scenario, &out);
+        return Ok(());
+    }
 
     let mut config = config::load_config(args.config.as_deref(), args.data_dir.as_deref())?;
     if let Some(port) = args.port {

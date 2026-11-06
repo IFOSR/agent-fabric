@@ -22,7 +22,7 @@
 
 | 编号 | 限制 | 当前值/范围 | 实现位置 | 触发行为、问题 | 建议 |
 | --- | --- | --- | --- | --- | --- |
-| Q1 | maxFetchesPerExecution | 每个 execution 10 次抓取 | deploy/af.config.yaml:147；apps/server/src/web/service.ts:52 | 第 11 次拒绝；主 Agent 与子 Agent 都适用，跨用户消息不会重置 | 取消默认硬门槛，监控异常重复抓取；需要预算时由用户显式设置 |
+| Q1 | maxFetchesPerExecution | 每个 execution 10 次抓取 | deploy/af.config.yaml；rust/src/web.rs | 第 11 次拒绝；主 Agent 与子 Agent 都适用，跨用户消息不会重置 | 取消默认硬门槛，监控异常重复抓取；需要预算时由用户显式设置 |
 | Q2 | maxSearchesPerExecution | 每个 execution 15 次搜索 | deploy/af.config.yaml:146；web/service.ts:52 | 第 16 次拒绝；一个执行可能跨多轮修改 | 同 Q1 |
 | Q3 | maxFetchesPerTask | 整任务累计 50 次抓取，全部 Agent 共享 | deploy/af.config.yaml:149；web/service.ts:52 | 换执行、重启服务或修改报告仍累计，不能恢复任务总额度 | 取消默认终身累计硬停；如需预算，应明确任务/轮次范围 |
 | Q4 | maxSearchesPerTask | 整任务累计 60 次搜索，全部 Agent 共享 | deploy/af.config.yaml:148；web/service.ts:52 | 历史研究和后续修改共同消耗 | 同 Q3 |
@@ -63,7 +63,7 @@ web/service.ts 的错误文案无论触发单执行还是整任务额度，都�
 | --- | --- | --- | --- |
 | 消息投递次数 | 最多 20 次；目标不可用时第 3 次即 FAILED；调度周期 400ms | dispatch/dispatcher.ts:10、29、96、145 | 应保留有限重试，但需要退避/排队/恢复。过快消耗重试会把暂时不可用变成永久失败。 |
 | Pi 命令响应超时 | 默认 30 秒；get_state 与 abort 5 秒；prompt/steer 用 startupTimeoutMs=30 秒 | pi/runtime.ts:189、300、334、374 | 这是命令应答超时，不是完整推理时限；应保留。 |
-| Pi 桥接 HTTP 超时 | 30 分钟 socket timeout | packages/pi-extension/src/index.ts:33 | 不是总研究时限；保留，但等待用户的流程不宜依赖长连接寿命。 |
+| Pi 桥接 HTTP 超时 | 30 分钟 socket timeout | rust/pi-extension/af-extension.ts | 不是总研究时限；保留，但等待用户的流程不宜依赖长连接寿命。 |
 | 执行令牌过期 | 6 小时，生成时设置 exp，未发现自动续签流程 | config.ts:43；core/auth.ts:104 | 是认证生命周期，不建议取消；长任务需要续签。 |
 | HTTP 请求体 | 公共 API 32 MiB、内部 API 4 MiB | app.ts:16、65 | 必要的内存保护；特别大的报告/工具参数可以用对象引用传输。 |
 | Pi JSONL 单条记录 | 阈值 8×1024×1024，实际比较 JS 字符串长度 | pi/runtime.ts:8、140 | 必要传输边界；超长一行会记告警并跳过处理，不等于研究次数额度。 |
@@ -119,7 +119,7 @@ web/service.ts 的错误文案无论触发单执行还是整任务额度，都�
 | 缓存重复抓取 | 一天内 URL 优先直接读取已保存正文；refresh=true 强制更新。af.material_read 可读同任务 web_source，换位置无需重新下载；跨任务访问仍拒绝。 | web/service.ts、core/materials.ts、core/coordinator.ts |
 | D8 | 上传默认 128 MiB 且可配置；上传 PDF 可抽取全文并缓存后分页阅读。普通文本同样可读到末尾。 | app.ts、config.ts、core/materials.ts |
 | 消息投递 | 排队、启动中、忙碌不消耗重试次数；发送故障使用 1–60 秒指数退避，最多 20 次；终止执行的消息明确失败。 | dispatch/dispatcher.ts |
-| 凭证 | 保留有限有效期，扩展定期自动续签，等待用户期间也续签；续签验证任务、执行、代次和释放状态。 | api/internal.ts、core/auth.ts、packages/pi-extension |
+| 凭证 | 保留有限有效期，扩展定期自动续签，等待用户期间也续签；续签验证任务、执行、代次和释放状态。 | rust/src/api.rs、rust/src/auth.rs、rust/pi-extension |
 | Docker | 默认提升为 2 GiB / 2 CPU / 每个临时目录 256 MiB，并可配置。保留 PID 限制和只读容器；当前本地运行不受 Docker 数值影响。 | config.ts、pi/runtime.ts |
 | UI | 模型调用/token 显示“不限”，队列显示“排队中”，永久问题显示“持续等待回复”，并发显示 10。 | workbench/components.tsx、App.tsx |
 | 旧任务迁移 | 清除旧执行 deadline，待答普通问题改为持续等待；部署策略覆盖旧场景的并发和额度。历史审计与已失败记录保留，不伪造任务成功。 | db/schema.ts migration 5、policy.ts |
@@ -138,6 +138,6 @@ web/service.ts 的错误文案无论触发单执行还是整任务额度，都�
 
 回归覆盖旧数字配置无效、大 token 用量不触发 abort、过期 deadline 不阻止工具、十并发及第十一项排队、释放历史名额、停止队列、排队期间不消耗消息重试、长文档 Unicode/长单行完整读取、缓存/显式刷新、跨任务隔离、搜索分页、上传 PDF 抽取缓存、问题长期等待及重启答复、凭证续签与释放后拒绝、无进展检测暂停/重置、人机等待排除、网络瞬时错误重试、响应大小区分与私网重定向拦截。同时运行原有报告、证据、权限、设置和审核端到端回归。
 
-验证结果：44 项自动化测试全部通过，`pnpm typecheck`、`pnpm build`、`git diff --check` 通过。浏览器确认“不限”、并发 10、排队中和持续等待回复的展示，无页面异常。
+验证结果：44 项自动化测试全部通过，`pnpm typecheck`、`pnpm build`、`git diff --check` 通过（Rust 版回归见 `rust/e2e/run_all.sh`）。浏览器确认“不限”、并发 10、排队中和持续等待回复的展示，无页面异常。
 
 已备份数据库并更新本地服务 `http://127.0.0.1:8901`，migration 5 已应用。实际核对涉事任务 `task_8xtcw5s4uk9o` 的返回策略为模型调用 null、累计 token null、每执行工具调用 null、并发 10；旧 deadline 已清除。验证未向真实任务发送研究指令，也未改写历史报告。

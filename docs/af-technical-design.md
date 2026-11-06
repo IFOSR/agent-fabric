@@ -62,7 +62,7 @@ flowchart TB
 
 | 部分 | 首版选择 | 说明 |
 |---|---|---|
-| AF 服务 | TypeScript、Node.js LTS、Fastify、Zod | HTTP、SSE、内部工具 API 与后台派发循环同进程运行 |
+| AF 服务 | Rust、axum、rusqlite、serde | HTTP、SSE、内部工具 API 与后台派发循环同进程运行 |
 | 数据库 | SQLite、SQL migrations、`better-sqlite3` | AF 单进程持有连接，短事务保存状态、事件、审批和持久消息 |
 | 文件 | 服务端持久化文件卷 | 内容摘要寻址、版本不可覆盖；数据库保存元数据和授权关系 |
 | Pi | 固定版本的 Pi CLI 与 AF extension | 主/子使用同一已测试镜像，通过原生 RPC 接入 |
@@ -71,25 +71,26 @@ flowchart TB
 | 模型出口 | AF 内置的流式转发与计量模块 | 首版适配客户选定的一种供应商协议和模型配置 |
 | 材料工具 | 注册的 PDF 文本、CSV/XLSX 解析与报告渲染工具 | 先支持可解析样例材料，扫描件 OCR 不作为首版前提 |
 
-不为模型推理、任务调度、审批和审计分别拆服务。模块间通过 TypeScript 调用，跨 Pi 进程才使用协议。
+不为模型推理、任务调度、审批和审计分别拆服务。模块间通过 Rust 函数调用，跨 Pi 进程才使用协议。
 
 ### 2.3 三个职责面和代码目录
 
 ```text
-apps/server/src/
-  api/                    # 用户 API、SSE、身份与任务访问校验
-  core/                   # 任务、执行图、主会话收件箱、生命周期
-  scenarios/              # 配置校验、快照、角色与资源加载
-  context/                # 黑板、上下文说明与相关变更投递
-  pi/                     # JSONL RPC 驱动、事件映射、容器连接
-  human/                  # 卡片、审批、原等待点绑定
+rust/src/
+  api.rs                  # 用户 API、SSE、内部工具 API、身份与任务访问校验
+  auth.rs                 # 会话签名、任务授权、执行令牌
+  simulation.rs           # 确定性执行引擎（simulated）
+  real.rs                 # JSONL RPC 驱动、事件映射、子进程生命周期
+  scenario.rs             # 配置校验、快照、角色与资源加载
+  snapshot.rs             # 任务快照、黑板与执行状态派生
+  materials.rs            # 材料导入、不可覆盖文件、证据定位
+  report.rs               # 报告渲染与版本
+  settings.rs             # Provider、模型 profile、Agent 配置
   governance/             # 权限、策略、额度、停止、工具与模型代理
-  audit/                  # 事件、证据关系、查询与导出
-  storage/                # SQL repositories、不可覆盖文件导入
-  dispatch/               # 数据库收件箱、投递、超时与回收循环
-packages/contracts/       # AF 自己的 schema、错误码与事件类型
-packages/pi-extension/    # AF 工具、执行钩子、原生对话桥接
-apps/workbench/           # 最小工作页
+  audit.rs                # 事件、证据关系、查询与导出
+  db.rs / store.rs        # SQLite schema、blob 库与文件目录
+rust/pi-extension/        # AF 工具、执行钩子、原生对话桥接（Pi SDK 要求 TypeScript）
+apps/workbench/           # 最小工作页（React + Vite）
 scenarios/bank-credit/    # 客户业务资产
 deploy/                   # 镜像、服务配置、网络与卷配置
 ```

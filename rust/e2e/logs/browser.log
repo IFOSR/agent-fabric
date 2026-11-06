@@ -1,5 +1,5 @@
 PASS  用户登录（客户经理） — 张经理已登录
-PASS  新建任务（先让用户描述需求，不弹预置范围卡） — task_1ba58ee1c502 · 输入框可用，无预置标的
+PASS  新建任务（先让用户描述需求，不弹预置范围卡） — task_80a993ef40e3 · 输入框可用，无预置标的
 PASS  载入示例材料 — 2 份示例材料
 PASS  首次发送需求后才生成范围确认卡，内容来自当前任务 — 卡片来自当前任务，未出现无关标的
 PASS  确认范围后主 Agent 启动，专业 Agent 并行执行 — 主 Agent 与 4 个专业 Agent 完成执行并生成报告
@@ -19,7 +19,7 @@ PASS  无授权用户看不到他人任务 — 列表隔离 + 直接访问 403
   "passed": 16,
   "failed": 0,
   "total": 16,
-  "taskId": "task_1ba58ee1c502",
+  "taskId": "task_80a993ef40e3",
   "screenshots": [
     "01-login.png",
     "02-execution-graph.png",

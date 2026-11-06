@@ -1,12 +1,12 @@
 # AF Rust Rewrite
 
-This directory contains a Rust rewrite of the AF (Agent Fabric) server. It keeps the
-**same REST / SSE contract** as the TypeScript server and serves the already-built
-React workbench (`apps/workbench/dist`), so the existing UI runs unchanged against the
-Rust backend.
+This directory contains the AF (Agent Fabric) server. It keeps the
+**same REST / SSE contract** as the historical TypeScript server and serves the
+React workbench (`apps/workbench/dist`), so the existing UI runs unchanged.
 
-The original TypeScript implementation is deliberately left in place for reference,
-rollback and diffing. Nothing in `apps/`, `packages/` or `scenarios/` was removed.
+The TypeScript server implementation has been deleted: this is the only backend.
+The Rust service covers HTTP/SSE, auth, persistence, materials, reports, settings,
+audit, the real Pi runtime and the deterministic engine.
 
 ## Quick start (real Pi execution)
 
@@ -16,13 +16,11 @@ The model profile defaults to **deepseek/deepseek-flash**; change it in Settings
 with `AF_MODEL_PROVIDER` / `AF_MODEL_NAME`.
 
 ```bash
-cd rust
-# 1) build the Pi extension once (or after editing af-extension.ts)
-../packages/pi-extension/node_modules/.bin/esbuild pi-extension/af-extension.ts \
-  --bundle --platform=node --format=cjs --target=node20 \
-  --outfile=pi-extension/af-extension.cjs --external:node:*
+# 1) build the Pi extension once (or after editing rust/pi-extension/af-extension.ts)
+pnpm --filter @af/pi-extension build
 
 # 2) build and run
+cd rust
 cargo build
 ./target/debug/af-server --data-dir ../var-rust --port 8901
 # open http://127.0.0.1:8901
@@ -49,11 +47,11 @@ af-server --data-dir /tmp/af --port 8911
 af-server --validate              # validate scenario YAML and exit
 ```
 
-Environment overrides (same names as the TypeScript server):
+Environment overrides:
 
-`AF_CONFIG`, `AF_DATA_DIR`, `AF_SCENARIO_DIR`, `AF_HTTP_PORT`, `AF_PI_MODE`,
-`AF_PI_COMMAND`, `AF_PI_EXTENSION`, `AF_MODEL_PROVIDER`, `AF_MODEL_NAME`,
-`AF_SESSION_SECRET`.
+`AF_CONFIG`, `AF_DATA_DIR`, `AF_SCENARIO_DIR`, `AF_HTTP_HOST`, `AF_HTTP_PORT`,
+`AF_PI_MODE`, `AF_PI_COMMAND`, `AF_PI_EXTENSION`, `AF_MODEL_PROVIDER`,
+`AF_MODEL_NAME`, `AF_SESSION_SECRET`.
 
 ## What is implemented
 
@@ -176,15 +174,19 @@ AF_BASE_URL=http://127.0.0.1:8922 ./e2e/legacy_scenario_test.sh
     sessions/                  logical agent sessions
 ```
 
-## Differences from the TypeScript server
+## Operational notes
 
-- All core modules live in one Rust binary; there is no separate internal HTTP port.
-- Real mode launches local Pi processes; the TypeScript Docker runtime is not ported
-  yet (set `AF_PI_MODE=simulated` for the deterministic engine).
+- All core modules live in one Rust binary; the internal tool API is served on the
+  same port under `/internal/*` and only reachable from local Pi child processes.
+- Real mode launches local Pi processes; the historical "Docker worker" runtime of the
+  TypeScript server is not ported (set `AF_PI_MODE=simulated` for the deterministic
+  engine).
 - Settings are persisted in `app_settings`; model credentials are still owned by the
   Pi host and are never written by AF.
-- The frontend is served from the existing Vite build; rebuild it with the original
+- The frontend is served from the Vite build; rebuild it with
   `pnpm --filter @af/workbench build` if you change the UI.
+- Data-directory backup / restore drill: `cargo run --bin af-backup -- backup|verify`
+  (see `deploy/README.md` §6).
 
 ## Safety properties retained
 

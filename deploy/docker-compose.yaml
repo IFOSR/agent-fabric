@@ -1,14 +1,14 @@
-# Compose for a single AF instance + isolated Pi worker containers.
+# Compose for a single AF instance (Rust server).
 #
 # Prerequisites:
-#   pnpm --filter @af/pi-extension build && docker build -f deploy/Dockerfile.pi -t af-pi:1.5.0 .
-#   export AF_DATA_DIR=/opt/af/var        # must be writable by uid 10001 and 1000
+#   export AF_DATA_DIR=/opt/af/var        # must be writable by uid 10001
 #   export AF_SESSION_SECRET='<32+ random bytes>'
 #   docker compose -f deploy/docker-compose.yaml up -d --build
 #
-# The docker runtime requires AF_DATA_DIR to be bind-mounted at the SAME
-# absolute path inside the AF container, because AF asks the host Docker daemon
-# to mount those paths into worker containers.
+# The Rust server runs the Pi runtime locally (it spawns `pi --mode rpc` per
+# execution), so the container image ships the Pi CLI. The historical
+# "docker worker backend" of the TypeScript server has not been ported; use
+# `runtime.backend: local` (the default) in deploy/af.config.yaml.
 services:
   af:
     build:
@@ -22,17 +22,11 @@ services:
       AF_CONFIG: /app/deploy/af.config.yaml
       AF_DATA_DIR: ${AF_DATA_DIR:?set AF_DATA_DIR to a host path, e.g. /opt/af/var}
       AF_SESSION_SECRET: ${AF_SESSION_SECRET:?set a strong session secret}
-      AF_ALLOW_REMOTE_INTERNAL: "true"
-      AF_INTERNAL_HOST: 0.0.0.0
-      AF_INTERNAL_PORT: "8902"
-      AF_RUNTIME_BACKEND: docker
-      AF_RUNTIME_AF_HOST: af
       AF_PI_MODE: real
       # Model credentials are forwarded only when explicitly listed in
       # pi.passthroughEnv in the config file.
     volumes:
       - ${AF_DATA_DIR}:${AF_DATA_DIR}
-      - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - af-internal
     healthcheck:

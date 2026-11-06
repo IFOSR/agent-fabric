@@ -8,7 +8,7 @@
 > **Rust 重构版**：后端已在 [`rust/`](./rust/) 中重写为单一 Rust 服务（axum + rusqlite），
 > 保持 REST/SSE 契约并直接服务工作台构建产物。构建、运行与端到端测试见
 > [`rust/README.md`](./rust/README.md)，最新测试报告见 [`rust/TEST_REPORT.md`](./rust/TEST_REPORT.md)。
-> 原 TypeScript 实现完整保留，便于对照与回滚。
+> 原 TypeScript 服务端实现已删除；项目只保留 Rust 后端 + 工作台前端 + Pi 扩展。
 
 **本版不再把“多人审批流程”当主场景。** 旧的多用户审批链路仅保留在 `scenarios/bank-credit`
 作为治理回归（simulated），不作为产品演示。
@@ -96,17 +96,17 @@
 | 模式 | 说明 | 用途 |
 |---|---|---|
 | **real（默认）** | 真实 `pi --mode rpc` + 真实模型 + AF 扩展；Agent 的规划、检索、工具调用、验收、写作都是模型产生的 | 业务使用与验收 |
-| `simulated` | `packages/fake-pi` 回放，不调用模型 | 自动化测试 / 离线链路回归 |
+| `simulated` | Rust 内置确定性执行引擎，不调用模型 | 自动化测试 / 离线链路回归 |
 
 ```bash
 # 真实模式（需要本机 Pi 已配置 provider/model 凭据）
-pnpm install
-pnpm build
-pnpm dev:server            # http://127.0.0.1:8901
+pnpm install          # 只装工作台与 Pi 扩展的构建依赖
+pnpm build            # Pi 扩展 bundle + 工作台 dist
+cargo build --manifest-path rust/Cargo.toml
+./rust/target/debug/af-server --data-dir var-rust --port 8901
 
-# 确定性回归（旧审批链路 + fake-pi）
-pnpm demo:legacy
-pnpm test
+# 确定性回归
+cd rust/e2e && ./run_all.sh
 ```
 
 本机配置在 `deploy/af.config.yaml`：
@@ -138,10 +138,7 @@ AF_PI_MODE=simulated ./target/debug/af-server --data-dir /tmp/af --port 8921
 真实模式的 Pi 扩展需先构建一次（修改 `rust/pi-extension/af-extension.ts` 后也要重建）：
 
 ```bash
-cd rust
-../packages/pi-extension/node_modules/.bin/esbuild pi-extension/af-extension.ts \
-  --bundle --platform=node --format=cjs --target=node20 \
-  --outfile=pi-extension/af-extension.cjs --external:node:*
+pnpm --filter @af/pi-extension build    # 产出 rust/pi-extension/af-extension.cjs
 ```
 
 模型可用 `AF_MODEL_PROVIDER` / `AF_MODEL_NAME` 覆盖，或在设置页切换 profile。
@@ -247,28 +244,36 @@ Pi 进程本身不直连公网；检索由 AF 代理执行，因此每次查询�
 ## 8. 代码结构
 
 ```text
-apps/server/src/
-  api/            公共 REST/SSE + 内部工具 API
-  core/           任务、计划、执行、上下文、人工卡、验收、报告、主编协调
-  web/            公网检索、抓取、正文抽取、SSRF/缓存分页、证据落库
-  pi/             real Pi JSONL RPC 驱动 + 进程/容器运行时
-  governance/     策略、额度、执行身份
-  audit/          追加式事件、依据链、导出
-  dispatch/       持久投递（主会话串行、子结果唤醒）
-apps/workbench/   React 工作页
-packages/contracts/      schema、工具常量、事件类型
-packages/pi-extension/   Pi 扩展（真实工具桥）
-packages/fake-pi/        CI 回放替身（不用于业务验收）
+rust/src/
+  api.rs           公共 REST/SSE + 内部工具 API
+  simulation.rs   确定性执行引擎（simulated 模式）
+  real.rs          真实 Pi JSONL RPC 驱动（real 模式，子进程生命周期）
+  scenario.rs      场景 YAML 校验、内容摘要、不可变快照
+  config.rs        配置加载与环境变量覆盖
+  auth.rs          会话签名、按任务授权、执行令牌
+  db.rs            SQLite WAL、追加式审计触发器、幂等键
+  materials.rs     材料与证据（SHA-256 blob 库、版本化定位）
+  report.rs        报告渲染（模板章节、依据附录、缺口章节）
+  settings.rs      Provider / 模型 profile / Agent 配置
+  snapshot.rs      任务快照与用户可见执行状态
+  audit.rs         审计查询、依据链、归档与可验证导出
+  web.rs           公网检索、抓取、SSRF 防护
+  store.rs         blob 库与任务文件目录
+  bin/af-backup.rs 数据目录备份与恢复演练
+rust/pi-extension/   Pi 扩展（真实工具桥，TypeScript，Pi SDK 要求）
+rust/e2e/            端到端套件（浏览器 + API/SSE + 治理 + 持久化）
+apps/workbench/      React 工作页（前端，唯一保留的前端源码）
 scenarios/bank-credit-research/   本版主场景
 scenarios/bank-credit/            旧审批链路（治理回归）
-deploy/                  配置、容器、备份与部署说明
+deploy/                  配置、容器、部署说明
 ```
 
 ## 9. 测试与回归
 
 ```bash
-pnpm test        # 20 tests：事务/审计/幂等/报告约束/场景策略 + HTTP/JSONL 端到端 + 网页抽取
-pnpm build       # contracts + server + Pi extension bundle + workbench
+cd rust/e2e && ./run_all.sh   # 浏览器 + API/SSE + 无材料 + 联网检索 + 治理 + 重启持久化
+pnpm build                    # Pi 扩展 bundle + 工作台 dist
+cargo build --manifest-path rust/Cargo.toml
 ```
 
 测试中的端到端使用 simulated，保证可重复；真实模型的验收证据来自实际任务与审计记录，

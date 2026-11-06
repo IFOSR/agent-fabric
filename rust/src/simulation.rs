@@ -2204,7 +2204,7 @@ fn perform_public_research(state: &AppState, task_id: &str, main_execution: &str
         .unwrap_or_else(|| task["goal"].as_str().unwrap_or("").to_string());
     let brief = format!("{} {}", title, requirement);
     let query = web::query_from_brief(&brief);
-    let results = match web::search(&query, 6) {
+    let results = match web::search(&query, 6, &web::WebOptions::from_config(&state.config)) {
         Ok(results) => results,
         Err(err) => {
             tool_call(
@@ -2230,7 +2230,7 @@ fn perform_public_research(state: &AppState, task_id: &str, main_execution: &str
     )?;
     let mut sources: Vec<String> = Vec::new();
     for result in results {
-        match web::fetch(&result.url) {
+        match web::fetch(&result.url, &web::WebOptions::from_config(&state.config)) {
             Ok(page) => {
                 let excerpt = web::excerpt(&page.text, &query, 1200);
                 if excerpt.chars().count() < 30 {

@@ -2,9 +2,9 @@
 PASS  health — rust engine
 PASS  login — user_manager
 PASS  meta — scenario=bank-credit-research
-PASS  create task is idempotent — task_3b6076dbf7a6
+PASS  create task is idempotent — task_6b9dd85fac85
 PASS  sample materials — 2 files
-PASS  scope checkpoint gate — req_2c7c6abaf2bb
+PASS  scope checkpoint gate — req_bf01cd327b62
 PASS  answer checkpoint — fact committed
 PASS  research run reaches REPORTING/REVIEWING — REVIEWING
 PASS  findings with evidence — 11 findings
@@ -34,4 +34,4 @@ PASS  stop cancels pending cards — 0 pending
 PASS  stopped task rejects new messages — 409
 
 API E2E summary: passed=33 failed=0
-task=task_3b6076dbf7a6 stopTask=task_46a795f97cdd
+task=task_6b9dd85fac85 stopTask=task_c5c678f3119a

@@ -141,7 +141,7 @@ owner: 'af' | 'agent' | 'main' | 'user' | 'none';
 stageSince: string;
 ```
 
-派生逻辑集中在 `apps/server/src/core/execution-stage.ts`，`snapshot.ts` 只负责组装。UI 不再自行拼接节点状态和执行状态。
+派生逻辑集中在 `rust/src/snapshot.rs`，`api.rs` 只负责组装。UI 不再自行拼接节点状态和执行状态。
 
 ### 5.2 生命周期巡检
 

@@ -1,10 +1,11 @@
 projectId: af-bank-poc
-dataDir: var
+# Rust 版的默认数据目录（旧的 TypeScript 版遗留目录是 var/）。
+dataDir: var-rust
 
 http:
+  # 容器部署时用 AF_HTTP_HOST=0.0.0.0 覆盖。
   host: 127.0.0.1
   port: 8901
-  internalPort: 8902
 
 auth:
   # Replace in production. AF trusts the office entry to authenticate users.
@@ -163,17 +164,15 @@ model:
 
 pi:
   # real      = 真实 pi --mode rpc + 真实模型（业务验收默认）
-  # simulated = 确定性回放（仅自动化测试 / 离线演示，不产生真实模型决策）
+  # simulated = 确定性引擎（仅自动化测试 / 离线演示，不产生真实模型决策）
   mode: real
   command: pi
-  fakePiScript: packages/fake-pi/index.mjs
-  extensionPath: packages/pi-extension/src/index.ts
+  extensionPath: rust/pi-extension/af-extension.cjs
   startupTimeoutMs: 30000
   stopGraceMs: 5000
-  # Docker mode forwards only these env var names into worker containers.
+  # 只把这些环境变量名透传给 Pi 子进程（模型凭据由部署环境注入）。
   passthroughEnv: []
 
 runtime:
-  backend: local # local | docker
-  dockerImage: af-pi:local
-  dockerNetwork: af-internal
+  # Rust 版目前只有 local：Pi 由 AF 进程在本地启动为子进程。
+  backend: local

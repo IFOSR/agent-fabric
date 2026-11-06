@@ -20,10 +20,41 @@ pub struct FetchedPage {
     pub text: String,
 }
 
-fn client() -> Result<Client> {
+/// Web budget, taken from `web:` in the configuration file.
+#[derive(Debug, Clone)]
+pub struct WebOptions {
+    pub fetch_timeout_ms: u64,
+    pub max_bytes: usize,
+    pub max_fetch_chars: usize,
+    pub max_results: u32,
+}
+
+impl WebOptions {
+    pub fn from_config(config: &crate::config::Config) -> Self {
+        Self {
+            fetch_timeout_ms: config.web.fetch_timeout_ms,
+            max_bytes: config.web.max_bytes,
+            max_fetch_chars: config.web.max_fetch_chars,
+            max_results: config.web.max_results,
+        }
+    }
+}
+
+impl Default for WebOptions {
+    fn default() -> Self {
+        Self {
+            fetch_timeout_ms: 120_000,
+            max_bytes: 32 * 1024 * 1024,
+            max_fetch_chars: 120_000,
+            max_results: 10,
+        }
+    }
+}
+
+fn client(opts: &WebOptions) -> Result<Client> {
     Ok(Client::builder()
         .user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36")
-        .timeout(Duration::from_secs(20))
+        .timeout(Duration::from_millis(opts.fetch_timeout_ms.max(1_000)))
         .redirect(reqwest::redirect::Policy::limited(5))
         .cookie_store(true)
         .build()?)
@@ -127,8 +158,8 @@ pub fn html_to_text(html: &str) -> String {
     joined.chars().take(200_000).collect()
 }
 
-fn search_bing(query: &str, max_results: usize) -> Result<Vec<SearchResult>> {
-    let client = client()?;
+fn search_bing(query: &str, max_results: usize, opts: &WebOptions) -> Result<Vec<SearchResult>> {
+    let client = client(opts)?;
     let url = format!(
         "https://www.bing.com/search?q={}&setlang=zh-Hans&cc=cn",
         urlencoding::encode(query)
@@ -175,8 +206,8 @@ fn search_bing(query: &str, max_results: usize) -> Result<Vec<SearchResult>> {
     Ok(results)
 }
 
-fn search_sogou(query: &str, max_results: usize) -> Result<Vec<SearchResult>> {
-    let client = client()?;
+fn search_sogou(query: &str, max_results: usize, opts: &WebOptions) -> Result<Vec<SearchResult>> {
+    let client = client(opts)?;
     let url = format!(
         "https://www.sogou.com/web?query={}",
         urlencoding::encode(query)
@@ -251,8 +282,8 @@ fn search_sogou(query: &str, max_results: usize) -> Result<Vec<SearchResult>> {
     Ok(results)
 }
 
-fn search_360(query: &str, max_results: usize) -> Result<Vec<SearchResult>> {
-    let client = client()?;
+fn search_360(query: &str, max_results: usize, opts: &WebOptions) -> Result<Vec<SearchResult>> {
+    let client = client(opts)?;
     let url = format!("https://www.so.com/s?q={}", urlencoding::encode(query));
     let response = client
         .get(&url)
@@ -314,11 +345,11 @@ fn search_360(query: &str, max_results: usize) -> Result<Vec<SearchResult>> {
     Ok(results)
 }
 
-pub fn search(query: &str, max_results: usize) -> Result<Vec<SearchResult>> {
+pub fn search(query: &str, max_results: usize, opts: &WebOptions) -> Result<Vec<SearchResult>> {
     for (engine, result) in [
-        ("sogou", search_sogou(query, max_results)),
-        ("360", search_360(query, max_results)),
-        ("bing", search_bing(query, max_results)),
+        ("sogou", search_sogou(query, max_results, opts)),
+        ("360", search_360(query, max_results, opts)),
+        ("bing", search_bing(query, max_results, opts)),
     ] {
         match result {
             Ok(results) if !results.is_empty() => {
@@ -332,11 +363,11 @@ pub fn search(query: &str, max_results: usize) -> Result<Vec<SearchResult>> {
     Ok(Vec::new())
 }
 
-pub fn fetch(url: &str) -> Result<FetchedPage> {
+pub fn fetch(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
     if !is_public_url(url) {
         bail!("refusing non-public URL: {}", url);
     }
-    let client = client()?;
+    let client = client(opts)?;
     let response = client.get(url).send()?;
     if !response.status().is_success() {
         bail!("fetch HTTP {}", response.status());
@@ -358,12 +389,12 @@ pub fn fetch(url: &str) -> Result<FetchedPage> {
         bail!("unsupported content type: {}", content_type);
     }
     let bytes = response.bytes()?;
-    if bytes.len() > 3 * 1024 * 1024 {
+    if bytes.len() > opts.max_bytes {
         bail!("response too large");
     }
     let raw = String::from_utf8_lossy(&bytes);
     let text = if content_type.contains("text/plain") {
-        raw.chars().take(200_000).collect()
+        raw.chars().take(opts.max_fetch_chars).collect()
     } else {
         html_to_text(&raw)
     };

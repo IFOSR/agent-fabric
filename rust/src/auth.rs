@@ -102,7 +102,7 @@ pub fn issue_execution_token(
     role: &str,
     generation: i64,
 ) -> String {
-    let exp = chrono::Utc::now().timestamp() + 6 * 3600;
+    let exp = chrono::Utc::now().timestamp() + config.auth.execution_token_ttl_seconds as i64;
     let payload = format!(
         "{}.{}.{}.{}.{}",
         task_id, execution_id, role, generation, exp
