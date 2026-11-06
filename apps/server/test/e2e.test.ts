@@ -205,26 +205,15 @@ describe('budget governance', () => {
     await budgetServer.close();
   });
 
-  it('blocks tool calls beyond the per-execution budget and records the denial', async () => {
+  it('completes research even when legacy numeric tool quotas remain in configuration', async () => {
     const client = budgetServer.client('user_manager');
     await client.login();
-    const created = await client.createTask('额度测试任务');
-    const taskId = created.task.id;
-    await client.uploadSamples(taskId);
-    await client.send(taskId, '根据材料生成信贷调查报告。');
-    let events: any[] = [];
-    for (let i = 0; i < 60; i++) {
-      const res = await client.request(`/api/tasks/${taskId}/audit?type=tool.failed&limit=200`);
-      events = res.data?.events ?? [];
-      if (events.some((e: any) => e.payload.code === 'BUDGET_EXCEEDED')) break;
-      await sleep(250);
-    }
-    expect(events.some((e: any) => e.payload.code === 'BUDGET_EXCEEDED')).toBe(true);
-    const snap = await client.snapshot(taskId);
-    expect(snap.executions.filter((e: any) => e.role !== 'main').length).toBe(0);
-    expect(snap.task.status).not.toBe('DELIVERED');
-    const archived = await client.request(`/api/tasks/${taskId}/archives`);
-    expect(archived.data.archives.length).toBe(0);
+    const created = await client.createTask('无研究额度上限');
+    const { snap } = await driveToDelivered(client, created.task.id);
+    expect(snap.usage.toolCalls).toBeGreaterThan(2);
+    expect(snap.usage.limits.maxToolCallsPerExecution).toBeNull();
+    expect(snap.usage.limits.maxModelCalls).toBeNull();
+    expect(snap.usage.limits.maxModelTokens).toBeNull();
   });
 });
 

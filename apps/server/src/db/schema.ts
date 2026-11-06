@@ -389,4 +389,16 @@ CREATE TABLE idempotency_keys (
         updated_at TEXT NOT NULL
       );`,
   },
+  {
+    version: 5,
+    name: 'durable-execution-queue-and-delivery-backoff',
+    sql: `CREATE TABLE execution_queue (
+      execution_id TEXT PRIMARY KEY REFERENCES executions(id),
+      initial_prompt TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    ALTER TABLE deliveries ADD COLUMN next_attempt_at TEXT;
+    UPDATE executions SET deadline=NULL;
+    UPDATE human_requests SET expires_at='9999-12-31T23:59:59.999Z' WHERE kind='question' AND status='PENDING';`,
+  },
 ];

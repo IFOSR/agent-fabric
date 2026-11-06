@@ -11,6 +11,7 @@ export interface SearchResult {
 
 export interface SearchOptions {
   limit: number;
+  page?: number;
   timeoutMs: number;
   maxBytes: number;
 }
@@ -25,7 +26,8 @@ export async function searchWeb(query: string, options: SearchOptions): Promise<
   if (!q) throw new AfError('INVALID_INPUT', 'search query is empty');
   const url = `https://www.bing.com/search?${new URLSearchParams({
     q,
-    count: String(Math.max(1, Math.min(options.limit, 10))),
+    count: String(Math.max(1, Math.min(options.limit, 50))),
+    first: String(((options.page ?? 1) - 1) * options.limit + 1),
     setlang: 'zh-cn',
     cc: 'cn',
   })}`;
@@ -35,7 +37,7 @@ export async function searchWeb(query: string, options: SearchOptions): Promise<
     headers: { accept: 'text/html,application/xhtml+xml' },
   });
   if (res.status >= 400) throw new AfError('INVALID_INPUT', `search provider returned HTTP ${res.status}`);
-  return parseBingResults(res.bytes.toString('utf8'), options.limit);
+  return parseBingResults(res.bytes.toString('utf8'), options.limit).map((result) => ({ ...result, rank: result.rank + ((options.page ?? 1) - 1) * options.limit }));
 }
 
 export function parseBingResults(html: string, limit: number): SearchResult[] {

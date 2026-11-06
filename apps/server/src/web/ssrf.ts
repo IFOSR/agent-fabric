@@ -59,9 +59,9 @@ export function isPublicIp(address: string): boolean {
 }
 
 /** Fetch with manual redirects so every hop is re-validated against SSRF rules. */
-export async function safeFetch(
+async function fetchAttempt(
   rawUrl: string,
-  options: { timeoutMs: number; maxBytes: number; headers?: Record<string, string> },
+  options: { timeoutMs: number; maxBytes: number; maxPdfBytes?: number; headers?: Record<string, string> },
 ): Promise<{ finalUrl: string; bytes: Buffer; contentType: string; status: number }> {
   let current = rawUrl;
   for (let hop = 0; hop < 5; hop++) {
@@ -84,10 +84,16 @@ export async function safeFetch(
       if ([301, 302, 303, 307, 308].includes(res.status)) {
         const location = res.headers.get('location');
         if (!location) throw new AfError('INTEGRITY', 'redirect without Location header');
+        await res.body?.cancel();
         current = new URL(location, url).toString();
         continue;
       }
       const contentType = res.headers.get('content-type') ?? '';
+      const maxBytes = (/pdf/i.test(contentType) || /\.pdf$/i.test(url.pathname)) ? options.maxPdfBytes ?? options.maxBytes : options.maxBytes;
+      if ([408, 429, 500, 502, 503, 504].includes(res.status)) {
+        await res.body?.cancel();
+        return { finalUrl: url.toString(), bytes: Buffer.alloc(0), contentType, status: res.status };
+      }
       if (!res.body) throw new AfError('INTEGRITY', 'empty response body');
       const chunks: Buffer[] = [];
       let total = 0;
@@ -96,9 +102,9 @@ export async function safeFetch(
         const { done, value } = await reader.read();
         if (done) break;
         total += value.byteLength;
-        if (total > options.maxBytes) {
+        if (total > maxBytes) {
           await reader.cancel();
-          throw new AfError('LIMIT_EXCEEDED', `response exceeds ${options.maxBytes} bytes`);
+          throw new AfError('LIMIT_EXCEEDED', `response exceeds ${maxBytes} bytes`);
         }
         chunks.push(Buffer.from(value));
       }
@@ -112,4 +118,17 @@ export async function safeFetch(
     }
   }
   throw new AfError('INVALID_INPUT', 'too many redirects');
+}
+
+/** Retry transient network failures; each attempt still validates every redirect. */
+export async function safeFetch(rawUrl: string, options: { timeoutMs: number; maxBytes: number; maxPdfBytes?: number; headers?: Record<string, string> }) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const result = await fetchAttempt(rawUrl, options);
+      if (![408, 429, 500, 502, 503, 504].includes(result.status) || attempt >= 2) return result;
+    } catch (err) {
+      if (!(err instanceof AfError) || !err.message.startsWith('fetch failed:') || attempt >= 2) throw err;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
+  }
 }

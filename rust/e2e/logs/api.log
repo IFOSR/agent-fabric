@@ -1,0 +1,37 @@
+== AF Rust API E2E on http://127.0.0.1:8921
+PASS  health — rust engine
+PASS  login — user_manager
+PASS  meta — scenario=bank-credit-research
+PASS  create task is idempotent — task_3b6076dbf7a6
+PASS  sample materials — 2 files
+PASS  scope checkpoint gate — req_2c7c6abaf2bb
+PASS  answer checkpoint — fact committed
+PASS  research run reaches REPORTING/REVIEWING — REVIEWING
+PASS  findings with evidence — 11 findings
+PASS  all child results accepted — ACCEPTED
+PASS  plan nodes done (review waits for user) — DONE
+PASS  report review pending — pending
+PASS  report markdown — evidence appendix + revenue
+PASS  evidence lineage — 授信申请说明.md
+PASS  audit trail — required event types present
+PASS  audit export — 6 files
+PASS  export manifest — 109 events
+PASS  SSE replay — ready + af.event + id
+PASS  confirm report — DELIVERED
+PASS  audit records report.confirmed — present
+PASS  confirm is idempotent — still DELIVERED
+PASS  requirement change re-runs the plan and renders a new version — req=v2 plan=v2 reportVersions=2
+PASS  old executions are reworked and new generations run — rework=4 newGen=4
+PASS  new plan is not frozen at DONE — review=PENDING
+PASS  new report records the latest requirement — v2 includes 2025 requirement
+PASS  new report version can be reviewed and confirmed — v2 confirmed
+PASS  post-delivery evidence answer — material + line
+PASS  hide task keeps audit — hidden from default list
+PASS  unhide task — restored
+PASS  task access isolation — 403 for outsider
+PASS  stop task — STOPPED
+PASS  stop cancels pending cards — 0 pending
+PASS  stopped task rejects new messages — 409
+
+API E2E summary: passed=33 failed=0
+task=task_3b6076dbf7a6 stopTask=task_46a795f97cdd

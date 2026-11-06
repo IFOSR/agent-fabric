@@ -35,7 +35,7 @@ export class UsageMeter {
     });
   }
 
-  /** Reserve before a model call; blocks the call if the task budget is spent. */
+  /** Record a reservation for usage accounting; it does not impose a research budget. */
   reserve(input: { taskId: string; executionId: string; modelCallId: string; limits: EffectiveLimits; reservedTokens: number }): void {
     const counts = this.counts(input.taskId);
     this.policy.assertModelBudget(input.limits, {

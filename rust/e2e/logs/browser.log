@@ -1,0 +1,34 @@
+PASS  用户登录（客户经理） — 张经理已登录
+PASS  新建任务（先让用户描述需求，不弹预置范围卡） — task_1ba58ee1c502 · 输入框可用，无预置标的
+PASS  载入示例材料 — 2 份示例材料
+PASS  首次发送需求后才生成范围确认卡，内容来自当前任务 — 卡片来自当前任务，未出现无关标的
+PASS  确认范围后主 Agent 启动，专业 Agent 并行执行 — 主 Agent 与 4 个专业 Agent 完成执行并生成报告
+PASS  执行图展示 DAG、状态与验收结果 — 4 个专业 Agent + 主 Agent 节点可见
+PASS  报告复核卡展示版本、digest 和依据入口 — v1 · 报告已生成，等待你复核 复核责任：张经理（客户经理） · 报告 v1 新能源行业信贷研究 · Rust E2E 请核对主体与期间口径、关键数字和证据、风险建议及待补充事项。执行图中…
+PASS  客户经理确认报告后任务交付 — 状态 DELIVERED
+PASS  用户修改需求后旧执行返工，新执行生成 v2 并可确认交付 — 旧执行 REWORKED + 新执行 gen 2 + v2 已确认
+PASS  交付后追问依据，回复包含材料与行号 — 回复包含材料名和行号
+PASS  依据与交付 Tab 展示分项产出与验收状态 — 分项交付与验收状态可见
+PASS  审计 Tab 呈现可读事件（验收/报告/凭证） — 验收、报告、人工确认事件均可读
+PASS  材料 Tab 展示按版本保存的上传材料 — 2 份材料与 SHA-256 摘要可见
+PASS  设置工作台可打开并读取 Provider / 模型 / Agent — Provider / 模型 / Agent 设置可读取
+PASS  报告下载返回 Markdown 且含依据附录 — 4101 chars · 含依据附录与营业收入
+PASS  无授权用户看不到他人任务 — 列表隔离 + 直接访问 403
+
+{
+  "passed": 16,
+  "failed": 0,
+  "total": 16,
+  "taskId": "task_1ba58ee1c502",
+  "screenshots": [
+    "01-login.png",
+    "02-execution-graph.png",
+    "03-report-delivered.png",
+    "04-evidence-delivery.png",
+    "05-audit-timeline.png",
+    "06-settings-agents.png",
+    "07-rework-graph.png",
+    "08-real-agent.png",
+    "09-mention.png"
+  ]
+}

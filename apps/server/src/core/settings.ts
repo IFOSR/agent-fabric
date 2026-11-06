@@ -24,6 +24,7 @@ export interface ProjectRoleSettings {
   skills: string[];
   prompt: string;
   isMain: boolean;
+  modelProfile: string | null;
 }
 
 export interface ProjectSettings {
@@ -31,6 +32,8 @@ export interface ProjectSettings {
   scenarioVersion: string;
   modelProfile: string;
   disabledRoles: string[];
+  providers: Array<{ id: string; name: string }>;
+  availableSkills: Array<{ id: string; name: string; description: string }>;
   profiles: Array<{ id: string; provider: string; name: string; maxTokens: number }>;
   roles: ProjectRoleSettings[];
   availableTools: string[];
@@ -78,9 +81,24 @@ export class SettingsService {
     if (!raw) return;
     try {
       const parsed = JSON.parse(raw) as Record<string, string[]>;
+      let migrated = false;
       for (const [role, tools] of Object.entries(parsed)) {
-        if (Array.isArray(tools)) this.config.policies.roleTools[role] = tools;
+        if (!Array.isArray(tools)) continue;
+        // Legacy overrides predate af.recover_execution. Keep upgrading the
+        // main role so it can actually perform the recovery decisions the
+        // lifecycle sweep routes to it.
+        if (
+          role === 'main' &&
+          tools.includes('af.delegate') &&
+          !tools.includes('af.recover_execution') &&
+          this.config.policies.roleTools.main?.includes('af.recover_execution')
+        ) {
+          tools.push('af.recover_execution');
+          migrated = true;
+        }
+        this.config.policies.roleTools[role] = tools;
       }
+      if (migrated) this.persistRoleOverrides();
     } catch {
       /* ignore malformed override */
     }
@@ -103,6 +121,51 @@ export class SettingsService {
       }
     }
     return this.config.model.profiles;
+  }
+
+  private providers(): Array<{ id: string; name: string }> {
+    const saved = JSON.parse(this.read('providers') ?? '[]') as Array<{ id: string; name: string }>;
+    const providers = new Map(saved.map((provider) => [provider.id, provider]));
+    for (const profile of Object.values(this.profiles())) {
+      if (!providers.has(profile.provider)) providers.set(profile.provider, { id: profile.provider, name: profile.provider });
+    }
+    return [...providers.values()];
+  }
+
+  addProvider(input: { id: string; name: string }): ProjectSettings {
+    const id = input.id.trim();
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(id)) throw new AfError('INVALID_INPUT', 'Provider ID 只能包含字母、数字、点、下划线和连字符');
+    const providers = this.providers();
+    if (providers.some((p) => p.id === id)) throw new AfError('INVALID_INPUT', '这个 Provider 已存在');
+    this.write('providers', JSON.stringify([...providers, { id, name: input.name.trim() || id }]));
+    return this.get();
+  }
+
+  deleteProvider(id: string): ProjectSettings {
+    const providers = this.providers();
+    if (!providers.some((p) => p.id === id)) throw new AfError('NOT_FOUND', 'Provider 不存在');
+    if (Object.values(this.profiles()).some((p) => p.provider === id)) {
+      throw new AfError('INVALID_INPUT', '请先移除这个 Provider 下的模型，再删除 Provider');
+    }
+    this.write('providers', JSON.stringify(providers.filter((p) => p.id !== id)));
+    return this.get();
+  }
+
+  private availableSkills(): Array<{ id: string; name: string; description: string }> {
+    const bundle = this.scenarios.get();
+    const skills = new Map<string, { id: string; name: string; description: string }>();
+    for (const [file, content] of bundle.files) {
+      if (path.basename(file) !== 'SKILL.md') continue;
+      const id = path.dirname(file);
+      const source = content.toString('utf8');
+      let metadata: { name?: unknown; description?: unknown } = {};
+      try { if (source.startsWith('---')) metadata = YAML.parse(source.split('---')[1]) ?? {}; } catch { /* display the path */ }
+      skills.set(id, { id, name: typeof metadata.name === 'string' ? metadata.name : path.basename(id), description: typeof metadata.description === 'string' ? metadata.description : '' });
+    }
+    for (const role of Object.values(bundle.manifest.roles)) {
+      for (const id of role.skills) if (!skills.has(id)) skills.set(id, { id, name: path.basename(id), description: '' });
+    }
+    return [...skills.values()];
   }
 
   private disabledRolesFor(scenarioId: string): string[] {
@@ -143,6 +206,7 @@ export class SettingsService {
         skills: decl.skills,
         prompt,
         isMain: id === 'main',
+        modelProfile: decl.modelProfile ?? null,
       };
     });
     return {
@@ -150,6 +214,8 @@ export class SettingsService {
       scenarioVersion: bundle.version,
       modelProfile: validProfile,
       disabledRoles,
+      providers: this.providers(),
+      availableSkills: this.availableSkills(),
       profiles: profileIds.map((id) => ({ id, ...profiles[id] })),
       roles,
       availableTools: [...ALL_AF_TOOLS],
@@ -160,7 +226,7 @@ export class SettingsService {
     const bundle = this.scenarios.get();
     const profiles = this.profiles();
     if (input.modelProfile !== undefined) {
-      if (!profiles[input.modelProfile]) throw new AfError('INVALID_INPUT', `unknown model profile: ${input.modelProfile}`);
+      if (!Object.hasOwn(profiles, input.modelProfile)) throw new AfError('INVALID_INPUT', `unknown model profile: ${input.modelProfile}`);
       this.write('model_profile', input.modelProfile);
     }
     if (input.disabledRoles !== undefined) {
@@ -174,6 +240,10 @@ export class SettingsService {
     const id = input.id?.trim();
     if (!id || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(id)) throw new AfError('INVALID_INPUT', 'invalid profile id');
     const profiles = { ...this.profiles() };
+    if (Object.hasOwn(profiles, id)) throw new AfError('INVALID_INPUT', '模型配置 ID 已存在，请使用不同的 ID');
+    if (input.maxTokens !== undefined && (!Number.isSafeInteger(input.maxTokens) || input.maxTokens < 1)) {
+      throw new AfError('INVALID_INPUT', 'Token 上限必须是正整数');
+    }
     profiles[id] = {
       provider: input.provider.trim(),
       name: input.name.trim(),
@@ -182,28 +252,35 @@ export class SettingsService {
     if (!profiles[id].provider || !profiles[id].name) throw new AfError('INVALID_INPUT', 'provider and model are required');
     this.config.model.profiles = profiles;
     this.write('model_profiles', JSON.stringify(profiles));
-    if (!this.read('model_profile')) this.write('model_profile', id);
     return this.get();
   }
 
   deleteProfile(id: string): ProjectSettings {
     const profiles = { ...this.profiles() };
-    if (!profiles[id]) throw new AfError('NOT_FOUND', 'model profile not found');
+    if (!Object.hasOwn(profiles, id)) throw new AfError('NOT_FOUND', 'model profile not found');
     if (Object.keys(profiles).length <= 1) throw new AfError('INVALID_INPUT', 'at least one model profile is required');
+    const users = this.get().roles.filter((role) => role.modelProfile === id);
+    if (users.length) throw new AfError('INVALID_INPUT', `请先更换这些 Agent 的模型：${users.map((role) => role.name).join('、')}`);
+    if (this.get().modelProfile === id) throw new AfError('INVALID_INPUT', '请先选择另一个默认模型');
+    this.write('providers', JSON.stringify(this.providers()));
+    const retired = JSON.parse(this.read('retired_model_profiles') ?? '{}');
+    retired[id] = profiles[id];
+    this.write('retired_model_profiles', JSON.stringify(retired));
     delete profiles[id];
     this.config.model.profiles = profiles;
     this.write('model_profiles', JSON.stringify(profiles));
-    if (this.read('model_profile') === id) this.write('model_profile', Object.keys(profiles)[0]);
     return this.get();
   }
 
   modelProfileForNewTask(fallback: string): string {
-    const active = this.read('model_profile');
-    return active && this.profiles()[active] ? active : fallback;
+    const active = this.get().modelProfile;
+    return Object.hasOwn(this.profiles(), active) ? active : fallback;
   }
 
   profile(name: string): ModelProfile | undefined {
-    return this.profiles()[name] ?? this.config.model.profiles[name];
+    const current = this.profiles();
+    const retired = JSON.parse(this.read('retired_model_profiles') ?? '{}') as Record<string, ModelProfile>;
+    return Object.hasOwn(current, name) ? current[name] : Object.hasOwn(retired, name) ? retired[name] : undefined;
   }
 
   isRoleEnabled(role: string): boolean {
@@ -230,15 +307,25 @@ export class SettingsService {
     prompt?: string;
     tools?: string[];
     skills?: string[];
-  }): ProjectSettings {
+    modelProfile?: string | null;
+    enabled?: boolean;
+  }, create = false): ProjectSettings {
     const id = input.id?.trim();
     if (!id || !/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new AfError('INVALID_INPUT', 'invalid agent id');
     if (input.tools) {
       const unknown = input.tools.filter((tool) => !ALL_AF_TOOLS.includes(tool as any));
       if (unknown.length) throw new AfError('INVALID_INPUT', `unknown tools: ${unknown.join(', ')}`);
     }
+    if (input.modelProfile && !Object.hasOwn(this.profiles(), input.modelProfile)) throw new AfError('INVALID_INPUT', '所选模型不存在');
+    if (input.skills) {
+      const available = new Set(this.availableSkills().map((skill) => skill.id));
+      if (input.skills.some((skill) => !available.has(skill))) throw new AfError('INVALID_INPUT', '所选 Skill 不在当前场景中');
+    }
+    if (id === 'main' && input.enabled === false) throw new AfError('INVALID_INPUT', '主 Agent 必须保持启用');
     const yaml = this.readScenarioYaml();
-    const existing = yaml.roles[id];
+    const existing = Object.hasOwn(yaml.roles, id) ? yaml.roles[id] : undefined;
+    if (create && existing) throw new AfError('INVALID_INPUT', 'Agent ID 已存在');
+    if (!create && !existing) throw new AfError('NOT_FOUND', 'Agent 不存在');
     const promptRel = existing?.prompt ?? `prompts/${id}.md`;
     if (!existing && !input.prompt?.trim()) throw new AfError('INVALID_INPUT', 'new agent requires a prompt');
     if (input.prompt !== undefined) {
@@ -256,12 +343,18 @@ export class SettingsService {
       ...(input.description !== undefined ? { description: input.description } : {}),
       ...(input.tools !== undefined ? { tools: input.tools } : {}),
       ...(input.skills !== undefined ? { skills: input.skills } : {}),
+      ...(input.modelProfile !== undefined ? { modelProfile: input.modelProfile || undefined } : {}),
     };
     if (!yaml.roles[id].tools) yaml.roles[id].tools = [];
     fs.writeFileSync(this.scenarioYamlPath(), YAML.stringify(yaml, { lineWidth: 0 }));
     this.config.policies.roleTools[id] = yaml.roles[id].tools;
     this.persistRoleOverrides();
     this.scenarios.reload();
+    if (input.enabled !== undefined) {
+      const disabled = this.disabledRolesFor(yaml.id).filter((role) => role !== id);
+      if (!input.enabled) disabled.push(id);
+      this.write(`disabled_roles:${yaml.id}`, JSON.stringify(disabled));
+    }
     return this.get();
   }
 

@@ -1,0 +1,197 @@
+# AF Rust Rewrite
+
+This directory contains a Rust rewrite of the AF (Agent Fabric) server. It keeps the
+**same REST / SSE contract** as the TypeScript server and serves the already-built
+React workbench (`apps/workbench/dist`), so the existing UI runs unchanged against the
+Rust backend.
+
+The original TypeScript implementation is deliberately left in place for reference,
+rollback and diffing. Nothing in `apps/`, `packages/` or `scenarios/` was removed.
+
+## Quick start (real Pi execution)
+
+Real mode is the default: the server spawns one `pi --mode rpc` process per AF
+execution and the AF extension turns every AF capability into an `af_*` tool.
+The model profile defaults to **deepseek/deepseek-flash**; change it in Settings or
+with `AF_MODEL_PROVIDER` / `AF_MODEL_NAME`.
+
+```bash
+cd rust
+# 1) build the Pi extension once (or after editing af-extension.ts)
+../packages/pi-extension/node_modules/.bin/esbuild pi-extension/af-extension.ts \
+  --bundle --platform=node --format=cjs --target=node20 \
+  --outfile=pi-extension/af-extension.cjs --external:node:*
+
+# 2) build and run
+cargo build
+./target/debug/af-server --data-dir ../var-rust --port 8901
+# open http://127.0.0.1:8901
+```
+
+Requirements for real mode:
+
+- `pi` 1.5+ on `PATH` (override with `AF_PI_COMMAND`);
+- a configured provider/model with usable credentials on the Pi host;
+- the bundled extension at `rust/pi-extension/af-extension.cjs`
+  (override with `AF_PI_EXTENSION`).
+
+The deterministic actor engine is still available for offline/contract tests:
+
+```bash
+AF_PI_MODE=simulated ./target/debug/af-server --data-dir /tmp/af --port 8911
+```
+
+Optional flags:
+
+```bash
+af-server --config ../deploy/af.config.yaml
+af-server --data-dir /tmp/af --port 8911
+af-server --validate              # validate scenario YAML and exit
+```
+
+Environment overrides (same names as the TypeScript server):
+
+`AF_CONFIG`, `AF_DATA_DIR`, `AF_SCENARIO_DIR`, `AF_HTTP_PORT`, `AF_PI_MODE`,
+`AF_PI_COMMAND`, `AF_PI_EXTENSION`, `AF_MODEL_PROVIDER`, `AF_MODEL_NAME`,
+`AF_SESSION_SECRET`.
+
+## What is implemented
+
+| Area | Rust module | Notes |
+|---|---|---|
+| HTTP/SSE API | `src/api.rs` | sessions, meta, settings, tasks, messages, requests, events, artifacts, lineage, audit, exports, archives, health |
+| Auth & access | `src/auth.rs` | signed session cookie, per-task permission grants |
+| Config | `src/config.rs` | YAML + env overrides, users, policies, models, scenario path |
+| Scenario snapshots | `src/scenario.rs` | YAML validation, content digest, per-task immutable snapshot |
+| Persistence | `src/db.rs` | SQLite WAL, append-only audit triggers, idempotency keys |
+| Materials & evidence | `src/materials.rs` | SHA-256 blob store, versioned materials, line/table locators |
+| Report rendering | `src/report.rs` | scenario template headings, evidence appendix, gap sections |
+| Settings | `src/settings.rs` | providers, model profiles, agents, tool/skill configuration |
+| Real Pi runtime | `src/real.rs` | spawn `pi --mode rpc`, JSON record handling, execution tokens, internal tool API, child lifecycle, rework, stop/recover |
+| Orchestration (simulated) | `src/simulation.rs` | deterministic plan DAG, delegation, checkpoint gate, result review, report review, approval/archive, stop/recover, follow-up requirement changes |
+| Snapshots | `src/snapshot.rs` | API-compatible task snapshot + user-facing execution stages |
+| Audit | `src/audit.rs` | query, lineage, archives, verifiable export package |
+
+### Execution engine
+
+Two engines share the same API, database and control plane:
+
+- **`real` (default)** — `src/real.rs` spawns a local `pi --mode rpc` process for the
+  main agent and every child execution. `rust/pi-extension/af-extension.ts` (built to
+  `.cjs`) registers all AF capabilities as `af_*` tools and calls the loopback
+  `/internal/tools/{name}` API with a short-lived HMAC execution token. Policy,
+  approval, evidence, audit and report state therefore still live in AF, not in the
+  model. The adapter handles `agent_start/agent_settled`, assistant `message_end`,
+  model errors, child exit/recovery, `af_ask_user` blocking, result submission and
+  review, report versions, requirement changes/rework, and process stop.
+  When the main agent judges a user message to be a requirement change it calls
+  `af_apply_requirement`; the server creates a **new plan version**: affected nodes and
+  all transitive downstream nodes are reset to `PENDING`, old executions become `REWORK`,
+  old results/findings become `STALE`, and the task stays `ACTIVE` until every
+  professional part in the new plan is accepted. `af_plan_update` refuses to mark a
+  node DONE before its execution is accepted and all dependencies are DONE;
+  `af_report_render` refuses to create a final report while any professional part is
+  still running/unaccepted, so an upstream "waiting for review" node can never have a
+  completed downstream report node.
+
+  Assistant text is streamed over SSE as `message.delta` (Pi `message_update` →
+  `text_delta`); PDF materials are text-extracted with `pdf-extract` (scanned PDFs fail
+  with an explicit OCR message). User messages default to the main Agent: idle prompts
+  start a turn, running prompts use Pi's native `steer` queue (delivered after the
+  current tool batch). `@` is the only routing exception; the UI autocompletes Agent
+  names and AF sends the message to that child Pi process. Semantic decisions stay with
+  the main Agent: progress uses `af_progress_snapshot`, child constraints use
+  `af_update_assignment`, and requirement changes use `af_apply_requirement` (server
+  validates the DAG). There is no keyword router or second server-side queue.
+- **`simulated`** — the deterministic actor engine used by the E2E suite
+  (`AF_PI_MODE=simulated`). It exercises the same transitions without credentials,
+  network or spawning Pi, so contract tests are fast and reproducible.
+
+Real public web research is implemented in both modes: `af_web_search` uses Sogou →
+360 → Bing fallback, `af_web_fetch` retrieves pages with SSRF/private-host blocking,
+timeouts and size limits, and stores the page as an artifact with URL/quote evidence.
+If a page blocks automated fetching, the audited search snippet is used and explicitly
+labelled “未抓取正文，不能替代原文核验”. No external URL or statistic is fabricated.
+
+Real mode was validated end-to-end with `deepseek/deepseek-flash`: 4 specialist agents,
+68 evidence-backed findings, 263 source artifacts, and a 155 KB report v5 after a
+requirement change. The rework bumped requirement v4→v5, plan v2→v3, added new
+generation=3/4 child executions, and added the requested EU anti-subsidy section plus a
+three-tier credit conclusion. See `TEST_REPORT.md` §10.
+
+The scenario scope checkpoint is **not** created when the task is empty. It is created
+from the user's first requirement message, so a generic task such as “分析新能源行业”
+does not inherit the demo scenario's CATL target. If no material has been uploaded, the
+main agent stops and asks for evidence instead of rendering an empty outline as a
+“report v1”; uploading a material resumes the same task automatically. Findings without
+a material locator stay `SUGGESTED` and are excluded from the rendered report; the gap
+is listed in the “待补充事项” section instead of being asserted as fact.
+
+When the user changes the requirement after a report exists, the engine starts a real
+rework round: the requirement version increments, the current plan is replaced by a new
+plan version, previous child executions become `REWORKED`, old findings/results become
+stale, new child executions run with `generation=2`, and a new report version is
+rendered for review. The execution graph therefore does not stay frozen at “已完成”.
+
+## Run the E2E suite
+
+```bash
+cd rust/e2e
+npm install                 # playwright-core; uses the cached Chrome for Testing
+./run_all.sh
+```
+
+`run_all.sh` starts two isolated **simulated** servers (the default research scenario
+and the legacy `bank-credit` governance scenario), runs:
+
+1. `browser_test.mjs` — real Chromium, user-perspective journey, including a
+   post-report requirement change and rework (16 checks)
+2. `api_test.sh` — API/SSE/idempotency/rework/stop/access checks (33 checks)
+3. `no_material_test.sh` — no-material task must ask for evidence, not render a report (4 checks)
+4. `web_research_test.sh` — public web search when uploads are refused (3 checks)
+5. `legacy_scenario_test.sh` — revenue conflict, follow-up, approval/archive,
+   rejection path (17 checks)
+6. a server restart and persistence verification (1 check)
+
+Results, logs and screenshots are written to `e2e/logs/` and `e2e/screenshots/`.
+See [`TEST_REPORT.md`](./TEST_REPORT.md) for the latest run.
+
+Individual scripts:
+
+```bash
+AF_BASE_URL=http://127.0.0.1:8921 node e2e/browser_test.mjs
+AF_BASE_URL=http://127.0.0.1:8921 ./e2e/api_test.sh
+AF_BASE_URL=http://127.0.0.1:8922 ./e2e/legacy_scenario_test.sh
+```
+
+## Storage layout
+
+```text
+<data-dir>/
+  db/af.sqlite                 SQLite (WAL)
+  blobs/sha256/xx/<digest>     content-addressed immutable files
+  tasks/<taskId>/
+    snapshots/<scn_id>/        immutable scenario copy
+    exports/<exp_id>/          audit export package
+    sessions/                  logical agent sessions
+```
+
+## Differences from the TypeScript server
+
+- All core modules live in one Rust binary; there is no separate internal HTTP port.
+- Real mode launches local Pi processes; the TypeScript Docker runtime is not ported
+  yet (set `AF_PI_MODE=simulated` for the deterministic engine).
+- Settings are persisted in `app_settings`; model credentials are still owned by the
+  Pi host and are never written by AF.
+- The frontend is served from the existing Vite build; rebuild it with the original
+  `pnpm --filter @af/workbench build` if you change the UI.
+
+## Safety properties retained
+
+- Task access is resolved from `task_access`; an outsider receives `403` even with a
+  valid session.
+- Audit events are append-only (SQLite triggers reject update/delete).
+- Controlled archive actions are idempotent and bound to the approved report version.
+- Stopped tasks cancel pending cards and reject new messages.
+- Idempotency keys prevent duplicate task creation and duplicate approvals.
+- Report confirmation is version-bound and rejects superseded reports.

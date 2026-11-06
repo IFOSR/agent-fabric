@@ -5,17 +5,8 @@ import {
   getArchives,
   getMeta,
   getSession,
-  getSettings,
-  updateSettings,
-  addModelProfile,
-  deleteModelProfile,
-  saveAgentSettings,
-  createAgentSettings,
-  deleteAgentSettings,
   getTask,
   login,
-  recoverTask,
-  recoverExecution,
   hideTask,
   unhideTask,
   confirmReport,
@@ -23,7 +14,11 @@ import {
   stopTask,
   uploadMaterial,
 } from './api';
-import type { Meta, Session, SettingsData, Snapshot } from './types';
+import type { Meta, Session, Snapshot } from './types';
+import { SettingsWorkspace } from './settings/SettingsWorkspace';
+import { currentReport } from './report-review';
+import { ReportReviewPanel } from './ReportReviewPanel';
+import { Icon } from './settings/Icon';
 import {
   ArtifactList,
   AuditTimeline,
@@ -32,14 +27,15 @@ import {
   PlanGraph,
   RequestCard,
   UsageBar,
+  elapsedText,
   humanizeError,
   label,
-  toolLabel,
   permissionLabels,
   roleLabel,
   short,
   statusTone,
   time,
+  waitingSince,
 } from './components';
 
 type Tab = 'chat' | 'run' | 'evidence' | 'audit' | 'materials';
@@ -67,13 +63,14 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [composer, setComposer] = useState('');
+  const [targetRole, setTargetRole] = useState('main');
+  const [mention, setMention] = useState<{ start: number; query: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const [supersededReport, setSupersededReport] = useState<{ taskId: string; versionId: string } | null>(null);
   const [exportFiles, setExportFiles] = useState<Array<{ path: string; url: string; sha256: string; size: number }> | null>(null);
   const [archives, setArchives] = useState<any[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsData, setSettingsData] = useState<SettingsData | null>(null);
-  const [settingsLoading, setSettingsLoading] = useState(false);
-  const [settingsError, setSettingsError] = useState<string | null>(null);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [collapsed, setCollapsed] = useState(() => {
@@ -126,6 +123,8 @@ export default function App() {
     setSnap(null);
     setExportFiles(null);
     setTab('chat');
+    setTargetRole('main');
+    setMention(null);
     void refresh(taskId);
     const source = new EventSource(`/api/tasks/${taskId}/events`);
     source.addEventListener('af.event', (event) => {
@@ -230,18 +229,22 @@ export default function App() {
   };
 
   const doSend = async () => {
-    if (!snap || !composer.trim()) return;
+    if (!snap || !composer.trim() || busy || !canOperate || blockingCheckpoint) return;
     const content = composer.trim();
     setComposer('');
     setBusy(true);
+    setSendingMessage(true);
     try {
-      await sendMessage(snap.task.id, content);
+      await sendMessage(snap.task.id, content, targetRole);
+      setTargetRole('main');
+      if (latestReportVersion) setSupersededReport({ taskId: snap.task.id, versionId: latestReportVersion.id });
       scheduleRefresh(snap.task.id);
     } catch (err: any) {
       setError(err.message);
       setComposer(content);
     } finally {
       setBusy(false);
+      setSendingMessage(false);
     }
   };
 
@@ -304,52 +307,18 @@ export default function App() {
     }
   };
 
-  const doRecover = async () => {
-    if (!snap) return;
-    setBusy(true);
-    try {
-      await recoverTask(snap.task.id);
-      scheduleRefresh(snap.task.id);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const doRecoverExecution = async (executionId: string, mode: 'review' | 'redelegate' | 'main' | 'skip') => {
-    if (!snap) return;
-    setBusy(true);
-    try {
-      await recoverExecution(snap.task.id, executionId, mode);
-      setNotice(
-        mode === 'review'
-          ? '已请主 Agent 复核已有结果；请关注后续消息。'
-          : mode === 'redelegate'
-            ? '已创建新的子执行，旧执行与审计保留。'
-            : mode === 'main'
-              ? '已将该部分切换为主 Agent 接管。'
-              : '已跳过该部分，报告缺口会保留。',
-      );
-      scheduleRefresh(snap.task.id);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const doConfirmReport = async () => {
-    if (!snap) return;
+    if (!snap || !latestReportVersion || !showReportReview || busy) return;
     if (!window.confirm('确认你已复核这份报告？确认后任务标记为已交付。')) return;
     setBusy(true);
     try {
-      const next = await confirmReport(snap.task.id);
+      const next = await confirmReport(snap.task.id, latestReportVersion.id);
       setSnap(next);
       setNotice('报告已确认复核，任务标记为已交付。后续仍可继续追问或要求修改。');
       await reloadSession();
     } catch (err: any) {
       setError(err.message);
+      scheduleRefresh(snap.task.id);
     } finally {
       setBusy(false);
     }
@@ -375,72 +344,62 @@ export default function App() {
   const canOperate = snap?.access.permissions.includes('operate') ?? false;
   const canAnswer = snap?.access.permissions.includes('answer') ?? false;
   const pendingRequests = snap?.requests.filter((r) => r.status === 'PENDING') ?? [];
-  const failedExecutions = (snap?.executions ?? []).filter(
-    (e) => e.role !== 'main' && ['FAILED', 'UNKNOWN', 'STOPPED'].includes(e.status),
-  );
-  const pendingReviews = (snap?.executions ?? []).filter(
-    (e) => e.role !== 'main' && e.status === 'SUBMITTED' && e.pendingResultId,
+  const internalAttention = (snap?.executions ?? []).filter(
+    (e) => e.role !== 'main' && ['AWAITING_REVIEW', 'FAILED', 'STALLED'].includes(e.stage),
   );
   const materialCount = snap?.artifacts.filter((a) => a.kind === 'material').length ?? 0;
+  const mentionRoles = new Set<string>(['main']);
+  for (const role of snap?.scenario.roles ?? []) mentionRoles.add(role);
+  for (const execution of snap?.executions ?? []) mentionRoles.add(execution.role);
+  const mentionCandidates = Array.from(mentionRoles).map((role) => ({ role, label: roleLabel(role) }));
+  const mentionMatches = mention
+    ? mentionCandidates.filter(({ role, label }) => {
+        const query = mention.query.toLowerCase();
+        return !query || role.toLowerCase().includes(query) || label.toLowerCase().includes(query);
+      }).slice(0, 8)
+    : [];
+  const chooseMention = (role: string) => {
+    if (!mention) return;
+    const label = roleLabel(role);
+    const textarea = composerRef.current;
+    const caret = textarea?.selectionStart ?? composer.length;
+    const next = `${composer.slice(0, mention.start)}@${label} ${composer.slice(caret).replace(/^\s*/, '')}`;
+    setComposer(next);
+    setTargetRole(role);
+    setMention(null);
+    window.setTimeout(() => {
+      if (!textarea) return;
+      const pos = mention.start + label.length + 2;
+      textarea.focus();
+      textarea.setSelectionRange(pos, pos);
+    }, 0);
+  };
   const blockingCheckpoint = snap?.requests.find((r) => r.status === 'PENDING' && r.isCheckpoint) ?? null;
-  const latestMain = snap ? [...snap.executions].filter((e) => e.role === 'main').slice(-1)[0] : undefined;
-  const mainUnavailable = Boolean(
-    latestMain && (latestMain.cleanupState === 'RELEASED' || ['FAILED', 'UNKNOWN', 'STOPPED'].includes(latestMain.status)),
-  );
-  const latestReport = snap?.artifacts.filter((a) => a.kind === 'report').slice(-1)[0];
-  const latestReportVersion = latestReport?.versions[latestReport.versions.length - 1];
+  const currentReview = snap ? currentReport(snap) : null;
+  const latestReport = currentReview?.report;
+  const latestReportVersion = currentReview?.version;
+  const reportSuperseded = currentReview?.state === 'superseded';
+  const reviewer = meta?.users.find((user) => user.id === snap?.task.ownerId)?.name ?? (snap?.task.ownerId === session.user.id ? session.user.name : snap?.task.ownerId ?? '任务负责人');
+  const requestReportChange = () => {
+    setTab('chat');
+    setNotice('在下方说明要修改的章节与意见；主 Agent 会按你的要求修订并生成新版本。');
+    window.setTimeout(() => composerRef.current?.focus(), 0);
+  };
+  const showReportReview = Boolean(latestReportVersion && !sendingMessage && !reportSuperseded &&
+    !(supersededReport?.taskId === snap?.task.id && supersededReport?.versionId === latestReportVersion.id) &&
+    !['STOPPING', 'STOPPED'].includes(snap?.task.status ?? ''));
 
 
 
-  const openSettings = async () => {
+
+  const openSettings = () => {
     setMobileNav(false);
     setSettingsOpen(true);
-    setSettingsLoading(true);
-    setSettingsError(null);
-    try {
-      setSettingsData(await getSettings());
-    } catch (err: any) {
-      setSettingsError(err.message);
-    } finally {
-      setSettingsLoading(false);
-    }
   };
-
-  const withSettings = async (fn: () => Promise<SettingsData>, success: string) => {
-    setSettingsLoading(true);
-    setSettingsError(null);
-    try {
-      const next = await fn();
-      setSettingsData(next);
-      setNotice(success);
-      setMeta(await getMeta());
-      return next;
-    } catch (err: any) {
-      setSettingsError(err.message);
-      return null;
-    } finally {
-      setSettingsLoading(false);
-    }
-  };
-
-  const saveSettings = (patch: { modelProfile?: string; disabledRoles?: string[] }) =>
-    withSettings(() => updateSettings(patch), '设置已保存；新的任务/委派会使用新配置。');
-
-  const addProfile = (body: { id: string; provider: string; name: string; maxTokens?: number }) =>
-    withSettings(() => addModelProfile(body), '模型 Profile 已添加。');
-
-  const removeProfile = (id: string) => withSettings(() => deleteModelProfile(id), '模型 Profile 已删除。');
-
-  const saveAgent = (id: string, body: { name?: string; description?: string; prompt?: string; tools?: string[] }) =>
-    withSettings(() => saveAgentSettings(id, body), 'Agent 配置已保存；新任务会使用新的场景快照。');
-
-  const createAgent = (body: { id: string; name?: string; description?: string; prompt: string; tools: string[] }) =>
-    withSettings(() => createAgentSettings(body), 'Agent 已添加；请同时在主 Agent 提示词中说明何时调用它。');
-
-  const removeAgent = (id: string) => withSettings(() => deleteAgentSettings(id), 'Agent 已删除；已有任务仍使用旧快照。');
 
   return (
     <div className={`app ${collapsed ? 'sidebar-collapsed' : ''} ${mobileNav ? 'mobile-nav-open' : ''}`}>
+      {mobileNav && <button className="mobile-nav-backdrop" aria-label="关闭任务列表" onClick={() => setMobileNav(false)} />}
       <aside className="sidebar">
         <div className="sidebar-brand-row">
           <button className="brand brand-button" onClick={() => setSidebarCollapsed(!collapsed)} title={collapsed ? '展开任务列表' : '收起任务列表'}>
@@ -461,7 +420,7 @@ export default function App() {
           <div className="sidebar-icons">
             <button className="icon-button" title="展开任务列表" onClick={() => setSidebarCollapsed(false)}>»</button>
             <button className="icon-button" title="新建任务" onClick={() => setNewTaskOpen(true)} disabled={!canCreate}>＋</button>
-            <button className="icon-button" title="设置" onClick={openSettings}>⚙</button>
+            <button className="icon-button" title="设置" onClick={openSettings} aria-label="设置"><Icon name="settings" /></button>
           </div>
         ) : (
           <>
@@ -511,7 +470,7 @@ export default function App() {
 
             <div className="sidebar-bottom">
               <button className="sidebar-settings" onClick={openSettings}>
-                <span>设置</span>
+                <span className="sidebar-settings-label"><Icon name="settings" /> 设置</span>
                 <span className="hint">{session.user.name}</span>
               </button>
             </div>
@@ -535,6 +494,7 @@ export default function App() {
 
         {!snap ? (
           <div className="welcome">
+            <button className="btn mobile-welcome-nav" onClick={() => { setSidebarCollapsed(false); setMobileNav(true); }}>打开任务列表与设置</button>
             <div className="welcome-mark">AF</div>
             <h1>开始一项企业研究任务</h1>
             <p>选择左侧任务，或新建任务，在主对话中描述需求、上传材料。</p>
@@ -595,7 +555,11 @@ export default function App() {
                     {streaming && (
                       <div className="msg assistant streaming">
                         <div className="msg-head">
-                          <span className="msg-role">主 Agent</span>
+                          <span className="msg-role">
+                            {roleLabel(
+                              snap?.executions.find((execution) => execution.id === streaming.executionId)?.role,
+                            )}
+                          </span>
                           <span className="hint">正在输出</span>
                         </div>
                         <div className="msg-body">
@@ -605,31 +569,22 @@ export default function App() {
                       </div>
                     )}
 
-                    {latestReport && latestReportVersion && (
+                    {showReportReview && latestReport && latestReportVersion && (
                       <ReportReviewCard
                         snap={snap}
-                        session={session}
+                        reviewer={reviewer}
                         report={latestReport}
                         version={latestReportVersion}
                         busy={busy}
                         canOperate={canOperate}
-                        mainUnavailable={mainUnavailable}
                         onEvidence={() => setTab('evidence')}
+                        onReview={() => setTab('run')}
                         onConfirm={doConfirmReport}
-                        onRecover={doRecover}
-                        onRequestChange={() => {
-                          setNotice('在下方说明要修改的章节与意见；主 Agent 会按你的要求修订并生成新版本。');
-                          composerRef.current?.focus();
-                        }}
+                        onRequestChange={requestReportChange}
                       />
                     )}
 
-                    {pendingReviews.length > 0 && (
-                      <PendingReviewCard snap={snap} executions={pendingReviews} busy={busy} onRecover={doRecoverExecution} />
-                    )}
-                    {failedExecutions.length > 0 && (
-                      <FailureCard executions={failedExecutions} busy={busy} onRecover={doRecoverExecution} />
-                    )}
+                    <InternalAttentionStrip snap={snap} onOpenRun={() => setTab('run')} />
 
                     {pendingRequests.map((request) => (
                       <RequestCard
@@ -641,7 +596,7 @@ export default function App() {
                       />
                     ))}
 
-                    {chatItems.length === 0 && pendingRequests.length === 0 && !streaming && !latestReport && failedExecutions.length === 0 && pendingReviews.length === 0 && (
+                    {chatItems.length === 0 && pendingRequests.length === 0 && !streaming && !latestReport && internalAttention.length === 0 && (
                       <div className="empty chat-empty">
                         {blockingCheckpoint ? '请先完成范围确认。' : '描述你的需求，或上传材料后让主 Agent 开始。'}
                       </div>
@@ -657,20 +612,64 @@ export default function App() {
                       </div>
                     )}
                     {!canOperate && <div className="hint">当前身份只读：不能发送消息或上传材料。</div>}
-                    <textarea
-                      ref={composerRef}
-                      value={composer}
-                      rows={2}
-                      disabled={Boolean(blockingCheckpoint)}
-                      placeholder={blockingCheckpoint ? '请先确认调查范围…' : '描述需求、补充要求，或要求修改报告…'}
-                      onChange={(e) => setComposer(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault();
-                          void doSend();
-                        }
-                      }}
-                    />
+                    {targetRole !== 'main' && (
+                      <div className="composer-target">
+                        发送给：{roleLabel(targetRole)}
+                        <button type="button" onClick={() => setTargetRole('main')} aria-label="改回主 Agent">×</button>
+                      </div>
+                    )}
+                    <div className="composer-input-wrap">
+                      {mention && mentionMatches.length > 0 && (
+                        <div className="mention-popover" role="listbox" aria-label="选择 Agent">
+                          {mentionMatches.map(({ role, label }) => (
+                            <button
+                              type="button"
+                              key={role}
+                              className={`mention-option ${targetRole === role ? 'active' : ''}`}
+                              onMouseDown={(event) => {
+                                event.preventDefault();
+                                chooseMention(role);
+                              }}
+                            >
+                              <span>{label}</span>
+                              <small>{role}</small>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <textarea
+                        ref={composerRef}
+                        value={composer}
+                        rows={2}
+                        disabled={Boolean(blockingCheckpoint)}
+                        placeholder={blockingCheckpoint ? '请先确认调查范围…' : '描述需求、补充要求；输入 @ 可指定子 Agent…'}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setComposer(value);
+                          const caret = e.target.selectionStart ?? value.length;
+                          const before = value.slice(0, caret);
+                          const found = /(?:^|\s)@([^\s@]*)$/.exec(before);
+                          if (found) setMention({ start: caret - found[1].length - 1, query: found[1] });
+                          else setMention(null);
+                        }}
+                        onKeyDown={(e) => {
+                          if (mention && mentionMatches.length > 0 && (e.key === 'Enter' || e.key === 'Tab')) {
+                            e.preventDefault();
+                            chooseMention(mentionMatches[0].role);
+                            return;
+                          }
+                          if (e.key === 'Escape' && mention) {
+                            e.preventDefault();
+                            setMention(null);
+                            return;
+                          }
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            void doSend();
+                          }
+                        }}
+                      />
+                    </div>
                     <div className="composer-actions">
                       <label className={`btn upload ${canOperate ? '' : 'disabled'}`}>
                         上传材料
@@ -701,23 +700,25 @@ export default function App() {
                         </div>
                         <UsageBar snap={snap} />
                       </div>
-                      <PlanGraph snap={snap} onRecover={doRecoverExecution} onRecoverTask={doRecover} />
+                      <PlanGraph key={snap.task.id} snap={snap} reviewer={reviewer}
+                        reviewPanel={<ReportReviewPanel snap={snap} reviewer={reviewer} busy={busy || sendingMessage} canOperate={canOperate && showReportReview}
+                          onConfirm={doConfirmReport} onRequestChange={requestReportChange} onEvidence={() => setTab('evidence')} />} />
                       <div className="tab-section-head">
                         <div>
                           <h2>执行实例</h2>
                           <p>进程释放后历史仍可查看；失败/待验收可在这里处理。</p>
                         </div>
                       </div>
-                      <ExecutionList snap={snap} onRecover={doRecoverExecution} onRecoverTask={doRecover} />
+                      <ExecutionList snap={snap} />
                       <div className="tab-section-head">
                         <div>
                           <h2>资源与限额</h2>
                         </div>
                       </div>
                       <div className="limits">
-                        <div>工具 / 执行：{snap.usage.limits.maxToolCallsPerExecution}</div>
-                        <div>模型调用：{snap.usage.modelCalls}/{snap.usage.limits.maxModelCalls}</div>
-                        <div>tokens：{snap.usage.inputTokens + snap.usage.outputTokens}/{snap.usage.limits.maxModelTokens}</div>
+                        <div>工具 / 执行：{snap.usage.limits.maxToolCallsPerExecution ?? '不限'}</div>
+                        <div>模型调用：{snap.usage.modelCalls}/{snap.usage.limits.maxModelCalls ?? '不限'}</div>
+                        <div>tokens：{snap.usage.inputTokens + snap.usage.outputTokens}/{snap.usage.limits.maxModelTokens ?? '不限'}</div>
                         <div>工具调用总数：{snap.usage.toolCalls}</div>
                       </div>
                     </>
@@ -794,17 +795,9 @@ export default function App() {
         />
       )}
       {settingsOpen && (
-        <SettingsDialog
-          data={settingsData}
-          loading={settingsLoading}
-          error={settingsError}
+        <SettingsWorkspace
           canManage={session.user.permissions.includes('settings:manage')}
-          onSave={saveSettings}
-          onAddProfile={addProfile}
-          onDeleteProfile={removeProfile}
-          onSaveAgent={saveAgent}
-          onCreateAgent={createAgent}
-          onDeleteAgent={removeAgent}
+          onChanged={() => { void getMeta().then(setMeta).catch(() => undefined); }}
           onClose={() => setSettingsOpen(false)}
         />
       )}
@@ -813,7 +806,7 @@ export default function App() {
 }
 
 function MessageItem({ message }: { message: Snapshot['messages'][number] }) {
-  const sender = message.sender === 'user' ? '您' : message.role === 'main' ? '主 Agent' : roleLabel(message.role);
+  const sender = message.sender === 'user' ? '您' : message.sender === 'system' ? 'AF' : message.role === 'main' ? '主 Agent' : roleLabel(message.role);
   return (
     <div className={`msg ${message.sender}`}>
       <div className="msg-head">
@@ -827,27 +820,25 @@ function MessageItem({ message }: { message: Snapshot['messages'][number] }) {
 
 function ReportReviewCard({
   snap,
-  session,
+  reviewer,
   report,
   version,
   busy,
   canOperate,
-  mainUnavailable,
   onEvidence,
+  onReview,
   onConfirm,
-  onRecover,
   onRequestChange,
 }: {
   snap: Snapshot;
-  session: Session;
+  reviewer: string;
   report: any;
   version: any;
   busy: boolean;
   canOperate: boolean;
-  mainUnavailable: boolean;
   onEvidence: () => void;
+  onReview: () => void;
   onConfirm: () => void;
-  onRecover: () => void;
   onRequestChange: () => void;
 }) {
   return (
@@ -856,98 +847,78 @@ function ReportReviewCard({
         <span className={`pill tone-${snap.task.status === 'DELIVERED' ? 'ok' : 'warn'}`}>
           {snap.task.status === 'DELIVERED' ? '报告已复核交付' : '报告已生成，等待你复核'}
         </span>
-        <span className="hint">复核人：{session.user.name} · 报告 v{version.version}</span>
+        <span className="hint">复核责任：{reviewer} · 报告 v{version.version}</span>
       </div>
       <div className="card-title">{report.name}</div>
+      <p className="hint">请核对主体与期间口径、关键数字和证据、风险建议及待补充事项。执行图中的“用户复核报告”节点提供逐章复核内容。</p>
       <div className="hint">
         生成时间 {new Date(version.createdAt).toLocaleString('zh-CN')} · digest {version.digest.slice(0, 16)}…
         {version.meta?.missingSections?.length ? ` · ${version.meta.missingSections.length} 个章节待补充` : ''}
       </div>
       <div className="option-row">
         <a className="btn" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`} target="_blank" rel="noreferrer">下载报告</a>
+        <button className="btn" onClick={onReview}>逐项复核</button>
         <button className="btn" onClick={onEvidence}>查看依据</button>
         {snap.task.status !== 'DELIVERED' && (
           <button className="btn primary" onClick={onConfirm} disabled={busy || !canOperate}>确认报告无误</button>
         )}
-        {mainUnavailable && snap.task.status !== 'DELIVERED' && (
-          <button className="btn" onClick={onRecover} disabled={busy || !canOperate}>唤醒主 Agent 继续修订</button>
-        )}
-        <button className="btn" onClick={onRequestChange}>要求修改</button>
+        <button className="btn" onClick={onRequestChange} disabled={busy || !canOperate}>要求修改</button>
       </div>
     </div>
   );
 }
 
-function PendingReviewCard({
+function InternalAttentionStrip({
   snap,
-  executions,
-  busy,
-  onRecover,
+  onOpenRun,
 }: {
   snap: Snapshot;
-  executions: Snapshot['executions'];
-  busy: boolean;
-  onRecover: (id: string, mode: 'review' | 'redelegate' | 'main' | 'skip') => void;
+  onOpenRun: () => void;
 }) {
-  return (
-    <div className="card review-panel">
-      <div className="card-head">
-        <span className="pill tone-warn">{executions.length} 个子结果待主 Agent 验收</span>
-        <span className="hint">结果已保存、子进程已释放；验收不会因为主 Agent 忙而丢失</span>
-      </div>
-      {executions.map((execution) => {
-        const result = snap.results.find((r) => r.executionId === execution.id);
-        return (
-          <div className="failure-row" key={execution.id}>
-            <div className="failure-main">
-              <strong>{roleLabel(execution.role)}</strong>
-              <span className="hint"> · {result?.summary?.slice(0, 160) ?? '等待验收'}</span>
-              <div className="hint mono">{short(execution.id, 16)}</div>
-            </div>
-            <div className="option-row">
-              <button className="btn primary compact" disabled={busy} onClick={() => window.confirm('让主 Agent 现在验收这个结果？') && onRecover(execution.id, 'review')}>让主 Agent 验收</button>
-              <button className="btn compact" disabled={busy} onClick={() => window.confirm('重新委派该部分？会创建新的子执行。') && onRecover(execution.id, 'redelegate')}>重新委派</button>
-              <button className="btn danger compact" disabled={busy} onClick={() => window.confirm('跳过该部分？报告会把它列为缺口。') && onRecover(execution.id, 'skip')}>跳过</button>
-            </div>
-          </div>
-        );
-      })}
-    </div>
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const attention = snap.executions.filter(
+    (e) => e.role !== 'main' && ['AWAITING_REVIEW', 'FAILED', 'STALLED'].includes(e.stage),
   );
-}
-
-function FailureCard({
-  executions,
-  busy,
-  onRecover,
-}: {
-  executions: Snapshot['executions'];
-  busy: boolean;
-  onRecover: (id: string, mode: 'review' | 'redelegate' | 'main' | 'skip') => void;
-}) {
+  const main = [...snap.executions].reverse().find((e) => e.role === 'main');
+  const openMainNodes = (snap.plan?.nodes ?? []).filter(
+    (node) => node.assignee === 'main' && !['DONE', 'CANCELLED'].includes(node.status),
+  );
+  const blocked = snap.executions.filter((e) => e.stage === 'BLOCKED');
+  const mainPending = main?.stage === 'MAIN_PENDING' && openMainNodes.length > 0;
+  const mainUnavailable = main?.stage === 'MAIN_UNAVAILABLE';
+  if (attention.length === 0 && !mainPending && !mainUnavailable && blocked.length === 0) return null;
+  const awaiting = attention.filter((e) => e.stage === 'AWAITING_REVIEW');
+  const failed = attention.filter((e) => e.stage === 'FAILED');
+  const stalled = attention.filter((e) => e.stage === 'STALLED');
+  const parts: string[] = [];
+  if (awaiting.length > 0) parts.push(`${awaiting.length} 个子结果等待主 Agent 验收`);
+  if (failed.length > 0) parts.push(`${failed.length} 个子执行等待主 Agent 处理`);
+  if (stalled.length > 0) parts.push(`${stalled.length} 个子执行 AF 正在自动唤醒`);
+  if (mainPending) parts.push(`${openMainNodes.length} 个计划节点等待主 Agent 完成`);
+  if (mainUnavailable) parts.push('主 Agent 不可用，AF 正在后台恢复');
+  if (blocked.length > 0) parts.push(blocked.some((e) => e.role === 'main') ? '主 Agent 模型调用失败，任务已暂停' : `${blocked.length} 个执行模型调用失败，已暂停`);
+  const oldest = [
+    ...attention.map((e) => e.stageSince),
+    ...(mainPending && main ? [waitingSince(main)] : []),
+    ...(mainUnavailable && main ? [main.stageSince] : []),
+    ...blocked.map((e) => e.stageSince),
+  ].sort()[0];
+  const blockedError = blocked.find((e) => e.error)?.error;
   return (
-    <div className="card failure-panel">
-      <div className="card-head">
-        <span className="pill tone-bad">{executions.length} 个执行需要处理</span>
-        <span className="hint">失败不会自动当作完成；请选择处理方式</span>
-      </div>
-      {executions.map((execution) => (
-        <div className="failure-row" key={execution.id}>
-          <div className="failure-main">
-            <strong>{roleLabel(execution.role)}</strong>
-            <span className="hint"> · {humanizeError(execution.error)}</span>
-            <div className="hint mono">{short(execution.id, 16)}</div>
-          </div>
-          <div className="option-row">
-            {execution.pendingResultId && (
-              <button className="btn primary compact" disabled={busy} onClick={() => window.confirm('让主 Agent 复核该执行已有结果？') && onRecover(execution.id, 'review')}>复核已有结果</button>
-            )}
-            <button className="btn compact" disabled={busy} onClick={() => window.confirm('重新委派该部分？会创建新的子执行。') && onRecover(execution.id, 'redelegate')}>重新委派</button>
-            <button className="btn compact" disabled={busy} onClick={() => window.confirm('让主 Agent 接管该部分？') && onRecover(execution.id, 'main')}>主 Agent 接管</button>
-            <button className="btn danger compact" disabled={busy} onClick={() => window.confirm('跳过该部分？报告会把它列为缺口。') && onRecover(execution.id, 'skip')}>跳过</button>
-          </div>
-        </div>
-      ))}
+    <div className="internal-status" role="status">
+      <span className="internal-status-mark">AF</span>
+      <span className="internal-status-text">{parts.join(' · ')}</span>
+      {blockedError && (
+        <span className="hint" title={blockedError}>
+          {String(blockedError).replace(/\s+/g, ' ').slice(0, 180)}
+        </span>
+      )}
+      {oldest && <span className="hint">{blocked.length > 0 ? '已暂停' : '已等待'} {elapsedText(oldest, now)}</span>}
+      <button className="link internal-status-link" onClick={onOpenRun}>查看执行图</button>
     </div>
   );
 }
@@ -993,259 +964,6 @@ function NewTaskDialog({
         <div className="modal-actions">
           <button className="btn" onClick={onClose}>取消</button>
           <button className="btn primary" disabled={busy || !canCreate} onClick={onCreate}>{busy ? '创建中…' : '创建任务'}</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function SettingsDialog({
-  data,
-  loading,
-  error,
-  canManage,
-  onSave,
-  onAddProfile,
-  onDeleteProfile,
-  onSaveAgent,
-  onCreateAgent,
-  onDeleteAgent,
-  onClose,
-}: {
-  data: SettingsData | null;
-  loading: boolean;
-  error: string | null;
-  canManage: boolean;
-  onSave: (patch: { modelProfile?: string; disabledRoles?: string[] }) => void;
-  onAddProfile: (body: { id: string; provider: string; name: string; maxTokens?: number }) => void;
-  onDeleteProfile: (id: string) => void;
-  onSaveAgent: (id: string, body: { name?: string; description?: string; prompt?: string; tools?: string[] }) => void;
-  onCreateAgent: (body: { id: string; name?: string; description?: string; prompt: string; tools: string[] }) => void;
-  onDeleteAgent: (id: string) => void;
-  onClose: () => void;
-}) {
-  const [section, setSection] = useState<'models' | 'agents'>('models');
-  const [modelProfile, setModelProfile] = useState(data?.modelProfile ?? '');
-  const [disabledRoles, setDisabledRoles] = useState<string[]>(data?.disabledRoles ?? []);
-  const [profileDraft, setProfileDraft] = useState({ id: '', provider: '', name: '', maxTokens: '8192' });
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [agentDraft, setAgentDraft] = useState({ name: '', description: '', prompt: '', tools: [] as string[] });
-  const [newAgent, setNewAgent] = useState({ id: '', name: '', description: '', prompt: '', tools: [] as string[] });
-  const [showNewAgent, setShowNewAgent] = useState(false);
-
-  useEffect(() => {
-    if (!data) return;
-    setModelProfile(data.modelProfile);
-    setDisabledRoles(data.disabledRoles);
-  }, [data]);
-
-  const selectedProfile = data?.profiles.find((p) => p.id === modelProfile);
-  const toggleRole = (role: string, enabled: boolean) => {
-    setDisabledRoles((prev) => (enabled ? prev.filter((r) => r !== role) : Array.from(new Set([...prev, role]))));
-  };
-  const startEdit = (role: NonNullable<SettingsData['roles']>[number]) => {
-    setEditingId(role.id);
-    setAgentDraft({ name: role.name, description: role.description, prompt: role.prompt, tools: role.tools });
-    setShowNewAgent(false);
-  };
-  const toggleTool = (tool: string, target: 'agent' | 'new') => {
-    if (target === 'agent') {
-      setAgentDraft((d) => ({ ...d, tools: d.tools.includes(tool) ? d.tools.filter((t) => t !== tool) : [...d.tools, tool] }));
-    } else {
-      setNewAgent((d) => ({ ...d, tools: d.tools.includes(tool) ? d.tools.filter((t) => t !== tool) : [...d.tools, tool] }));
-    }
-  };
-
-  return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal-card settings-card">
-        <div className="modal-head">
-          <div>
-            <h2>设置</h2>
-            <p className="hint">当前场景的模型、Provider 和专业 Agent。保存后对新任务和新的委派生效。</p>
-          </div>
-          <button className="link" onClick={onClose}>关闭</button>
-        </div>
-
-        <div className="settings-tabs">
-          <button className={`settings-tab ${section === 'models' ? 'active' : ''}`} onClick={() => setSection('models')}>模型与 Provider</button>
-          <button className={`settings-tab ${section === 'agents' ? 'active' : ''}`} onClick={() => setSection('agents')}>场景 Agent</button>
-        </div>
-
-        {loading && !data && <div className="empty">正在读取项目配置…</div>}
-        {error && <div className="form-error">{error}</div>}
-
-        {data && section === 'models' && (
-          <div className="settings-body">
-            <div className="settings-note">
-              当前模型凭据由服务端 Pi/部署环境管理，不会进入浏览器或仓库。这里管理可选的 Profile；Provider 和模型 ID 必须已在该 Pi 宿主上可用。
-            </div>
-            <div className="profile-list">
-              {data.profiles.map((profile) => (
-                <div className={`profile-row ${profile.id === modelProfile ? 'active' : ''}`} key={profile.id}>
-                  <label className="profile-choice">
-                    <input
-                      type="radio"
-                      name="model-profile"
-                      checked={profile.id === modelProfile}
-                      disabled={!canManage}
-                      onChange={() => setModelProfile(profile.id)}
-                    />
-                    <span className="profile-id">{profile.id}</span>
-                    <span className="hint">{profile.provider}/{profile.name}</span>
-                  </label>
-                  <span className="hint">max {profile.maxTokens}</span>
-                  <button
-                    className="link"
-                    disabled={!canManage || data.profiles.length <= 1 || loading}
-                    title={data.profiles.length <= 1 ? '至少保留一个 Profile' : '删除 Profile'}
-                    onClick={() => {
-                      if (window.confirm(`删除模型 Profile「${profile.id}」？`)) onDeleteProfile(profile.id);
-                    }}
-                  >
-                    删除
-                  </button>
-                </div>
-              ))}
-            </div>
-
-            <div className="settings-subhead">添加模型 Profile</div>
-            <div className="profile-form">
-              <input className="input" placeholder="profile id，例如 bank-fast" value={profileDraft.id} disabled={!canManage} onChange={(e) => setProfileDraft({ ...profileDraft, id: e.target.value })} />
-              <input className="input" placeholder="provider，例如 openai" value={profileDraft.provider} disabled={!canManage} onChange={(e) => setProfileDraft({ ...profileDraft, provider: e.target.value })} />
-              <input className="input" placeholder="model id" value={profileDraft.name} disabled={!canManage} onChange={(e) => setProfileDraft({ ...profileDraft, name: e.target.value })} />
-              <input className="input" placeholder="max tokens" value={profileDraft.maxTokens} disabled={!canManage} onChange={(e) => setProfileDraft({ ...profileDraft, maxTokens: e.target.value })} />
-              <button
-                className="btn"
-                disabled={!canManage || loading || !profileDraft.id.trim() || !profileDraft.provider.trim() || !profileDraft.name.trim()}
-                onClick={() => {
-                  onAddProfile({ ...profileDraft, maxTokens: Number(profileDraft.maxTokens) || 8192 });
-                  setProfileDraft({ id: '', provider: '', name: '', maxTokens: '8192' });
-                }}
-              >
-                添加 Profile
-              </button>
-            </div>
-            {selectedProfile && (
-              <div className="settings-inline">
-                <span>当前 Provider <strong>{selectedProfile.provider}</strong></span>
-                <span>Model <strong>{selectedProfile.name}</strong></span>
-                <span>max tokens <strong>{selectedProfile.maxTokens}</strong></span>
-              </div>
-            )}
-            {!canManage && <div className="hint">当前身份没有项目设置权限，只能查看。</div>}
-          </div>
-        )}
-
-        {data && section === 'agents' && (
-          <div className="settings-body">
-            <div className="settings-note">
-              每个 Agent 的能力来自：名称/说明、提示词（擅长什么、何时被调用、如何处理边界）和可用工具。
-              关闭角色后主 Agent 不能委派它，会自己兜底。
-            </div>
-            <div className="agent-settings-list">
-              {data.roles.map((role) => (
-                <div className="agent-settings-row" key={role.id}>
-                  <label className="agent-enable">
-                    <input
-                      type="checkbox"
-                      checked={!disabledRoles.includes(role.id)}
-                      disabled={!canManage || role.isMain}
-                      onChange={(e) => toggleRole(role.id, e.target.checked)}
-                    />
-                  </label>
-                  <div className="agent-settings-main">
-                    <div className="agent-settings-head">
-                      <strong>{role.name}</strong>
-                      <span className="hint mono">{role.id}</span>
-                      {role.isMain && <span className="pill tone-neutral">主角色</span>}
-                    </div>
-                    <div className="hint">{role.description || '未填写说明'}</div>
-                    <div className="hint">{role.tools.length} 个工具 · {role.skills.length} 个 skill</div>
-                  </div>
-                  <div className="agent-settings-actions">
-                    <button className="btn compact" disabled={!canManage} onClick={() => startEdit(role)}>编辑</button>
-                    {!role.isMain && (
-                      <button className="btn danger compact" disabled={!canManage} onClick={() => { if (window.confirm(`删除 Agent「${role.name}」？已有任务仍使用旧快照。`)) onDeleteAgent(role.id); }}>删除</button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {editingId && (
-              <div className="agent-editor">
-                <div className="settings-subhead">编辑 Agent · {editingId}</div>
-                <div className="agent-form-grid">
-                  <label className="field-label">名称<input className="input" value={agentDraft.name} disabled={!canManage} onChange={(e) => setAgentDraft({ ...agentDraft, name: e.target.value })} /></label>
-                  <label className="field-label">说明<input className="input" value={agentDraft.description} disabled={!canManage} onChange={(e) => setAgentDraft({ ...agentDraft, description: e.target.value })} placeholder="擅长什么、何时使用" /></label>
-                </div>
-                <label className="field-label">角色提示词（能力、调用条件、输出要求、禁止事项）
-                  <textarea className="input" rows={9} value={agentDraft.prompt} disabled={!canManage} onChange={(e) => setAgentDraft({ ...agentDraft, prompt: e.target.value })} />
-                </label>
-                <div className="field-label">可用工具</div>
-                <div className="tool-picker">
-                  {data.availableTools.map((tool) => (
-                    <label className={`tool-chip ${agentDraft.tools.includes(tool) ? 'selected' : ''}`} key={tool}>
-                      <input type="checkbox" checked={agentDraft.tools.includes(tool)} disabled={!canManage} onChange={() => toggleTool(tool, 'agent')} />
-                      {toolLabel(tool)}
-                    </label>
-                  ))}
-                </div>
-                <div className="modal-actions">
-                  <button className="btn" onClick={() => setEditingId(null)}>取消</button>
-                  <button className="btn primary" disabled={!canManage || loading} onClick={() => onSaveAgent(editingId, agentDraft)}>保存 Agent</button>
-                </div>
-              </div>
-            )}
-
-            {showNewAgent ? (
-              <div className="agent-editor">
-                <div className="settings-subhead">添加 Agent</div>
-                <div className="agent-form-grid">
-                  <label className="field-label">Agent ID（小写/连字符）<input className="input" value={newAgent.id} disabled={!canManage} onChange={(e) => setNewAgent({ ...newAgent, id: e.target.value })} placeholder="例如 tax-analyst" /></label>
-                  <label className="field-label">名称<input className="input" value={newAgent.name} disabled={!canManage} onChange={(e) => setNewAgent({ ...newAgent, name: e.target.value })} /></label>
-                </div>
-                <label className="field-label">说明<input className="input" value={newAgent.description} disabled={!canManage} onChange={(e) => setNewAgent({ ...newAgent, description: e.target.value })} /></label>
-                <label className="field-label">角色提示词<textarea className="input" rows={7} value={newAgent.prompt} disabled={!canManage} onChange={(e) => setNewAgent({ ...newAgent, prompt: e.target.value })} /></label>
-                <div className="field-label">可用工具</div>
-                <div className="tool-picker">
-                  {data.availableTools.map((tool) => (
-                    <label className={`tool-chip ${newAgent.tools.includes(tool) ? 'selected' : ''}`} key={tool}>
-                      <input type="checkbox" checked={newAgent.tools.includes(tool)} disabled={!canManage} onChange={() => toggleTool(tool, 'new')} />
-                      {toolLabel(tool)}
-                    </label>
-                  ))}
-                </div>
-                <div className="hint">添加后还需要在「主 Agent」提示词中写明：什么情况下调用这个 Agent。可以直接编辑主 Agent 的角色提示词。</div>
-                <div className="modal-actions">
-                  <button className="btn" onClick={() => setShowNewAgent(false)}>取消</button>
-                  <button
-                    className="btn primary"
-                    disabled={!canManage || loading || !newAgent.id.trim() || !newAgent.prompt.trim()}
-                    onClick={() => onCreateAgent(newAgent)}
-                  >
-                    添加 Agent
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button className="btn" onClick={() => { setShowNewAgent(true); setEditingId(null); }} disabled={!canManage}>＋ 添加 Agent</button>
-            )}
-          </div>
-        )}
-
-        <div className="modal-actions settings-actions">
-          <span className="hint">场景 {data?.scenarioId}@{data?.scenarioVersion} · Agent/模板变更只影响新任务</span>
-          {data && section === 'models' ? (
-            <button className="btn primary" disabled={!canManage || loading} onClick={() => onSave({ modelProfile, disabledRoles })}>
-              {loading ? '保存中…' : '保存模型设置'}
-            </button>
-          ) : (
-            <button className="btn primary" disabled={!canManage || loading} onClick={() => onSave({ modelProfile, disabledRoles })}>
-              {loading ? '保存中…' : '保存角色启停'}
-            </button>
-          )}
         </div>
       </div>
     </div>

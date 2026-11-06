@@ -27,6 +27,11 @@ export function registerInternalRoutes(app: FastifyInstance, services: Services)
     reply.code(500).send({ ok: false, code: 'INTERNAL', message: toErrorMessage(error) });
   });
 
+  app.post('/internal/credentials/renew', async (req) => {
+    const { identity } = auth.authenticateExecution(req);
+    return { ok: true, result: { token: auth.issueExecutionToken(identity), ttlSeconds: services.config.auth.executionTokenTtlSeconds } };
+  });
+
   app.get('/internal/health', async () => ({ ok: true }));
 
   app.post('/internal/tools/:toolName', async (req) => {

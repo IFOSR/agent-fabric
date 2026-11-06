@@ -62,9 +62,13 @@ export const addModelProfile = (body: { id: string; provider: string; name: stri
   api('/api/settings/profiles', { method: 'POST', json: body });
 export const deleteModelProfile = (profileId: string) =>
   api(`/api/settings/profiles/${encodeURIComponent(profileId)}`, { method: 'DELETE' });
-export const saveAgentSettings = (id: string, body: { name?: string; description?: string; prompt?: string; tools?: string[] }) =>
+export const addProvider = (body: { id: string; name: string }) =>
+  api('/api/settings/providers', { method: 'POST', json: body });
+export const deleteProvider = (id: string) =>
+  api(`/api/settings/providers/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export const saveAgentSettings = (id: string, body: import('./types').AgentSettingsInput) =>
   api(`/api/settings/agents/${encodeURIComponent(id)}`, { method: 'PUT', json: body });
-export const createAgentSettings = (body: { id: string; name?: string; description?: string; prompt: string; tools: string[] }) =>
+export const createAgentSettings = (body: import('./types').AgentSettingsInput & { id: string }) =>
   api('/api/settings/agents', { method: 'POST', json: body });
 export const deleteAgentSettings = (id: string) =>
   api(`/api/settings/agents/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -74,8 +78,11 @@ export const logout = () => api('/api/session/logout', { method: 'POST' });
 export const createTask = (title: string, goal: string) =>
   api('/api/tasks', { method: 'POST', json: { title, goal }, headers: { 'idempotency-key': clientId('task') } });
 export const getTask = (taskId: string) => api(`/api/tasks/${taskId}`);
-export const sendMessage = (taskId: string, content: string) =>
-  api(`/api/tasks/${taskId}/messages`, { method: 'POST', json: { content, clientMessageId: clientId('msg') } });
+export const sendMessage = (taskId: string, content: string, targetRole = 'main') =>
+  api(`/api/tasks/${taskId}/messages`, {
+    method: 'POST',
+    json: { content, clientMessageId: clientId('msg'), ...(targetRole !== 'main' ? { targetRole } : {}) },
+  });
 export const answerRequest = (
   taskId: string,
   requestId: string,
@@ -87,7 +94,8 @@ export const recoverExecution = (taskId: string, executionId: string, mode: 'rev
   api(`/api/tasks/${taskId}/executions/${executionId}/recover`, { method: 'POST', json: { mode } });
 export const hideTask = (taskId: string) => api(`/api/tasks/${taskId}/hide`, { method: 'POST' });
 export const unhideTask = (taskId: string) => api(`/api/tasks/${taskId}/unhide`, { method: 'POST' });
-export const confirmReport = (taskId: string) => api(`/api/tasks/${taskId}/report/confirm`, { method: 'POST' });
+export const confirmReport = (taskId: string, reportVersionId: string) =>
+  api(`/api/tasks/${taskId}/report/confirm`, { method: 'POST', json: { reportVersionId } });
 export const exportAudit = (taskId: string) => api(`/api/tasks/${taskId}/audit-exports`, { method: 'POST' });
 export const getLineage = (taskId: string, findingId: string) => api(`/api/tasks/${taskId}/findings/${findingId}/lineage`);
 export const getArchives = (taskId: string) => api(`/api/tasks/${taskId}/archives`);

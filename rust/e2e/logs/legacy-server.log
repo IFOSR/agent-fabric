@@ -1,0 +1,3 @@
+[2m2026-11-06T02:29:10.877400Z[0m [32m INFO[0m scenario loaded [3mscenario[0m[2m=[0mbank-credit [3mversion[0m[2m=[0m1.0.0 [3mdigest[0m[2m=[0m51c0935f4e525556e26c2059b0f2a0ec26d7cd1c19069d749e0e2c4c1c4c1c5c [3mroot[0m[2m=[0m/Users/yuanjubian/program/agent-fabric/scenarios/bank-credit
+[2m2026-11-06T02:29:10.887269Z[0m [32m INFO[0m AF server listening [3maddress[0m[2m=[0m127.0.0.1:8922 [3mdata_dir[0m[2m=[0m/tmp/af-rust-e2e-legacy.0H0FUN [3mworkbench[0m[2m=[0m/Users/yuanjubian/program/agent-fabric/apps/workbench/dist [3mengine[0m[2m=[0m"rust"
+AF (Rust) listening on http://127.0.0.1:8922  data=/tmp/af-rust-e2e-legacy.0H0FUN  scenario=bank-credit@1.0.0

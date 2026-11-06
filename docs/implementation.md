@@ -81,16 +81,19 @@ af.web_fetch({url, focus?, maxChars?})   -> 正文摘录 + evidenceId + URL/行�
 
 ### 人工卡点与失败恢复
 
+状态分层、派生阶段、负责人与超时规则见 [执行生命周期与状态-动作模型](./execution-state-model.md)。
+
 - 场景可以声明 `checkpoints`。任务创建时 AF 生成一张**范围确认卡**；在用户答复前不启动主进程，
   卡片答复写入共享事实，然后才启动主 Agent。这样 human-in-the-loop 是平台原语，不依赖模型主动问。
 - 子 Agent 的 `af.ask_user` 卡片仍走原生 Pi 对话桥；卡片显示发起者角色，答复定向回到原执行。
 - 子结果提交后**持久化并立即释放子进程**，不再阻塞等待验收，因此不会出现“主 Agent 忙 →
-  子执行 review timeout → FAILED”的死锁；主 Agent 空闲时自动验收，忙碌时结果进入待验收面板。
-- 用户可在待验收面板点「让主 Agent 验收」；若主 Agent 已失联，先恢复主执行再投递。
+  子执行 review timeout → FAILED”的死锁；主 Agent 忙碌时 AF 通过 steer 直接投递结果，空闲时自动验收。
+- 内部状态（停在中途、待验收、失败）只在 UI 被动展示“等待谁 + 已等待多久”，不给用户操作按钮；
+  AF 自动唤醒空闲子执行，仍不提交则通知主 Agent。主 Agent 不可用时 AF 自动恢复主执行。
 - 返工不复活已释放的进程：创建关联 `predecessorExecutionId` 的新执行，旧结果标记 REWORK。
 - 失败/待验收本身不会静默变成成功；报告渲染有未验收结果守卫。
-- 失败/失联/超时的子执行在 UI 有四个恢复入口：复核已有结果、重新委派、主 Agent 接管、跳过该 part。
-  后端 `POST /api/tasks/:id/executions/:execId/recover` 执行；旧执行、结果和审计保留。
+- 主 Agent 通过 `af.recover_execution` 对失败/超时子执行做重新委派、接管或跳过；用户侧保留
+  服务端恢复接口 `POST /api/tasks/:id/executions/:execId/recover` 供运维/兼容使用，不在工作台暴露按钮。
 - 失败原因来自审计 `execution.failed`（取最早根因），并显示对应的待验收结果，不再只显示
   “execution is FAILED”。
 
@@ -153,7 +156,8 @@ af.web_fetch({url, focus?, maxChars?})   -> 正文摘录 + evidenceId + URL/行�
   执行），立即返回 `executionId`，不阻塞主会话。
 - 子执行完成后 `af.submit_result`：校验 evidence 归属、artifact 归属、需求版本；
   写入结果与 findings（`SUGGESTED`），执行进入 `SUBMITTED`，通知主会话，**立即释放子进程**，
-  结果进入持久待验收队列；主 Agent 空闲时自动验收，忙碌时用户可在待验收面板手动触发。
+  结果进入持久待验收队列；主 Agent 空闲时自动验收，忙碌时通过 steer 直接投递。内部状态只在
+  UI 被动展示，不升级为用户操作卡；主 Agent 不可用时由 AF 自动恢复并重新投递。
   报告渲染默认拒绝存在未验收结果的任务（除非显式 `allowUnreviewedResults` 并列为缺口）。
 - 主 Agent `af_review_result`：
   - accept → 结果 `ACCEPTED`、findings `CONFIRMED`、节点 `DONE`、执行释放；
@@ -296,8 +300,44 @@ af.finding_commit  af.report_render  af.archive_report(旧场景)
   下载、依据链、确认报告、要求修改。`POST /api/tasks/:id/report/confirm` 将任务置 DELIVERED
   并记录 `report.confirmed`（单人研究流程，无多人审批）。
 - 主执行超时/失联只恢复主执行；恢复后若已有报告，任务回到 REVIEWING，不重跑已验收子结果。
-- 失败子执行可 part 级复核/重新委派/主 Agent 接管/跳过。
+- 失败/未提交子执行由主 Agent 通过 `af.review_result` / `af.recover_execution` 做 part 级验收、重新委派、接管或跳过；UI 不再向用户暴露这些内部按钮。
 - 任务列表支持按用户隐藏（`hidden_tasks` 表，软删除）；审计与证据保留，可恢复显示。
+
+### 模型上下文与输出预算
+
+AF 取消的是**平台配额**（工具调用次数、模型调用次数、累计 token、执行时限、检索/抓取上限），
+不是模型提供方的物理限制。以下两类限制仍然存在，AF 无法取消：
+
+- **context window**：模型单次请求能容纳的输入 + 输出 token 上限；
+- **max output tokens**：模型单次响应的最大输出预算。
+
+这里的正确机制是 **Pi 的自动压缩（compaction）**，不是限制输出，也不是新开会话：
+
+- Pi 在每次请求/回合前检查上下文；当
+  `contextTokens > contextWindow - reserveTokens` 时，自动总结旧消息并保留最近内容。
+- `reserveTokens` 必须至少覆盖模型的输出预算。否则 Pi 会以为输入还装得下，
+  但服务商按 `输入 + 最大输出` 校验时仍然超限。
+- DeepSeek `deepseek-flash` 的默认最大输出是 384k，因此本机在
+  `~/.pi/agent/settings.json` 中配置：
+
+```json
+{
+  "compaction": {
+    "enabled": true,
+    "modelOverrides": {
+      "deepseek/deepseek-flash": {
+        "reserveTokens": 400000,
+        "keepRecentTokens": 20000
+      }
+    }
+  }
+}
+```
+
+- 不要为了“塞得下”而把模型 `maxTokens` 改成 8k。那会限制模型能写多长，属于错误修复。
+- 主执行的 Pi session ID 记录在 `agent_sessions.pi_session_id`，恢复时通过 `--session-id` 继续同一 Pi transcript；由 compaction 清理历史，而不是新开 Pi。
+- **不要裁剪 finding / evidence**：`af.context_read` 返回完整的结论与证据原文；
+  上下文增长由 Pi compaction 处理，而不是靠少给模型信息来规避。
 
 ## 5. 验收对照（PRD 第 8 节）
 

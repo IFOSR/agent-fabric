@@ -14,6 +14,8 @@ import type {
 import type { Db } from '../db/db';
 import { scenarioSnapshotInfo } from '../scenarios/loader';
 import { AfError } from '../util/errors';
+import { reportReviewState } from './report-review';
+import { deriveChildStage, deriveMainStage } from './execution-stage';
 import type { UsageCounts } from '../governance/usage';
 
 export function buildTaskSnapshot(input: {
@@ -21,7 +23,7 @@ export function buildTaskSnapshot(input: {
   taskId: string;
   permissions: Permission[];
   usageCounts: UsageCounts;
-  limits: { maxModelCalls: number; maxModelTokens: number; maxToolCallsPerExecution: number; maxParallelChildren: number };
+  limits: { maxModelCalls: number | null; maxModelTokens: number | null; maxToolCallsPerExecution: number | null; maxParallelChildren: number };
   toolCallCount: number;
   subjectId: string;
 }): TaskSnapshot {
@@ -58,7 +60,20 @@ export function buildTaskSnapshot(input: {
   const executionRows = db.read((d) =>
     d.prepare('SELECT * FROM executions WHERE task_id = ? ORDER BY created_at').all(taskId),
   ) as any[];
-  const executions = executionRows.map((e) => {
+  const pendingRequestRows = db.read((d) =>
+    d
+      .prepare(
+        "SELECT execution_id, MIN(created_at) AS at FROM human_requests WHERE task_id=? AND status='PENDING' GROUP BY execution_id",
+      )
+      .all(taskId),
+  ) as Array<{ execution_id: string; at: string }>;
+  const pendingRequestAt = new Map(pendingRequestRows.map((row) => [row.execution_id, row.at]));
+  const taskActive = !['STOPPED', 'STOPPING', 'DELIVERED'].includes(task.status);
+  const currentChildExecutionIds = new Set(
+    (plan?.nodes ?? []).map((node) => node.executionId).filter((id): id is string => Boolean(id)),
+  );
+  const latestMainExecutionId = [...executionRows].filter((e) => e.role === 'main').slice(-1)[0]?.id;
+  const executions: any[] = executionRows.map((e) => {
     const toolCalls = (db.read((d) => d.prepare('SELECT COUNT(*) AS n FROM tool_calls WHERE execution_id = ?').get(e.id)) as { n: number }).n;
     const findings = (db.read((d) => d.prepare('SELECT COUNT(*) AS n FROM findings WHERE execution_id = ?').get(e.id)) as { n: number }).n;
     let progress = null;
@@ -71,7 +86,7 @@ export function buildTaskSnapshot(input: {
     }
     const failure = db.read((d) =>
       d
-        .prepare("SELECT payload, occurred_at FROM audit_events WHERE execution_id=? AND type='execution.failed' ORDER BY seq ASC LIMIT 1")
+        .prepare("SELECT payload, occurred_at FROM audit_events WHERE execution_id=? AND type IN ('execution.failed','execution.model_error') ORDER BY seq ASC LIMIT 1")
         .get(e.id),
     ) as { payload: string; occurred_at: string } | undefined;
     let failurePayload: any = {};
@@ -84,9 +99,11 @@ export function buildTaskSnapshot(input: {
     }
     const pendingResult = db.read((d) =>
       d
-        .prepare("SELECT id FROM execution_results WHERE execution_id=? AND review_state='PENDING' ORDER BY version DESC LIMIT 1")
+        .prepare(
+          "SELECT id, created_at FROM execution_results WHERE execution_id=? AND review_state='PENDING' ORDER BY version DESC LIMIT 1",
+        )
         .get(e.id),
-    ) as { id: string } | undefined;
+    ) as { id: string; created_at: string } | undefined;
     const activity = (
       db.read((d) =>
         d
@@ -107,6 +124,20 @@ export function buildTaskSnapshot(input: {
       }
       return { toolId: t.tool_name, state: t.state, at: t.created_at, error: t.error ?? null, preview };
     });
+    const stageInput = {
+      role: e.role,
+      status: e.status,
+      runState: e.run_state,
+      cleanupState: e.cleanup_state,
+      updatedAt: e.updated_at,
+      pendingResultId: pendingResult?.id ?? null,
+      pendingRequestAt: pendingRequestAt.get(e.id) ?? null,
+      isCurrent: e.role === 'main' ? e.id === latestMainExecutionId : currentChildExecutionIds.has(e.id),
+    };
+    const stageView =
+      e.role === 'main'
+        ? { stage: 'MAIN_IDLE' as const, owner: 'user' as const, stageSince: e.updated_at }
+        : deriveChildStage(stageInput);
     return {
       id: e.id,
       taskId: e.task_id,
@@ -116,6 +147,9 @@ export function buildTaskSnapshot(input: {
       status: e.status,
       runState: e.run_state,
       cleanupState: e.cleanup_state,
+      stage: stageView.stage,
+      owner: stageView.owner,
+      stageSince: stageView.stageSince,
       generation: e.generation,
       deadline: e.deadline,
       progress,
@@ -124,11 +158,43 @@ export function buildTaskSnapshot(input: {
       predecessorExecutionId: e.predecessor_execution_id,
       toolCalls: Number(toolCalls),
       findings: Number(findings),
-      error: failure && ['FAILED','UNKNOWN','STOPPED'].includes(e.status) ? failurePayload.reason ?? failurePayload.error ?? '执行失败' : null,
+      error: failure && ['FAILED','UNKNOWN','STOPPED','BLOCKED'].includes(e.status) ? failurePayload.reason ?? failurePayload.error ?? '执行失败' : null,
       pendingResultId: pendingResult?.id ?? null,
       activity,
+      // Internal-only fields used below to derive the main stage; stripped by the
+      // ExecutionView return shape.
+      _stageInput: stageInput,
     };
   });
+
+  const pendingChildStages = new Set(['AWAITING_REVIEW', 'FAILED', 'STALLED']);
+  const pendingChildWork = executions
+    .filter((e) => e.role !== 'main' && pendingChildStages.has(e.stage))
+    .sort((a, b) => a.stageSince.localeCompare(b.stageSince));
+  const openMainNode = (plan
+    ? db.read((d) =>
+        d
+          .prepare(
+            "SELECT COUNT(*) AS n, MIN(updated_at) AS at FROM plan_nodes WHERE task_id=? AND plan_version=? AND assignee='main' AND status NOT IN ('DONE','CANCELLED')",
+          )
+          .get(taskId, plan.version),
+      )
+    : { n: 0, at: null }) as { n: number; at: string | null };
+  const pendingWorkSince =
+    [pendingChildWork[0]?.stageSince, openMainNode.at].filter(Boolean).sort()[0] ?? null;
+  for (const execution of executions) {
+    if (execution.role !== 'main') continue;
+    const stageView = deriveMainStage({
+      ...execution._stageInput,
+      taskActive,
+      pendingWork: pendingChildWork.length > 0 || openMainNode.n > 0,
+      pendingWorkSince,
+    });
+    execution.stage = stageView.stage;
+    execution.owner = stageView.owner;
+    execution.stageSince = stageView.stageSince;
+    delete (execution as any)._stageInput;
+  }
 
   const roleByExecution = new Map(executionRows.map((e) => [e.id, e.role]));
 
@@ -307,6 +373,7 @@ export function buildTaskSnapshot(input: {
     messages,
     requests,
     artifacts,
+    reportReview: db.read((d) => reportReviewState(d, taskId)),
     findings,
     results,
     usage,

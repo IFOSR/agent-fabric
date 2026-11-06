@@ -1,4 +1,5 @@
 import iconv from 'iconv-lite';
+import { documentPage } from './document-page';
 import { decode as decodeEntities } from 'html-entities';
 
 export interface ExtractedDocument {
@@ -75,7 +76,7 @@ export function extractDocument(buffer: Buffer, contentType: string, finalUrl: s
   html = decodeEntities(html);
   return {
     title: title.slice(0, 200),
-    text: normalizedLines(html).slice(0, 2_000_000),
+    text: normalizedLines(html),
     contentType,
     charset,
     publishedAt,
@@ -103,63 +104,8 @@ export interface EvidenceChunk {
   quote: string;
 }
 
-/**
- * Select source excerpts. Focus terms let an agent pull the relevant parts of a
- * large page (for example an annual report) instead of dumping every line into
- * the model context. Every returned chunk is registered as evidence.
- */
-export function selectChunks(
-  text: string,
-  focus: string[] | undefined,
-  options: { maxChunks?: number; maxChars?: number; window?: number } = {},
-): EvidenceChunk[] {
-  const lines = text.split('\n');
-  const maxChunks = options.maxChunks ?? 24;
-  const window = options.window ?? 4;
-  const chunks: EvidenceChunk[] = [];
-  const push = (start: number, end: number) => {
-    const quote = lines
-      .slice(start, end + 1)
-      .join('\n')
-      .slice(0, 1600);
-    if (!quote.trim()) return;
-    const last = chunks[chunks.length - 1];
-    if (last && start <= last.endLine + 1) {
-      last.endLine = Math.max(last.endLine, end + 1);
-      last.quote = lines
-        .slice(last.startLine - 1, last.endLine)
-        .join('\n')
-        .slice(0, 1600);
-      return;
-    }
-    chunks.push({ startLine: start + 1, endLine: end + 1, quote });
-  };
-
-  const terms = (focus ?? []).map((t) => t.trim()).filter(Boolean);
-  if (terms.length > 0) {
-    for (const term of terms) {
-      const lower = term.toLowerCase();
-      let added = 0;
-      for (let i = 0; i < lines.length && added < Math.ceil(maxChunks / Math.max(terms.length, 1)); i++) {
-        if (lines[i].toLowerCase().includes(lower)) {
-          push(Math.max(0, i - window), Math.min(lines.length - 1, i + window));
-          added += 1;
-          i += window;
-        }
-      }
-    }
-  }
-
-  if (chunks.length === 0) {
-    const maxChars = options.maxChars ?? 12_000;
-    let start = 0;
-    let chars = 0;
-    while (start < lines.length && chunks.length < maxChunks && chars < maxChars) {
-      const end = Math.min(lines.length - 1, start + 9);
-      push(start, end);
-      chars += lines.slice(start, end + 1).join('\n').length;
-      start = end + 1;
-    }
-  }
-  return chunks.slice(0, maxChunks);
+/** Compatibility helper; production reads expose nextOffset through documentPage. */
+export function selectChunks(text: string, focus: string[] | undefined,
+  options: { maxChunks?: number; maxChars?: number; window?: number } = {}): EvidenceChunk[] {
+  return documentPage(text, { focus, maxChars: options.maxChars }).chunks;
 }

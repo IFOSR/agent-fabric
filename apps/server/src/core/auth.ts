@@ -163,6 +163,7 @@ export class AuthService {
     ) as ExecutionRow | undefined;
     if (!execution) throw new AfError('UNAUTHENTICATED', 'unknown execution');
     if (execution.task_id !== identity.taskId) throw new AfError('FORBIDDEN', 'execution credential bound to another task');
+    if (execution.generation !== identity.generation) throw new AfError('FORBIDDEN', 'execution credential generation mismatch');
     if (execution.role !== identity.role) throw new AfError('FORBIDDEN', 'execution credential role mismatch');
     const task = this.db.read((db) => db.prepare('SELECT status, stop_epoch FROM tasks WHERE id = ?').get(identity.taskId)) as
       | { status: TaskStatus; stop_epoch: number }

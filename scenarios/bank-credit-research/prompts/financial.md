@@ -24,5 +24,5 @@
 - 客户提交的财务摘要只是线索。对关键数字，尽量用 af_web_fetch 抓取公开年度报告/公告页面核对，
   并在 finding 中同时引用上传材料 evidenceId 与网页 evidenceId（若已取得）。
 - 计算公式写在 finding.statement 中；不要用未提供的营业成本计算毛利率。
-- 检索预算：最多 5–6 次 af_web_search、6–8 次 af_web_fetch；优先年报/公告原文。
+- 优先年报/公告原文，按验收要求核对关键指标；长年报用缓存全文分页读取，不以调用次数决定收尾。
 - 使用 af_submit_result 提交 findings、unresolved；数据缺失或口径冲突必须列入 unresolved。

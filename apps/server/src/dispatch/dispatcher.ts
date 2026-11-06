@@ -19,6 +19,8 @@ export class DeliveryDispatcher {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private rerun = false;
+  private stopped = false;
+  private activeTick: Promise<void> | null = null;
 
   constructor(
     private readonly db: Db,
@@ -37,16 +39,25 @@ export class DeliveryDispatcher {
     });
   }
 
-  stop(): void {
+  async stop(): Promise<void> {
+    this.stopped = true;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    await this.activeTick;
   }
 
   trigger(): void {
     setImmediate(() => void this.tick());
   }
 
-  async tick(): Promise<void> {
+  tick(): Promise<void> {
+    if (this.stopped) return Promise.resolve();
+    if (this.activeTick) return this.activeTick;
+    this.activeTick = this.runTick().finally(() => { this.activeTick = null; });
+    return this.activeTick;
+  }
+
+  private async runTick(): Promise<void> {
     if (this.running) {
       this.rerun = true;
       return;
@@ -56,7 +67,7 @@ export class DeliveryDispatcher {
       do {
         this.rerun = false;
         let progressed = true;
-        while (progressed) {
+        while (progressed && !this.stopped) {
           progressed = false;
           const claimed = await this.claimNext();
           if (!claimed) break;
@@ -72,9 +83,18 @@ export class DeliveryDispatcher {
   }
 
   private async claimNext(): Promise<DeliveryRow | null> {
-    const candidate = this.db.read((db) =>
-      db.prepare("SELECT * FROM deliveries WHERE state = 'PENDING' AND attempts < ? ORDER BY created_at LIMIT 1").get(MAX_ATTEMPTS),
-    ) as DeliveryRow | undefined;
+    const candidates = this.db.read((db) => db.prepare(`SELECT d.* FROM deliveries d
+      WHERE d.state='PENDING' AND d.attempts < ? AND (d.next_attempt_at IS NULL OR d.next_attempt_at <= ?)
+      ORDER BY d.created_at`).all(MAX_ATTEMPTS, nowIso())) as DeliveryRow[];
+    const candidate = candidates.find((delivery) => {
+      const execution = this.db.read((db) => db.prepare('SELECT status FROM executions WHERE id=?').get(delivery.execution_id)) as { status: string } | undefined;
+      if (!execution || ['FAILED', 'STOPPED', 'ACCEPTED', 'UNKNOWN'].includes(execution.status)) return true;
+      if (!['ACTIVE', 'SUBMITTED'].includes(execution.status)) return false;
+      const handle = this.runtime.handleState(delivery.execution_id);
+      if (!handle.alive) return false;
+      const steerable = ['context_note', 'child_result', 'anomaly'].includes(delivery.kind);
+      return handle.runState !== 'RUNNING' || steerable;
+    });
     if (!candidate) return null;
     const { result } = await this.db.write(candidate.task_id, 'delivery.claim', (tx) => {
       const res = tx.db
@@ -93,11 +113,11 @@ export class DeliveryDispatcher {
     ) as { status: string; run_state: string } | undefined;
 
     if (!execution || !['ACTIVE', 'SUBMITTED'].includes(execution.status) || !handle.alive) {
-      const failed = delivery.attempts >= 3;
+      const failed = !execution || ['FAILED', 'STOPPED', 'ACCEPTED', 'UNKNOWN'].includes(execution.status);
       await this.db.write(delivery.task_id, 'delivery.retry', (tx) => {
         tx.db
-          .prepare('UPDATE deliveries SET state = ?, last_error = ?, updated_at = ? WHERE id = ?')
-          .run(failed ? 'FAILED' : 'PENDING', 'target execution is not available', nowIso(), delivery.id);
+          .prepare('UPDATE deliveries SET state=?, attempts=attempts-?, next_attempt_at=?, last_error=?, updated_at=? WHERE id=?')
+          .run(failed ? 'FAILED' : 'PENDING', failed ? 0 : 1, new Date(Date.now() + 1000).toISOString(), 'target execution is not available', nowIso(), delivery.id);
         if (failed) {
           tx.audit({
             type: 'delivery.unknown',
@@ -115,7 +135,7 @@ export class DeliveryDispatcher {
     // can act at its next processing point instead of waiting for a long turn.
     const steerable = delivery.kind === 'context_note' || delivery.kind === 'child_result' || delivery.kind === 'anomaly';
     if (handle.runState === 'RUNNING' && !steerable) {
-      await this.release(delivery, 'target execution is busy');
+      await this.release(delivery, 'target execution is busy', true);
       return;
     }
 
@@ -141,12 +161,13 @@ export class DeliveryDispatcher {
     }
   }
 
-  private async release(delivery: DeliveryRow, reason: string): Promise<void> {
-    const failed = delivery.attempts >= MAX_ATTEMPTS;
+  private async release(delivery: DeliveryRow, reason: string, waiting = false): Promise<void> {
+    const failed = !waiting && delivery.attempts >= MAX_ATTEMPTS;
+    const next = new Date(Date.now() + (waiting ? 1000 : Math.min(60_000, 1000 * 2 ** Math.min(delivery.attempts - 1, 6)))).toISOString();
     await this.db.write(delivery.task_id, 'delivery.release', (tx) => {
       tx.db
-        .prepare('UPDATE deliveries SET state = ?, last_error = ?, updated_at = ? WHERE id = ?')
-        .run(failed ? 'FAILED' : 'PENDING', reason, nowIso(), delivery.id);
+        .prepare('UPDATE deliveries SET state=?, attempts=attempts-?, next_attempt_at=?, last_error=?, updated_at=? WHERE id=?')
+        .run(failed ? 'FAILED' : 'PENDING', waiting ? 1 : 0, next, reason, nowIso(), delivery.id);
       if (failed) {
         tx.audit({
           type: 'delivery.unknown',

@@ -58,13 +58,13 @@ export class HumanService {
       options?: string[];
       actionId?: string | null;
       actionHash?: string | null;
-      ttlSeconds: number;
+      ttlSeconds: number | null;
       approverId?: string | null;
       meta?: Record<string, unknown>;
     },
   ): CreatedRequest {
     const id = newId('req');
-    const expiresAt = new Date(Date.now() + input.ttlSeconds * 1000).toISOString();
+    const expiresAt = input.ttlSeconds === null ? '9999-12-31T23:59:59.999Z' : new Date(Date.now() + input.ttlSeconds * 1000).toISOString();
     tx.db
       .prepare(
         `INSERT INTO human_requests
@@ -171,6 +171,8 @@ export class HumanService {
     if (!execution) throw new AfError('NOT_FOUND', 'execution not found');
 
     const write = await this.db.write(input.taskId, 'request.answer', (tx) => {
+      const task = tx.db.prepare('SELECT status FROM tasks WHERE id=?').get(input.taskId) as { status: string };
+      if (['STOPPING', 'STOPPED'].includes(task.status)) throw new AfError('STOPPED', 'task is stopped');
       const current = tx.db.prepare('SELECT * FROM human_requests WHERE id = ?').get(input.requestId) as HumanRequestRow;
       const scope = `request-answer:${input.requestId}`;
       const outcome = idempotent(tx, scope, input.body.answerId, input.body, () => {

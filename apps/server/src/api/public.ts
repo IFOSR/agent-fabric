@@ -9,6 +9,7 @@ import { checkOrigin, asString, requireUser } from './helpers';
 import { rowToEvent } from '../audit/audit';
 import { nowIso } from '../util/ids';
 import { guessMime } from '../core/materials';
+import { reportReviewState } from '../core/report-review';
 
 export function registerPublicRoutes(app: FastifyInstance, services: Services, opts: { devLogin: boolean }): void {
   const { db, coordinator, auth, human, audit, blobs, taskFs, materials, config } = services;
@@ -47,6 +48,21 @@ export function registerPublicRoutes(app: FastifyInstance, services: Services, o
     });
   });
 
+  app.post('/api/settings/providers', async (req) => {
+    checkOrigin(req);
+    const user = requireUser(services, req);
+    services.auth.requireGlobal(user, 'settings:manage');
+    const body = (req.body ?? {}) as { id?: string; name?: string };
+    return services.settings.addProvider({ id: asString(body.id) ?? '', name: asString(body.name) ?? '' });
+  });
+
+  app.delete('/api/settings/providers/:providerId', async (req) => {
+    checkOrigin(req);
+    const user = requireUser(services, req);
+    services.auth.requireGlobal(user, 'settings:manage');
+    return services.settings.deleteProvider((req.params as { providerId: string }).providerId);
+  });
+
   app.post('/api/settings/profiles', async (req) => {
     checkOrigin(req);
     const user = requireUser(services, req);
@@ -79,7 +95,9 @@ export function registerPublicRoutes(app: FastifyInstance, services: Services, o
       prompt: asString(body.prompt),
       tools: Array.isArray(body.tools) ? body.tools.filter((t: unknown) => typeof t === 'string') : undefined,
       skills: Array.isArray(body.skills) ? body.skills.filter((s: unknown) => typeof s === 'string') : undefined,
-    });
+      modelProfile: body.modelProfile === null ? null : asString(body.modelProfile),
+      enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+    }, true);
   });
 
   app.put('/api/settings/agents/:agentId', async (req) => {
@@ -94,6 +112,8 @@ export function registerPublicRoutes(app: FastifyInstance, services: Services, o
       prompt: asString(body.prompt),
       tools: Array.isArray(body.tools) ? body.tools.filter((t: unknown) => typeof t === 'string') : undefined,
       skills: Array.isArray(body.skills) ? body.skills.filter((s: unknown) => typeof s === 'string') : undefined,
+      modelProfile: body.modelProfile === null ? null : asString(body.modelProfile),
+      enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
     });
   });
 
@@ -334,21 +354,17 @@ export function registerPublicRoutes(app: FastifyInstance, services: Services, o
     const user = requireUser(services, req);
     const taskId = (req.params as any).id;
     services.auth.requireTaskPermission(user, taskId, 'operate');
-    const task = db.read((d) => d.prepare('SELECT status FROM tasks WHERE id=?').get(taskId)) as { status: string } | undefined;
-    if (!task) throw new AfError('NOT_FOUND', 'task not found');
-    if (task.status === 'STOPPED' || task.status === 'STOPPING') throw new AfError('STOPPED', 'task is stopped');
-    const report = db.read((d) =>
-      d
-        .prepare(
-          `SELECT av.* FROM artifact_versions av
-             JOIN artifacts a ON a.id = av.artifact_id
-            WHERE av.task_id=? AND av.kind='report'
-            ORDER BY av.created_at DESC LIMIT 1`,
-        )
-        .get(taskId),
-    ) as any;
-    if (!report) throw new AfError('INVALID_INPUT', 'no report version to confirm');
+    const versionId = asString((req.body as { reportVersionId?: string } | null)?.reportVersionId);
+    if (!versionId) throw new AfError('INVALID_INPUT', '请指定要确认的报告版本，并刷新页面后重试');
     await db.write(taskId, 'report.confirm', (tx) => {
+      const task = tx.db.prepare('SELECT status FROM tasks WHERE id=?').get(taskId) as { status: string } | undefined;
+      if (!task) throw new AfError('NOT_FOUND', 'task not found');
+      if (task.status === 'STOPPED' || task.status === 'STOPPING') throw new AfError('STOPPED', 'task is stopped');
+      const review = reportReviewState(tx.db, taskId);
+      if (!review || review.versionId !== versionId) throw new AfError('VERSION_CONFLICT', '报告版本已更新，请刷新后复核最新版本');
+      if (review.state === 'superseded') throw new AfError('STATE_CONFLICT', '已收到新的意见，请等待新版本报告生成后再复核');
+      if (review.state === 'confirmed') return;
+      const report = tx.db.prepare('SELECT * FROM artifact_versions WHERE id=? AND task_id=?').get(versionId, taskId) as any;
       tx.db.prepare("UPDATE tasks SET status='DELIVERED', updated_at=? WHERE id=?").run(nowIso(), taskId);
       tx.audit({
         type: 'report.confirmed',

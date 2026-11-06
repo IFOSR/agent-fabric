@@ -23,6 +23,7 @@ import { newId, nowIso, sha256, canonicalJson, clampText } from '../util/ids';
 import { AfError, toErrorMessage } from '../util/errors';
 import { idempotent } from './idempotency';
 import { buildTaskSnapshot } from './snapshot';
+import { reportReviewState } from './report-review';
 import { renderReport, type RenderFinding } from './report';
 import { scenarioSnapshotInfo } from '../scenarios/loader';
 import { buildSystemPrompt } from '../pi/prompts';
@@ -35,7 +36,14 @@ export interface UserContext {
   permissions: string[];
 }
 
+const IDLE_WAKE_GRACE_MS = 10_000;
+const IDLE_WAKE_TIMEOUT_MS = 60_000;
+const ATTENTION_REMIND_MS = 60_000;
+const MAIN_RECOVERY_RETRY_MS = 60_000;
+
 export class Coordinator implements RuntimeHost {
+  private lifecycleRunning = false;
+  private lastMainRecoveryAt = new Map<string, number>();
 
   constructor(private readonly services: Services) {}
 
@@ -168,7 +176,7 @@ export class Coordinator implements RuntimeHost {
             title: checkpoint.title,
             body: checkpoint.question,
             options: checkpoint.options,
-            ttlSeconds: Math.max(limits.requestTimeoutSeconds, 1800),
+            ttlSeconds: null,
             meta: { checkpointId: checkpoint.id, factKey: checkpoint.factKey, required: checkpoint.required },
           });
         });
@@ -182,15 +190,70 @@ export class Coordinator implements RuntimeHost {
     return this.getSnapshot(user, taskId);
   }
 
+  private queueStopped = false;
+  private queueRun: Promise<void> | null = null;
+
+  drainExecutionQueue(): Promise<void> {
+    if (this.queueStopped) return Promise.resolve();
+    if (!this.queueRun) this.queueRun = this.drainQueuedJobs().finally(() => { this.queueRun = null; });
+    return this.queueRun;
+  }
+
+  async stopExecutionQueue(): Promise<void> {
+    this.queueStopped = true;
+    await this.queueRun;
+  }
+
+
+  /** Claim persisted jobs inside the same writer queue used by delegation. */
+  private async drainQueuedJobs(): Promise<void> {
+    {
+      const pending = this.services.db.read((db) => db.prepare(
+        "SELECT q.*, e.task_id FROM execution_queue q JOIN executions e ON e.id=q.execution_id WHERE e.status='QUEUED' ORDER BY q.created_at, q.rowid",
+      ).all()) as Array<{ execution_id: string; task_id: string; initial_prompt: string }>;
+      for (const job of pending) {
+        if (this.queueStopped) break;
+        const { result: claimed } = await this.services.db.write(job.task_id, 'execution.dequeue', (tx) => {
+          const task = tx.db.prepare('SELECT status FROM tasks WHERE id=?').get(job.task_id) as { status: string };
+          if (['STOPPING', 'STOPPED', 'DELIVERED'].includes(task.status)) return false;
+          const node = tx.db.prepare(`SELECT n.status FROM plan_nodes n JOIN tasks t ON t.id=n.task_id
+            WHERE n.execution_id=? AND n.plan_version=t.plan_version`).get(job.execution_id) as { status: string } | undefined;
+          if (!node || node.status !== 'RUNNING') {
+            tx.db.prepare("UPDATE executions SET status='STOPPED', updated_at=? WHERE id=? AND status='QUEUED'").run(nowIso(), job.execution_id);
+            tx.db.prepare('DELETE FROM execution_queue WHERE execution_id=?').run(job.execution_id);
+            return false;
+          }
+          if (!this.services.policy.hasParallelCapacity(tx, job.task_id, this.limitsFor(job.task_id))) return false;
+          const changed = tx.db.prepare(
+            "UPDATE executions SET status='STARTING', cleanup_state='PRESENT', updated_at=? WHERE id=? AND status='QUEUED'",
+          ).run(nowIso(), job.execution_id);
+          return changed.changes === 1;
+        });
+        if (claimed) {
+          await this.startExecutionSupervised(job.execution_id, job.initial_prompt);
+          await this.services.db.write(job.task_id, 'execution.dequeue-complete', (tx) => {
+            tx.db.prepare('DELETE FROM execution_queue WHERE execution_id=?').run(job.execution_id);
+          });
+        }
+      }
+    }
+  }
+
   private async startExecutionSupervised(executionId: string, initialPrompt?: string): Promise<void> {
     const execution = this.loadExecution(executionId);
     const { db, runtime } = this.services;
     try {
-      await db.write(execution.task_id, 'execution.starting', (tx) => {
+      const { result: mayStart } = await db.write(execution.task_id, 'execution.starting', (tx) => {
+        const task = tx.db.prepare('SELECT status FROM tasks WHERE id=?').get(execution.task_id) as { status: string };
+        if (['STOPPING', 'STOPPED'].includes(task.status) || (task.status === 'DELIVERED' && execution.role !== MAIN_ROLE)) return false;
+        const fresh = tx.db.prepare('SELECT status FROM executions WHERE id=?').get(executionId) as { status: string };
+        if (!['CREATED', 'STARTING', 'ACTIVE'].includes(fresh.status)) return false;
         tx.db
           .prepare("UPDATE executions SET status='ACTIVE', updated_at=? WHERE id=? AND status IN ('CREATED','STARTING')")
           .run(nowIso(), executionId);
+        return true;
       });
+      if (!mayStart) return;
       await runtime.startExecution(executionId, initialPrompt);
       await db.write(execution.task_id, 'execution.started', (tx) => {
         tx.audit({
@@ -205,8 +268,11 @@ export class Coordinator implements RuntimeHost {
       const taskExec = this.loadExecution(executionId);
       await db.write(taskExec.task_id, 'execution.start-failed', (tx) => {
         tx.db
-          .prepare("UPDATE executions SET status='FAILED', cleanup_state='RELEASED', updated_at=? WHERE id=?")
+          .prepare("UPDATE executions SET status='FAILED', cleanup_state='RELEASED', updated_at=? WHERE id=? AND status NOT IN ('STOPPED','ACCEPTED')")
           .run(nowIso(), executionId);
+        tx.db
+          .prepare("UPDATE plan_nodes SET status='FAILED', updated_at=? WHERE task_id=? AND execution_id=? AND status='RUNNING'")
+          .run(nowIso(), taskExec.task_id, executionId);
         tx.audit({
           type: 'execution.failed',
           executionId,
@@ -217,7 +283,7 @@ export class Coordinator implements RuntimeHost {
       await runtime.releaseExecution(executionId, 'start failed');
       if (execution.role === MAIN_ROLE) {
         await db.write(taskExec.task_id, 'task.needs-attention', (tx) => {
-          tx.db.prepare("UPDATE tasks SET status='NEEDS_ATTENTION', updated_at=? WHERE id=?").run(nowIso(), taskExec.task_id);
+          tx.db.prepare("UPDATE tasks SET status='NEEDS_ATTENTION', updated_at=? WHERE id=? AND status NOT IN ('STOPPING','STOPPED','DELIVERED')").run(nowIso(), taskExec.task_id);
           tx.audit({
             type: 'task.needs_attention',
             actor: { type: 'af', id: 'af-core' },
@@ -247,7 +313,7 @@ export class Coordinator implements RuntimeHost {
           )
           .run(messageId, taskId, session.id, mainExecution.id, content, clientMessageId ?? null, nowIso());
         tx.db
-          .prepare("UPDATE tasks SET status = CASE WHEN status='CREATED' THEN 'ACTIVE' ELSE status END, updated_at=? WHERE id=?")
+          .prepare("UPDATE tasks SET status = CASE WHEN status IN ('CREATED', 'REVIEWING', 'NEEDS_ATTENTION') THEN 'ACTIVE' ELSE status END, updated_at=? WHERE id=?")
           .run(nowIso(), taskId);
         enqueueDelivery(tx, {
           taskId,
@@ -287,7 +353,7 @@ export class Coordinator implements RuntimeHost {
       // A live handle or an execution the runtime is about to adopt.
       if (this.services.runtime.isAlive(main.id)) return main;
     }
-    const recoverable = ['CREATED', 'STARTING', 'ACTIVE', 'FAILED', 'UNKNOWN', 'STOPPED'].includes(main.status);
+    const recoverable = ['CREATED', 'STARTING', 'ACTIVE', 'FAILED', 'UNKNOWN', 'STOPPED', 'BLOCKED'].includes(main.status);
     if (!recoverable) throw new AfError('STATE_CONFLICT', `main execution is ${main.status}`);
     return this.recoverMain(taskId, main, 'automatic recovery before new user message');
   }
@@ -324,6 +390,21 @@ export class Coordinator implements RuntimeHost {
         )
         .run(executionId, taskId, sessionId, MAIN_ROLE, generation, previous?.id ?? null, JSON.stringify(tools), JSON.stringify('all'), now, now);
       tx.db.prepare("UPDATE tasks SET status='ACTIVE', updated_at=? WHERE id=? AND status='NEEDS_ATTENTION'").run(now, taskId);
+      if (previous) {
+        const moved = tx.db
+          .prepare(
+            "UPDATE deliveries SET execution_id=?, state='PENDING', attempts=0, next_attempt_at=NULL, last_error=NULL, updated_at=? WHERE task_id=? AND execution_id=? AND state IN ('PENDING','SENDING','FAILED')",
+          )
+          .run(executionId, now, taskId, previous.id);
+        if (moved.changes > 0) {
+          tx.audit({
+            type: 'delivery.queued',
+            executionId,
+            actor: { type: 'af', id: 'af-core' },
+            payload: { reason: 'deliveries moved to recovered main execution', count: moved.changes },
+          });
+        }
+      }
       tx.audit({
         type: 'execution.created',
         executionId,
@@ -396,6 +477,7 @@ export class Coordinator implements RuntimeHost {
           .prepare("UPDATE human_requests SET status='CANCELLED', delivery_state='FAILED' WHERE execution_id=? AND status='PENDING'")
           .run(execution.id);
       }
+      tx.db.prepare('DELETE FROM execution_queue WHERE execution_id IN (SELECT id FROM executions WHERE task_id=?)').run(taskId);
       tx.audit({
         type: 'task.stopped',
         actor: { type: 'user', id: user.id },
@@ -445,9 +527,10 @@ export class Coordinator implements RuntimeHost {
     const request = human.get(input.requestId);
     if (!request || request.task_id !== input.taskId) throw new AfError('NOT_FOUND', 'request not found');
     const execution = this.loadExecution(request.execution_id);
-    const metaEarly = safeParse<{ checkpointId?: string; factKey?: string }>(request.meta, {});
+    const metaEarly = safeParse<{ checkpointId?: string; factKey?: string; resumeAfterRestart?: boolean }>(request.meta, {});
     const isCheckpoint = Boolean(metaEarly.checkpointId);
-    if (!['ACTIVE', 'SUBMITTED'].includes(execution.status) && !(isCheckpoint && ['CREATED', 'STARTING'].includes(execution.status))) {
+    const resumeQuestion = request.kind === 'question' && metaEarly.resumeAfterRestart === true;
+    if (!resumeQuestion && !['ACTIVE', 'SUBMITTED'].includes(execution.status) && !(isCheckpoint && ['CREATED', 'STARTING'].includes(execution.status))) {
       throw new AfError('REQUEST_STALE', `原执行已结束（${execution.status}），请重新发起任务`);
     }
     if (request.status === 'PENDING' && new Date(request.expires_at).getTime() < Date.now()) {
@@ -500,7 +583,7 @@ export class Coordinator implements RuntimeHost {
         });
         factCommitted = true;
         await this.broadcastFact(input.taskId, meta.factKey, answer.value, [request.id], execution.id);
-        if (meta.checkpointId) {
+        if (meta.checkpointId && !resumeQuestion) {
           // A checkpoint is a real gate: the main process was intentionally not
           // started at task creation. Start it now, then deliver the confirmation.
           if (!this.services.runtime.isAlive(execution.id) && ['CREATED', 'STARTING', 'ACTIVE'].includes(execution.status)) {
@@ -512,6 +595,14 @@ export class Coordinator implements RuntimeHost {
           });
         }
       }
+    }
+
+    if (!outcome.replayed && resumeQuestion) {
+      await this.ensureMainExecution(input.taskId);
+      await this.notifyMain(input.taskId, 'context_note', {
+        requestId: request.id, previousExecutionId: execution.id,
+        note: `服务重启前的问题「${request.body}」已得到用户答复：${JSON.parse(outcome.request.answer ?? '{}').value ?? ''}。请据此继续任务；如子执行中断，按当前计划恢复或重新委派。`,
+      });
     }
 
     return { request: human.get(input.requestId), factCommitted, replayed: outcome.replayed };
@@ -655,7 +746,6 @@ export class Coordinator implements RuntimeHost {
       throw new AfError('FORBIDDEN', `role ${input.role} is disabled in project settings; complete this part yourself or enable it in settings`);
     }
     if (!input.goal?.trim()) throw new AfError('INVALID_INPUT', 'delegation goal is required');
-    const limits = policy.limitsFor(manifest);
     const tools = policy.effectiveTools(input.role, manifest, null);
     if (tools.length === 0) throw new AfError('FORBIDDEN', `role ${input.role} has no permitted tools`);
     let materialIds = input.materials && input.materials.length > 0 ? input.materials : this.services.materials.list(execution.task_id).map((m) => m.id);
@@ -673,8 +763,18 @@ export class Coordinator implements RuntimeHost {
     const executionId = newId('exec');
     const sessionId = newId('sess');
     const now = nowIso();
-    const deadline = new Date(Date.now() + limits.executionTimeoutSeconds * 1000).toISOString();
+    const deadline = null;
 
+    const prepared = context.prepareBrief({
+      taskId: execution.task_id,
+      executionId,
+      goal: input.goal,
+      requirementVersion: task.requirement_version,
+      materialVersionIds: materialIds,
+      expectedOutput: input.expectedOutput ?? '结构化结果：summary、findings（含 evidenceRefs）、artifactRefs、unresolved。',
+      acceptance: input.acceptance ?? ['关键数字有材料定位', '列出冲突与缺失信息', '结论可追溯到 evidenceId'],
+      allowedTools: tools,
+    });
     await db.write(execution.task_id, 'execution.delegate', (tx) => {
       const node = tx.db
         .prepare('SELECT * FROM plan_nodes WHERE task_id=? AND plan_version=? AND node_id=?')
@@ -691,7 +791,6 @@ export class Coordinator implements RuntimeHost {
           throw new AfError('STATE_CONFLICT', `dependency ${dep} of ${input.nodeId} is not done`);
         }
       }
-      policy.assertParallelCapacity(tx, execution.task_id, limits);
       const generation = (
         tx.db
           .prepare('SELECT COUNT(*) AS n FROM executions WHERE task_id=? AND plan_node_id=?')
@@ -704,7 +803,7 @@ export class Coordinator implements RuntimeHost {
         .prepare(
           `INSERT INTO executions (id, task_id, session_id, plan_node_id, role, status, run_state, cleanup_state, container_id,
              generation, context_snapshot_id, deadline, predecessor_execution_id, parent_execution_id, progress, allowed_tools, material_refs, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, 'STARTING', 'IDLE', 'PRESENT', NULL, ?, NULL, ?, NULL, ?, NULL, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, 'QUEUED', 'IDLE', 'RELEASED', NULL, ?, NULL, ?, NULL, ?, NULL, ?, ?, ?, ?)`,
         )
         .run(
           executionId,
@@ -720,6 +819,10 @@ export class Coordinator implements RuntimeHost {
           now,
           now,
         );
+      const ctxId = context.recordSnapshot(tx, { taskId: execution.task_id, executionId, prepared });
+      tx.db.prepare('UPDATE executions SET context_snapshot_id=? WHERE id=?').run(ctxId, executionId);
+      tx.db.prepare('INSERT INTO execution_queue (execution_id, initial_prompt, created_at) VALUES (?, ?, ?)')
+        .run(executionId, `${prepared.markdown}\n\n现在开始执行。`, now);
       tx.db
         .prepare("UPDATE plan_nodes SET status='RUNNING', execution_id=?, updated_at=? WHERE task_id=? AND plan_version=? AND node_id=?")
         .run(executionId, now, execution.task_id, task.plan_version, input.nodeId);
@@ -745,23 +848,7 @@ export class Coordinator implements RuntimeHost {
       });
     });
 
-    const prepared = context.prepareBrief({
-      taskId: execution.task_id,
-      executionId,
-      goal: input.goal,
-      requirementVersion: task.requirement_version,
-      materialVersionIds: materialIds,
-      expectedOutput: input.expectedOutput ?? '结构化结果：summary、findings（含 evidenceRefs）、artifactRefs、unresolved。',
-      acceptance: input.acceptance ?? ['关键数字有材料定位', '列出冲突与缺失信息', '结论可追溯到 evidenceId'],
-      allowedTools: tools,
-    });
-    await db.write(execution.task_id, 'execution.brief', (tx) => {
-      const ctxId = context.recordSnapshot(tx, { taskId: execution.task_id, executionId, prepared });
-      tx.db.prepare('UPDATE executions SET context_snapshot_id=? WHERE id=?').run(ctxId, executionId);
-    });
-    this.services.taskFs.prepareRunDirs(execution.task_id, executionId);
-    this.services.taskFs.prepareSessionDir(execution.task_id, sessionId);
-    void this.startExecutionSupervised(executionId, `${prepared.markdown}\n\n现在开始执行。只能使用提供的材料和工具。`);
+    void this.drainExecutionQueue().catch((err) => log.error('execution.queue.failed', { error: String(err) }));
     return { executionId, nodeId: input.nodeId, role: input.role };
   }
 
@@ -771,7 +858,7 @@ export class Coordinator implements RuntimeHost {
     const target = this.loadExecution(input.executionId);
     if (target.task_id !== execution.task_id) throw new AfError('FORBIDDEN', 'execution belongs to another task');
     if (target.role === MAIN_ROLE) throw new AfError('INVALID_INPUT', 'use a user message to steer the main execution');
-    if (!['ACTIVE', 'SUBMITTED', 'STARTING'].includes(target.status)) throw new AfError('STATE_CONFLICT', `execution is ${target.status}`);
+    if (!['QUEUED', 'ACTIVE', 'SUBMITTED', 'STARTING'].includes(target.status)) throw new AfError('STATE_CONFLICT', `execution is ${target.status}`);
     const { result } = await db.write(execution.task_id, 'assignment.update', (tx) => {
       const task = tx.db.prepare('SELECT requirement_version FROM tasks WHERE id=?').get(execution.task_id) as { requirement_version: number };
       const requirementVersion = task.requirement_version + 1;
@@ -820,6 +907,116 @@ export class Coordinator implements RuntimeHost {
   }
 
   /**
+   * Main-agent recovery for a failed/unknown/stopped child. The user UI no
+   * longer exposes internal recovery buttons; the main agent owns these
+   * decisions and needs a tool that actually performs them.
+   */
+  async recoverExecutionByMain(
+    execution: ExecutionRow,
+    input: { executionId: string; decision: 'redelegate' | 'takeover' | 'skip'; note?: string },
+  ): Promise<{ executionId: string; decision: string; nodeId: string; replacementExecutionId?: string }> {
+    this.assertRole(execution, MAIN_ROLE);
+    const { db } = this.services;
+    const target = this.loadExecution(input.executionId);
+    if (target.task_id !== execution.task_id) throw new AfError('FORBIDDEN', 'execution belongs to another task');
+    if (target.role === MAIN_ROLE) throw new AfError('INVALID_INPUT', 'main execution cannot be recovered as a child part');
+    if (!['FAILED', 'UNKNOWN', 'STOPPED', 'BLOCKED'].includes(target.status)) {
+      throw new AfError(
+        'STATE_CONFLICT',
+        `execution is ${target.status}; only failed/unknown/stopped parts can be recovered. For an idle active part use af_update_assignment; for a submitted result use af_review_result`,
+      );
+    }
+    const planVersion = this.loadTask(target.task_id).plan_version;
+    const node = db.read((d) =>
+      d
+        .prepare('SELECT * FROM plan_nodes WHERE task_id=? AND plan_version=? AND execution_id=?')
+        .get(target.task_id, planVersion, target.id),
+    ) as any;
+    if (!node) throw new AfError('NOT_FOUND', 'plan node for this execution not found');
+    if (node.execution_id !== target.id) throw new AfError('STATE_CONFLICT', 'this part already has a newer execution');
+
+    if (input.decision === 'takeover' || input.decision === 'skip') {
+      await db.write(target.task_id, `execution.main-${input.decision}`, (tx) => {
+        if (input.decision === 'takeover') {
+          tx.db
+            .prepare(
+              "UPDATE plan_nodes SET assignee='main', status='READY', execution_id=NULL, updated_at=? WHERE task_id=? AND plan_version=? AND node_id=?",
+            )
+            .run(nowIso(), target.task_id, planVersion, node.node_id);
+        } else {
+          tx.db
+            .prepare("UPDATE plan_nodes SET status='CANCELLED', updated_at=? WHERE task_id=? AND plan_version=? AND node_id=?")
+            .run(nowIso(), target.task_id, planVersion, node.node_id);
+        }
+        tx.db
+          .prepare("UPDATE execution_results SET review_state='STALE' WHERE execution_id=? AND review_state='PENDING'")
+          .run(target.id);
+        tx.audit({
+          type: 'execution.recovered',
+          executionId: target.id,
+          actor: { type: 'agent', id: execution.id, role: MAIN_ROLE },
+          payload: {
+            action: input.decision === 'takeover' ? 'hand_to_main' : 'skip_part',
+            role: target.role,
+            nodeId: node.node_id,
+            note: input.note ?? null,
+          },
+        });
+      });
+      return { executionId: target.id, decision: input.decision, nodeId: node.node_id };
+    }
+
+    const oldBriefRow = target.context_snapshot_id
+      ? (db.read((d) => d.prepare('SELECT brief FROM context_snapshots WHERE id=?').get(target.context_snapshot_id)) as
+          | { brief: string }
+          | undefined)
+      : undefined;
+    let oldBrief: any = {};
+    if (oldBriefRow) {
+      try {
+        oldBrief = JSON.parse(oldBriefRow.brief);
+      } catch {
+        oldBrief = {};
+      }
+    }
+    const goal = [
+      oldBrief.goal ?? `重新完成「${node.title}」`,
+      '',
+      '【主 Agent 恢复决定】',
+      input.note ?? '前一次执行失败或未提交结果，请重新完成该部分，不要假设旧执行已验收。',
+    ].join('\n');
+    const materialRefs = safeParse<string[] | 'all'>(target.material_refs, 'all');
+    await db.write(target.task_id, 'execution.main-redelegate-prepare', (tx) => {
+      tx.db
+        .prepare("UPDATE plan_nodes SET status='FAILED', updated_at=? WHERE task_id=? AND plan_version=? AND node_id=?")
+        .run(nowIso(), target.task_id, planVersion, node.node_id);
+      tx.db
+        .prepare("UPDATE execution_results SET review_state='STALE' WHERE execution_id=? AND review_state='PENDING'")
+        .run(target.id);
+      tx.audit({
+        type: 'execution.recovered',
+        executionId: target.id,
+        actor: { type: 'agent', id: execution.id, role: MAIN_ROLE },
+        payload: { action: 'redelegate', role: target.role, nodeId: node.node_id, note: input.note ?? null },
+      });
+    });
+    const replacement = await this.delegate(execution, {
+      role: target.role,
+      nodeId: node.node_id,
+      goal,
+      materials: materialRefs === 'all' ? [] : materialRefs,
+      acceptance: oldBrief.acceptance,
+      expectedOutput: oldBrief.expectedOutput,
+    });
+    return {
+      executionId: target.id,
+      decision: 'redelegate',
+      nodeId: node.node_id,
+      replacementExecutionId: replacement.executionId,
+    };
+  }
+
+  /**
    * User-initiated recovery for a failed/stale child execution. Four explicit
    * choices: let the main agent review an existing pending result, redelegate
    * the part, hand it to the main agent, or skip the part.
@@ -837,7 +1034,7 @@ export class Coordinator implements RuntimeHost {
     const target = this.loadExecution(executionId);
     if (target.task_id !== taskId) throw new AfError('FORBIDDEN', 'execution belongs to another task');
     if (target.role === MAIN_ROLE) throw new AfError('INVALID_INPUT', 'use /recover for the main execution');
-    if (!['FAILED', 'UNKNOWN', 'STOPPED', 'SUBMITTED', 'REWORK'].includes(target.status)) {
+    if (!['FAILED', 'UNKNOWN', 'STOPPED', 'SUBMITTED', 'REWORK', 'BLOCKED'].includes(target.status)) {
       throw new AfError('STATE_CONFLICT', `execution is ${target.status}; only failed/unknown/stopped/submitted parts can be recovered`);
     }
     const node = db.read((d) =>
@@ -846,6 +1043,7 @@ export class Coordinator implements RuntimeHost {
         .get(taskId, task.plan_version, target.plan_node_id ?? ''),
     ) as any;
     if (!node) throw new AfError('NOT_FOUND', 'plan node for this execution not found');
+    if (node.execution_id !== target.id) throw new AfError('STATE_CONFLICT', 'this part already has a newer execution');
 
     if (mode === 'review') {
       const result = db.read((d) =>
@@ -933,11 +1131,10 @@ export class Coordinator implements RuntimeHost {
     }
     const allowedTools = safeParse<string[]>(target.allowed_tools, []);
     const materialRefs = safeParse<string[] | 'all'>(target.material_refs, 'all');
-    const limits = policyFor(this.services.config, scenario.manifest);
     const newExecutionId = newId('exec');
     const newSessionId = newId('sess');
     const now = nowIso();
-    const deadline = new Date(Date.now() + limits.executionTimeoutSeconds * 1000).toISOString();
+    const deadline = null;
     const prepared = context.prepareBrief({
       taskId,
       executionId: newExecutionId,
@@ -949,6 +1146,8 @@ export class Coordinator implements RuntimeHost {
       allowedTools,
     });
     await db.write(taskId, 'execution.redelegate', (tx) => {
+      const current = tx.db.prepare('SELECT execution_id FROM plan_nodes WHERE task_id=? AND plan_version=? AND node_id=?').get(taskId, task.plan_version, node.node_id) as { execution_id: string };
+      if (current.execution_id !== target.id) throw new AfError('STATE_CONFLICT', 'this part already has a newer execution');
       tx.db
         .prepare('INSERT INTO agent_sessions (id, task_id, role, pi_session_id, session_rel_dir, execution_id, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?)')
         .run(newSessionId, taskId, target.role, path.join('sessions', newSessionId), newExecutionId, now);
@@ -956,7 +1155,7 @@ export class Coordinator implements RuntimeHost {
         .prepare(
           `INSERT INTO executions (id, task_id, session_id, plan_node_id, role, status, run_state, cleanup_state, container_id,
              generation, context_snapshot_id, deadline, predecessor_execution_id, parent_execution_id, progress, allowed_tools, material_refs, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, 'STARTING', 'IDLE', 'PRESENT', NULL, ?, NULL, ?, ?, ?, NULL, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, 'QUEUED', 'IDLE', 'RELEASED', NULL, ?, NULL, ?, ?, ?, NULL, ?, ?, ?, ?)`,
         )
         .run(
           newExecutionId,
@@ -973,6 +1172,10 @@ export class Coordinator implements RuntimeHost {
           now,
           now,
         );
+      const ctxId = context.recordSnapshot(tx, { taskId, executionId: newExecutionId, prepared });
+      tx.db.prepare('UPDATE executions SET context_snapshot_id=? WHERE id=?').run(ctxId, newExecutionId);
+      tx.db.prepare('INSERT INTO execution_queue (execution_id, initial_prompt, created_at) VALUES (?, ?, ?)')
+        .run(newExecutionId, `${prepared.markdown}\n\n请重新完成该部分，不要假设旧执行已验收。`, now);
       tx.db
         .prepare("UPDATE plan_nodes SET status='RUNNING', execution_id=?, updated_at=? WHERE task_id=? AND plan_version=? AND node_id=?")
         .run(newExecutionId, now, taskId, task.plan_version, node.node_id);
@@ -990,13 +1193,7 @@ export class Coordinator implements RuntimeHost {
         payload: { action: 'redelegate', role: target.role, nodeId: node.node_id, previousExecutionId: target.id, executionId: newExecutionId },
       });
     });
-    await db.write(taskId, 'execution.brief', (tx) => {
-      const ctxId = context.recordSnapshot(tx, { taskId, executionId: newExecutionId, prepared });
-      tx.db.prepare('UPDATE executions SET context_snapshot_id=? WHERE id=?').run(ctxId, newExecutionId);
-    });
-    this.services.taskFs.prepareRunDirs(taskId, newExecutionId);
-    this.services.taskFs.prepareSessionDir(taskId, newSessionId);
-    void this.startExecutionSupervised(newExecutionId, `${prepared.markdown}\n\n这是用户发起的重新委派；请重新完成该部分，不要假设旧执行已验收。`);
+    void this.drainExecutionQueue().catch((err) => log.error('execution.queue.failed', { error: String(err) }));
     return this.getSnapshot(user, taskId);
   }
 
@@ -1031,7 +1228,6 @@ export class Coordinator implements RuntimeHost {
   }> {
     if (!input.question?.trim()) throw new AfError('INVALID_INPUT', 'question is required');
     const { db, human } = this.services;
-    const limits = this.limitsFor(execution.task_id);
     const options = input.options ?? [];
     const method: 'select' | 'input' = options.length > 0 && !input.allowText ? 'select' : 'input';
     const { result } = await db.write(execution.task_id, 'request.create', (tx) => {
@@ -1044,7 +1240,7 @@ export class Coordinator implements RuntimeHost {
         title: input.title ?? '需要您确认',
         body: input.question,
         options,
-        ttlSeconds: limits.requestTimeoutSeconds,
+        ttlSeconds: null,
         meta: { factKey: input.factKey ?? null, method, allowText: Boolean(input.allowText) },
       });
       tx.db.prepare("UPDATE executions SET run_state='WAITING_USER', updated_at=? WHERE id=?").run(nowIso(), execution.id);
@@ -1344,17 +1540,13 @@ export class Coordinator implements RuntimeHost {
     return { resultId: resultId!, decision: input.decision, executionId: target.id };
   }
 
-  /** If a report exists, a recovered main session is back in review, not "executing". */
+  /** Only the current report awaiting confirmation can put a task into review. */
   private async syncReviewingIfReport(taskId: string): Promise<void> {
-    const { db } = this.services;
-    const report = db.read((d) =>
-      d.prepare("SELECT id FROM artifact_versions WHERE task_id=? AND kind='report' ORDER BY created_at DESC LIMIT 1").get(taskId),
-    ) as { id: string } | undefined;
-    if (!report) return;
-    await db.write(taskId, 'task.reviewing', (tx) => {
-      const res = tx.db.prepare("UPDATE tasks SET status='REVIEWING', updated_at=? WHERE id=? AND status NOT IN ('DELIVERED','STOPPED','STOPPING')").run(nowIso(), taskId);
+    await this.services.db.write(taskId, 'task.reviewing', (tx) => {
+      if (reportReviewState(tx.db, taskId)?.state !== 'pending') return;
+      const res = tx.db.prepare("UPDATE tasks SET status='REVIEWING', updated_at=? WHERE id=? AND status NOT IN ('REVIEWING','DELIVERED','STOPPED','STOPPING')").run(nowIso(), taskId);
       if (res.changes === 1) {
-        tx.audit({ type: 'task.updated', actor: { type: 'af', id: 'af-core' }, payload: { status: 'REVIEWING', reason: 'report exists after recovery/review' } });
+        tx.audit({ type: 'task.updated', actor: { type: 'af', id: 'af-core' }, payload: { status: 'REVIEWING', reason: 'current report awaits user review' } });
       }
     });
   }
@@ -1566,7 +1758,7 @@ export class Coordinator implements RuntimeHost {
         options: ['approve', 'reject'],
         actionId,
         actionHash,
-        ttlSeconds: limits.requestTimeoutSeconds,
+        ttlSeconds: limits.approvalTimeoutSeconds,
         approverId: null,
         meta: {
           reportVersionId: version.id,
@@ -1830,16 +2022,9 @@ export class Coordinator implements RuntimeHost {
     return all.filter((m) => scope.includes(m.id));
   }
 
-  readMaterial(execution: ExecutionRow, materialVersionId: string) {
+  readMaterial(execution: ExecutionRow, materialVersionId: string, options: { offset?: number; maxChars?: number; focus?: string[] } = {}) {
     this.assertMaterialAccess(execution, materialVersionId);
-    const { material, text, evidence } = this.services.materials.readText(execution.task_id, materialVersionId);
-    return {
-      materialVersionId: material.id,
-      name: material.name,
-      digest: material.blob_digest,
-      text: clampText(text, 120_000),
-      evidence: evidence.map((e) => ({ evidenceId: e.id, locator: JSON.parse(e.locator), quote: e.quote.slice(0, 500) })),
-    };
+    return this.services.materials.readPage(execution.task_id, materialVersionId, options);
   }
 
   parseTable(execution: ExecutionRow, materialVersionId: string) {
@@ -1894,6 +2079,8 @@ export class Coordinator implements RuntimeHost {
     const execution = this.loadExecution(executionId);
     const session = this.loadSession(execution.session_id);
     const task = this.loadTask(execution.task_id);
+    taskFs.prepareRunDirs(execution.task_id, executionId);
+    taskFs.prepareSessionDir(execution.task_id, execution.session_id);
     const scenario = this.scenarioFor(execution.task_id);
     const manifest = scenario.manifest;
     const snapshotDir = taskFs.snapshotDir(execution.task_id, scenario.snapshotId);
@@ -1963,6 +2150,14 @@ export class Coordinator implements RuntimeHost {
     const sessionDir = taskFs.sessionDir(execution.task_id, execution.session_id);
     const workDir = taskFs.runWorkDir(execution.task_id, execution.id);
     const outputDir = taskFs.runOutputDir(execution.task_id, execution.id);
+    // A task created before model profiles were persisted has no explicit
+    // choice. Use the current project default instead of falling back to the
+    // scenario's old default. Explicit task/role choices stay pinned.
+    const activeProfile = this.services.settings.get().modelProfile;
+    const profileName =
+      roleDecl.modelProfile ??
+      task.model_profile ??
+      (this.services.settings.profile(activeProfile) ? activeProfile : manifest.modelProfile);
     const env: Record<string, string> = {
       AF_TASK_ID: execution.task_id,
       AF_EXECUTION_ID: execution.id,
@@ -1979,7 +2174,7 @@ export class Coordinator implements RuntimeHost {
       AF_MATERIALS: JSON.stringify(materialManifest),
       AF_SIM_MODE: config.pi.mode,
       AF_SIM_ROLE: execution.role,
-      AF_MODEL_PROFILE: manifest.modelProfile,
+      AF_MODEL_PROFILE: profileName,
       ...(docker
         ? Object.fromEntries(
             config.pi.passthroughEnv
@@ -2011,7 +2206,6 @@ export class Coordinator implements RuntimeHost {
       };
     }
 
-    const profileName = task.model_profile ?? manifest.modelProfile;
     const profile = this.services.settings.profile(profileName) ?? this.services.settings.profile(manifest.modelProfile);
     const extensionPath = docker ? config.pi.containerExtensionPath : path.resolve(config.repoRoot, config.pi.extensionPath);
     const args: string[] = ['--mode', 'rpc', '--no-extensions', '-e', extensionPath];
@@ -2022,6 +2216,9 @@ export class Coordinator implements RuntimeHost {
     args.push('--no-context-files', '--no-prompt-templates', '--no-mcp', '--no-builtin-tools', '--no-approve');
     args.push('--tools', allowedTools.map(piToolName).join(','));
     args.push('--session-dir', docker ? container.session : sessionDir);
+    // Resume the same Pi transcript across AF main recoveries. Compaction (not
+    // a new session or trimmed findings) is what keeps the context bounded.
+    if (session.pi_session_id) args.push('--session-id', session.pi_session_id);
     args.push('--append-system-prompt', docker ? `${container.scenario}/system-${execution.id}.md` : systemPromptPath);
     if (profile) args.push('--provider', profile.provider, '--model', profile.name);
 
@@ -2041,11 +2238,85 @@ export class Coordinator implements RuntimeHost {
     };
   }
 
+  /**
+   * A model/provider error is not "the agent chose to do nothing". It is a
+   * blocking deployment condition. Stop the reminder loop, persist the reason,
+   * and surface it as a paused execution. A later user message recovers the
+   * main execution (and therefore retries after quota/config is fixed).
+   */
+  private async recordModelError(executionId: string, message: any): Promise<void> {
+    const { db, runtime } = this.services;
+    const execution = this.loadExecution(executionId);
+    const reason = clampText(String(message?.errorMessage ?? 'model call failed'), 2000);
+    const provider = String(message?.provider ?? '');
+    const model = String(message?.model ?? '');
+    const changed = await db.write(execution.task_id, 'execution.model_error', (tx) => {
+      const res = tx.db
+        .prepare(
+          "UPDATE executions SET status='BLOCKED', run_state='IDLE', cleanup_state='RELEASING', updated_at=? WHERE id=? AND status IN ('ACTIVE','STARTING','SUBMITTED')",
+        )
+        .run(nowIso(), executionId);
+      if (res.changes !== 1) return false;
+      tx.audit({
+        type: 'execution.model_error',
+        executionId,
+        actor: { type: 'runtime', id: 'pi-runtime' },
+        payload: { reason, provider, model, stopReason: message?.stopReason ?? null },
+      });
+      tx.db
+        .prepare(
+          `INSERT INTO messages (id, task_id, session_id, execution_id, sender, role, content, client_message_id, created_at)
+           VALUES (?, ?, ?, ?, 'system', 'system', ?, NULL, ?)`,
+        )
+        .run(
+          newId('msg'),
+          execution.task_id,
+          execution.session_id,
+          executionId,
+          `【AF】模型调用失败，任务已暂停。原因：${reason}。请检查模型服务额度或配置后，在对话中发送消息重试。`,
+          nowIso(),
+        );
+      if (execution.role === MAIN_ROLE) {
+        const taskUpdate = tx.db
+          .prepare("UPDATE tasks SET status='NEEDS_ATTENTION', updated_at=? WHERE id=? AND status NOT IN ('STOPPED','STOPPING','DELIVERED')")
+          .run(nowIso(), execution.task_id);
+        if (taskUpdate.changes > 0) {
+          tx.audit({
+            type: 'task.needs_attention',
+            executionId,
+            actor: { type: 'af', id: 'af-core' },
+            payload: { reason: 'model call failed; task paused', error: reason },
+          });
+        }
+      }
+      return true;
+    });
+    if (!changed) return;
+    await runtime.releaseExecution(executionId, 'model call failed').catch((err) =>
+      log.error('execution.model_error.release.failed', { executionId, error: toErrorMessage(err) }),
+    );
+    await db.write(execution.task_id, 'execution.model_error-release', (tx) => {
+      tx.db
+        .prepare("UPDATE executions SET cleanup_state='RELEASED', updated_at=? WHERE id=? AND cleanup_state!='RELEASED'")
+        .run(nowIso(), executionId);
+    });
+    if (execution.role !== MAIN_ROLE) {
+      await this.notifyMain(execution.task_id, 'anomaly', {
+        executionId,
+        message: `子执行 ${execution.role} 模型调用失败，已暂停：${reason}`,
+      });
+    }
+  }
+
   async onAssistantMessage(executionId: string, message: any): Promise<void> {
     // Pi emits message_start/message_end for user messages too. Only assistant
     // output is conversation history; the user message is already persisted by
     // addUserMessage before it is handed to Pi.
     if (message?.role && message.role !== 'assistant') return;
+    if (message?.stopReason === 'error') {
+      await this.recordModelError(executionId, message);
+      return;
+    }
     const text = extractMessageText(message);
     if (!text.trim()) return;
     const execution = this.loadExecution(executionId);
@@ -2078,10 +2349,7 @@ export class Coordinator implements RuntimeHost {
     const execution = this.loadExecution(executionId);
     await this.services.db.write(execution.task_id, 'execution.running', (tx) => {
       const row = tx.db.prepare('SELECT run_state, deadline, role FROM executions WHERE id=?').get(executionId) as any;
-      const deadline =
-        row.role === MAIN_ROLE
-          ? new Date(Date.now() + this.limitsFor(execution.task_id).executionTimeoutSeconds * 1000).toISOString()
-          : row.deadline;
+      const deadline = null;
       tx.db.prepare("UPDATE executions SET run_state='RUNNING', deadline=?, updated_at=? WHERE id=?").run(deadline, nowIso(), executionId);
       if (row.run_state !== 'RUNNING') {
         tx.audit({
@@ -2092,6 +2360,27 @@ export class Coordinator implements RuntimeHost {
         });
       }
     });
+  }
+
+  async onStalled(executionId: string): Promise<void> {
+    const execution = this.loadExecution(executionId);
+    await this.services.db.write(execution.task_id, 'execution.stalled', (tx) => {
+      tx.db.prepare("UPDATE executions SET run_state='IDLE', progress=?, updated_at=? WHERE id=?")
+        .run(JSON.stringify({ label: '长时间无进展，可继续或恢复执行' }), nowIso(), executionId);
+      tx.db.prepare("UPDATE tasks SET status='NEEDS_ATTENTION', updated_at=? WHERE id=? AND status NOT IN ('STOPPED','STOPPING','DELIVERED')")
+        .run(nowIso(), execution.task_id);
+      tx.audit({ type: 'task.needs_attention', executionId, actor: { type: 'af', id: 'af-core' }, payload: { reason: '长时间无进展，已暂停；可发送消息继续或恢复执行。' } });
+    });
+    if (execution.role !== MAIN_ROLE) {
+      await this.services.db.write(execution.task_id, 'execution.stalled-child', (tx) => {
+        tx.db.prepare("UPDATE executions SET status='FAILED', cleanup_state='RELEASING', updated_at=? WHERE id=? AND status IN ('ACTIVE','STARTING')").run(nowIso(), executionId);
+        tx.db
+          .prepare("UPDATE plan_nodes SET status='FAILED', updated_at=? WHERE task_id=? AND execution_id=? AND status='RUNNING'")
+          .run(nowIso(), execution.task_id, executionId);
+      });
+      await this.services.runtime.releaseExecution(executionId, 'stalled child can be redelegated');
+      await this.notifyMain(execution.task_id, 'anomaly', { executionId, message: '子执行长时间无进展，已释放资源，可重新委派或接手。' });
+    }
   }
 
   async onSettled(executionId: string, aborted: boolean): Promise<void> {
@@ -2109,7 +2398,369 @@ export class Coordinator implements RuntimeHost {
         });
       }
     });
+    if (execution.role === MAIN_ROLE) await this.requeuePendingReviewDeliveries(execution);
     this.services.dispatcher.trigger();
+  }
+
+  /**
+   * A child_result steered into a running main turn can be consumed by the
+   * turn boundary without being acted on. When the main settles, requeue the
+   * notification for any result that is still awaiting review. The bounded
+   * delivery attempt counter prevents an infinite loop.
+   */
+  private async requeuePendingReviewDeliveries(execution: ExecutionRow): Promise<void> {
+    const { db } = this.services;
+    const pending = db.read((d) =>
+      d
+        .prepare(
+          `SELECT r.id AS result_id
+             FROM execution_results r
+             JOIN executions e ON e.id = r.execution_id
+             JOIN plan_nodes p ON p.task_id = e.task_id AND p.execution_id = e.id
+            WHERE r.task_id=? AND r.review_state='PENDING' AND e.status='SUBMITTED'
+              AND p.status NOT IN ('DONE','CANCELLED','STALE')`,
+        )
+        .all(execution.task_id),
+    ) as Array<{ result_id: string }>;
+    if (pending.length === 0) return;
+    await db.write(execution.task_id, 'delivery.requeue-review', (tx) => {
+      for (const result of pending) {
+        const res = tx.db
+          .prepare(
+            "UPDATE deliveries SET state='PENDING', attempts=attempts+1, next_attempt_at=NULL, last_error=NULL, updated_at=? WHERE dedupe_key=? AND execution_id=? AND state IN ('SENT','FAILED') AND attempts < 20",
+          )
+          .run(nowIso(), `result:${result.result_id}`, execution.id);
+        if (res.changes > 0) {
+          tx.audit({
+            type: 'delivery.queued',
+            executionId: execution.id,
+            actor: { type: 'af', id: 'af-core' },
+            payload: { reason: 'pending result still needs review after main settled', resultId: result.result_id },
+          });
+        }
+      }
+    });
+  }
+
+  /* ================================================================== *
+   * Lifecycle sweep: every non-terminal state must have an owner and a
+   * bounded next action. This is what keeps a settled child from becoming a
+   * silent "online standby" dead end.
+   * ================================================================== */
+
+  async sweepLifecycle(): Promise<void> {
+    if (this.lifecycleRunning) return;
+    this.lifecycleRunning = true;
+    try {
+      await this.sweepIdleChildren();
+      await this.sweepMainAttention();
+    } catch (err) {
+      log.error('lifecycle.sweep.failed', { error: toErrorMessage(err) });
+    } finally {
+      this.lifecycleRunning = false;
+    }
+  }
+
+  private async sweepIdleChildren(): Promise<void> {
+    const { db, runtime } = this.services;
+    const rows = db.read((d) =>
+      d
+        .prepare(
+          `SELECT e.id, e.task_id, e.role, e.plan_node_id, e.updated_at, e.cleanup_state
+             FROM executions e
+             JOIN tasks t ON t.id = e.task_id
+             LEFT JOIN plan_nodes p ON p.task_id = e.task_id AND p.execution_id = e.id
+            WHERE e.role != 'main'
+              AND e.status = 'ACTIVE'
+              AND e.run_state = 'IDLE'
+              AND t.status IN ('ACTIVE','NEEDS_ATTENTION','REVIEWING')
+              AND (p.status IS NULL OR p.status NOT IN ('DONE','CANCELLED','STALE'))
+              AND NOT EXISTS (SELECT 1 FROM execution_results r WHERE r.execution_id=e.id AND r.review_state='PENDING')
+              AND NOT EXISTS (SELECT 1 FROM human_requests h WHERE h.execution_id=e.id AND h.status='PENDING')`,
+        )
+        .all(),
+    ) as Array<{ id: string; task_id: string; role: string; plan_node_id: string | null; updated_at: string; cleanup_state: string }>;
+
+    for (const row of rows) {
+      const idleMs = Date.now() - Date.parse(row.updated_at);
+      if (row.cleanup_state !== 'PRESENT') {
+        // The process is gone (for example after a graceful restart). There is
+        // no one to wake; mark the part incomplete and hand it to the main agent.
+        if (idleMs < IDLE_WAKE_GRACE_MS) continue;
+        await this.markUnsubmitted(row);
+        continue;
+      }
+      const wake = db.read((d) =>
+        d.prepare("SELECT id, state FROM deliveries WHERE dedupe_key=? LIMIT 1").get(`continuation:${row.id}`),
+      ) as { id: string; state: string } | undefined;
+
+      if (wake) {
+        if (idleMs < IDLE_WAKE_TIMEOUT_MS) continue;
+        await this.markUnsubmitted(row);
+        continue;
+      }
+
+      if (idleMs < IDLE_WAKE_GRACE_MS) continue;
+      const otherDelivery = db.read((d) =>
+        d
+          .prepare("SELECT id FROM deliveries WHERE execution_id=? AND state IN ('PENDING','SENDING') LIMIT 1")
+          .get(row.id),
+      );
+      if (otherDelivery) continue;
+
+      await db.write(row.task_id, 'execution.idle-wake', (tx) => {
+        enqueueDelivery(tx, {
+          taskId: row.task_id,
+          executionId: row.id,
+          kind: 'continuation',
+          payload: { reason: 'child settled without submitting a result' },
+          dedupeKey: `continuation:${row.id}`,
+        });
+        tx.audit({
+          type: 'execution.idle_wake',
+          executionId: row.id,
+          actor: { type: 'af', id: 'af-core' },
+          payload: { reason: 'child settled without submitting a result', idleMs },
+        });
+      });
+      this.services.dispatcher.trigger();
+    }
+  }
+
+  private async markUnsubmitted(row: {
+    id: string;
+    task_id: string;
+    role: string;
+    plan_node_id: string | null;
+    updated_at: string;
+  }): Promise<void> {
+    const { db, runtime } = this.services;
+    const lastMessage = db.read((d) =>
+      d.prepare('SELECT content FROM messages WHERE execution_id=? ORDER BY created_at DESC LIMIT 1').get(row.id),
+    ) as { content: string } | undefined;
+    const toolCalls = (
+      db.read((d) => d.prepare('SELECT COUNT(*) AS n FROM tool_calls WHERE execution_id=?').get(row.id)) as { n: number }
+    ).n;
+    const updated = await db.write(row.task_id, 'execution.incomplete', (tx) => {
+      const res = tx.db
+        .prepare(
+          "UPDATE executions SET status='FAILED', run_state='IDLE', cleanup_state='RELEASING', updated_at=? WHERE id=? AND status='ACTIVE' AND run_state='IDLE'",
+        )
+        .run(nowIso(), row.id);
+      if (res.changes !== 1) return false;
+      tx.db
+        .prepare(
+          "UPDATE plan_nodes SET status='FAILED', updated_at=? WHERE task_id=? AND execution_id=? AND status='RUNNING'",
+        )
+        .run(nowIso(), row.task_id, row.id);
+      tx.audit({
+        type: 'execution.incomplete',
+        executionId: row.id,
+        actor: { type: 'af', id: 'af-core' },
+        payload: {
+          reason: 'execution settled without submitting result',
+          role: row.role,
+          nodeId: row.plan_node_id,
+          toolCalls,
+          lastMessage: clampText(lastMessage?.content ?? '', 600),
+        },
+      });
+      return true;
+    });
+    if (!updated) return;
+    await runtime.releaseExecution(row.id, 'settled without submitting result').catch((err) =>
+      log.error('execution.incomplete.release.failed', { executionId: row.id, error: toErrorMessage(err) }),
+    );
+    await db.write(row.task_id, 'execution.incomplete-release', (tx) => {
+      tx.db
+        .prepare("UPDATE executions SET cleanup_state='RELEASED', updated_at=? WHERE id=? AND cleanup_state!='RELEASED'")
+        .run(nowIso(), row.id);
+    });
+    await this.notifyMain(row.task_id, 'anomaly', {
+      executionId: row.id,
+      message: [
+        `子执行 ${row.role} 已结束但未提交结果，AF 自动唤醒 1 次后仍未提交，已释放该执行并保留记录。`,
+        `工具调用 ${toolCalls} 次。最近输出：${clampText(lastMessage?.content ?? '（无）', 300)}`,
+        `请立即调用 af_recover_execution({executionId:"${row.id}",decision:"takeover"|"redelegate"|"skip"}) 处理；该执行已不可继续。`,
+      ].join('\n'),
+    });
+  }
+
+  private async sweepMainAttention(): Promise<void> {
+    const { db } = this.services;
+    const taskRows = db.read((d) =>
+      d
+        .prepare(
+          `SELECT t.id AS task_id, t.plan_version
+             FROM tasks t
+            WHERE t.status IN ('ACTIVE','NEEDS_ATTENTION','REVIEWING')
+              AND (
+                EXISTS (
+                  SELECT 1 FROM executions e
+                  JOIN plan_nodes p ON p.task_id = e.task_id AND p.execution_id = e.id
+                  WHERE e.task_id = t.id AND e.role != 'main'
+                    AND p.status NOT IN ('DONE','CANCELLED','STALE')
+                    AND (
+                      e.status IN ('FAILED','UNKNOWN','STOPPED')
+                      OR (e.status='SUBMITTED' AND EXISTS (
+                        SELECT 1 FROM execution_results r WHERE r.execution_id=e.id AND r.review_state='PENDING'
+                      ))
+                      OR (e.status='ACTIVE' AND e.run_state='IDLE')
+                    )
+                )
+                OR EXISTS (
+                  SELECT 1 FROM plan_nodes p
+                  WHERE p.task_id = t.id AND p.plan_version = t.plan_version
+                    AND p.assignee = 'main' AND p.status NOT IN ('DONE','CANCELLED')
+                )
+              )`,
+        )
+        .all(),
+    ) as Array<{ task_id: string; plan_version: number }>;
+
+    for (const { task_id: taskId, plan_version: planVersion } of taskRows) {
+      const task = db.read((d) => d.prepare('SELECT status FROM tasks WHERE id=?').get(taskId)) as
+        | { status: string }
+        | undefined;
+      if (!task || ['STOPPED', 'STOPPING', 'DELIVERED', 'CREATED'].includes(task.status)) continue;
+
+      const reviews = db.read((d) =>
+        d
+          .prepare(
+            `SELECT r.id AS result_id, r.execution_id, r.created_at
+               FROM execution_results r
+               JOIN executions e ON e.id = r.execution_id
+               JOIN plan_nodes p ON p.task_id = e.task_id AND p.execution_id = e.id
+              WHERE r.task_id=? AND r.review_state='PENDING' AND e.status='SUBMITTED'
+                AND p.plan_version=? AND p.status NOT IN ('DONE','CANCELLED','STALE')`,
+          )
+          .all(taskId, planVersion),
+      ) as Array<{ result_id: string; execution_id: string; created_at: string }>;
+      const failures = db.read((d) =>
+        d
+          .prepare(
+            `SELECT e.id, e.role, e.updated_at
+               FROM executions e
+               JOIN plan_nodes p ON p.task_id = e.task_id AND p.execution_id = e.id
+              WHERE e.task_id=? AND e.role!='main' AND e.status IN ('FAILED','UNKNOWN','STOPPED','BLOCKED')
+                AND p.plan_version=? AND p.status NOT IN ('DONE','CANCELLED','STALE')`,
+          )
+          .all(taskId, planVersion),
+      ) as Array<{ id: string; role: string; updated_at: string }>;
+      const stalled = db.read((d) =>
+        d
+          .prepare(
+            `SELECT e.id, e.role, e.updated_at FROM executions e
+              JOIN plan_nodes p ON p.task_id = e.task_id AND p.execution_id = e.id
+              WHERE e.task_id=? AND e.role!='main' AND e.status='ACTIVE' AND e.run_state='IDLE'
+                AND p.plan_version=? AND p.status NOT IN ('DONE','CANCELLED','STALE')
+                AND NOT EXISTS (SELECT 1 FROM execution_results r WHERE r.execution_id=e.id AND r.review_state='PENDING')
+                AND NOT EXISTS (SELECT 1 FROM human_requests h WHERE h.execution_id=e.id AND h.status='PENDING')`,
+          )
+          .all(taskId, planVersion),
+      ) as Array<{ id: string; role: string; updated_at: string }>;
+      const openMainNodes = db.read((d) =>
+        d
+          .prepare(
+            `SELECT node_id, title, status, updated_at FROM plan_nodes
+              WHERE task_id=? AND plan_version=? AND assignee='main' AND status NOT IN ('DONE','CANCELLED')`,
+          )
+          .all(taskId, planVersion),
+      ) as Array<{ node_id: string; title: string; status: string; updated_at: string }>;
+
+      if (reviews.length === 0 && failures.length === 0 && stalled.length === 0 && openMainNodes.length === 0) continue;
+      const oldest = [
+        ...reviews.map((r) => r.created_at),
+        ...failures.map((r) => r.updated_at),
+        ...stalled.map((r) => r.updated_at),
+        ...openMainNodes.map((r) => r.updated_at),
+      ].sort()[0];
+      if (!oldest) continue;
+
+      const main = this.latestMainExecution(taskId);
+      if (!main) continue;
+      if (main.status === 'BLOCKED') {
+        // Model/provider failure is a deployment issue, not an ignored task.
+        // Never auto-recover a blocked main: that would retry the same failing
+        // model call every minute. A user message can recover it explicitly.
+        continue;
+      }
+      const mainUnavailable = Boolean(
+        main.cleanup_state === 'RELEASED' || ['FAILED', 'UNKNOWN', 'STOPPED'].includes(main.status),
+      );
+      if (mainUnavailable) {
+        const lastAttempt = this.lastMainRecoveryAt.get(taskId) ?? 0;
+        if (Date.now() - lastAttempt < MAIN_RECOVERY_RETRY_MS) continue;
+        this.lastMainRecoveryAt.set(taskId, Date.now());
+        try {
+          await this.ensureMainExecution(taskId);
+          await db.write(taskId, 'main.recovered', (tx) => {
+            tx.audit({
+              type: 'task.recovered',
+              actor: { type: 'af', id: 'af-core' },
+              payload: { reason: 'pending internal work but main execution was unavailable' },
+            });
+          });
+          // The recovered main receives moved deliveries immediately. Give it
+          // a turn before adding another reminder.
+          continue;
+        } catch (err) {
+          log.error('main.auto-recover.failed', { taskId, error: toErrorMessage(err) });
+          await db.write(taskId, 'main.recover-failed', (tx) => {
+            tx.audit({
+              type: 'task.needs_attention',
+              actor: { type: 'af', id: 'af-core' },
+              payload: { reason: 'AF could not recover the main execution automatically', error: toErrorMessage(err) },
+            });
+          });
+          continue;
+        }
+      }
+      if (main.run_state === 'RUNNING' || main.run_state === 'WAITING_USER' || main.run_state === 'WAITING_APPROVAL') {
+        // It is already working or blocked on a user request; do not interrupt.
+        continue;
+      }
+
+      // Measure from the later of the pending item and the main agent's last
+      // state change. A recovered main should get a fresh reminder cadence
+      // instead of inheriting the age of an old plan node.
+      const elapsed = Date.now() - Math.max(Date.parse(oldest), Date.parse(main.updated_at));
+      if (elapsed < ATTENTION_REMIND_MS) continue;
+      // Remind at most four times, spaced five minutes apart. The dedupe key
+      // changes per round so an ignored reminder is not silently dropped.
+      const reminderRound = Math.min(3, Math.floor(elapsed / (5 * 60_000)));
+      const lines: string[] = [
+        `【AF 待办提醒｜第 ${reminderRound + 1} 次】以下内部工作仍在等待主 Agent 处理。本轮必须执行对应工具调用，仅回复计划不算完成：`,
+      ];
+      if (reviews.length > 0) {
+        lines.push(
+          `待验收结果 ${reviews.length} 个：${reviews.map((r) => r.result_id).join(', ')}。请立即调用 af_review_result({resultId:"${reviews[0].result_id}",decision:"accept"|"rework"})。`,
+        );
+      }
+      if (failures.length > 0) {
+        lines.push(
+          `失败/未完成子执行 ${failures.length} 个：${failures.map((r) => `${r.role}(${r.id})`).join(', ')}。请立即调用 af_recover_execution({executionId:"${failures[0].id}",decision:"takeover"|"redelegate"|"skip"})，或 af_delegate 重新委派。`,
+        );
+      }
+      if (stalled.length > 0) {
+        lines.push(
+          `空闲未提交子执行 ${stalled.length} 个：${stalled.map((r) => `${r.role}(${r.id})`).join(', ')}。AF 正在自动唤醒；若仍未提交，请准备 af_recover_execution 接管或重新委派。`,
+        );
+      }
+      if (openMainNodes.length > 0) {
+        lines.push(
+          `计划中仍有主 Agent 负责的节点未完成：${openMainNodes.map((r) => `${r.node_id} ${r.title}（${r.status}）`).join('、')}。请继续完成，完成后用 af_plan_update 标记 DONE；若需要委派请调用 af_delegate。`,
+        );
+      }
+      await this.notifyMain(taskId, 'anomaly', {
+        message: lines.join('\n'),
+        reminderRound,
+        reviewResultIds: reviews.map((r) => r.result_id),
+        failedExecutionIds: failures.map((r) => r.id),
+        stalledExecutionIds: stalled.map((r) => r.id),
+        openMainNodeIds: openMainNodes.map((r) => r.node_id),
+      });
+    }
   }
 
   async onDialogRequest(executionId: string, request: DialogRequest): Promise<void> {
@@ -2210,19 +2861,6 @@ export class Coordinator implements RuntimeHost {
       outputTokens: usage.output,
       cost: usage.cost,
     });
-    const limits = this.limitsFor(execution.task_id);
-    const counts = this.services.usage.counts(execution.task_id);
-    if (counts.modelCalls > limits.maxModelCallsPerTask || counts.inputTokens + counts.outputTokens > limits.maxModelTokensPerTask) {
-      await this.services.db.write(execution.task_id, 'usage.blocked', (tx) => {
-        tx.audit({
-          type: 'usage.blocked',
-          executionId,
-          actor: { type: 'af', id: 'af-core' },
-          payload: { modelCalls: counts.modelCalls, tokens: counts.inputTokens + counts.outputTokens, limits },
-        });
-      });
-      await this.services.runtime.abort(executionId, 'model budget exhausted');
-    }
   }
 
   async onProcessExit(executionId: string, info: { code: number | null; signal: string | null; intentional: boolean; stderrTail: string }): Promise<void> {
@@ -2268,6 +2906,11 @@ export class Coordinator implements RuntimeHost {
         tx.db
           .prepare("UPDATE executions SET status='FAILED', run_state='IDLE', cleanup_state='RELEASED', updated_at=? WHERE id=?")
           .run(nowIso(), executionId);
+        if (execution.role !== MAIN_ROLE) {
+          tx.db
+            .prepare("UPDATE plan_nodes SET status='FAILED', updated_at=? WHERE task_id=? AND execution_id=? AND status='RUNNING'")
+            .run(nowIso(), execution.task_id, executionId);
+        }
         tx.audit({
           type: 'execution.failed',
           executionId,
@@ -2305,6 +2948,11 @@ export class Coordinator implements RuntimeHost {
     if (!execution) return;
     await this.services.db.write(execution.task_id, 'runtime.audit', (tx) => {
       tx.audit({ type, actor, executionId, payload });
+      if (type === 'execution.started' && typeof payload.piSessionId === 'string') {
+        tx.db
+          .prepare('UPDATE agent_sessions SET pi_session_id=? WHERE id=(SELECT session_id FROM executions WHERE id=?)')
+          .run(payload.piSessionId, executionId);
+      }
     });
   }
 
@@ -2391,6 +3039,7 @@ export class Coordinator implements RuntimeHost {
 
   private assertMaterialAccess(execution: ExecutionRow, materialVersionId: string): void {
     const material = this.services.materials.get(execution.task_id, materialVersionId);
+    if (material.kind === 'web_source') return; // Public sources are shared within the task; get() validates ownership.
     const scope = this.materialScope(execution);
     if (scope !== 'all' && !scope.includes(material.id)) {
       throw new AfError('FORBIDDEN', `material ${materialVersionId} is outside this execution's scope`);
@@ -2450,7 +3099,7 @@ export class Coordinator implements RuntimeHost {
     return this.services.db.read((db) =>
       db
         .prepare(
-          "SELECT * FROM executions WHERE task_id=? AND status IN ('CREATED','STARTING','ACTIVE','SUBMITTED') AND cleanup_state!='RELEASED' ORDER BY created_at",
+          "SELECT * FROM executions WHERE task_id=? AND status IN ('QUEUED','CREATED','STARTING','ACTIVE','SUBMITTED') AND (cleanup_state!='RELEASED' OR status='QUEUED') ORDER BY created_at",
         )
         .all(taskId),
     ) as ExecutionRow[];
@@ -2514,15 +3163,6 @@ function detectCycle(nodes: Array<{ nodeId: string; deps?: string[] }>): void {
     state.set(id, 2);
   };
   for (const node of nodes) visit(node.nodeId, []);
-}
-
-function policyFor(config: any, manifest: any) {
-  const base = config.policies.limits;
-  const scenario = manifest.limits ?? {};
-  return {
-    executionTimeoutSeconds: Math.min(base.executionTimeoutSeconds, scenario.executionTimeoutSeconds ?? base.executionTimeoutSeconds),
-    requestTimeoutSeconds: Math.min(base.requestTimeoutSeconds, scenario.requestTimeoutSeconds ?? base.requestTimeoutSeconds),
-  };
 }
 
 function safeParse<T>(raw: string | null | undefined, fallback: T): T {

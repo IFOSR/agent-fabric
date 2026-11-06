@@ -1,7 +1,7 @@
 import type { Tx } from '../db/db';
 import { newId, nowIso } from '../util/ids';
 
-export type DeliveryKind = 'user_message' | 'child_result' | 'context_note' | 'anomaly' | 'review_decision';
+export type DeliveryKind = 'user_message' | 'child_result' | 'context_note' | 'anomaly' | 'review_decision' | 'continuation';
 
 export interface DeliveryRow {
   id: string;
@@ -75,6 +75,15 @@ export function renderDeliveryMessage(kind: DeliveryKind, payload: Record<string
       return ['【AF 异常通知】', String(payload.message ?? ''), payload.executionId ? `executionId: ${payload.executionId}` : '']
         .filter(Boolean)
         .join('\n');
+    case 'continuation':
+      return [
+        '【AF 续跑提醒】',
+        '上一轮已结束，但任务尚未提交结果。',
+        '不要重复已完成的工作：',
+        '1. 若工作已完成，立即调用 af_submit_result 提交结构化结果；',
+        '2. 若尚未完成，继续完成剩余部分；',
+        '3. 若被阻塞，调用 af_ask_user 说明缺口，或把未解决事项写入结果。',
+      ].join('\n');
     case 'review_decision':
       return String(payload.message ?? '');
     default:

@@ -13,14 +13,18 @@ const UserSchema = z.object({
   permissions: z.array(z.string()).default([]),
 });
 
+// Legacy numeric quotas are accepted on input but cannot silently restore removed caps.
+const RemovedQuota = z.preprocess(() => null, z.null()).default(null);
 const LimitsSchema = z.object({
-  maxParallelChildren: z.number().int().positive().default(2),
-  executionTimeoutSeconds: z.number().int().positive().default(1800),
-  requestTimeoutSeconds: z.number().int().positive().default(900),
-  maxToolCallsPerExecution: z.number().int().positive().default(60),
-  maxModelCallsPerTask: z.number().int().positive().default(200),
-  maxModelTokensPerTask: z.number().int().positive().default(2_000_000),
-  maxToolCallsPerTask: z.number().int().positive().default(300),
+  maxParallelChildren: z.number().int().positive().default(10),
+  executionTimeoutSeconds: RemovedQuota,
+  requestTimeoutSeconds: RemovedQuota,
+  maxToolCallsPerExecution: RemovedQuota,
+  maxModelCallsPerTask: RemovedQuota,
+  maxModelTokensPerTask: RemovedQuota,
+  maxToolCallsPerTask: RemovedQuota,
+  inactivityTimeoutSeconds: z.number().int().positive().default(1800),
+  approvalTimeoutSeconds: z.number().int().positive().default(86400),
 });
 
 const ConfigSchema = z.object({
@@ -62,16 +66,19 @@ const ConfigSchema = z.object({
   web: z
     .object({
       searchTimeoutMs: z.number().int().positive().default(25_000),
-      fetchTimeoutMs: z.number().int().positive().default(30_000),
-      maxBytes: z.number().int().positive().default(6 * 1024 * 1024),
-      maxResults: z.number().int().positive().max(10).default(8),
-      maxFetchChars: z.number().int().positive().default(40_000),
-      maxSearchesPerExecution: z.number().int().positive().default(15),
-      maxFetchesPerExecution: z.number().int().positive().default(10),
-      maxSearchesPerTask: z.number().int().positive().default(60),
-      maxFetchesPerTask: z.number().int().positive().default(50),
+      fetchTimeoutMs: z.number().int().positive().default(120_000),
+      maxBytes: z.number().int().positive().default(32 * 1024 * 1024),
+      maxPdfBytes: z.number().int().positive().default(128 * 1024 * 1024),
+      cacheTtlSeconds: z.number().int().nonnegative().default(86400),
+      maxResults: z.number().int().positive().max(50).default(10),
+      maxFetchChars: z.number().int().positive().default(120_000),
+      maxSearchesPerExecution: RemovedQuota,
+      maxFetchesPerExecution: RemovedQuota,
+      maxSearchesPerTask: RemovedQuota,
+      maxFetchesPerTask: RemovedQuota,
     })
     .default({}),
+  materials: z.object({ maxFileBytes: z.number().int().positive().default(128 * 1024 * 1024) }).default({}),
   model: z
     .object({
       profiles: z
@@ -103,6 +110,9 @@ const ConfigSchema = z.object({
   runtime: z
     .object({
       backend: z.enum(['local', 'docker']).default('local'),
+      dockerMemory: z.string().regex(/^\d+[mg]$/i).default('2g'),
+      dockerCpus: z.number().positive().default(2),
+      dockerTmpfsMiB: z.number().int().positive().default(256),
       dockerImage: z.string().default('af-pi:local'),
       dockerNetwork: z.string().default('af-internal'),
       hostGateway: z.string().default('host.docker.internal'),

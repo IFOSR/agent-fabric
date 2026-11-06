@@ -11,7 +11,7 @@ import http from 'node:http';
 import { Type } from 'typebox';
 
 const INTERNAL_URL = process.env.AF_INTERNAL_URL ?? 'http://127.0.0.1:8788/internal';
-const TOKEN = process.env.AF_EXECUTION_TOKEN ?? '';
+let TOKEN = process.env.AF_EXECUTION_TOKEN ?? '';
 const ALLOWED = (process.env.AF_ALLOWED_TOOLS ?? '')
   .split(',')
   .map((s) => s.trim())
@@ -105,6 +105,23 @@ async function invokeTool(toolName: string, toolCallId: string, args: unknown): 
 const Empty = Type.Object({});
 
 export default function afExtension(pi: PiLike) {
+  // Refresh independently of model turns, including while a human dialog waits.
+  let renewalStopped = false;
+  let renewalTimer: ReturnType<typeof setTimeout> | undefined;
+  const renew = async () => {
+    let delay = 30_000;
+    try {
+      const response = await postJson('/credentials/renew', {}, 15_000);
+      TOKEN = response.result.token;
+      delay = Math.max(1000, response.result.ttlSeconds * 1000 / 3);
+    } catch { /* A temporary server outage must not end the model turn. */ }
+    if (renewalStopped) return;
+    renewalTimer = setTimeout(() => void renew(), delay);
+    renewalTimer.unref();
+  };
+  void renew();
+  pi.on('session_shutdown', () => { renewalStopped = true; if (renewalTimer) clearTimeout(renewalTimer); });
+
   const define = (name: string, description: string, parameters: any, execute: (toolCallId: string, params: any, ctx: any) => Promise<any>) => {
     pi.registerTool({
       name,
@@ -177,6 +194,17 @@ export default function afExtension(pi: PiLike) {
       note: Type.Optional(Type.String()),
     }),
     async (toolCallId, params) => toolResult(await invokeTool('af_update_assignment', toolCallId, params), '要求已更新'),
+  );
+
+  define(
+    'af_recover_execution',
+    '处理失败/未知/停止的子执行：重新委派、由主 Agent 接管或跳过该部分。仅主 Agent 可用。',
+    Type.Object({
+      executionId: Type.String(),
+      decision: Type.Union([Type.Literal('redelegate'), Type.Literal('takeover'), Type.Literal('skip')]),
+      note: Type.Optional(Type.String()),
+    }),
+    async (toolCallId, params) => toolResult(await invokeTool('af_recover_execution', toolCallId, params), '恢复动作已执行'),
   );
 
   define('af_context_read', '读取本执行可见的已确认事实、材料、已验收结果与 finding。', Empty, async (toolCallId) =>
@@ -283,17 +311,20 @@ export default function afExtension(pi: PiLike) {
     Type.Object({
       query: Type.String(),
       limit: Type.Optional(Type.Number()),
+      page: Type.Optional(Type.Number()),
     }),
     async (toolCallId, params) => toolResult(await invokeTool('af_web_search', toolCallId, params)),
   );
 
   define(
     'af_web_fetch',
-    '抓取公网网页/公告页并抽取正文与证据。可用 focus 关键词只取相关段落；返回 evidenceId、URL、行号与原文。',
+    '抓取公网网页/PDF，复用一天内的缓存。用 offset/nextOffset 翻页，focus 定位关键词，refresh=true 强制更新；返回 sourceArtifactVersionId 可交给 af_material_read 继续读。',
     Type.Object({
       url: Type.String(),
       focus: Type.Optional(Type.Array(Type.String())),
       maxChars: Type.Optional(Type.Number()),
+      offset: Type.Optional(Type.Number()),
+      refresh: Type.Optional(Type.Boolean()),
     }),
     async (toolCallId, params) => toolResult(await invokeTool('af_web_fetch', toolCallId, params)),
   );
@@ -304,8 +335,8 @@ export default function afExtension(pi: PiLike) {
 
   define(
     'af_material_read',
-    '读取材料文本并返回 evidence 分块（含行号）。',
-    Type.Object({ materialVersionId: Type.String() }),
+    '分页读取上传材料或缓存网页/PDF全文。materialVersionId 可使用抓取返回的 sourceArtifactVersionId；用 nextOffset 继续读取。',
+    Type.Object({ materialVersionId: Type.String(), offset: Type.Optional(Type.Number()), maxChars: Type.Optional(Type.Number()), focus: Type.Optional(Type.Array(Type.String())) }),
     async (toolCallId, params) => toolResult(await invokeTool('af_material_read', toolCallId, params)),
   );
 

@@ -81,17 +81,26 @@ const ReviewResultSchema = z.object({
   allowPreviousRequirement: z.boolean().default(false),
 });
 
+const RecoverExecutionSchema = z.object({
+  executionId: z.string().min(1),
+  decision: z.enum(['redelegate', 'takeover', 'skip']),
+  note: z.string().optional(),
+});
+
 const MaterialRefSchema = z.object({ materialVersionId: z.string().min(1) });
+const DocumentPageFields = { offset: z.number().int().nonnegative().optional(), maxChars: z.number().int().min(1000).max(120000).optional(), focus: z.array(z.string()).optional() };
+const MaterialReadSchema = MaterialRefSchema.extend(DocumentPageFields);
 
 const WebSearchSchema = z.object({
   query: z.string().min(1),
-  limit: z.number().int().min(1).max(10).optional(),
+  limit: z.number().int().min(1).max(50).optional(),
+  page: z.number().int().min(1).optional(),
 });
 
 const WebFetchSchema = z.object({
   url: z.string().url(),
-  focus: z.array(z.string()).max(12).optional(),
-  maxChars: z.number().int().min(1000).max(40000).optional(),
+  ...DocumentPageFields,
+  refresh: z.boolean().optional(),
 });
 
 const ArchiveSchema = z.object({
@@ -104,6 +113,7 @@ export const TOOL_SCHEMAS: Record<AfToolId, z.ZodTypeAny> = {
   [AF_TOOLS.planUpdate]: PlanUpdateSchema,
   [AF_TOOLS.delegate]: DelegateSchema,
   [AF_TOOLS.updateAssignment]: UpdateAssignmentSchema,
+  [AF_TOOLS.recoverExecution]: RecoverExecutionSchema,
   [AF_TOOLS.contextRead]: Empty,
   [AF_TOOLS.contextCommit]: ContextCommitSchema,
   [AF_TOOLS.progress]: ProgressSchema,
@@ -113,7 +123,7 @@ export const TOOL_SCHEMAS: Record<AfToolId, z.ZodTypeAny> = {
   [AF_TOOLS.webSearch]: WebSearchSchema,
   [AF_TOOLS.webFetch]: WebFetchSchema,
   [AF_TOOLS.materialList]: Empty,
-  [AF_TOOLS.materialRead]: MaterialRefSchema,
+  [AF_TOOLS.materialRead]: MaterialReadSchema,
   [AF_TOOLS.tableParse]: MaterialRefSchema,
   [AF_TOOLS.findingCommit]: FindingInputSchema,
   [AF_TOOLS.reportRender]: ReportRenderInputSchema,
@@ -148,6 +158,8 @@ export class ToolRegistry {
         return coordinator.delegate(execution, args);
       case AF_TOOLS.updateAssignment:
         return coordinator.updateAssignment(execution, args);
+      case AF_TOOLS.recoverExecution:
+        return coordinator.recoverExecutionByMain(execution, args);
       case AF_TOOLS.contextRead:
         return coordinator.readContext(execution);
       case AF_TOOLS.contextCommit:
@@ -175,7 +187,7 @@ export class ToolRegistry {
           })),
         };
       case AF_TOOLS.materialRead:
-        return coordinator.readMaterial(execution, args.materialVersionId);
+        return coordinator.readMaterial(execution, args.materialVersionId, args);
       case AF_TOOLS.tableParse:
         return coordinator.parseTable(execution, args.materialVersionId);
       case AF_TOOLS.findingCommit:

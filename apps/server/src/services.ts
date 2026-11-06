@@ -9,6 +9,7 @@ import { UsageMeter } from './governance/usage';
 import { MaterialService } from './core/materials';
 import { ContextService } from './core/context';
 import { HumanService } from './core/human';
+import { reconcileReportReviewStatuses } from './core/report-review';
 import { Coordinator } from './core/coordinator';
 import { AuditService } from './audit/audit';
 import { DeliveryDispatcher } from './dispatch/dispatcher';
@@ -42,6 +43,8 @@ export class Services {
   readonly runtime: PiRuntimeManager;
   readonly dispatcher: DeliveryDispatcher;
   readonly tools: ToolRegistry;
+  private queueTimer?: NodeJS.Timeout;
+  private lifecycleTimer?: NodeJS.Timeout;
 
   constructor(config: AfConfig) {
     this.config = config;
@@ -53,7 +56,7 @@ export class Services {
     this.auth = new AuthService(config, this.db);
     this.policy = new PolicyEngine(config, this.db);
     this.usage = new UsageMeter(this.db, this.policy);
-    this.materials = new MaterialService(this.db, this.blobs, this.taskFs);
+    this.materials = new MaterialService(this.db, this.blobs, this.taskFs, config.materials.maxFileBytes);
     this.web = new WebService(config, this.db, this.blobs, this.materials);
     this.settings = new SettingsService(config, this.db, this.scenarios);
     this.context = new ContextService(this.db, this.blobs, this.taskFs);
@@ -63,10 +66,10 @@ export class Services {
     if (!process.env.AF_WORKER_USER) process.env.AF_WORKER_USER = config.runtime.workerUser;
     this.runtime = new PiRuntimeManager({
       host: this.coordinator,
-      backend: config.runtime.backend === 'docker' ? new DockerRuntimeBackend() : new LocalRuntimeBackend(),
+      backend: config.runtime.backend === 'docker' ? new DockerRuntimeBackend(config.runtime) : new LocalRuntimeBackend(),
       startupTimeoutMs: config.pi.startupTimeoutMs,
       stopGraceMs: config.pi.stopGraceMs,
-      executionTimeoutSeconds: config.policies.limits.executionTimeoutSeconds,
+      inactivityTimeoutSeconds: config.policies.limits.inactivityTimeoutSeconds,
     });
     this.dispatcher = new DeliveryDispatcher(this.db, this.hub, this.runtime);
     this.tools = new ToolRegistry(this);
@@ -83,10 +86,23 @@ export class Services {
 
   start(): void {
     this.dispatcher.start();
+    this.queueTimer = setInterval(() => { void this.coordinator.drainExecutionQueue().catch((err) => log.error('execution.queue.failed', { error: String(err) })); }, 500);
+    this.queueTimer.unref?.();
+    // The deterministic fake-Pi replay is driven by its script; lifecycle
+    // reminders would alter recorded flows. Real deployments get the sweep.
+    if (this.config.pi.mode === 'real') {
+      this.lifecycleTimer = setInterval(() => {
+        void this.coordinator.sweepLifecycle().catch((err) => log.error('lifecycle.sweep.failed', { error: String(err) }));
+      }, 5000);
+      this.lifecycleTimer.unref?.();
+    }
   }
 
   async shutdown(): Promise<void> {
-    this.dispatcher.stop();
+    clearInterval(this.queueTimer);
+    clearInterval(this.lifecycleTimer);
+    await this.coordinator.stopExecutionQueue();
+    await this.dispatcher.stop();
     await this.runtime.releaseAll();
     this.db.close();
   }
@@ -106,6 +122,7 @@ export class Services {
     ) as Array<{ id: string; task_id: string; role: string; run_state: string }>;
     for (const row of stale) {
       await this.db.write(row.task_id, 'boot.recover', (tx) => {
+        tx.db.prepare('DELETE FROM execution_queue WHERE execution_id=?').run(row.id);
         tx.db.prepare("UPDATE executions SET status='UNKNOWN', cleanup_state='RELEASED', updated_at=? WHERE id=?").run(new Date().toISOString(), row.id);
         tx.audit({
           type: 'execution.unknown',
@@ -127,18 +144,26 @@ export class Services {
         }
       });
     }
-    // Pending cards cannot be resumed across a restart.
+    // Questions survive restarts; approvals stay bound to the original action.
     const pending = this.db.read((db) =>
       db
         .prepare(
-          `SELECT r.id, r.task_id, r.execution_id FROM human_requests r
+          `SELECT r.id, r.task_id, r.execution_id, r.kind FROM human_requests r
              JOIN tasks t ON t.id = r.task_id
-            WHERE r.status='PENDING' AND t.status != 'CREATED'`,
+            WHERE r.status='PENDING' AND t.status NOT IN ('CREATED','STOPPED','STOPPING','DELIVERED')`,
         )
         .all(),
-    ) as Array<{ id: string; task_id: string; execution_id: string }>;
+    ) as Array<{ id: string; task_id: string; execution_id: string; kind: string }>;
     for (const row of pending) {
-      await this.human.cancelForExecution({ taskId: row.task_id, executionId: row.execution_id, status: 'STALE', reason: 'AF restarted' });
+      await this.db.write(row.task_id, 'boot.request', (tx) => {
+        if (row.kind === 'question') {
+          tx.db.prepare("UPDATE human_requests SET pi_dialog_id=NULL, meta=json_set(meta, '$.resumeAfterRestart', json('true')) WHERE id=?").run(row.id);
+        } else {
+          tx.db.prepare("UPDATE human_requests SET status='STALE', delivery_state='FAILED' WHERE id=? AND status='PENDING'").run(row.id);
+          tx.audit({ type: 'request.stale', executionId: row.execution_id, actor: { type: 'af', id: 'af-core' }, payload: { requestId: row.id, reason: 'AF restarted; approval must be revalidated' } });
+        }
+      });
     }
+    await reconcileReportReviewStatuses(this.db);
   }
 }

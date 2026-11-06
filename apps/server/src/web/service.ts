@@ -6,23 +6,31 @@ import type { ExecutionRow } from '../core/auth';
 import { newId, nowIso } from '../util/ids';
 import { AfError } from '../util/errors';
 import { safeFetch } from './ssrf';
-import { extractDocument, selectChunks } from './extract';
+import { extractDocument } from './extract';
+import { documentPage } from './document-page';
+import type { MaterialRow } from '../core/materials';
 import { PDFParse } from 'pdf-parse';
 import { searchWeb, type SearchResult } from './search';
 
 export interface WebSearchInput {
   query: string;
   limit?: number;
+  page?: number;
 }
 
 export interface WebFetchInput {
   url: string;
   focus?: string[];
   maxChars?: number;
+  offset?: number;
+  refresh?: boolean;
 }
 
 export interface WebSourceResult {
   sourceArtifactVersionId: string;
+  offset: number;
+  nextOffset: number | null;
+  cached: boolean;
   url: string;
   finalUrl: string;
   title: string;
@@ -49,30 +57,13 @@ export class WebService {
     private readonly materials: MaterialService,
   ) {}
 
-  private assertBudget(execution: ExecutionRow, kind: 'search' | 'fetch'): void {
-    const tool = kind === 'search' ? 'af.web_search' : 'af.web_fetch';
-    const read = (sql: string, ...params: unknown[]) =>
-      (this.db.read((db) => db.prepare(sql).get(...params)) as { n: number }).n;
-    const perExecution = read('SELECT COUNT(*) AS n FROM tool_calls WHERE execution_id=? AND tool_name=?', execution.id, tool);
-    const perTask = read('SELECT COUNT(*) AS n FROM tool_calls WHERE task_id=? AND tool_name=?', execution.task_id, tool);
-    const lim = this.config.web;
-    const execLimit = kind === 'search' ? lim.maxSearchesPerExecution : lim.maxFetchesPerExecution;
-    const taskLimit = kind === 'search' ? lim.maxSearchesPerTask : lim.maxFetchesPerTask;
-    if (perExecution > execLimit || perTask > taskLimit) {
-      throw new AfError(
-        'LIMIT_EXCEEDED',
-        `web ${kind} budget exhausted for this execution (${perExecution}/${execLimit}); submit the evidence you already have and list remaining questions as unresolved`,
-      );
-    }
-  }
-
-  async search(execution: ExecutionRow, input: WebSearchInput): Promise<{ query: string; results: SearchResult[]; searchedAt: string }> {
-    this.assertBudget(execution, 'search');
+  async search(execution: ExecutionRow, input: WebSearchInput): Promise<{ query: string; results: SearchResult[]; searchedAt: string; page: number; nextPage: number | null }> {
     const query = input.query?.trim();
     if (!query) throw new AfError('INVALID_INPUT', 'search query is required');
-    const limit = Math.max(1, Math.min(input.limit ?? this.config.web.maxResults, 10));
+    const limit = Math.max(1, Math.min(input.limit ?? this.config.web.maxResults, 50));
+    const page = Math.max(1, Math.floor(input.page ?? 1));
     const results = await searchWeb(query, {
-      limit,
+      limit, page,
       timeoutMs: this.config.web.searchTimeoutMs,
       maxBytes: this.config.web.maxBytes,
     });
@@ -83,21 +74,27 @@ export class WebService {
         executionId: execution.id,
         actor: { type: 'agent', id: execution.id, role: execution.role },
         payload: {
-          query,
+          query, page, limit,
           resultCount: results.length,
           results: results.map((r) => ({ title: r.title, url: r.url })),
         },
       });
     });
-    return { query, results, searchedAt };
+    return { query, results, searchedAt, page, nextPage: results.length > 0 ? page + 1 : null };
   }
 
   async fetch(execution: ExecutionRow, input: WebFetchInput): Promise<WebSourceResult> {
-    this.assertBudget(execution, 'fetch');
     const rawUrl = input.url?.trim();
     if (!rawUrl) throw new AfError('INVALID_INPUT', 'url is required');
+    const cached = !input.refresh && this.config.web.cacheTtlSeconds > 0 ? this.db.read((db) => db.prepare(
+      `SELECT * FROM artifact_versions WHERE task_id=? AND kind='web_source'
+       AND (json_extract(meta,'$.requestedUrl')=? OR json_extract(meta,'$.url')=?)
+       AND json_extract(meta,'$.fetchedAt') >= ? ORDER BY created_at DESC LIMIT 1`,
+    ).get(execution.task_id, rawUrl, rawUrl, new Date(Date.now() - this.config.web.cacheTtlSeconds * 1000).toISOString())) as MaterialRow | undefined : undefined;
+    if (cached) return this.readSource(cached, input, true);
     const res = await safeFetch(rawUrl, {
       timeoutMs: this.config.web.fetchTimeoutMs,
+      maxPdfBytes: this.config.web.maxPdfBytes,
       maxBytes: this.config.web.maxBytes,
     });
     if (res.status >= 400) throw new AfError('INVALID_INPUT', `source returned HTTP ${res.status}`);
@@ -118,7 +115,7 @@ export class WebService {
         const parsed = await parser.getText();
         doc = {
           title: decodeURIComponent(new URL(res.finalUrl).pathname.split('/').pop() || 'PDF document'),
-          text: parsed.text.slice(0, 2_000_000),
+          text: parsed.text,
           contentType: 'application/pdf',
           charset: 'binary',
           publishedAt: null,
@@ -135,14 +132,8 @@ export class WebService {
       doc = extractDocument(res.bytes, contentType, res.finalUrl);
     }
     const text = doc.text;
-    if (text.trim().length < 80) throw new AfError('INVALID_INPUT', 'source contains too little extractable text');
-    const focus = (input.focus ?? []).map((f) => f.trim()).filter(Boolean).slice(0, 12);
-    const chunks = selectChunks(text, focus, {
-      maxChunks: 24,
-      maxChars: Math.min(input.maxChars ?? 12_000, this.config.web.maxFetchChars),
-    });
-    if (chunks.length === 0) throw new AfError('INVALID_INPUT', 'no extractable excerpts in source');
-
+    if (!text.trim()) throw new AfError('INVALID_INPUT', 'source contains no extractable text');
+    const focus = (input.focus ?? []).map((f) => f.trim()).filter(Boolean);
     const fetchedAt = nowIso();
     const blob = this.blobs.putText(text);
     const displayName = doc.title || new URL(res.finalUrl).hostname;
@@ -160,14 +151,15 @@ export class WebService {
       digest: blob.digest,
     };
 
-    const existingVersion = this.db.read((db) =>
+    const existingVersion = input.refresh ? undefined : this.db.read((db) =>
       db
         .prepare(
           `SELECT id, name FROM artifact_versions
             WHERE task_id=? AND kind='web_source' AND blob_digest=? AND json_extract(meta,'$.url')=?
-            ORDER BY created_at LIMIT 1`,
+              AND json_extract(meta,'$.fetchedAt')>=?
+            ORDER BY created_at DESC LIMIT 1`,
         )
-        .get(execution.task_id, blob.digest, res.finalUrl),
+        .get(execution.task_id, blob.digest, res.finalUrl, new Date(Date.now() - this.config.web.cacheTtlSeconds * 1000).toISOString()),
     ) as { id: string; name: string } | undefined;
 
     const executionCreated = existingVersion
@@ -197,7 +189,7 @@ export class WebService {
               chars: text.length,
               digest: blob.digest,
               focus,
-              chunks: chunks.length,
+
             },
           });
           return versionId;
@@ -215,55 +207,33 @@ export class WebService {
             chars: text.length,
             digest: blob.digest,
             focus,
-            chunks: chunks.length,
+
             reused: true,
           },
         });
       });
     }
 
-    const pseudoMaterial = {
-      id: executionCreated.result,
-      task_id: execution.task_id,
-      name: displayName,
-      blob_digest: blob.digest,
-      mime: 'text/plain',
-      size: blob.size,
-    } as any;
-    const evidence = chunks.map((chunk) => {
-      const row = this.materials.ensureEvidence(pseudoMaterial, {
-        locator: {
-          type: 'web',
-          format: isPdf ? 'pdf' : 'html',
-          url: res.finalUrl,
-          title: displayName,
-          startLine: chunk.startLine,
-          endLine: chunk.endLine,
-        },
-        quote: chunk.quote,
-      });
-      return {
-        evidenceId: row.id,
-        locator: { type: 'web' as const, url: res.finalUrl, title: displayName, startLine: chunk.startLine, endLine: chunk.endLine },
-        quote: chunk.quote,
-      };
-    });
+    const material = this.db.read((db) => db.prepare('SELECT * FROM artifact_versions WHERE id=?').get(executionCreated.result)) as MaterialRow;
+    // A refresh records a new retrieval time even if content deduplication reuses a version.
+    return this.readSource({ ...material, meta: JSON.stringify(meta) }, input, false);
+  }
 
-    const excerpt = chunks.map((c) => c.quote).join('\n\n---\n\n');
+  private readSource(material: MaterialRow, input: WebFetchInput, cached: boolean): WebSourceResult {
+    const meta = JSON.parse(material.meta);
+    const text = this.blobs.read(material.blob_digest).toString('utf8');
+    const page = documentPage(text, { ...input, maxChars: Math.min(input.maxChars ?? 24_000, this.config.web.maxFetchChars) });
+    const evidence = page.chunks.map((chunk) => {
+      const locator = { type: 'web' as const, url: meta.url, title: meta.title, format: meta.sourceFormat,
+        startLine: chunk.startLine, endLine: chunk.endLine, startOffset: chunk.startOffset, endOffset: chunk.endOffset };
+      const row = this.materials.ensureEvidence(material, { locator, quote: chunk.quote });
+      return { evidenceId: row.id, locator, quote: chunk.quote };
+    });
     return {
-      sourceArtifactVersionId: executionCreated.result,
-      url: rawUrl,
-      finalUrl: res.finalUrl,
-      title: displayName,
-      fetchedAt,
-      contentType,
-      charset: doc.charset,
-      publishedAt: doc.publishedAt,
-      totalChars: text.length,
-      returnedChars: excerpt.length,
-      truncated: excerpt.length < text.length,
-      excerpt,
-      evidence,
+      sourceArtifactVersionId: material.id, url: input.url, finalUrl: meta.url, title: meta.title,
+      fetchedAt: meta.fetchedAt, contentType: meta.contentType, charset: meta.charset, publishedAt: meta.publishedAt,
+      offset: page.offset, nextOffset: page.nextOffset, cached, totalChars: page.totalChars,
+      returnedChars: page.returnedChars, truncated: page.truncated, excerpt: page.excerpt, evidence,
     };
   }
 }

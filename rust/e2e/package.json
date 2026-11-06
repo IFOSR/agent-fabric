@@ -1,0 +1,14 @@
+{
+  "name": "af-rust-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "browser": "node browser_test.mjs",
+    "api": "./api_test.sh",
+    "legacy": "./legacy_scenario_test.sh",
+    "all": "./run_all.sh"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.55.0"
+  }
+}

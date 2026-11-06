@@ -1,10 +1,10 @@
 export interface Meta {
   projectId: string;
-  scenario: { id: string; version: string; digest: string; roles: Array<{ id: string; tools: string[] }>; approvalRequired: string[]; limits: Record<string, number> };
+  scenario: { id: string; version: string; digest: string; roles: Array<{ id: string; tools: string[] }>; approvalRequired: string[]; limits: Record<string, number | null> };
   piMode: string;
   runtime: string;
   model: { profile: string; provider: string | null; name: string | null; maxTokens: number | null; credentialSource: string };
-  limits: Record<string, number>;
+  limits: Record<string, number | null>;
   devLogin: boolean;
   users: Array<{ id: string; name: string; permissions: string[] }>;
 }
@@ -15,6 +15,7 @@ export interface Session {
 }
 
 export interface Snapshot {
+  reportReview?: { versionId: string; state: 'pending' | 'superseded' | 'confirmed' } | null;
   task: {
     id: string;
     title: string;
@@ -36,6 +37,9 @@ export interface Snapshot {
     status: string;
     runState: string;
     cleanupState: string;
+    stage: string;
+    owner: string;
+    stageSince: string;
     planNodeId: string | null;
     generation: number;
     progress: null | { label: string; percent?: number; detail?: string; at: string; source: string };
@@ -45,6 +49,7 @@ export interface Snapshot {
     pendingResultId: string | null;
     activity: Array<{ toolId: string; state: string; at: string; error: string | null; preview: string | null }>;
     createdAt: string;
+    updatedAt: string;
     deadline: string | null;
   }>;
   messages: Array<{ id: string; sender: string; role: string; content: string; createdAt: string; executionId: string | null }>;
@@ -93,7 +98,7 @@ export interface Snapshot {
     createdAt: string;
     role: string | null;
   }>;
-  usage: { modelCalls: number; inputTokens: number; outputTokens: number; cost: number; toolCalls: number; limits: Record<string, number> };
+  usage: { modelCalls: number; inputTokens: number; outputTokens: number; cost: number; toolCalls: number; limits: Record<string, number | null> };
   audit: Array<{ recordId: string; seq: number; executionId: string | null; actor: { type: string; id: string; role?: string }; type: string; occurredAt: string; payload: any }>;
   cursor: number;
   access: { subjectId: string; permissions: string[] };
@@ -105,6 +110,8 @@ export interface SettingsData {
   scenarioVersion: string;
   modelProfile: string;
   disabledRoles: string[];
+  providers: Array<{ id: string; name: string }>;
+  availableSkills: Array<{ id: string; name: string; description: string }>;
   profiles: Array<{ id: string; provider: string; name: string; maxTokens: number }>;
   roles: Array<{
     id: string;
@@ -115,6 +122,17 @@ export interface SettingsData {
     skills: string[];
     prompt: string;
     isMain: boolean;
+    modelProfile: string | null;
   }>;
   availableTools: string[];
+}
+
+export interface AgentSettingsInput {
+  name: string;
+  description: string;
+  prompt: string;
+  tools: string[];
+  skills: string[];
+  modelProfile: string | null;
+  enabled: boolean;
 }

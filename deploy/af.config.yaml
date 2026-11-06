@@ -32,6 +32,7 @@ policies:
       - af.plan_update
       - af.delegate
       - af.update_assignment
+      - af.recover_execution
       - af.review_result
       - af.context_read
       - af.context_commit
@@ -45,6 +46,8 @@ policies:
       - af.finding_commit
       - af.report_render
       - af.archive_report
+      - af.progress_snapshot
+      - af.apply_requirement
     company-analyst:
       - af.context_read
       - af.material_list
@@ -128,13 +131,9 @@ policies:
   approvalRequired:
     - af.archive_report
   limits:
-    maxParallelChildren: 4
-    executionTimeoutSeconds: 2400
-    requestTimeoutSeconds: 1200
-    maxToolCallsPerExecution: 100
-    maxToolCallsPerTask: 800
-    maxModelCallsPerTask: 400
-    maxModelTokensPerTask: 4000000
+    maxParallelChildren: 10
+    inactivityTimeoutSeconds: 1800
+    approvalTimeoutSeconds: 86400
   retentionDays: 90
   requireCreatorApprover: false
 
@@ -142,11 +141,15 @@ scenario:
   dir: scenarios/bank-credit-research
 
 web:
-  # Hard budgets: the model cannot turn one report into an unbounded crawl.
-  maxSearchesPerExecution: 15
-  maxFetchesPerExecution: 10
-  maxSearchesPerTask: 60
-  maxFetchesPerTask: 50
+  fetchTimeoutMs: 120000
+  maxBytes: 33554432
+  maxPdfBytes: 134217728
+  maxResults: 10
+  maxFetchChars: 120000
+  cacheTtlSeconds: 86400
+
+materials:
+  maxFileBytes: 134217728
 
 model:
   profiles:

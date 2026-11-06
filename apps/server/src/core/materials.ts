@@ -1,3 +1,5 @@
+import { PDFParse } from 'pdf-parse';
+import { documentPage, type DocumentPageOptions } from '../web/document-page';
 import type { Db } from '../db/db';
 import type { BlobStore, TaskFs } from '../storage/store';
 import { newId, nowIso, sha256 } from '../util/ids';
@@ -30,7 +32,7 @@ export interface EvidenceRow {
 const TEXT_MIMES = new Set(['text/plain', 'text/markdown', 'text/csv', 'application/json', 'application/csv']);
 
 export function isTextMaterial(name: string, mime: string): boolean {
-  if (TEXT_MIMES.has(mime)) return true;
+  if (TEXT_MIMES.has(mime.split(';')[0].trim())) return true;
   return /\.(md|markdown|txt|csv|json|ya?ml)$/i.test(name);
 }
 
@@ -39,6 +41,7 @@ export class MaterialService {
     private readonly db: Db,
     private readonly blobs: BlobStore,
     private readonly taskFs: TaskFs,
+    private readonly maxFileBytes = 128 * 1024 * 1024,
   ) {}
 
   async upload(input: {
@@ -50,7 +53,7 @@ export class MaterialService {
     clientMaterialId?: string | null;
   }): Promise<MaterialRow> {
     if (input.buffer.length === 0) throw new AfError('INVALID_INPUT', 'material file is empty');
-    if (input.buffer.length > 32 * 1024 * 1024) throw new AfError('INVALID_INPUT', 'material exceeds 32MB limit');
+    if (input.buffer.length > this.maxFileBytes) throw new AfError('INVALID_INPUT', `material exceeds ${this.maxFileBytes} bytes`);
     const filename = sanitizeFilename(input.filename);
     const blob = this.blobs.putBuffer(input.buffer);
 
@@ -123,27 +126,39 @@ export class MaterialService {
       | undefined;
     if (!row) throw new AfError('NOT_FOUND', `material version ${materialVersionId} not found`);
     if (row.task_id !== taskId) throw new AfError('FORBIDDEN', 'material belongs to another task');
-    if (row.kind !== 'material') throw new AfError('INVALID_INPUT', 'artifact is not a material');
+    if (!['material', 'web_source'].includes(row.kind)) throw new AfError('INVALID_INPUT', 'artifact is not a material');
     return row;
   }
 
-  /**
-   * Read a material and register evidence chunks. Access control already
-   * happened in the tool layer; this method only validates task ownership.
-   */
-  readText(taskId: string, materialVersionId: string): {
-    material: MaterialRow;
-    text: string;
-    evidence: EvidenceRow[];
-  } {
+  async readPage(taskId: string, materialVersionId: string, options: DocumentPageOptions = {}) {
     const material = this.get(taskId, materialVersionId);
-    if (!isTextMaterial(material.name, material.mime)) {
-      throw new AfError('INVALID_INPUT', `unsupported material type for text extraction: ${material.name} (${material.mime})`);
+    const meta = JSON.parse(material.meta);
+    let text: string;
+    if (material.kind === 'material' && (/pdf/i.test(material.mime) || /\.pdf$/i.test(material.name))) {
+      if (meta.textDigest) text = this.blobs.read(meta.textDigest).toString('utf8');
+      else {
+        const parser = new PDFParse({ data: new Uint8Array(this.blobs.read(material.blob_digest)) });
+        try { text = (await parser.getText()).text; }
+        finally { await parser.destroy(); }
+        const blob = this.blobs.putText(text);
+        await this.db.write(taskId, 'material.text-extracted', (tx) => {
+          tx.db.prepare("UPDATE artifact_versions SET meta=json_set(meta, '$.textDigest', ?) WHERE id=?").run(blob.digest, material.id);
+        });
+      }
+    } else {
+      if (!isTextMaterial(material.name, material.mime)) throw new AfError('INVALID_INPUT', `unsupported material type: ${material.name}`);
+      text = this.blobs.read(material.blob_digest).toString('utf8');
     }
-    const buffer = this.blobs.read(material.blob_digest);
-    const text = buffer.toString('utf8');
-    const evidence = this.ensureChunkEvidence(material, text);
-    return { material, text, evidence };
+    const page = documentPage(text, options);
+    const evidence = page.chunks.map(({ quote, ...position }) => this.ensureEvidence(material, {
+      locator: material.kind === 'web_source'
+        ? { type: 'web', url: meta.url, title: meta.title, format: meta.sourceFormat, ...position }
+        : { type: 'text', ...position }, quote,
+    }));
+    return { materialVersionId: material.id, name: material.name, digest: material.blob_digest,
+      text: page.excerpt, offset: page.offset, nextOffset: page.nextOffset, totalChars: page.totalChars,
+      returnedChars: page.returnedChars, truncated: page.truncated,
+      evidence: evidence.map((e) => ({ evidenceId: e.id, locator: JSON.parse(e.locator), quote: e.quote })) };
   }
 
   parseTable(taskId: string, materialVersionId: string): {
@@ -190,32 +205,7 @@ export class MaterialService {
     return this.db.read((db) => db.prepare('SELECT * FROM evidence WHERE task_id = ? AND digest = ?').get(material.task_id, digest)) as EvidenceRow;
   }
 
-  private ensureChunkEvidence(material: MaterialRow, text: string): EvidenceRow[] {
-    const lines = text.split(/\r?\n/);
-    const chunks: Array<{ start: number; end: number; quote: string }> = [];
-    let start = 0;
-    let buffer: string[] = [];
-    let size = 0;
-    const flush = (endLine: number) => {
-      if (buffer.length === 0) return;
-      chunks.push({ start: start + 1, end: endLine, quote: buffer.join('\n') });
-      buffer = [];
-      size = 0;
-      start = endLine;
-    };
-    lines.forEach((line, idx) => {
-      buffer.push(line);
-      size += line.length + 1;
-      if (size >= 700) flush(idx + 1);
-    });
-    flush(lines.length);
-    return chunks.map((chunk, index) =>
-      this.ensureEvidence(material, {
-        locator: { type: 'text', startLine: chunk.start, endLine: chunk.end, chunk: index },
-        quote: chunk.quote.slice(0, 4000),
-      }),
-    );
-  }
+
 }
 
 export function parseCsv(text: string): string[][] {

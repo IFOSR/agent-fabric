@@ -183,7 +183,7 @@ describe('scenario loading + policy intersection', () => {
     }
   });
 
-  it('denies tools outside server ∩ scenario ∩ delegation and honours stricter scenario limits', () => {
+  it('preserves tool scopes while deployment policy replaces legacy scenario quotas', () => {
     const config = loadConfig({ repoRoot });
     const policy = new PolicyEngine(config, {} as any);
     const manifest = loadScenarioBundle(path.join(repoRoot, 'scenarios/bank-credit')).manifest;
@@ -202,7 +202,7 @@ describe('scenario loading + policy intersection', () => {
 
     const limits = policy.limitsFor({ ...manifest, limits: { ...manifest.limits, maxParallelChildren: 99, executionTimeoutSeconds: 99, requestTimeoutSeconds: 99 } });
     expect(limits.maxParallelChildren).toBe(config.policies.limits.maxParallelChildren);
-    expect(limits.executionTimeoutSeconds).toBe(99);
-    expect(limits.requestTimeoutSeconds).toBe(99);
+    expect(limits.executionTimeoutSeconds).toBeNull();
+    expect(limits.requestTimeoutSeconds).toBeNull();
   });
 });

@@ -29,11 +29,12 @@ export class LocalRuntimeBackend implements RuntimeBackend {
 }
 
 export class DockerRuntimeBackend implements RuntimeBackend {
+  constructor(private readonly resources = { dockerMemory: '2g', dockerCpus: 2, dockerTmpfsMiB: 256 }) {}
   spawn(spec: LaunchSpec): ChildProcessWithoutNullStreams {
     const args: string[] = ['run', '--rm', '-i', '--name', spec.containerName, '--add-host', 'host.docker.internal:host-gateway'];
     if (spec.network) args.push('--network', spec.network);
-    args.push('--read-only', '--tmpfs', '/tmp:rw,size=64m', '--tmpfs', '/home/af:rw,size=64m', '--security-opt', 'no-new-privileges');
-    args.push('--memory', '1g', '--cpus', '1', '--pids-limit', '256', '--user', process.env.AF_WORKER_USER ?? '1000:1000');
+    args.push('--read-only', '--tmpfs', `/tmp:rw,size=${this.resources.dockerTmpfsMiB}m`, '--tmpfs', `/home/af:rw,size=${this.resources.dockerTmpfsMiB}m`, '--security-opt', 'no-new-privileges');
+    args.push('--memory', this.resources.dockerMemory, '--cpus', String(this.resources.dockerCpus), '--pids-limit', '256', '--user', process.env.AF_WORKER_USER ?? '1000:1000');
     for (const mount of spec.mounts) {
       args.push('-v', `${mount.source}:${mount.target}${mount.readOnly ? ':ro' : ''}`);
     }
@@ -73,6 +74,8 @@ interface Handle {
   currentMessageId: string | null;
   exitPromise: Promise<void>;
   deadlineTimer?: NodeJS.Timeout;
+  lastActivityAt: number;
+  dialogs: Set<string>;
 }
 
 export interface PiRuntimeOptions {
@@ -80,7 +83,7 @@ export interface PiRuntimeOptions {
   backend: RuntimeBackend;
   startupTimeoutMs: number;
   stopGraceMs: number;
-  executionTimeoutSeconds: number;
+  inactivityTimeoutSeconds: number;
 }
 
 /**
@@ -88,6 +91,8 @@ export interface PiRuntimeOptions {
  * lifecycle; all business meaning is delegated to the RuntimeHost.
  */
 export class PiRuntimeManager implements RuntimePort {
+  private readonly cancelledStarts = new Set<string>();
+  private readonly starting = new Set<string>();
   private readonly handles = new Map<string, Handle>();
 
   constructor(private readonly opts: PiRuntimeOptions) {}
@@ -104,7 +109,12 @@ export class PiRuntimeManager implements RuntimePort {
 
   async startExecution(executionId: string, initialPrompt?: string): Promise<void> {
     if (this.handles.has(executionId)) return;
-    const spec = await this.opts.host.buildLaunch(executionId);
+    if (this.cancelledStarts.has(executionId)) return;
+    this.starting.add(executionId);
+    let spec: LaunchSpec;
+    try { spec = await this.opts.host.buildLaunch(executionId); }
+    finally { this.starting.delete(executionId); }
+    if (this.cancelledStarts.has(executionId)) return;
     const child = this.opts.backend.spawn(spec);
     const handle: Handle = {
       executionId,
@@ -117,6 +127,8 @@ export class PiRuntimeManager implements RuntimePort {
       exited: false,
       runState: 'IDLE',
       currentMessageId: null,
+      lastActivityAt: Date.now(),
+      dialogs: new Set(),
       exitPromise: Promise.resolve(),
     };
     this.handles.set(executionId, handle);
@@ -198,9 +210,12 @@ export class PiRuntimeManager implements RuntimePort {
     }
 
     if (handle.deadlineTimer) clearTimeout(handle.deadlineTimer);
-    handle.deadlineTimer = setTimeout(() => {
-      void this.onDeadline(executionId);
-    }, this.opts.executionTimeoutSeconds * 1000);
+    handle.deadlineTimer = setInterval(() => {
+      if (handle.runState === 'RUNNING' && handle.dialogs.size === 0 && Date.now() - handle.lastActivityAt >= this.opts.inactivityTimeoutSeconds * 1000) {
+        handle.lastActivityAt = Date.now();
+        void this.onDeadline(executionId).catch((err) => log.error('pi.stall.failed', { executionId, error: String(err) }));
+      }
+    }, Math.min(30_000, this.opts.inactivityTimeoutSeconds * 1000));
     handle.deadlineTimer.unref?.();
 
     if (initialPrompt) await this.prompt(executionId, initialPrompt);
@@ -210,9 +225,11 @@ export class PiRuntimeManager implements RuntimePort {
     const handle = this.handles.get(executionId);
     if (!handle) return;
     await this.opts.host.audit(executionId, 'execution.failed', { type: 'af', id: 'af-core' }, {
-      reason: 'execution deadline exceeded',
+      reason: 'execution stalled without progress',
     });
-    await this.abort(executionId, 'execution deadline exceeded');
+    await this.abort(executionId, 'execution stalled without progress');
+    handle.runState = 'IDLE';
+    await this.opts.host.onStalled?.(executionId);
   }
 
   private dispatchRecord(handle: Handle, record: PiRecord): void {
@@ -228,9 +245,11 @@ export class PiRuntimeManager implements RuntimePort {
       }
       return;
     }
+    handle.lastActivityAt = Date.now();
     if (record.type === 'extension_ui_request') {
       const method = String(record.method ?? '');
       if (['select', 'input', 'editor', 'confirm'].includes(method)) {
+        handle.dialogs.add(String(record.id));
         void this.opts.host.onDialogRequest(handle.executionId, {
           id: String(record.id),
           method: method as any,
@@ -330,6 +349,7 @@ export class PiRuntimeManager implements RuntimePort {
     const handle = this.handles.get(executionId);
     if (!handle || handle.exited) throw new AfError('STATE_CONFLICT', `execution ${executionId} is not running`);
     handle.runState = 'RUNNING';
+    handle.lastActivityAt = Date.now();
     try {
       await this.request(executionId, { type: 'prompt', message: text }, this.opts.startupTimeoutMs);
     } catch (err) {
@@ -356,6 +376,8 @@ export class PiRuntimeManager implements RuntimePort {
   ): Promise<boolean> {
     const handle = this.handles.get(executionId);
     if (!handle || handle.exited) return false;
+    handle.dialogs.delete(piDialogId);
+    handle.lastActivityAt = Date.now();
     const record: Record<string, unknown> = { type: 'extension_ui_response', id: piDialogId };
     if (response.cancelled) record.cancelled = true;
     else if (response.confirmed !== undefined) record.confirmed = response.confirmed;
@@ -376,6 +398,7 @@ export class PiRuntimeManager implements RuntimePort {
   }
 
   async releaseExecution(executionId: string, reason: string): Promise<void> {
+    this.cancelledStarts.add(executionId);
     const handle = this.handles.get(executionId);
     if (!handle) return;
     handle.intentionalStop = true;
@@ -417,7 +440,7 @@ export class PiRuntimeManager implements RuntimePort {
   }
 
   async releaseAll(): Promise<void> {
-    await Promise.all(Array.from(this.handles.keys()).map((id) => this.releaseExecution(id, 'shutdown')));
+    await Promise.all(Array.from(new Set([...this.handles.keys(), ...this.starting])).map((id) => this.releaseExecution(id, 'shutdown')));
   }
 
   lastStderr(executionId: string): string {

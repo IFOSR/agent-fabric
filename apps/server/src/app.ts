@@ -20,7 +20,7 @@ export async function createApps(services: Services): Promise<{ publicApp: Fasti
   });
   await publicApp.register(cookie);
   await publicApp.register(multipart, {
-    limits: { fileSize: 32 * 1024 * 1024, files: 1 },
+    limits: { fileSize: config.materials.maxFileBytes, files: 1 },
   });
   const requestStarted = new WeakMap<object, number>();
   publicApp.addHook('onRequest', async (req) => {

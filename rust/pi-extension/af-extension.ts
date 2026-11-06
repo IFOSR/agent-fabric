@@ -1,0 +1,177 @@
+/**
+ * Minimal AF bridge for the Rust server.
+ *
+ * Tools call the Rust internal tool API with a short-lived execution token.
+ * ask_user / archive_report are blocking on the server side (the AF UI card is
+ * the dialog), so this extension does not need Pi's native UI dialogs.
+ */
+import http from 'node:http';
+import { Type } from 'typebox';
+
+const INTERNAL_URL = process.env.AF_INTERNAL_URL ?? 'http://127.0.0.1:8901/internal';
+let TOKEN = process.env.AF_EXECUTION_TOKEN ?? '';
+const ALLOWED = (process.env.AF_ALLOWED_TOOLS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+
+interface PiLike {
+  registerTool(def: Record<string, unknown>): void;
+  on(event: string, handler: (event: any, ctx: any) => unknown): void;
+}
+
+function postJson(path: string, body: unknown, timeoutMs = 2 * 60 * 60 * 1000): Promise<any> {
+  const url = new URL(`${INTERNAL_URL}${path}`);
+  const payload = Buffer.from(JSON.stringify(body ?? {}), 'utf8');
+  return new Promise((resolve, reject) => {
+    const req = http.request({
+      hostname: url.hostname,
+      port: url.port,
+      path: `${url.pathname}${url.search}`,
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'content-length': payload.length,
+        'x-af-execution-token': TOKEN,
+      },
+      timeout: timeoutMs,
+    }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (c) => chunks.push(Buffer.from(c)));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        let parsed: any;
+        try { parsed = text ? JSON.parse(text) : {}; } catch {
+          reject(new Error(`AF returned non-JSON (${res.statusCode}): ${text.slice(0, 300)}`));
+          return;
+        }
+        if ((res.statusCode ?? 500) >= 400 || parsed.ok === false) {
+          const err: any = new Error(`AF ${parsed.code ?? res.statusCode}: ${parsed.message ?? 'request failed'}`);
+          err.code = parsed.code;
+          err.details = parsed.details;
+          reject(err);
+          return;
+        }
+        resolve(parsed);
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('AF request timed out')));
+    req.on('error', reject);
+    req.write(payload);
+    req.end();
+  });
+}
+
+function result(value: unknown) {
+  const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+  return { content: [{ type: 'text' as const, text }], details: { value } };
+}
+
+const Empty = Type.Object({});
+const Loosely = Type.Object({}, { additionalProperties: true });
+
+export default function afExtension(pi: PiLike) {
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const renew = async () => {
+    let delay = 30_000;
+    try {
+      const response = await postJson('/credentials/renew', {}, 15_000);
+      TOKEN = response.result.token;
+      delay = Math.max(1000, (response.result.ttlSeconds * 1000) / 3);
+    } catch { /* transient outage */ }
+    if (stopped) return;
+    timer = setTimeout(() => void renew(), delay);
+    timer.unref();
+  };
+  void renew();
+  pi.on('session_shutdown', () => { stopped = true; if (timer) clearTimeout(timer); });
+
+  const define = (name: string, description: string, parameters: any, callName = name) => {
+    pi.registerTool({
+      name,
+      label: name,
+      description,
+      parameters,
+      async execute(toolCallId: string, params: any) {
+        if (ALLOWED.length > 0 && !ALLOWED.includes(name)) throw new Error(`tool ${name} is not enabled`);
+        const response = await postJson(`/tools/${callName}`, { toolCallId, args: params ?? {} });
+        return result(response.result);
+      },
+    });
+  };
+
+  define('af_plan', '提交任务图 DAG。仅主 Agent。nodes:[{nodeId,title,assignee,deps}]', Type.Object({
+    nodes: Type.Array(Type.Object({
+      nodeId: Type.String(), title: Type.String(), assignee: Type.String(),
+      deps: Type.Optional(Type.Array(Type.String())),
+    })),
+  }));
+  define('af_plan_update', '更新计划节点状态。updates:[{nodeId,status,note?}]', Type.Object({
+    updates: Type.Array(Type.Object({ nodeId: Type.String(), status: Type.String(), note: Type.Optional(Type.String()) })),
+  }));
+  define('af_delegate', '委派专业子 Agent，立即返回 executionId。', Type.Object({
+    role: Type.String(), nodeId: Type.String(), goal: Type.String(),
+    acceptance: Type.Optional(Type.Array(Type.String())),
+    expectedOutput: Type.Optional(Type.String()),
+    materials: Type.Optional(Type.Array(Type.String())),
+  }));
+  define('af_update_assignment', '给运行中的子执行补充要求。', Type.Object({
+    executionId: Type.String(), goal: Type.Optional(Type.String()), note: Type.Optional(Type.String()),
+  }));
+  define('af_recover_execution', '处理失败/停止的子执行。', Type.Object({
+    executionId: Type.String(), decision: Type.String(), note: Type.Optional(Type.String()),
+  }));
+  define('af_context_read', '读取共享事实、材料、已验收结果与 finding。', Empty);
+  define('af_context_commit', '提交共享事实。', Type.Object({
+    key: Type.String(), value: Type.String(), sourceRefs: Type.Optional(Type.Array(Type.String())), baseContextVersion: Type.Optional(Type.Number()),
+  }));
+  define('af_progress_snapshot', '读取当前任务所有执行、计划节点、待验收结果与待答复请求；用于回答进度问题。', Empty);
+  define('af_apply_requirement', '主 Agent 判断用户需求变更后调用。content 必填；affectedNodes 可选（节点 id 或角色名，缺省=全部专业 part）。服务端会做下游闭包、重置节点并作废旧结果。', Type.Object({
+    content: Type.String(), affectedNodes: Type.Optional(Type.Array(Type.String())),
+  }));
+  define('af_progress', '上报进度。label, percent, detail。', Type.Object({
+    label: Type.String(), percent: Type.Optional(Type.Number()), detail: Type.Optional(Type.String()),
+  }));
+  define('af_ask_user', '向用户提问；服务端会等待用户在 AF 卡片中答复后返回。', Type.Object({
+    question: Type.String(), options: Type.Optional(Type.Array(Type.String())),
+    allowText: Type.Optional(Type.Boolean()), factKey: Type.Optional(Type.String()),
+    kind: Type.Optional(Type.String()), title: Type.Optional(Type.String()),
+  }));
+  define('af_submit_result', '提交子执行结果并等待主 Agent 验收。', Type.Object({
+    summary: Type.String(),
+    findings: Type.Optional(Type.Array(Type.Object({
+      key: Type.String(), title: Type.String(), statement: Type.String(),
+      evidenceRefs: Type.Array(Type.String()),
+      confidence: Type.Optional(Type.String()),
+    }))),
+    artifactRefs: Type.Optional(Type.Array(Type.String())),
+    evidenceRefs: Type.Optional(Type.Array(Type.String())),
+    unresolved: Type.Optional(Type.Array(Type.String())),
+  }));
+  define('af_review_result', '主 Agent 验收子结果。resultId, decision:accept|rework, feedback?', Type.Object({
+    resultId: Type.String(), decision: Type.String(), feedback: Type.Optional(Type.String()), allowPreviousRequirement: Type.Optional(Type.Boolean()),
+  }));
+  define('af_web_search', '公网检索。query, limit?, page?。结果不是证据，需 web_fetch 或材料引用。', Type.Object({
+    query: Type.String(), limit: Type.Optional(Type.Number()), page: Type.Optional(Type.Number()),
+  }));
+  define('af_web_fetch', '抓取网页并返回正文与 evidenceId。url, focus?, maxChars?, offset?, refresh?', Type.Object({
+    url: Type.String(), focus: Type.Optional(Type.Array(Type.String())),
+    maxChars: Type.Optional(Type.Number()), offset: Type.Optional(Type.Number()),
+    refresh: Type.Optional(Type.Boolean()),
+  }));
+  define('af_material_list', '列出任务材料版本。', Empty);
+  define('af_material_read', '读取材料文本并返回 evidenceId。materialVersionId, offset?, maxChars?, focus?', Type.Object({
+    materialVersionId: Type.String(), offset: Type.Optional(Type.Number()), maxChars: Type.Optional(Type.Number()), focus: Type.Optional(Type.Array(Type.String())),
+  }));
+  define('af_table_parse', '解析 CSV 表格并返回行与 evidenceId。materialVersionId', Type.Object({ materialVersionId: Type.String() }));
+  define('af_finding_commit', '主 Agent 记录带证据的结论。', Type.Object({
+    key: Type.String(), title: Type.String(), statement: Type.String(), evidenceRefs: Type.Array(Type.String()), confidence: Type.Optional(Type.String()),
+  }));
+  define('af_report_render', '按模板渲染报告版本。title, sections:[{key,title,body,findingIds,status?}]', Type.Object({
+    title: Type.String(), sections: Type.Array(Type.Object({
+      key: Type.String(), title: Type.String(), body: Type.String(),
+      findingIds: Type.Optional(Type.Array(Type.String())), status: Type.Optional(Type.String()),
+    })), note: Type.Optional(Type.String()), allowUnreviewedResults: Type.Optional(Type.Boolean()),
+  }));
+  define('af_archive_report', '申请归档报告；服务端等待用户审批后执行。', Type.Object({
+    reportVersionId: Type.String(), note: Type.Optional(Type.String()),
+  }));
+}

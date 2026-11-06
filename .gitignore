@@ -14,3 +14,12 @@ backups/
 *.sqlite-shm
 
 *.pid
+
+rust/target/
+rust/e2e/node_modules/
+
+!rust/e2e/logs/*.log
+
+var-rust/
+var-rust-server.log
+var-rust-server.pid

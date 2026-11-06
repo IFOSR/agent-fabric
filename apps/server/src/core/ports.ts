@@ -67,6 +67,7 @@ export interface RuntimeHost {
   onSettled(executionId: string, aborted: boolean): Promise<void>;
   /** Pi is actively working on a turn. */
   onRunStart(executionId: string): Promise<void>;
+  onStalled?(executionId: string): Promise<void>;
   /** A dialog request emitted by the AF extension. */
   onDialogRequest(executionId: string, request: DialogRequest): Promise<void>;
   /** Native runtime tool events, used for cross-checking and transparency. */

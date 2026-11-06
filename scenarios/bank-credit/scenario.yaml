@@ -11,6 +11,7 @@ roles:
       - af.plan_update
       - af.delegate
       - af.update_assignment
+      - af.recover_execution
       - af.review_result
       - af.context_read
       - af.context_commit
@@ -21,6 +22,8 @@ roles:
       - af.table_parse
       - af.finding_commit
       - af.report_render
+      - af.progress_snapshot
+      - af.apply_requirement
       - af.archive_report
   financial:
     prompt: prompts/financial.md
@@ -53,6 +56,4 @@ approvalRequired:
   - af.archive_report
 
 limits:
-  maxParallelChildren: 2
-  executionTimeoutSeconds: 1800
-  requestTimeoutSeconds: 900
+  maxParallelChildren: 10

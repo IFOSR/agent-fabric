@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { currentReport, reviewGraphNodes, REPORT_REVIEW_NODE } from './report-review';
 import type { Snapshot } from './types';
 import { answerRequest } from './api';
 
@@ -11,11 +13,13 @@ const STATUS_LABEL: Record<string, string> = {
   STOPPED: '已停止',
   NEEDS_ATTENTION: '需要处理',
   STARTING: '启动中',
+  QUEUED: '排队中',
   SUBMITTED: '待验收',
   REWORK: '需返工',
   ACCEPTED: '已验收',
   FAILED: '失败',
   UNKNOWN: '待核实',
+  BLOCKED: '模型调用失败',
   PENDING: '待处理',
   READY: '就绪',
   RUNNING: '进行中',
@@ -52,6 +56,7 @@ const TOOL_LABEL: Record<string, string> = {
   'af.plan_update': '更新计划',
   'af.delegate': '委派子 Agent',
   'af.update_assignment': '补充任务要求',
+  'af.recover_execution': '恢复子执行',
   'af.review_result': '验收子结果',
   'af.submit_result': '提交结果',
   'af.context_read': '读取任务上下文',
@@ -97,7 +102,7 @@ export function toolLabel(tool: string): string {
 
 export function statusTone(value: string): string {
   if (['DELIVERED', 'DONE', 'ACCEPTED', 'ANSWERED', 'COMPLETED', 'SUCCEEDED', 'RELEASED'].includes(value)) return 'ok';
-  if (['FAILED', 'STOPPED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'NEEDS_ATTENTION', 'STALE', 'UNKNOWN'].includes(value)) return 'bad';
+  if (['FAILED', 'STOPPED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'NEEDS_ATTENTION', 'STALE', 'UNKNOWN', 'BLOCKED'].includes(value)) return 'bad';
   if (['WAITING_USER', 'WAITING_APPROVAL', 'WAITING', 'SUBMITTED', 'REVIEWING', 'STOPPING', 'RUNNING', 'STARTING'].includes(value)) return 'warn';
   return 'neutral';
 }
@@ -144,61 +149,163 @@ function latestMainExecution(snap: Snapshot) {
   return [...snap.executions].filter((e) => e.role === 'main').slice(-1)[0];
 }
 
+const STAGE_LABEL: Record<string, string> = {
+  NOT_STARTED: '未开始',
+  QUEUED: '排队中',
+  RUNNING: '执行中',
+  WAITING_USER: '等待你答复',
+  STALLED: '停在中途',
+  AWAITING_REVIEW: '等待主 Agent 验收',
+  FAILED: '等待主 Agent 处理',
+  COMPLETED: '已完成',
+  REWORKED: '已返工（历史）',
+  SKIPPED: '已跳过',
+  SUPERSEDED: '已处理（历史）',
+  BLOCKED: '模型调用失败',
+  MAIN_IDLE: '主 Agent 空闲',
+  MAIN_BUSY: '主 Agent 处理中',
+  MAIN_PENDING: '等待主 Agent 处理',
+  MAIN_UNAVAILABLE: '主 Agent 不可用',
+};
+
+const STAGE_TONE: Record<string, string> = {
+  NOT_STARTED: 'neutral',
+  QUEUED: 'warn',
+  RUNNING: 'warn',
+  WAITING_USER: 'warn',
+  STALLED: 'neutral',
+  AWAITING_REVIEW: 'warn',
+  FAILED: 'bad',
+  COMPLETED: 'ok',
+  REWORKED: 'neutral',
+  SKIPPED: 'neutral',
+  SUPERSEDED: 'neutral',
+  BLOCKED: 'bad',
+  MAIN_IDLE: 'ok',
+  MAIN_BUSY: 'warn',
+  MAIN_PENDING: 'warn',
+  MAIN_UNAVAILABLE: 'bad',
+};
+
+const OWNER_LABEL: Record<string, string> = {
+  af: 'AF',
+  agent: '执行 Agent',
+  main: '主 Agent',
+  user: '你',
+  none: '',
+};
+
+const CLEANUP_LABEL: Record<string, string> = {
+  PRESENT: '占用中',
+  RELEASING: '回收中',
+  RELEASED: '已释放',
+  ERROR: '异常',
+};
+
+export function stageLabel(value: string): string {
+  return STAGE_LABEL[value] ?? label(value);
+}
+
+export function stageTone(value: string): string {
+  return STAGE_TONE[value] ?? statusTone(value);
+}
+
+export function ownerLabel(value: string | null | undefined): string {
+  return OWNER_LABEL[value ?? 'none'] ?? '';
+}
+
+export function cleanupLabel(value: string): string {
+  return CLEANUP_LABEL[value] ?? label(value);
+}
+
+export function waitingSince(execution: { stage: string; stageSince: string; updatedAt?: string | null }): string {
+  // MAIN_PENDING measures the current wait cycle, not the age of an old plan node.
+  return execution.stage === 'MAIN_PENDING' && execution.updatedAt ? execution.updatedAt : execution.stageSince;
+}
+
+export function elapsedText(since: string | null | undefined, now = Date.now()): string {
+  if (!since) return '';
+  const ms = now - Date.parse(since);
+  if (!Number.isFinite(ms) || ms < 0) return '';
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 1) return '不到 1 分钟';
+  if (minutes < 60) return `${minutes} 分钟`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours} 小时 ${minutes % 60} 分钟`;
+}
+
+function useNow(intervalMs = 30_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), intervalMs);
+    return () => window.clearInterval(timer);
+  }, [intervalMs]);
+  return now;
+}
+
 function executionDisplay(execution: Snapshot['executions'][number] | undefined): { label: string; tone: string; detail: string } {
   if (!execution) return { label: '未创建', tone: 'neutral', detail: '' };
-  if (execution.role === 'main') {
-    if (execution.cleanupState === 'RELEASED' && execution.runState === 'IDLE') {
-      return { label: '会话已释放', tone: 'neutral', detail: '需要继续时由 AF 从持久会话恢复' };
-    }
-    if (execution.runState === 'RUNNING') {
-      return { label: '正在执行', tone: 'warn', detail: '模型或工具正在处理' };
-    }
-    if (execution.runState === 'WAITING_USER' || execution.runState === 'WAITING_APPROVAL') {
-      return { label: '等待你确认', tone: 'warn', detail: '处理已暂停，等待卡片答复' };
-    }
-    if (execution.status === 'FAILED' || execution.status === 'UNKNOWN') {
-      return { label: '主会话异常', tone: 'bad', detail: execution.error ?? '需要唤醒或恢复' };
-    }
-    return { label: '在线待命', tone: 'ok', detail: '主会话保持在线，等待你的下一条消息' };
-  }
-  if (execution.status === 'SUBMITTED') return { label: '待主 Agent 验收', tone: 'warn', detail: '结果已保存，子进程已释放' };
-  if (execution.status === 'REWORK') return { label: '需返工', tone: 'bad', detail: '等待创建新的关联执行' };
-  if (execution.status === 'ACCEPTED') return { label: '已验收', tone: 'ok', detail: '执行结果已纳入任务' };
-  if (execution.status === 'FAILED' || execution.status === 'UNKNOWN') {
-    return { label: '执行失败', tone: 'bad', detail: execution.error ?? '需要恢复' };
-  }
-  if (execution.runState === 'WAITING_USER' || execution.runState === 'WAITING_APPROVAL') {
-    return { label: '等待用户', tone: 'warn', detail: '该执行正在等待你的卡片答复' };
-  }
-  if (execution.runState === 'RUNNING') return { label: '执行中', tone: 'warn', detail: '模型或工具正在处理' };
-  if (execution.status === 'ACTIVE') return { label: '在线待命', tone: 'neutral', detail: '等待下一步任务' };
-  return { label: label(execution.status), tone: statusTone(execution.status), detail: '' };
+  const stage = execution.stage ?? (execution.role === 'main' ? 'MAIN_IDLE' : 'NOT_STARTED');
+  let detail = {
+    NOT_STARTED: '',
+    QUEUED: '等待并发名额，自动开始',
+    RUNNING: '模型或工具正在处理',
+    WAITING_USER: '需要你回复后才能继续',
+    STALLED: 'AF 正在自动唤醒；若仍未提交，将由主 Agent 处理',
+    AWAITING_REVIEW: '结果已保存，子进程已释放',
+    FAILED: '执行失败或未提交，AF 已通知主 Agent 处理',
+    COMPLETED: '结果已纳入任务',
+    REWORKED: '已创建新的关联执行',
+    SKIPPED: '该部分已取消',
+    SUPERSEDED: '已有更新的执行或处理决定',
+    BLOCKED: '模型/服务调用失败，任务已暂停',
+    MAIN_IDLE: '可继续对话',
+    MAIN_BUSY: '正在处理任务或子结果',
+    MAIN_PENDING: '主 Agent 当前空闲，AF 已提醒；尚未开始处理',
+    MAIN_UNAVAILABLE: 'AF 正在后台恢复主执行',
+  }[stage] ?? '';
+  if ((stage === 'FAILED' || stage === 'BLOCKED') && execution.error) detail = humanizeError(execution.error);
+  return { label: stageLabel(stage), tone: stageTone(stage), detail };
 }
 
 function executionForNode(snap: Snapshot, node: Snapshot['plan'] extends null ? never : any) {
   if (!snap.plan) return undefined;
-  return snap.executions.find((e) => e.id === node.executionId) ?? (node.assignee === 'main' ? latestMainExecution(snap) : undefined);
+  return snap.executions.find((e) => e.id === node.executionId) ?? (node.assignee === 'main' && ['RUNNING', 'WAITING'].includes(node.status) ? latestMainExecution(snap) : undefined);
 }
 
 function reportSections(snap: Snapshot): Array<{ key: string; title: string; findingIds: string[]; status: string }> {
-  const report = snap.artifacts.find((a) => a.kind === 'report');
-  if (!report) return [];
-  const latest = report.versions[report.versions.length - 1];
-  const sections = latest?.meta?.sections;
-  if (!Array.isArray(sections)) return [];
-  const labels: Record<string, string> = {
-    subject: '标的主体与股权治理',
-    industry: '行业与竞争格局',
-    operations: '经营与商业模式',
-    financial: '财务质量与偿债能力',
-    risk: '风险、舆情与合规',
-    recommendation: '授信建议与风险缓释',
-    missing: '待核实事项与材料缺口',
-    company: '企业概况',
-    business: '经营情况',
-    risks: '风险事项',
-  };
-  return sections.map((s: any) => ({ ...s, title: s.title ?? labels[s.key] ?? s.key }));
+  return currentReport(snap)?.version.meta?.sections ?? [];
+}
+
+function nodeDisplay(snap: Snapshot, node: NonNullable<Snapshot['plan']>['nodes'][number]) {
+  if (node.nodeId === REPORT_REVIEW_NODE) {
+    const state = currentReport(snap)?.state;
+    if (['STOPPED', 'STOPPING'].includes(snap.task.status)) return { label: '已停止', tone: 'neutral', detail: '任务已停止' };
+    return state === 'superseded' ? { label: '等待新版', tone: 'neutral', detail: '旧版已进入修订，不再等待确认' }
+      : state === 'confirmed' ? { label: '已复核', tone: 'ok', detail: '报告已经确认' }
+      : { label: '待用户复核', tone: 'warn', detail: '点击查看章节、结论与证据' };
+  }
+  if (node.status === 'DONE') return { label: '已完成', tone: 'ok', detail: '' };
+  if (node.status === 'CANCELLED' || node.status === 'STALE') return { label: '已跳过', tone: 'neutral', detail: '' };
+  if (node.assignee === 'main') {
+    const mainExecution = latestMainExecution(snap);
+    if (mainExecution?.stage === 'BLOCKED') {
+      return { label: '模型调用失败', tone: 'bad', detail: '主 Agent 模型调用失败，任务已暂停' };
+    }
+    const depsDone = node.deps.every(
+      (dep: string) => snap.plan?.nodes.find((candidate) => candidate.nodeId === dep)?.status === 'DONE',
+    );
+    if (node.status === 'FAILED') return { label: '等待主 Agent 处理', tone: 'bad', detail: '该节点失败，等待主 Agent 重试或接管' };
+    if (node.status === 'PENDING' && !depsDone) return { label: '等待前置步骤', tone: 'neutral', detail: '依赖节点尚未完成' };
+    if (['PENDING', 'READY', 'RUNNING', 'WAITING'].includes(node.status)) {
+      return { label: '等待主 Agent 完成', tone: 'warn', detail: '该节点由主 Agent 负责，尚未完成' };
+    }
+  }
+  if (node.status === 'FAILED') return { label: '执行失败', tone: 'bad', detail: '' };
+  if (node.status === 'PENDING' || node.status === 'READY') return { label: '未开始', tone: 'neutral', detail: '' };
+  const execution = executionForNode(snap, node);
+  if (execution) return executionDisplay(execution);
+  return { label: label(node.status), tone: statusTone(node.status), detail: '' };
 }
 
 /* ------------------------------------------------------------------ *
@@ -207,23 +314,36 @@ function reportSections(snap: Snapshot): Array<{ key: string; title: string; fin
 
 export function PlanGraph({
   snap,
-  onRecover,
-  onRecoverTask,
+  reviewPanel,
+  reviewer,
 }: {
   snap: Snapshot;
-  onRecover?: (executionId: string, mode: 'review' | 'redelegate' | 'main' | 'skip') => Promise<void>;
-  onRecoverTask?: () => void;
+  reviewPanel?: ReactNode;
+  reviewer?: string;
 }) {
-  const [selected, setSelected] = useState<string | null>(null);
-  if (!snap.plan) return <div className="empty">主 Agent 尚未提交任务图。</div>;
-
-  const nodes = snap.plan.nodes;
+  const [selected, setSelected] = useState<string | null>(REPORT_REVIEW_NODE);
+  const now = useNow();
+  const reviewDetailRef = useRef<HTMLDivElement>(null);
+  const selectReview = () => {
+    setSelected(REPORT_REVIEW_NODE);
+    window.requestAnimationFrame(() => reviewDetailRef.current?.scrollIntoView({ block: 'start' }));
+  };
+  const review = currentReport(snap);
+  const latestMain = latestMainExecution(snap);
+  const mainActive = latestMain?.stage === 'MAIN_BUSY';
+  const latestStep = latestMain?.activity[0];
+  const nodes = reviewGraphNodes(snap);
   const nodeMap = new Map(nodes.map((n) => [n.nodeId, n]));
   const depthCache = new Map<string, number>();
   const depth = (id: string, stack = new Set<string>()): number => {
     if (depthCache.has(id)) return depthCache.get(id)!;
     if (stack.has(id)) return 0;
     const node = nodeMap.get(id);
+    if (id === REPORT_REVIEW_NODE) {
+      const level = Math.max(-1, ...nodes.filter((n) => n.nodeId !== REPORT_REVIEW_NODE).map((n) => depth(n.nodeId))) + 1;
+      depthCache.set(id, level);
+      return level;
+    }
     if (!node || node.deps.length === 0) {
       depthCache.set(id, 0);
       return 0;
@@ -258,24 +378,93 @@ export function PlanGraph({
   }
   const selectedNode = selected ? nodeMap.get(selected) : null;
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
+  const [fitScale, setFitScale] = useState(1);
+  const [zoom, setZoom] = useState<number | null>(null);
+  const scale = zoom ?? fitScale;
+  const clampZoom = (value: number) => Math.max(0.3, Math.min(2.5, value));
+  const zoomBy = (factor: number) => setZoom((current) => clampZoom((current ?? fitScale) * factor));
+  const zoomIn = () => zoomBy(1.2);
+  const zoomOut = () => zoomBy(1 / 1.2);
+  const resetZoom = () => setZoom(null);
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const update = () => setScale(Math.max(0.45, Math.min(1.3, (el.clientWidth - 4) / width)));
+    const update = () => setFitScale(Math.max(0.45, Math.min(1.3, (el.clientWidth - 4) / width)));
     update();
     const observer = new ResizeObserver(update);
     observer.observe(el);
     return () => observer.disconnect();
   }, [width]);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+      setZoom((current) => clampZoom((current ?? fitScale) * factor));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [fitScale]);
+
+  if (!nodes.length) return <div className="empty">主 Agent 尚未提交任务图。</div>;
 
   return (
     <div className="dag-section">
+      {review && <div className="review-map-notice">
+        <div><strong>{review.state === 'superseded' ? '旧报告已进入修改流程，等待新版报告' : review.state === 'confirmed' ? '报告已完成用户复核' : `当前待复核：报告 v${review.version.version}`}</strong>
+          <p>{review.state === 'superseded' ? '当前研究步骤由主 Agent 推进；生成新版后再由用户复核。' : `复核责任：${reviewer ?? '任务负责人及有操作权限的协作者'}。检查报告章节、关键结论和证据，再确认或提出修改。`}</p></div>
+        <button className="btn" onClick={selectReview}>查看复核内容</button>
+      </div>}
+      {mainActive && latestMain && (
+        <div className="dag-main-activity" role="status">
+          <span className="pill tone-warn">主 Agent 执行中</span>
+          {latestStep ? (
+            <span>
+              最近：{toolLabel(latestStep.toolId)}
+              {latestStep.state === 'RUNNING' ? '（进行中）' : latestStep.state === 'FAILED' ? '（失败）' : '（完成）'}
+              {latestStep.error ? ` · ${clip(latestStep.error, 80)}` : ''}
+            </span>
+          ) : (
+            <span>{latestMain.progress?.label ?? '正在处理'}</span>
+          )}
+          <span className="hint">工具 {latestMain.toolCalls} 次</span>
+          {latestStep && <span className="hint">{time(latestStep.at)}</span>}
+        </div>
+      )}
       <div className="dag-legend">
         <span><i className="dot dot-main" /> 主 Agent</span>
         <span><i className="dot dot-sub" /> 专业 Agent</span>
         <span><i className="dot dot-user" /> 用户确认</span>
-        <span className="hint">箭头表示依赖 / 委派关系；点击节点查看该执行步骤</span>
+        <span className="hint">箭头表示步骤依赖；连向用户复核的箭头表示报告引用的分项产出</span>
+      </div>
+      <div className="dag-toolbar" role="group" aria-label="执行图缩放">
+        <span className="dag-zoom-label">缩放</span>
+        <button
+          type="button"
+          className="btn compact dag-zoom-btn"
+          onClick={zoomOut}
+          disabled={scale <= 0.3 + 1e-9}
+          aria-label="缩小执行图"
+          title="缩小（Ctrl/⌘ + 滚轮）"
+        >−</button>
+        <button
+          type="button"
+          className="btn compact dag-zoom-value"
+          onClick={resetZoom}
+          aria-label={`当前缩放 ${Math.round(scale * 100)}%，点击恢复适应宽度`}
+          title="恢复适应宽度"
+        >{Math.round(scale * 100)}%</button>
+        <button
+          type="button"
+          className="btn compact dag-zoom-btn"
+          onClick={zoomIn}
+          disabled={scale >= 2.5 - 1e-9}
+          aria-label="放大执行图"
+          title="放大（Ctrl/⌘ + 滚轮）"
+        >+</button>
+        <button type="button" className="btn compact" onClick={resetZoom} title="按容器宽度自动适应">适应宽度</button>
       </div>
       <div className="dag-scroll" ref={scrollRef}>
         <div className="dag-viewport" style={{ width: width * scale, height: height * scale }}>
@@ -314,22 +503,22 @@ export function PlanGraph({
             const execution = executionForNode(snap, node);
             const userNode = node.assignee === 'user';
             const mainNode = node.assignee === 'main';
-            const display = executionDisplay(execution);
+            const display = nodeDisplay(snap, node);
             const tone = display.tone;
             return (
               <button
                 key={node.nodeId}
                 className={`dag-node ${mainNode ? 'is-main' : userNode ? 'is-user' : 'is-sub'} ${selected === node.nodeId ? 'selected' : ''} tone-border-${tone}`}
                 style={{ left: p.x, top: p.y, width: NW, height: NH }}
-                onClick={() => setSelected(selected === node.nodeId ? null : node.nodeId)}
+                onClick={() => node.nodeId === REPORT_REVIEW_NODE ? selectReview() : setSelected(selected === node.nodeId ? null : node.nodeId)}
               >
                 <div className="dag-node-top">
-                  <span className="dag-role">{roleLabel(node.assignee)}</span>
+                  <span className="dag-role">{node.nodeId === REPORT_REVIEW_NODE ? '用户复核' : roleLabel(node.assignee)}</span>
                   <span className={`pill tone-${tone}`}>{display.label}</span>
                 </div>
                 <div className="dag-title">{node.title}</div>
                 <div className="dag-meta">
-                  {execution ? (
+                  {node.nodeId === REPORT_REVIEW_NODE ? <span>{reviewer ?? '任务负责人'} · 点击查看</span> : execution ? (
                     <>
                       <span>{execution.toolCalls} 次工具</span>
                       <span>{execution.findings} 条结论</span>
@@ -338,13 +527,16 @@ export function PlanGraph({
                     <span>{node.deps.length ? `依赖 ${node.deps.length} 步` : '起始步骤'}</span>
                   )}
                 </div>
-                {execution?.progress && execution.runState === 'RUNNING' && (
+                {execution && execution.owner !== 'none' && !['COMPLETED', 'REWORKED', 'SKIPPED', 'SUPERSEDED', 'BLOCKED'].includes(execution.stage) && (
+                  <div className="dag-wait">{ownerLabel(execution.owner)} · 已等待 {elapsedText(waitingSince(execution), now)}</div>
+                )}
+                {node.status === 'RUNNING' && execution?.progress && execution.runState === 'RUNNING' && (
                   <div className="dag-progress">
                     <div className="progress-bar"><div style={{ width: `${execution.progress.percent ?? 30}%` }} /></div>
                     <span>{execution.progress.label}</span>
                   </div>
                 )}
-                {execution?.progress && execution.runState !== 'RUNNING' && (
+                {node.status === 'RUNNING' && execution?.progress && execution.runState !== 'RUNNING' && (
                   <div className="dag-last">上次进度：{execution.progress.label}</div>
                 )}
                 {execution?.error && <div className="dag-error">失败：{clip(humanizeError(execution.error), 42)}</div>}
@@ -354,13 +546,12 @@ export function PlanGraph({
         </div>
         </div>
       </div>
-      {selectedNode && (
+      {selectedNode?.nodeId === REPORT_REVIEW_NODE && <div ref={reviewDetailRef}>{reviewPanel}</div>}
+      {selectedNode && selectedNode.nodeId !== REPORT_REVIEW_NODE && (
         <NodeDetail
           snap={snap}
           node={selectedNode}
           execution={executionForNode(snap, selectedNode)}
-          onRecover={onRecover}
-          onRecoverTask={onRecoverTask}
           onClose={() => setSelected(null)}
         />
       )}
@@ -372,46 +563,20 @@ function NodeDetail({
   snap,
   node,
   execution,
-  onRecover,
-  onRecoverTask,
   onClose,
 }: {
   snap: Snapshot;
   node: any;
   execution: Snapshot['executions'][number] | undefined;
-  onRecover?: (executionId: string, mode: 'review' | 'redelegate' | 'main' | 'skip') => Promise<void>;
-  onRecoverTask?: () => void;
   onClose: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const result = execution ? snap.results.find((r) => r.executionId === execution.id) : undefined;
+  const result = execution ? [...snap.results].reverse().find((r) => r.executionId === execution.id) : undefined;
   const requests = execution ? snap.requests.filter((r) => r.executionId === execution.id) : [];
   const pendingRequests = requests.filter((r) => r.status === 'PENDING');
   const findings = execution ? snap.findings.filter((f) => f.executionId === execution.id) : [];
-  const display = executionDisplay(execution);
-  const canRecover = Boolean(
-    execution &&
-      execution.role !== 'main' &&
-      (['FAILED', 'UNKNOWN', 'STOPPED'].includes(execution.status) ||
-        (['SUBMITTED', 'REWORK'].includes(execution.status) && execution.pendingResultId)) &&
-      onRecover,
-  );
-  const act = async (mode: 'review' | 'redelegate' | 'main' | 'skip') => {
-    if (!execution || !onRecover) return;
-    const text = {
-      review: '让主 Agent 复核该执行已有的待验收结果？',
-      redelegate: '重新委派该部分？会创建新的子执行，旧记录保留。',
-      main: '让主 Agent 接管该部分？',
-      skip: '跳过该部分？报告会把它列入缺口。',
-    }[mode];
-    if (!window.confirm(text)) return;
-    setBusy(true);
-    try {
-      await onRecover(execution.id, mode);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const display = nodeDisplay(snap, node);
+  const now = useNow();
+  const terminal = execution ? ['COMPLETED', 'REWORKED', 'SKIPPED', 'SUPERSEDED', 'BLOCKED'].includes(execution.stage) : false;
 
   return (
     <div className="node-detail">
@@ -419,7 +584,7 @@ function NodeDetail({
         <div>
           <h3>{node.title}</h3>
           <div className="hint">
-            {roleLabel(node.assignee)} · 节点状态 {label(node.status)} · 依赖 {node.deps.length ? node.deps.join(', ') : '无'}
+            {roleLabel(node.assignee)} · 计划节点 {label(node.status)} · 依赖 {node.deps.length ? node.deps.join(', ') : '无'}
           </div>
         </div>
         <button className="link" onClick={onClose}>收起</button>
@@ -430,9 +595,13 @@ function NodeDetail({
             <span className="mono">{execution.id}</span>
             <span className={`pill tone-${display.tone}`}>{display.label}</span>
             <span className="hint">{display.detail}</span>
+          </div>
+          <div className="detail-meta">
+            {execution.owner !== 'none' && <span>负责人：{ownerLabel(execution.owner)}</span>}
+            {!terminal && <span>已等待 {elapsedText(waitingSince(execution), now)}</span>}
             <span>工具 {execution.toolCalls}</span>
             <span>结论 {execution.findings}</span>
-            <span>环境 {label(execution.cleanupState)}</span>
+            <span>环境 {cleanupLabel(execution.cleanupState)}</span>
           </div>
           {execution.progress && execution.runState === 'RUNNING' && (
             <div className="progress-row detail-progress">
@@ -446,12 +615,12 @@ function NodeDetail({
           {execution.error && (
             <div className="detail-error">
               <strong>执行失败：</strong>{humanizeError(execution.error)}
-              <div className="hint">失败后不会自动当作完成。请选择下面的处理方式，或让主 Agent 复核已有结果。</div>
+              <div className="hint">失败不会自动当作完成；AF 已通知主 Agent 处理，无需你操作。</div>
             </div>
           )}
           {result && (
             <div className="detail-result">
-              <div className="detail-label">结果摘要 · {label(result.reviewState)}</div>
+              <div className="detail-label">结果摘要 · {label(result.reviewState)} · 验收人：主 Agent</div>
               <div>{result.summary}</div>
               {result.unresolved.length > 0 && (
                 <ul className="unresolved">{result.unresolved.slice(0, 6).map((u) => <li key={u}>{u}</li>)}</ul>
@@ -460,7 +629,7 @@ function NodeDetail({
           )}
           {pendingRequests.length > 0 && (
             <div className="detail-requests">
-              <div className="detail-label">该执行正在等待用户</div>
+              <div className="detail-label">该执行正在等待你答复（请在对话区处理卡片）</div>
               {pendingRequests.map((r) => (
                 <div key={r.id} className="detail-request">
                   <strong>{r.title}</strong>
@@ -493,40 +662,9 @@ function NodeDetail({
               </div>
             </details>
           )}
-          {execution.role === 'main' &&
-            onRecoverTask &&
-            (execution.cleanupState === 'RELEASED' || ['FAILED', 'UNKNOWN', 'STOPPED'].includes(execution.status)) && (
-              <div className="recovery-actions">
-                <div className="detail-label">主会话当前已释放</div>
-                <div className="option-row">
-                  <button className="btn primary" disabled={busy} onClick={() => { if (window.confirm('唤醒主 Agent 继续处理这个任务？')) onRecoverTask(); }}>
-                    唤醒主 Agent
-                  </button>
-                </div>
-                <div className="hint">AF 会从持久会话和任务上下文恢复主执行；子 Agent 的已验收结果不会重跑。</div>
-              </div>
-            )}
-          {canRecover && (
-            <div className="recovery-actions">
-              <div className="detail-label">
-                {execution.status === 'SUBMITTED' ? '子结果已提交，等待主 Agent 验收' : '这一步失败了，你想怎么处理？'}
-              </div>
-              <div className="option-row">
-                {execution.pendingResultId && (
-                  <button className="btn primary" disabled={busy} onClick={() => act('review')}>复核已有结果</button>
-                )}
-                <button className="btn" disabled={busy} onClick={() => act('redelegate')}>重新委派</button>
-                <button className="btn" disabled={busy} onClick={() => act('main')}>主 Agent 接管</button>
-                <button className="btn danger" disabled={busy} onClick={() => act('skip')}>跳过此部分</button>
-              </div>
-              <div className="hint">
-                复核：让主 Agent 判断已有结果是否可用；重新委派：新建子执行；主 Agent 接管：由主 Agent 自己补做；跳过：报告列为缺口。
-              </div>
-            </div>
-          )}
         </>
       ) : (
-        <div className="empty">该步骤尚未创建执行实例，等待主 Agent 推进。</div>
+        <div className="empty">{node.status === 'DONE' ? '该步骤已完成，没有单独关联的执行实例。报告内容可在用户复核节点查看。' : '该步骤尚未关联执行实例，等待主 Agent 推进。'}</div>
       )}
     </div>
   );
@@ -534,48 +672,30 @@ function NodeDetail({
 
 /* ------------------------------------------------------------------ */
 
-export function ExecutionList({
-  snap,
-  onRecover,
-  onRecoverTask,
-}: {
-  snap: Snapshot;
-  onRecover?: (executionId: string, mode: 'review' | 'redelegate' | 'main' | 'skip') => Promise<void>;
-  onRecoverTask?: () => void;
-}) {
-  const [busy, setBusy] = useState<string | null>(null);
-  const act = async (executionId: string, mode: 'review' | 'redelegate' | 'main' | 'skip') => {
-    if (!onRecover) return;
-    if (!window.confirm('确认执行该恢复操作？')) return;
-    setBusy(executionId);
-    try {
-      await onRecover(executionId, mode);
-    } finally {
-      setBusy(null);
-    }
-  };
+export function ExecutionList({ snap }: { snap: Snapshot }) {
+  const now = useNow();
   const latestMainId = latestMainExecution(snap)?.id;
   const visibleExecutions = snap.executions.filter((e) => e.role !== 'main' || e.id === latestMainId);
   return (
     <div className="exec-list">
       {visibleExecutions.map((execution) => {
-        const recoverable =
-          execution.role !== 'main' &&
-          (['FAILED', 'UNKNOWN', 'STOPPED'].includes(execution.status) ||
-            (execution.status === 'SUBMITTED' && Boolean(execution.pendingResultId)));
+        const display = executionDisplay(execution);
+        const terminal = ['COMPLETED', 'REWORKED', 'SKIPPED', 'SUPERSEDED', 'BLOCKED'].includes(execution.stage);
         return (
           <div className="exec-card" key={execution.id}>
             <div className="exec-head">
               <span className="exec-role">{roleLabel(execution.role)}</span>
-              <span className={`pill tone-${executionDisplay(execution).tone}`}>{executionDisplay(execution).label}</span>
+              <span className={`pill tone-${display.tone}`}>{display.label}</span>
               <span className="hint">gen {execution.generation}</span>
             </div>
             <div className="exec-meta mono">{short(execution.id, 18)}</div>
-            <div className="hint">{executionDisplay(execution).detail}</div>
+            <div className="hint">{display.detail}</div>
             <div className="exec-stats">
+              {execution.owner !== 'none' && <span>负责人 {ownerLabel(execution.owner)}</span>}
+              {!terminal && <span>已等待 {elapsedText(waitingSince(execution), now)}</span>}
               <span>工具 {execution.toolCalls}</span>
               <span>结论 {execution.findings}</span>
-              <span>环境 {label(execution.cleanupState)}</span>
+              <span>环境 {cleanupLabel(execution.cleanupState)}</span>
             </div>
             {execution.error && <div className="detail-error compact">失败原因：{clip(humanizeError(execution.error), 180)}</div>}
             {execution.progress && execution.runState === 'RUNNING' && (
@@ -586,26 +706,6 @@ export function ExecutionList({
             )}
             {execution.progress && execution.runState !== 'RUNNING' && (
               <div className="hint">上次进度：{execution.progress.label}</div>
-            )}
-            {execution.role === 'main' &&
-              onRecoverTask &&
-              (execution.cleanupState === 'RELEASED' || ['FAILED', 'UNKNOWN', 'STOPPED'].includes(execution.status)) && (
-                <div className="exec-actions">
-                  <button className="btn primary compact" disabled={busy === execution.id} onClick={() => { if (window.confirm('唤醒主 Agent 继续处理这个任务？')) onRecoverTask(); }}>
-                    唤醒主 Agent
-                  </button>
-                  <span className="hint">从持久会话恢复，不重跑已验收子 Agent</span>
-                </div>
-              )}
-            {recoverable && onRecover && (
-              <div className="exec-actions">
-                {execution.pendingResultId && (
-                  <button className="btn primary compact" disabled={busy === execution.id} onClick={() => act(execution.id, 'review')}>复核已有结果</button>
-                )}
-                <button className="btn compact" disabled={busy === execution.id} onClick={() => act(execution.id, 'redelegate')}>重新委派</button>
-                <button className="btn compact" disabled={busy === execution.id} onClick={() => act(execution.id, 'main')}>主 Agent 接管</button>
-                <button className="btn danger compact" disabled={busy === execution.id} onClick={() => act(execution.id, 'skip')}>跳过</button>
-              </div>
             )}
           </div>
         );
@@ -705,7 +805,7 @@ function PendingCard({
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const expires = new Date(request.expiresAt).toLocaleTimeString('zh-CN', { hour12: false });
+  const expires = request.expiresAt.startsWith('9999-') ? '持续等待回复' : `${new Date(request.expiresAt).toLocaleString('zh-CN', { hour12: false })} 过期`;
 
   const submit = async (body: { value?: string; decision?: 'approve' | 'reject'; note?: string }) => {
     setBusy(true);
@@ -726,7 +826,7 @@ function PendingCard({
         <span className="pill tone-warn">{request.isCheckpoint ? '开始前需要你确认' : request.kind === 'approval' ? '等待确认' : 'Agent 需要你确认'}</span>
         <span className="pill tone-neutral">发起：{roleLabel(request.role)}</span>
         <span className="mono">{short(request.id)}</span>
-        <span className="card-expiry">{expires} 过期</span>
+        <span className="card-expiry">{expires}</span>
       </div>
       <div className="card-title">{request.title}</div>
       <div className="card-body pre">{request.body}</div>
@@ -883,8 +983,7 @@ export function ArtifactList({ snap }: { snap: Snapshot }) {
 export function FindingsPanel({ snap }: { snap: Snapshot }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const sections = reportSections(snap);
-  const report = snap.artifacts.find((a) => a.kind === 'report');
-  const reportVersion = report?.versions[report.versions.length - 1];
+  const reportVersion = currentReport(snap)?.version;
 
   return (
     <div className="findings">
@@ -1215,11 +1314,11 @@ export function UsageBar({ snap }: { snap: Snapshot }) {
     <div className="usage">
       <div className="usage-item">
         <span className="hint">模型调用</span>
-        <strong>{usage.modelCalls}/{usage.limits.maxModelCalls}</strong>
+        <strong>{usage.modelCalls} / {usage.limits.maxModelCalls ?? '不限'}</strong>
       </div>
       <div className="usage-item">
         <span className="hint">tokens</span>
-        <strong>{tokens}/{usage.limits.maxModelTokens}</strong>
+        <strong>{tokens} / {usage.limits.maxModelTokens ?? '不限'}</strong>
       </div>
       <div className="usage-item">
         <span className="hint">工具调用</span>

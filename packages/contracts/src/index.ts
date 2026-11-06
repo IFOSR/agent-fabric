@@ -17,6 +17,7 @@ export type TaskStatus = z.infer<typeof TaskStatus>;
 
 export const ExecutionStatus = z.enum([
   'CREATED',
+  'QUEUED',
   'STARTING',
   'ACTIVE',
   'SUBMITTED',
@@ -25,6 +26,7 @@ export const ExecutionStatus = z.enum([
   'FAILED',
   'STOPPED',
   'UNKNOWN',
+  'BLOCKED',
 ]);
 export type ExecutionStatus = z.infer<typeof ExecutionStatus>;
 
@@ -33,6 +35,34 @@ export type RunState = z.infer<typeof RunState>;
 
 export const CleanupState = z.enum(['PRESENT', 'RELEASING', 'RELEASED', 'ERROR']);
 export type CleanupState = z.infer<typeof CleanupState>;
+
+/**
+ * User-facing execution stage. Derived on the server from the raw execution
+ * status, run state, cleanup state, pending result and pending request. UI
+ * components must render this instead of stitching raw statuses together.
+ */
+export const ExecutionStage = z.enum([
+  'NOT_STARTED',
+  'QUEUED',
+  'RUNNING',
+  'WAITING_USER',
+  'STALLED',
+  'AWAITING_REVIEW',
+  'FAILED',
+  'COMPLETED',
+  'REWORKED',
+  'SKIPPED',
+  'SUPERSEDED',
+  'BLOCKED',
+  'MAIN_IDLE',
+  'MAIN_BUSY',
+  'MAIN_PENDING',
+  'MAIN_UNAVAILABLE',
+]);
+export type ExecutionStage = z.infer<typeof ExecutionStage>;
+
+export const StageOwner = z.enum(['af', 'agent', 'main', 'user', 'none']);
+export type StageOwner = z.infer<typeof StageOwner>;
 
 export const PlanNodeStatus = z.enum([
   'PENDING',
@@ -83,6 +113,7 @@ export const AF_TOOLS = {
   planUpdate: 'af.plan_update',
   delegate: 'af.delegate',
   updateAssignment: 'af.update_assignment',
+  recoverExecution: 'af.recover_execution',
   contextRead: 'af.context_read',
   contextCommit: 'af.context_commit',
   progress: 'af.progress',
@@ -158,6 +189,9 @@ export const AuditEventType = z.enum([
   'execution.created',
   'execution.started',
   'execution.idle',
+  'execution.idle_wake',
+  'execution.incomplete',
+  'execution.model_error',
   'execution.running',
   'execution.waiting_user',
   'execution.waiting_approval',
@@ -275,6 +309,7 @@ const RoleDecl = z.object({
   /** Optional human-readable label/description for settings UI. */
   name: z.string().optional(),
   description: z.string().optional(),
+  modelProfile: z.string().optional(),
   skills: z.array(z.string()).default([]),
   tools: z.array(z.string()).default([]),
   allowedMaterialScopes: z.array(z.string()).default([]),
@@ -303,9 +338,9 @@ export const ScenarioManifestSchema = z.object({
     .default([]),
   limits: z
     .object({
-      maxParallelChildren: z.number().int().positive().default(2),
-      executionTimeoutSeconds: z.number().int().positive().default(1800),
-      requestTimeoutSeconds: z.number().int().positive().default(900),
+      maxParallelChildren: z.number().int().positive().default(10),
+      executionTimeoutSeconds: z.number().int().positive().nullable().default(null),
+      requestTimeoutSeconds: z.number().int().positive().nullable().default(null),
     })
     .default({}),
 });
@@ -387,6 +422,7 @@ export const AnswerRequestInputSchema = z.object({
 export type AnswerRequestInput = z.infer<typeof AnswerRequestInputSchema>;
 
 export interface TaskSnapshot {
+  reportReview: { versionId: string; state: 'pending' | 'superseded' | 'confirmed' } | null;
   task: TaskView;
   scenario: { id: string; version: string; digest: string; roles: string[] };
   plan: PlanView | null;
@@ -426,6 +462,9 @@ export interface ExecutionView {
   status: ExecutionStatus;
   runState: RunState;
   cleanupState: CleanupState;
+  stage: ExecutionStage;
+  owner: StageOwner;
+  stageSince: string;
   generation: number;
   deadline: string | null;
   progress: null | {
@@ -561,9 +600,9 @@ export interface UsageView {
   cost: number;
   toolCalls: number;
   limits: {
-    maxModelCalls: number;
-    maxModelTokens: number;
-    maxToolCallsPerExecution: number;
+    maxModelCalls: number | null;
+    maxModelTokens: number | null;
+    maxToolCallsPerExecution: number | null;
     maxParallelChildren: number;
   };
 }

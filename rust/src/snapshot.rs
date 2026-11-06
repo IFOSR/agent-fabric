@@ -1,0 +1,663 @@
+use crate::db::{get_all_json, get_json, Db};
+use anyhow::Result;
+use serde_json::{json, Value};
+
+fn stage_child(
+    status: &str,
+    run_state: &str,
+    cleanup_state: &str,
+    updated_at: &str,
+    pending_result: bool,
+    pending_request_at: Option<&str>,
+    is_current: bool,
+) -> (&'static str, &'static str, String) {
+    if status == "REWORK" {
+        return ("REWORKED", "none", updated_at.into());
+    }
+    if status == "ACCEPTED" {
+        return ("COMPLETED", "none", updated_at.into());
+    }
+    if !is_current {
+        return ("SUPERSEDED", "none", updated_at.into());
+    }
+    if status == "BLOCKED" {
+        return ("BLOCKED", "none", updated_at.into());
+    }
+    if let Some(at) = pending_request_at {
+        return ("WAITING_USER", "user", at.into());
+    }
+    if matches!(status, "QUEUED" | "CREATED" | "STARTING") {
+        return ("QUEUED", "af", updated_at.into());
+    }
+    if status == "ACTIVE" {
+        if run_state == "RUNNING" {
+            return ("RUNNING", "agent", updated_at.into());
+        }
+        if matches!(run_state, "WAITING_USER" | "WAITING_APPROVAL") {
+            return ("WAITING_USER", "user", updated_at.into());
+        }
+        if pending_result {
+            return ("AWAITING_REVIEW", "main", updated_at.into());
+        }
+        if cleanup_state == "RELEASED" {
+            return ("FAILED", "main", updated_at.into());
+        }
+        return ("STALLED", "af", updated_at.into());
+    }
+    if status == "SUBMITTED" {
+        if pending_result {
+            return ("AWAITING_REVIEW", "main", updated_at.into());
+        }
+        return ("COMPLETED", "none", updated_at.into());
+    }
+    if matches!(status, "FAILED" | "UNKNOWN" | "STOPPED") {
+        return ("FAILED", "main", updated_at.into());
+    }
+    ("NOT_STARTED", "af", updated_at.into())
+}
+
+pub fn report_review_state(conn: &rusqlite::Connection, task_id: &str) -> Result<Option<Value>> {
+    let report = get_json(
+        conn,
+        "SELECT av.id, av.created_at,
+                COALESCE(e.seq, (
+                    SELECT ae.seq FROM audit_events ae
+                     WHERE ae.task_id=av.task_id AND ae.type='report.rendered'
+                       AND json_extract(ae.payload,'$.artifactVersionId')=av.id
+                     ORDER BY ae.seq DESC LIMIT 1
+                )) AS seq,
+                av.record_id
+           FROM artifact_versions av
+           LEFT JOIN audit_events e ON e.record_id = av.record_id
+          WHERE av.task_id=? AND av.kind='report'
+          ORDER BY av.created_at DESC, av.rowid DESC LIMIT 1",
+        rusqlite::params![task_id],
+    )?;
+    let Some(report) = report else {
+        return Ok(None);
+    };
+    let version_id = report["id"].as_str().unwrap_or("").to_string();
+    let seq = report["seq"].as_i64();
+    let later_message = if let Some(seq) = seq {
+        conn.query_row(
+            "SELECT 1 FROM audit_events WHERE task_id=? AND type IN ('requirement.changed','plan.reworked') AND seq>? LIMIT 1",
+            rusqlite::params![task_id, seq],
+            |_| Ok(true),
+        )
+        .ok()
+        .or(Some(false))
+        .unwrap_or(false)
+    } else {
+        false
+    };
+    if later_message {
+        return Ok(Some(
+            json!({ "versionId": version_id, "state": "superseded" }),
+        ));
+    }
+    let confirmed: bool = conn
+        .query_row(
+            "SELECT 1 FROM audit_events WHERE task_id=?
+               AND type IN ('report.confirmed','report.archived')
+               AND json_extract(payload,'$.reportVersionId')=? LIMIT 1",
+            rusqlite::params![task_id, version_id],
+            |_| Ok(true),
+        )
+        .ok()
+        .or(Some(false))
+        .unwrap_or(false);
+    Ok(Some(json!({
+        "versionId": version_id,
+        "state": if confirmed { "confirmed" } else { "pending" }
+    })))
+}
+
+pub fn build_snapshot(
+    db: &Db,
+    task_id: &str,
+    subject_id: &str,
+    permissions: Vec<String>,
+) -> Result<Value> {
+    let conn = db.read_conn();
+    let task = get_json(
+        &conn,
+        "SELECT * FROM tasks WHERE id=?",
+        rusqlite::params![task_id],
+    )?
+    .ok_or_else(|| anyhow::anyhow!("task not found"))?;
+    let scenario_row = get_json(
+        &conn,
+        "SELECT * FROM scenario_snapshots WHERE id=?",
+        rusqlite::params![task["scenario_snapshot_id"].as_str().unwrap_or("")],
+    )?
+    .unwrap_or_else(|| json!({}));
+    let manifest: Value = scenario_row
+        .get("manifest")
+        .and_then(Value::as_str)
+        .and_then(|s| serde_json::from_str(s).ok())
+        .unwrap_or_else(|| json!({}));
+    let mut roles: Vec<String> = manifest
+        .get("roles")
+        .and_then(Value::as_object)
+        .map(|m| m.keys().cloned().collect())
+        .unwrap_or_default();
+    roles.sort();
+
+    let plan_row = get_json(
+        &conn,
+        "SELECT * FROM plan_versions WHERE task_id=? ORDER BY version DESC LIMIT 1",
+        rusqlite::params![task_id],
+    )?;
+    let plan = if let Some(plan_row) = &plan_row {
+        let version = plan_row["version"].as_i64().unwrap_or(0);
+        let nodes = get_all_json(
+            &conn,
+            "SELECT * FROM plan_nodes WHERE task_id=? AND plan_version=? ORDER BY rowid",
+            rusqlite::params![task_id, version],
+        )?;
+        Some(json!({
+            "taskId": task_id,
+            "version": version,
+            "nodes": nodes.iter().map(|n| json!({
+                "nodeId": n["node_id"],
+                "title": n["title"],
+                "assignee": n["assignee"],
+                "status": n["status"],
+                "deps": parse_json(n.get("deps").and_then(Value::as_str).unwrap_or("[]"), json!([])),
+                "executionId": n["execution_id"],
+                "requirementVersion": n["requirement_version"],
+            })).collect::<Vec<_>>()
+        }))
+    } else {
+        None
+    };
+
+    let execution_rows = get_all_json(
+        &conn,
+        "SELECT * FROM executions WHERE task_id=? ORDER BY created_at, rowid",
+        rusqlite::params![task_id],
+    )?;
+    let pending_requests = get_all_json(
+        &conn,
+        "SELECT execution_id, MIN(created_at) AS at FROM human_requests
+          WHERE task_id=? AND status='PENDING' GROUP BY execution_id",
+        rusqlite::params![task_id],
+    )?;
+    let pending_request_map: std::collections::HashMap<String, String> = pending_requests
+        .iter()
+        .map(|r| {
+            (
+                r["execution_id"].as_str().unwrap_or("").to_string(),
+                r["at"].as_str().unwrap_or("").to_string(),
+            )
+        })
+        .collect();
+    let current_child_ids: std::collections::HashSet<String> = plan
+        .as_ref()
+        .and_then(|p| p.get("nodes"))
+        .and_then(Value::as_array)
+        .map(|nodes| {
+            nodes
+                .iter()
+                .filter_map(|n| n["executionId"].as_str().map(ToString::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    let latest_main = execution_rows
+        .iter()
+        .filter(|e| e["role"].as_str() == Some("main"))
+        .last()
+        .and_then(|e| e["id"].as_str())
+        .map(ToString::to_string);
+
+    let mut executions = Vec::new();
+    for e in &execution_rows {
+        let id = e["id"].as_str().unwrap_or("");
+        let role = e["role"].as_str().unwrap_or("");
+        let updated_at = e["updated_at"].as_str().unwrap_or("");
+        let tool_calls: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM tool_calls WHERE execution_id=?",
+            rusqlite::params![id],
+            |row| row.get(0),
+        )?;
+        let findings: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM findings WHERE execution_id=?",
+            rusqlite::params![id],
+            |row| row.get(0),
+        )?;
+        let pending_result = get_json(
+            &conn,
+            "SELECT id FROM execution_results WHERE execution_id=? AND review_state='PENDING' ORDER BY version DESC LIMIT 1",
+            rusqlite::params![id],
+        )?
+        .and_then(|v| v["id"].as_str().map(ToString::to_string));
+        let failure = get_json(
+            &conn,
+            "SELECT payload FROM audit_events WHERE execution_id=? AND type IN ('execution.failed','execution.model_error') ORDER BY seq ASC LIMIT 1",
+            rusqlite::params![id],
+        )?
+        .and_then(|v| v.get("payload").and_then(Value::as_str).map(ToString::to_string))
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok());
+        let activity = get_all_json(
+            &conn,
+            "SELECT tool_name, state, created_at, error, result FROM tool_calls WHERE execution_id=? ORDER BY created_at DESC LIMIT 30",
+            rusqlite::params![id],
+        )?
+        .into_iter()
+        .map(|t| {
+            let preview = t
+                .get("result")
+                .and_then(Value::as_str)
+                .and_then(|s| serde_json::from_str::<Value>(s).ok())
+                .and_then(|v| {
+                    v.get("preview")
+                        .and_then(Value::as_str)
+                        .map(ToString::to_string)
+                });
+            json!({
+                "toolId": t["tool_name"],
+                "state": t["state"],
+                "at": t["created_at"],
+                "error": t["error"],
+                "preview": preview,
+            })
+        })
+        .collect::<Vec<_>>();
+        let is_current = if role == "main" {
+            latest_main.as_deref() == Some(id)
+        } else {
+            current_child_ids.contains(id)
+        };
+        let pending_at = pending_request_map.get(id).map(String::as_str);
+        let (stage, owner, stage_since) = if role == "main" {
+            // Main stages are refined below.
+            ("MAIN_IDLE", "user", updated_at.to_string())
+        } else {
+            stage_child(
+                e["status"].as_str().unwrap_or(""),
+                e["run_state"].as_str().unwrap_or(""),
+                e["cleanup_state"].as_str().unwrap_or(""),
+                updated_at,
+                pending_result.is_some(),
+                pending_at,
+                is_current,
+            )
+        };
+        let error = if matches!(
+            e["status"].as_str().unwrap_or(""),
+            "FAILED" | "UNKNOWN" | "STOPPED" | "BLOCKED"
+        ) {
+            failure
+                .as_ref()
+                .and_then(|f| f.get("reason").or_else(|| f.get("error")))
+                .and_then(Value::as_str)
+                .map(ToString::to_string)
+                .or_else(|| Some("执行失败".into()))
+        } else {
+            None
+        };
+        executions.push(json!({
+            "id": id,
+            "taskId": e["task_id"],
+            "sessionId": e["session_id"],
+            "planNodeId": e["plan_node_id"],
+            "role": role,
+            "status": e["status"],
+            "runState": e["run_state"],
+            "cleanupState": e["cleanup_state"],
+            "stage": stage,
+            "owner": owner,
+            "stageSince": stage_since,
+            "generation": e["generation"],
+            "deadline": e["deadline"],
+            "progress": e.get("progress").and_then(Value::as_str).and_then(|s| serde_json::from_str::<Value>(s).ok()),
+            "createdAt": e["created_at"],
+            "updatedAt": e["updated_at"],
+            "predecessorExecutionId": e["predecessor_execution_id"],
+            "toolCalls": tool_calls,
+            "findings": findings,
+            "error": error,
+            "pendingResultId": pending_result,
+            "activity": activity,
+        }));
+    }
+
+    let task_status = task["status"].as_str().unwrap_or("");
+    let task_active = !matches!(task_status, "STOPPED" | "STOPPING" | "DELIVERED");
+    let pending_child_count = executions
+        .iter()
+        .filter(|e| {
+            e["role"].as_str() != Some("main")
+                && matches!(
+                    e["stage"].as_str().unwrap_or(""),
+                    "AWAITING_REVIEW" | "FAILED" | "STALLED"
+                )
+        })
+        .count();
+    let open_main_nodes: i64 = if let Some(plan) = &plan {
+        conn.query_row(
+            "SELECT COUNT(*) FROM plan_nodes WHERE task_id=? AND plan_version=? AND assignee='main' AND status NOT IN ('DONE','CANCELLED')",
+            rusqlite::params![task_id, plan["version"].as_i64().unwrap_or(0)],
+            |row| row.get(0),
+        )?
+    } else {
+        0
+    };
+    let pending_work = pending_child_count > 0 || open_main_nodes > 0;
+    for execution in executions.iter_mut() {
+        if execution["role"].as_str() != Some("main") {
+            continue;
+        }
+        let status = execution["status"].as_str().unwrap_or("");
+        let run_state = execution["runState"].as_str().unwrap_or("");
+        let cleanup = execution["cleanupState"].as_str().unwrap_or("");
+        let updated_at = execution["updatedAt"].as_str().unwrap_or("").to_string();
+        let unavailable =
+            cleanup == "RELEASED" || matches!(status, "FAILED" | "UNKNOWN" | "STOPPED");
+        let (stage, owner, since) = if !is_current_main(&execution["id"], &latest_main) {
+            ("SUPERSEDED", "none", updated_at.clone())
+        } else if status == "BLOCKED" {
+            ("BLOCKED", "none", updated_at.clone())
+        } else if unavailable && task_active {
+            ("MAIN_UNAVAILABLE", "af", updated_at.clone())
+        } else if pending_request_map.contains_key(execution["id"].as_str().unwrap_or("")) {
+            (
+                "WAITING_USER",
+                "user",
+                pending_request_map
+                    .get(execution["id"].as_str().unwrap_or(""))
+                    .cloned()
+                    .unwrap_or_else(|| updated_at.clone()),
+            )
+        } else if run_state == "RUNNING" {
+            ("MAIN_BUSY", "agent", updated_at.clone())
+        } else if matches!(run_state, "WAITING_USER" | "WAITING_APPROVAL") {
+            ("WAITING_USER", "user", updated_at.clone())
+        } else if pending_work {
+            ("MAIN_PENDING", "main", updated_at.clone())
+        } else {
+            ("MAIN_IDLE", "user", updated_at.clone())
+        };
+        execution["stage"] = json!(stage);
+        execution["owner"] = json!(owner);
+        execution["stageSince"] = json!(since);
+    }
+
+    let messages = get_all_json(
+        &conn,
+        "SELECT * FROM messages WHERE task_id=? ORDER BY created_at DESC LIMIT 300",
+        rusqlite::params![task_id],
+    )?
+    .into_iter()
+    .rev()
+    .map(|m| {
+        json!({
+            "id": m["id"],
+            "sender": m["sender"],
+            "role": m["role"],
+            "content": m["content"],
+            "createdAt": m["created_at"],
+            "executionId": m["execution_id"],
+        })
+    })
+    .collect::<Vec<_>>();
+
+    let role_by_execution: std::collections::HashMap<String, String> = execution_rows
+        .iter()
+        .filter_map(|e| {
+            Some((
+                e["id"].as_str()?.to_string(),
+                e["role"].as_str()?.to_string(),
+            ))
+        })
+        .collect();
+
+    let requests = get_all_json(
+        &conn,
+        "SELECT * FROM human_requests WHERE task_id=? ORDER BY created_at DESC LIMIT 100",
+        rusqlite::params![task_id],
+    )?
+    .into_iter()
+    .map(|r| {
+        let meta: Value = r
+            .get("meta")
+            .and_then(Value::as_str)
+            .and_then(|s| serde_json::from_str(s).ok())
+            .unwrap_or_else(|| json!({}));
+        json!({
+            "id": r["id"],
+            "taskId": r["task_id"],
+            "executionId": r["execution_id"],
+            "role": role_by_execution.get(r["execution_id"].as_str().unwrap_or("")),
+            "generation": r["generation"],
+            "kind": r["kind"],
+            "status": r["status"],
+            "title": r["title"],
+            "body": r["body"],
+            "options": parse_json(r.get("options").and_then(Value::as_str).unwrap_or("[]"), json!([])),
+            "actionId": r["action_id"],
+            "actionHash": r["action_hash"],
+            "isCheckpoint": meta.get("checkpointId").is_some(),
+            "checkpointId": meta.get("checkpointId"),
+            "expiresAt": r["expires_at"],
+            "createdAt": r["created_at"],
+            "answeredAt": r["answered_at"],
+            "answeredBy": r["answered_by"],
+            "answer": r.get("answer").and_then(Value::as_str).and_then(|s| serde_json::from_str::<Value>(s).ok()),
+        })
+    })
+    .collect::<Vec<_>>();
+
+    let artifact_rows = get_all_json(
+        &conn,
+        "SELECT * FROM artifacts WHERE task_id=? ORDER BY created_at, rowid",
+        rusqlite::params![task_id],
+    )?;
+    let mut artifacts = Vec::new();
+    for a in artifact_rows {
+        let versions = get_all_json(
+            &conn,
+            "SELECT * FROM artifact_versions WHERE artifact_id=? ORDER BY version",
+            rusqlite::params![a["id"].as_str().unwrap_or("")],
+        )?.into_iter().map(|v| {
+            let created_by = v["created_by_execution_id"].as_str();
+            json!({
+                "id": v["id"],
+                "artifactId": v["artifact_id"],
+                "version": v["version"],
+                "kind": v["kind"],
+                "name": v["name"],
+                "digest": v["blob_digest"],
+                "mime": v["mime"],
+                "size": v["size"],
+                "createdAt": v["created_at"],
+                "createdByExecutionId": v["created_by_execution_id"],
+                "createdByRole": created_by.and_then(|id| role_by_execution.get(id)),
+                "meta": parse_json(v.get("meta").and_then(Value::as_str).unwrap_or("{}"), json!({})),
+            })
+        }).collect::<Vec<_>>();
+        artifacts.push(json!({
+            "id": a["id"],
+            "kind": a["kind"],
+            "name": a["name"],
+            "currentVersion": a["current_version"],
+            "versions": versions,
+        }));
+    }
+
+    let finding_rows = get_all_json(
+        &conn,
+        "SELECT * FROM findings WHERE task_id=? ORDER BY created_at, rowid",
+        rusqlite::params![task_id],
+    )?;
+    let mut findings = Vec::new();
+    for f in finding_rows {
+        let ids: Vec<String> = serde_json::from_str(
+            f.get("evidence_refs")
+                .and_then(Value::as_str)
+                .unwrap_or("[]"),
+        )
+        .unwrap_or_default();
+        let mut evidence = Vec::new();
+        for id in &ids {
+            if let Some(ev) = get_json(
+                &conn,
+                "SELECT * FROM evidence WHERE id=?",
+                rusqlite::params![id],
+            )? {
+                let material = get_json(
+                    &conn,
+                    "SELECT name FROM artifact_versions WHERE id=?",
+                    rusqlite::params![ev["material_version_id"].as_str().unwrap_or("")],
+                )?;
+                evidence.push(json!({
+                    "id": ev["id"],
+                    "materialVersionId": ev["material_version_id"],
+                    "materialName": material.as_ref().and_then(|m| m["name"].as_str()).unwrap_or("(unknown)"),
+                    "locator": parse_json(ev.get("locator").and_then(Value::as_str).unwrap_or("{}"), json!({})),
+                    "quote": ev["quote"],
+                    "digest": ev["digest"],
+                }));
+            }
+        }
+        findings.push(json!({
+            "id": f["id"],
+            "taskId": f["task_id"],
+            "executionId": f["execution_id"],
+            "resultId": f["result_id"],
+            "key": f["key"],
+            "title": f["title"],
+            "statement": f["statement"],
+            "state": f["state"],
+            "evidenceRefs": ids,
+            "createdAt": f["created_at"],
+            "role": role_by_execution.get(f["execution_id"].as_str().unwrap_or("")),
+            "evidence": evidence,
+        }));
+    }
+
+    let results = get_all_json(
+        &conn,
+        "SELECT * FROM execution_results WHERE task_id=? ORDER BY created_at, rowid",
+        rusqlite::params![task_id],
+    )?
+    .into_iter()
+    .map(|r| {
+        json!({
+            "id": r["id"],
+            "executionId": r["execution_id"],
+            "version": r["version"],
+            "requirementVersion": r["requirement_version"],
+            "summary": r["summary"],
+            "findings": parse_json(r.get("findings").and_then(Value::as_str).unwrap_or("[]"), json!([])),
+            "artifactRefs": parse_json(r.get("artifact_refs").and_then(Value::as_str).unwrap_or("[]"), json!([])),
+            "evidenceRefs": parse_json(r.get("evidence_refs").and_then(Value::as_str).unwrap_or("[]"), json!([])),
+            "unresolved": parse_json(r.get("unresolved").and_then(Value::as_str).unwrap_or("[]"), json!([])),
+            "reviewState": r["review_state"],
+            "createdAt": r["created_at"],
+            "role": role_by_execution.get(r["execution_id"].as_str().unwrap_or("")),
+        })
+    })
+    .collect::<Vec<_>>();
+
+    let audit = get_all_json(
+        &conn,
+        "SELECT * FROM audit_events WHERE task_id=? ORDER BY seq DESC LIMIT 300",
+        rusqlite::params![task_id],
+    )?
+    .into_iter()
+    .rev()
+    .map(|e| {
+        json!({
+            "recordId": e["record_id"],
+            "taskId": e["task_id"],
+            "seq": e["seq"],
+            "executionId": e["execution_id"],
+            "actor": {
+                "type": e["actor_type"],
+                "id": e["actor_id"],
+                "role": e["actor_role"],
+            },
+            "type": e["type"],
+            "occurredAt": e["occurred_at"],
+            "causationId": e["causation_id"],
+            "payload": parse_json(e.get("payload").and_then(Value::as_str).unwrap_or("{}"), json!({})),
+            "payloadRef": e["payload_ref"],
+        })
+    })
+    .collect::<Vec<_>>();
+
+    let model_calls: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM usage_ledger WHERE task_id=?",
+        rusqlite::params![task_id],
+        |row| row.get(0),
+    )?;
+    let (input_tokens, output_tokens, cost): (i64, i64, f64) = conn.query_row(
+        "SELECT COALESCE(SUM(input_tokens),0), COALESCE(SUM(output_tokens),0), COALESCE(SUM(cost),0) FROM usage_ledger WHERE task_id=?",
+        rusqlite::params![task_id],
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+    )?;
+    let tool_calls: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM tool_calls WHERE task_id=?",
+        rusqlite::params![task_id],
+        |row| row.get(0),
+    )?;
+
+    let report_review = report_review_state(&conn, task_id)?;
+    drop(conn);
+
+    Ok(json!({
+        "reportReview": report_review,
+        "task": {
+            "id": task["id"],
+            "title": task["title"],
+            "goal": task["goal"],
+            "ownerId": task["owner_id"],
+            "status": task["status"],
+            "scenarioId": task["scenario_id"],
+            "requirementVersion": task["requirement_version"],
+            "contextVersion": task["context_version"],
+            "planVersion": task["plan_version"],
+            "stopEpoch": task["stop_epoch"],
+            "createdAt": task["created_at"],
+            "updatedAt": task["updated_at"],
+        },
+        "scenario": {
+            "id": scenario_row.get("scenario_id").cloned().unwrap_or(json!("")),
+            "version": scenario_row.get("version").cloned().unwrap_or(json!("")),
+            "digest": scenario_row.get("digest").cloned().unwrap_or(json!("")),
+            "roles": roles,
+        },
+        "plan": plan,
+        "executions": executions,
+        "messages": messages,
+        "requests": requests,
+        "artifacts": artifacts,
+        "findings": findings,
+        "results": results,
+        "usage": {
+            "modelCalls": model_calls,
+            "inputTokens": input_tokens,
+            "outputTokens": output_tokens,
+            "cost": cost,
+            "toolCalls": tool_calls,
+            "limits": {
+                "maxModelCalls": Value::Null,
+                "maxModelTokens": Value::Null,
+                "maxToolCallsPerExecution": Value::Null,
+                "maxParallelChildren": 10,
+            }
+        },
+        "audit": audit,
+        "cursor": task["event_seq"],
+        "access": { "subjectId": subject_id, "permissions": permissions },
+    }))
+}
+
+fn is_current_main(id: &Value, latest_main: &Option<String>) -> bool {
+    id.as_str() == latest_main.as_deref()
+}
+
+fn parse_json(text: &str, fallback: Value) -> Value {
+    serde_json::from_str(text).unwrap_or(fallback)
+}
