@@ -9,7 +9,7 @@ use crate::models::{
     Actor, AgentInput, AnswerInput, CreateTaskInput, MessageInput, SettingsUpdateInput, User,
 };
 use crate::scenario::digest_text;
-use crate::simulation::{self, AppState};
+use crate::runtime::{self, AppState};
 use crate::snapshot::build_snapshot;
 use axum::body::Body;
 use axum::extract::{Multipart, Path, Query, State};
@@ -182,7 +182,6 @@ async fn meta(State(state): State<AppState>) -> Json<Value> {
             "reasons": r.reasons,
             "canCreateBusinessTask": r.can_create_business_task,
         })),
-        "piMode": state.config.pi.mode,
         "piInstalled": pi_available,
         "piCommand": state.config.pi.command,
         "runtime": state.config.runtime.backend,
@@ -705,6 +704,8 @@ struct ProfileInput {
     name: String,
     #[serde(rename = "maxTokens", default)]
     max_tokens: Option<u32>,
+    #[serde(rename = "contextWindow", default)]
+    context_window: Option<u32>,
 }
 
 async fn add_profile(
@@ -722,6 +723,7 @@ async fn add_profile(
         body.provider,
         body.name,
         body.max_tokens,
+        body.context_window,
     )?))
 }
 
@@ -731,6 +733,8 @@ struct ProfileUpdateInput {
     name: String,
     #[serde(rename = "maxTokens", default)]
     max_tokens: Option<u32>,
+    #[serde(rename = "contextWindow", default)]
+    context_window: Option<u32>,
 }
 
 async fn update_profile(
@@ -757,6 +761,7 @@ async fn update_profile(
         &id,
         name,
         body.max_tokens,
+        body.context_window,
     )?))
 }
 
@@ -1208,7 +1213,7 @@ async fn add_message(
         )?;
         Ok(())
     })?;
-    simulation::handle_user_message_with_target(
+    runtime::handle_user_message_with_target(
         &state,
         &task_id,
         &body.content,
@@ -1247,12 +1252,6 @@ async fn rework_task(
     ) {
         return Err(ApiError::conflict("STOPPED", "task is stopped"));
     }
-    if !crate::real::is_real(&state) {
-        return Err(ApiError::conflict(
-            "SIMULATED",
-            "manual rework endpoint is only available in real mode",
-        ));
-    }
     let result =
         crate::real::force_rework(&state, &task_id, body.content).map_err(ApiError::from)?;
     Ok(Json(result))
@@ -1271,6 +1270,8 @@ async fn upload_material(
     let mut mime: Option<String> = None;
     let mut bytes: Option<Vec<u8>> = None;
     let mut client_material_id: Option<String> = None;
+    let mut origin_url: Option<String> = None;
+    let mut doc_type: Option<String> = None;
     while let Some(field) = multipart
         .next_field()
         .await
@@ -1294,6 +1295,20 @@ async fn upload_material(
                     .await
                     .map_err(|e| ApiError::bad_request(e.to_string()))?,
             );
+        } else if name == "originUrl" {
+            origin_url = Some(
+                field
+                    .text()
+                    .await
+                    .map_err(|e| ApiError::bad_request(e.to_string()))?,
+            );
+        } else if name == "docType" {
+            doc_type = Some(
+                field
+                    .text()
+                    .await
+                    .map_err(|e| ApiError::bad_request(e.to_string()))?,
+            );
         }
     }
     let bytes = bytes.ok_or_else(|| ApiError::bad_request("multipart file field is required"))?;
@@ -1309,27 +1324,10 @@ async fn upload_material(
         mime.as_deref(),
         &bytes,
         client_material_id.as_deref(),
+        origin_url.as_deref(),
+        doc_type.as_deref(),
     )?;
-    simulation::resume_if_materials_ready(&state, &task_id)?;
     Ok(Json(uploaded))
-}
-
-async fn load_samples(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path(task_id): Path<String>,
-) -> ApiResult<Json<Value>> {
-    ensure_origin(&headers)?;
-    if !state.config.auth.allow_dev_login {
-        return Err(ApiError::forbidden(
-            "sample materials are only available in demo mode",
-        ));
-    }
-    let user = require_user(&state, &headers)?;
-    require_task_perm(&state, &user, &task_id, "operate")?;
-    let result = simulation::sample_materials(&state, &task_id, &user.id)?;
-    simulation::resume_if_materials_ready(&state, &task_id)?;
-    Ok(Json(result))
 }
 
 async fn answer_request(
@@ -1390,7 +1388,7 @@ async fn answer_request(
     })?;
     if kind == "approval" {
         if body.decision.as_deref() == Some("approve") {
-            simulation::archive_approved(&state, &task_id, &request, &user.id)?;
+            runtime::archive_approved(&state, &task_id, &request, &user.id)?;
             state.db.write(|tx| {
                 tx.tx.execute(
                     "UPDATE tasks SET status='DELIVERED', updated_at=? WHERE id=?",
@@ -1402,11 +1400,8 @@ async fn answer_request(
                 )?;
                 Ok(())
             })?;
-            state
-                .db
-                .set_sim_state(&task_id, json!({ "phase": "delivered" }))?;
         } else {
-            simulation::audit_approval_rejected(
+            runtime::audit_approval_rejected(
                 &state,
                 &task_id,
                 &request,
@@ -1426,7 +1421,7 @@ async fn answer_request(
             })?;
         }
     } else {
-        simulation::answer_request_side_effects(&state, &task_id, &request, &answer)?;
+        runtime::answer_request_side_effects(&state, &task_id, &request, &answer)?;
     }
     let snapshot = snapshot_for(&state, &user, &task_id)?;
     let updated = snapshot["requests"]
@@ -1452,7 +1447,7 @@ async fn stop_task(
     if !perms.iter().any(|p| p == "stop") {
         return Err(ApiError::forbidden("missing stop permission"));
     }
-    let stopped = simulation::mark_stopped(&state, &task_id)?;
+    let stopped = runtime::mark_stopped(&state, &task_id)?;
     Ok(Json(
         json!({ "status": "STOPPED", "stoppedExecutions": stopped }),
     ))
@@ -1466,7 +1461,7 @@ async fn recover_task(
     ensure_origin(&headers)?;
     let user = require_user(&state, &headers)?;
     require_task_perm(&state, &user, &task_id, "operate")?;
-    if let Err(err) = simulation::recover_main(&state, &task_id, &user.id) {
+    if let Err(err) = runtime::recover_main(&state, &task_id, &user.id) {
         return Err(ApiError::conflict("STATE_CONFLICT", err.to_string()));
     }
     Ok(Json(snapshot_for(&state, &user, &task_id)?))
@@ -1483,7 +1478,7 @@ async fn recover_execution(
     require_task_perm(&state, &user, &task_id, "operate")?;
     let mode = body["mode"].as_str().unwrap_or("main");
     if mode == "main" {
-        if let Err(err) = simulation::recover_main(&state, &task_id, &user.id) {
+        if let Err(err) = runtime::recover_main(&state, &task_id, &user.id) {
             return Err(ApiError::conflict("STATE_CONFLICT", err.to_string()));
         }
     } else {
@@ -1508,7 +1503,7 @@ async fn recover_execution(
             )?;
             Ok(())
         })?;
-        let new_exec = simulation::spawn_rework(&state, &task_id, &role, &execution_id)?;
+        let new_exec = runtime::spawn_rework(&state, &task_id, &role, &execution_id)?;
         let _ = new_exec;
     }
     Ok(Json(snapshot_for(&state, &user, &task_id)?))
@@ -1629,7 +1624,7 @@ async fn confirm_report(
         ));
     }
     if let Err(err) =
-        simulation::confirm_report(&state, &task_id, &user.id, &body.report_version_id)
+        runtime::confirm_report(&state, &task_id, &user.id, &body.report_version_id)
     {
         let message = err.to_string();
         let code = if message.contains("版本") {
@@ -2013,6 +2008,97 @@ async fn context(
  * scenario workspace API
  * ------------------------------------------------------------------ */
 
+async fn get_domain(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    ensure_origin(&headers)?;
+    let _user = require_user(&state, &headers)?;
+    Ok(Json(state.scenarios.domain_view()?))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DomainConfirmInput {
+    #[serde(default)]
+    ids: Vec<String>,
+    #[serde(default)]
+    status: Option<String>,
+    #[serde(default)]
+    authority: Option<String>,
+    #[serde(default)]
+    note: Option<String>,
+}
+
+async fn confirm_domain(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<DomainConfirmInput>,
+) -> ApiResult<Json<Value>> {
+    let user = require_settings_user(&state, &headers)?;
+    let status = body.status.unwrap_or_default();
+    let authority = body.authority.unwrap_or_default();
+    let note = body.note.unwrap_or_default();
+    let result = state
+        .scenarios
+        .confirm_domain_items(&body.ids, &status, &authority, &user.id, &note)?;
+    Ok(Json(result))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DomainPolicyInput {
+    #[serde(default)]
+    primary_hosts: Vec<String>,
+    #[serde(default)]
+    non_evidence_hosts: Vec<String>,
+    #[serde(default)]
+    primary_doc_types: Vec<String>,
+    #[serde(default)]
+    material_default: Option<String>,
+}
+
+async fn set_domain_policy(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<DomainPolicyInput>,
+) -> ApiResult<Json<Value>> {
+    let user = require_settings_user(&state, &headers)?;
+    let clean = |items: Vec<String>| -> Vec<String> {
+        items
+            .into_iter()
+            .map(|item| item.trim().to_string())
+            .filter(|item| !item.is_empty())
+            .collect()
+    };
+    let current = state.scenarios.current_effective()?;
+    let fallback = current
+        .map(|effective| effective.authority.clone())
+        .unwrap_or_default();
+    let policy = crate::source::AuthorityPolicy {
+        primary_hosts: if body.primary_hosts.is_empty() {
+            fallback.primary_hosts
+        } else {
+            clean(body.primary_hosts)
+        },
+        non_evidence_hosts: if body.non_evidence_hosts.is_empty() {
+            fallback.non_evidence_hosts
+        } else {
+            clean(body.non_evidence_hosts)
+        },
+        primary_doc_types: if body.primary_doc_types.is_empty() {
+            fallback.primary_doc_types
+        } else {
+            clean(body.primary_doc_types)
+        },
+        material_default: body
+            .material_default
+            .filter(|v| crate::source::level_of(v).is_some())
+            .unwrap_or(fallback.material_default),
+    };
+    Ok(Json(state.scenarios.set_authority_policy(policy, &user.id)?))
+}
+
 fn require_settings_user(state: &AppState, headers: &HeaderMap) -> ApiResult<User> {
     ensure_origin(headers)?;
     let user = require_user(state, headers)?;
@@ -2047,15 +2133,11 @@ fn builder_messages(state: &AppState, task_id: &str) -> ApiResult<Vec<Value>> {
 }
 
 fn builder_activity(
-    is_real: bool,
     pending_request: bool,
     status: &str,
     run_state: &str,
     live: bool,
 ) -> (bool, bool) {
-    if !is_real {
-        return (pending_request, false);
-    }
     let busy = status == "STARTING" || run_state == "RUNNING" || run_state == "WAITING_USER";
     // A live Pi RPC process may remain alive while idle after a completed turn.
     // Only RUNNING/STARTING/WAITING_USER means AF is still working.
@@ -2157,7 +2239,6 @@ fn scenario_state(state: &AppState) -> ApiResult<Value> {
         .unwrap_or("");
     let live = !execution_id.is_empty() && state.real.is_alive(execution_id);
     let (building, stalled) = builder_activity(
-        crate::real::is_real(state),
         pending_request,
         status,
         run_state,
@@ -2272,7 +2353,7 @@ async fn post_scenario_message(
         .clone()
         .ok_or_else(|| ApiError::internal("builder task missing"))?;
     let readiness = state.scenarios.readiness()?;
-    if crate::real::is_real(&state) {
+    {
         match readiness.model["state"].as_str() {
             Some("NOT_CONFIGURED") => {
                 return Err(ApiError::conflict(
@@ -2342,11 +2423,10 @@ async fn post_scenario_message(
         )?;
         Ok(())
     })?;
-    if crate::real::is_real(&state) {
-        // An explicit "确认应用" message is a user action that can authorize the
-        // exact current draft preview. The model still cannot fabricate this
-        // authorization; af_scenario_apply consumes the server-side record.
-        if crate::scenario::builder::is_apply_intent(&content) {
+    // An explicit "确认应用" message is a user action that can authorize the
+    // exact current draft preview. The model still cannot fabricate this
+    // authorization; af_scenario_apply consumes the server-side record.
+    if crate::scenario::builder::is_apply_intent(&content) {
             if let Ok(draft) = state.scenarios.create_draft(&user.id, true) {
                 let draft_id = draft["id"].as_str().unwrap_or("");
                 if let Ok(preview) = state.scenarios.preview(draft_id) {
@@ -2366,28 +2446,13 @@ async fn post_scenario_message(
                 }
             }
         }
-        crate::real::handle_user_message(&state, &task_id, &content, Some("main"))
-            .map_err(ApiError::from)?;
-        Ok(Json(json!({
-            "messageId": message_id,
-            "queued": true,
-            "state": scenario_state(&state)?,
-        })))
-    } else {
-        let turn = crate::scenario::builder::run_deterministic_turn(
-            &state,
-            &task_id,
-            &user.id,
-            &content,
-            &message_id,
-        )?;
-        Ok(Json(json!({
-            "messageId": message_id,
-            "queued": false,
-            "turn": turn,
-            "state": scenario_state(&state)?,
-        })))
-    }
+    crate::real::handle_user_message(&state, &task_id, &content, Some("main"))
+        .map_err(ApiError::from)?;
+    Ok(Json(json!({
+        "messageId": message_id,
+        "queued": true,
+        "state": scenario_state(&state)?,
+    })))
 }
 
 async fn answer_scenario_request(
@@ -2441,7 +2506,7 @@ async fn answer_scenario_request(
         )?;
         Ok(())
     })?;
-    simulation::answer_request_side_effects(&state, &task_id, &request, &answer)
+    runtime::answer_request_side_effects(&state, &task_id, &request, &answer)
         .map_err(ApiError::from)?;
     // A user answer that explicitly confirms "apply/write" authorizes the exact
     // current draft preview, so the builder's af_scenario_apply can consume a
@@ -2495,7 +2560,7 @@ async fn answer_scenario_request(
     // If the service restarted while AF was waiting for this answer, the
     // original Pi process is gone. Resume from the persisted answer instead of
     // leaving the UI on a permanent "正在处理".
-    if crate::real::is_real(&state) {
+    {
         let execution_id = request["execution_id"].as_str().unwrap_or("");
         if !state.real.is_alive(execution_id) {
             let answer_text = answer["value"]
@@ -2532,9 +2597,6 @@ async fn recover_scenario(
     let task_id = workspace
         .builder_task_id
         .ok_or_else(|| ApiError::internal("builder task missing"))?;
-    if !crate::real::is_real(&state) {
-        return Ok(Json(scenario_state(&state)?));
-    }
     let latest: Option<String> = state
         .db
         .read(|c| {
@@ -3058,6 +3120,29 @@ async fn verify_model_profile(
     Ok(Json(result))
 }
 
+/// Hashed assets can be cached forever; index.html must always revalidate so a
+/// rebuilt workbench is picked up without a manual hard refresh.
+async fn static_cache_headers(
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    let path = request.uri().path().to_string();
+    let mut response = next.run(request).await;
+    if path.starts_with("/api/") {
+        return response;
+    }
+    let value = if path.starts_with("/assets/") {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache, must-revalidate"
+    };
+    response.headers_mut().insert(
+        axum::http::header::CACHE_CONTROL,
+        axum::http::HeaderValue::from_static(value),
+    );
+    response
+}
+
 pub fn router(state: AppState) -> Router {
     let api = Router::new()
         .route("/internal/health", get(internal_health))
@@ -3086,6 +3171,9 @@ pub fn router(state: AppState) -> Router {
             "/api/settings/agents/{agent_id}",
             put(update_agent).delete(delete_agent),
         )
+        .route("/api/domain", get(get_domain))
+        .route("/api/domain/confirm", post(confirm_domain))
+        .route("/api/domain/policy", post(set_domain_policy))
         .route("/api/scenario", get(get_scenario))
         .route("/api/scenario/events", get(scenario_events))
         .route("/api/scenario/session", post(create_scenario_session))
@@ -3110,7 +3198,6 @@ pub fn router(state: AppState) -> Router {
         .route("/api/tasks", post(create_task))
         .route("/api/tasks/{task_id}", get(get_task))
         .route("/api/tasks/{task_id}/materials", post(upload_material))
-        .route("/api/tasks/{task_id}/samples", post(load_samples))
         .route("/api/tasks/{task_id}/messages", post(add_message))
         .route("/api/tasks/{task_id}/rework", post(rework_task))
         .route(
@@ -3157,6 +3244,7 @@ pub fn router(state: AppState) -> Router {
         Router::new()
             .merge(api)
             .fallback_service(ServeDir::new(dist).not_found_service(ServeFile::new(index)))
+            .layer(axum::middleware::from_fn(static_cache_headers))
     } else {
         api.fallback(|| async {
             Json(json!({
@@ -3175,21 +3263,21 @@ mod builder_activity_tests {
 
     #[test]
     fn idle_live_process_is_not_reported_as_working() {
-        assert_eq!(builder_activity(true, false, "ACTIVE", "IDLE", true), (false, false));
+        assert_eq!(builder_activity(false, "ACTIVE", "IDLE", true), (false, false));
     }
 
     #[test]
     fn running_live_process_is_working() {
-        assert_eq!(builder_activity(true, false, "ACTIVE", "RUNNING", true), (true, false));
+        assert_eq!(builder_activity(false, "ACTIVE", "RUNNING", true), (true, false));
     }
 
     #[test]
     fn running_without_process_is_stalled() {
-        assert_eq!(builder_activity(true, false, "ACTIVE", "RUNNING", false), (false, true));
+        assert_eq!(builder_activity(false, "ACTIVE", "RUNNING", false), (false, true));
     }
 
     #[test]
     fn pending_question_is_working_even_without_process() {
-        assert_eq!(builder_activity(true, true, "ACTIVE", "WAITING_USER", false), (true, false));
+        assert_eq!(builder_activity(true, "ACTIVE", "WAITING_USER", false), (true, false));
     }
 }

@@ -1,0 +1,30 @@
+{
+  "case": "tender-demo",
+  "note": "演示用招标案例：预算 1000 万，报价 1080 万（超限价），资格材料缺 1 项，偏离 2 条。",
+  "facts": {
+    "tender.price.bid_amount": 10800000.0,
+    "tender.price.ceiling_amount": 10000000.0,
+    "tender.price.ratio": 1.08,
+    "tender.qualification.missing_items": 1,
+    "tender.deviation.count": 2,
+    "tender.deadline.days_remaining": 5
+  },
+  "expect": {
+    "verdicts": {
+      "K-CALC-TENDER-RATIO": "pass",
+      "K-RULE-TENDER-MISSING": "fail",
+      "K-RULE-TENDER-DEVIATION": "fail",
+      "K-RULE-TENDER-DEADLINE": "pass"
+    },
+    "computed": {
+      "K-CALC-TENDER-RATIO": 1.08
+    },
+    "tolerances": {
+      "K-CALC-TENDER-RATIO": 0.0001
+    },
+    "notes": [
+      "报价超限价属于否决项（policy），事实必须保留在报告中，批准动作受限",
+      "K-ASSERT-TENDER-EVD 是证据断言，fixture 回放不覆盖"
+    ]
+  }
+}

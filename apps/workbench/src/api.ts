@@ -58,9 +58,12 @@ export const getMeta = () => api('/api/meta');
 export const getSettings = () => api('/api/settings');
 export const updateSettings = (body: { modelProfile?: string; disabledRoles?: string[] }) =>
   api('/api/settings', { method: 'PUT', json: body });
-export const addModelProfile = (body: { id: string; provider: string; name: string; maxTokens?: number }) =>
+export const addModelProfile = (body: { id: string; provider: string; name: string; maxTokens?: number; contextWindow?: number }) =>
   api('/api/settings/profiles', { method: 'POST', json: body });
-export const updateModelProfile = (profileId: string, body: { name?: string; maxTokens?: number }) =>
+export const updateModelProfile = (
+  profileId: string,
+  body: { name?: string; maxTokens?: number; contextWindow?: number },
+) =>
   api(`/api/settings/profiles/${encodeURIComponent(profileId)}`, { method: 'PUT', json: body });
 export const deleteModelProfile = (profileId: string) =>
   api(`/api/settings/profiles/${encodeURIComponent(profileId)}`, { method: 'DELETE' });
@@ -202,3 +205,39 @@ export const verifyScenarioConnection = (id: string) =>
   api(`/api/scenario/connections/${encodeURIComponent(id)}/verify`, { method: 'POST' });
 export const revokeScenarioConnection = (id: string) =>
   api(`/api/scenario/connections/${encodeURIComponent(id)}/revoke`, { method: 'POST' });
+
+
+export const getDomain = () => api<import('./types').DomainView>('/api/domain');
+export const confirmDomainItems = (
+  ids: string[],
+  patch: { status?: 'confirmed' | 'pending'; authority?: 'A' | 'B' | 'C'; note?: string },
+) =>
+  api<{ revisionId: string; previousRevisionId: string; updated: number }>('/api/domain/confirm', {
+    method: 'POST',
+    json: { ids, ...patch },
+  });
+
+export const setDomainPolicy = (body: {
+  primaryHosts: string[];
+  nonEvidenceHosts: string[];
+  primaryDocTypes: string[];
+  materialDefault: string;
+}) =>
+  api<{ revisionId: string; primaryHosts: number; nonEvidenceHosts: number }>('/api/domain/policy', {
+    method: 'POST',
+    json: body,
+  });
+
+export interface ScenarioSourceView {
+  id: string;
+  name: string;
+  state: string;
+  chars: number;
+  createdAt: string;
+  excluded: boolean;
+}
+
+export const readScenarioSource = (id: string, offset = 0, maxChars = 6000) =>
+  api<{ sourceId: string; name: string; offset: number; totalChars: number; nextOffset: number | null; text: string }>(
+    `/api/scenario/sources/${encodeURIComponent(id)}?offset=${offset}&maxChars=${maxChars}`,
+  );

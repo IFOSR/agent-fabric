@@ -1,0 +1,66 @@
+# 动力电池与储能行业银行政策（整理稿，待银行确认）
+# 全部 B 级 pending：只作分析与提示，银行确认后才可阻断。
+
+clauses:
+  - id: K-POL-BAT-P01
+    category: positive
+    text: 行业头部、绑定主流整车厂或央国企储能客户、技术路线清晰的企业
+    authority: B
+    status: pending
+    sourceRef: 新能源行业信贷政策整理（待确认）
+
+  - id: K-POL-BAT-P02
+    category: positive
+    text: 具备海外产能布局与本地化合规能力、客户结构分散的主体
+    authority: B
+    status: pending
+    sourceRef: 新能源行业信贷政策整理（待确认）
+
+  - id: K-POL-BAT-N01
+    category: negative
+    text: 单一客户依赖度极高、无技术迭代能力、持续亏损的中小电芯企业
+    authority: B
+    status: pending
+    sourceRef: 新能源行业信贷政策整理（待确认）
+
+  - id: K-POL-BAT-N02
+    category: negative
+    text: 盲目扩产、产能利用率长期低于 60% 仍持续新建产线的主体
+    authority: B
+    status: pending
+    sourceRef: 新能源行业信贷政策整理（待确认）
+
+  - id: K-POL-BAT-B01
+    category: bottom_line
+    text: 资产负债率原则上不高于 70%
+    authority: B
+    status: pending
+    sourceRef: 新能源行业信贷政策整理（待确认）
+
+  - id: K-POL-BAT-B02
+    category: bottom_line
+    text: 利息保障倍数 ≥ 1.5，经营现金流持续为正
+    authority: B
+    status: pending
+    sourceRef: 新能源行业信贷政策整理（待确认）
+
+  - id: K-POL-BAT-B03
+    category: bottom_line
+    text: 资金用途限于订单可闭环的经营周转与合规产能建设
+    authority: B
+    status: pending
+    sourceRef: 新能源行业信贷政策整理（待确认）
+
+  - id: K-POL-BAT-D01
+    category: credit_direction
+    text: 优先：储能系统集成、海外合规产能、技术升级与回收利用项目
+    authority: B
+    status: pending
+    sourceRef: 新能源行业信贷政策整理（待确认）
+
+  - id: K-POL-BAT-D02
+    category: credit_direction
+    text: 严控：无订单支撑的电芯扩产、单一客户依赖、低利用率产线融资
+    authority: B
+    status: pending
+    sourceRef: 新能源行业信贷政策整理（待确认）

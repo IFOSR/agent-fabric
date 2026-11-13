@@ -25,7 +25,7 @@
 
 ```text
 scenarios/<your-scenario>/       ← 业务资产（本指南的主角）
-rust/src/simulation.rs           ← 确定性编排/生命周期（simulated）
+rust/src/runtime.rs             ← 状态与任务生命周期（single real path）
 rust/src/real.rs                 ← Pi RPC 驱动（real）
 rust/src/api.rs                  ← 通用 AF 工具实现（/internal/tools/*）
 rust/pi-extension/               ← 暴露给 Pi 的工具

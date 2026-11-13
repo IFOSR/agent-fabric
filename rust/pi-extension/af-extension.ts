@@ -65,6 +65,16 @@ function result(value: unknown) {
 }
 
 const Empty = Type.Object({});
+const ClaimSchema = Type.Object({
+  metric: Type.String(),
+  value: Type.Number(),
+  unit: Type.Optional(Type.String()),
+  entity: Type.Optional(Type.String()),
+  period: Type.Optional(Type.String()),
+  scope: Type.Optional(Type.String()),
+  evidenceId: Type.String(),
+  quote: Type.Optional(Type.String()),
+});
 const Loosely = Type.Object({}, { additionalProperties: true });
 
 export default function afExtension(pi: PiLike) {
@@ -119,7 +129,15 @@ export default function afExtension(pi: PiLike) {
   define('af_recover_execution', '处理失败/停止的子执行。', Type.Object({
     executionId: Type.String(), decision: Type.String(), note: Type.Optional(Type.String()),
   }));
-  define('af_context_read', '读取共享事实、材料、已验收结果与 finding。', Empty);
+  define('af_context_read', '读取任务上下文。默认返回索引（事实、计划、材料、子结果、结论+指标取值+判定计数），索引按需分页。section=findings|results|materials|facts|plan 单独翻页（offset/limit，可按 role 过滤）；findingId/key 读单条结论详情；resultId 读子结果详情。', Type.Object({
+    section: Type.Optional(Type.String()),
+    role: Type.Optional(Type.String()),
+    offset: Type.Optional(Type.Number()),
+    limit: Type.Optional(Type.Number()),
+    findingId: Type.Optional(Type.String()),
+    key: Type.Optional(Type.String()),
+    resultId: Type.Optional(Type.String()),
+  }));
   define('af_context_commit', '提交共享事实。', Type.Object({
     key: Type.String(), value: Type.String(), sourceRefs: Type.Optional(Type.Array(Type.String())), baseContextVersion: Type.Optional(Type.Number()),
   }));
@@ -135,11 +153,13 @@ export default function afExtension(pi: PiLike) {
     allowText: Type.Optional(Type.Boolean()), factKey: Type.Optional(Type.String()),
     kind: Type.Optional(Type.String()), title: Type.Optional(Type.String()),
   }));
-  define('af_submit_result', '提交子执行结果并等待主 Agent 验收。', Type.Object({
+  define('af_submit_result', '提交子执行结果并等待主 Agent 验收。findings 必须是结构化 claim：数字放 claims，服务端会重新核算。', Type.Object({
     summary: Type.String(),
     findings: Type.Optional(Type.Array(Type.Object({
       key: Type.String(), title: Type.String(), statement: Type.String(),
       evidenceRefs: Type.Array(Type.String()),
+      claims: Type.Optional(Type.Array(ClaimSchema)),
+      citations: Type.Optional(Type.Array(Type.String())),
       confidence: Type.Optional(Type.String()),
     }))),
     artifactRefs: Type.Optional(Type.Array(Type.String())),
@@ -162,8 +182,12 @@ export default function afExtension(pi: PiLike) {
     materialVersionId: Type.String(), offset: Type.Optional(Type.Number()), maxChars: Type.Optional(Type.Number()), focus: Type.Optional(Type.Array(Type.String())),
   }));
   define('af_table_parse', '解析 CSV 表格并返回行与 evidenceId。materialVersionId', Type.Object({ materialVersionId: Type.String() }));
-  define('af_finding_commit', '主 Agent 记录带证据的结论。', Type.Object({
-    key: Type.String(), title: Type.String(), statement: Type.String(), evidenceRefs: Type.Array(Type.String()), confidence: Type.Optional(Type.String()),
+  define('af_finding_commit', '记录带证据与结构化 claim 的结论。数字必须放 claims 并绑定 evidenceId；citations 只作溯源，服务端自行决定必查规则。', Type.Object({
+    key: Type.String(), title: Type.String(), statement: Type.String(),
+    evidenceRefs: Type.Array(Type.String()),
+    claims: Type.Optional(Type.Array(ClaimSchema)),
+    citations: Type.Optional(Type.Array(Type.String())),
+    confidence: Type.Optional(Type.String()),
   }));
   define('af_report_render', '按模板渲染报告版本。title, sections:[{key,title,body,findingIds,status?}]', Type.Object({
     title: Type.String(), sections: Type.Array(Type.Object({
@@ -195,6 +219,10 @@ export default function afExtension(pi: PiLike) {
   }));
   define('af_skill_read', '分页读取已安装 Skill 正文。extensionId, offset?, maxChars?', Type.Object({
     extensionId: Type.String(), offset: Type.Optional(Type.Number()), maxChars: Type.Optional(Type.Number()),
+  }));
+  define('af_knowledge_read', '读取场景知识索引或正文（行业口径、政策、规则说明）。不传 id 返回索引；传 id 分页读正文。', Type.Object({
+    id: Type.Optional(Type.String()), kind: Type.Optional(Type.String()),
+    offset: Type.Optional(Type.Number()), maxChars: Type.Optional(Type.Number()),
   }));
   define('af_plugin_call', '调用已绑定且连接已验证的只读插件操作。pluginId, operationId, connectionId, args。', Type.Object({
     pluginId: Type.String(), operationId: Type.String(), connectionId: Type.String(), args: Loosely,

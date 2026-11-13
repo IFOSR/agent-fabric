@@ -19,11 +19,13 @@ import type { Meta, Session, Snapshot } from './types';
 import { SettingsWorkspace } from './settings/SettingsWorkspace';
 import { currentReport } from './report-review';
 import { ReportReviewPanel } from './ReportReviewPanel';
+import { AuthorityTag, ClaimContractCard, DomainBand } from './DomainBand';
 import { Markdown } from './Markdown';
 import { groupThinkingMessages } from './thinking';
 import { Icon } from './settings/Icon';
 import {
   ArtifactList,
+  ThinkingPanel,
   AuditTimeline,
   ExecutionList,
   FindingsPanel,
@@ -43,6 +45,8 @@ import {
 
 type Tab = 'chat' | 'run' | 'evidence' | 'audit' | 'materials';
 
+const RUNNING_STAGES = new Set(['RUNNING', 'STARTING', 'DELEGATED']);
+
 const TABS: Array<{ id: Tab; name: string }> = [
   { id: 'chat', name: '对话' },
   { id: 'run', name: '执行图' },
@@ -61,12 +65,12 @@ export default function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [tab, setTab] = useState<Tab>('chat');
   const [showAllTasks, setShowAllTasks] = useState(false);
-  const [streaming, setStreaming] = useState<{
-    messageId: string;
-    text: string;
-    thinking: string;
-    executionId: string;
-  } | null>(null);
+  // Several executions stream at the same time (main + delegated analysts), so
+  // each message keeps its own buffer; a single shared slot made the panel
+  // flicker between agents and lose whatever it was showing.
+  const [streams, setStreams] = useState<
+    Record<string, { messageId: string; text: string; thinking: string; executionId: string; at: number }>
+  >({});
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [composer, setComposer] = useState('');
@@ -94,7 +98,76 @@ export default function App() {
   const chatRef = useRef<HTMLDivElement | null>(null);
   const chatStickRef = useRef(true);
   const chatSignalRef = useRef(0);
+  const programmaticScrollRef = useRef(0);
+  // Expanding an old message or selecting text is a deliberate interaction:
+  // do not yank the viewport back to the bottom right after it.
+  const userHoldRef = useRef(0);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const textBufRef = useRef<Record<string, { executionId: string; text: string }>>({});
+  const thinkBufRef = useRef<Record<string, { executionId: string; thinking: string }>>({});
+  const streamTimerRef = useRef<number | null>(null);
+
+  // Reasoning and answer deltas are merged and flushed ~5 times per second.
+  // Rendering every token is what made the panel flicker.
+  const flushStream = useCallback(() => {
+    streamTimerRef.current = null;
+    const textBuf = textBufRef.current;
+    const thinkBuf = thinkBufRef.current;
+    textBufRef.current = {};
+    thinkBufRef.current = {};
+    const ids = new Set([...Object.keys(textBuf), ...Object.keys(thinkBuf)]);
+    if (ids.size === 0) return;
+    const now = Date.now();
+    setStreams((prev) => {
+      const next = { ...prev };
+      for (const messageId of ids) {
+        const base = next[messageId] ?? {
+          messageId,
+          text: '',
+          thinking: '',
+          executionId: textBuf[messageId]?.executionId ?? thinkBuf[messageId]?.executionId ?? '',
+          at: now,
+        };
+        next[messageId] = {
+          ...base,
+          text: base.text + (textBuf[messageId]?.text ?? ''),
+          thinking: base.thinking + (thinkBuf[messageId]?.thinking ?? ''),
+          at: now,
+        };
+      }
+      // Drop streams that stopped producing output long ago.
+      for (const [id, entry] of Object.entries(next)) {
+        if (now - entry.at > 15 * 60_000) delete next[id];
+      }
+      return next;
+    });
+  }, []);
+
+  const scheduleStreamFlush = useCallback(() => {
+    if (streamTimerRef.current != null) return;
+    streamTimerRef.current = window.setTimeout(flushStream, 200);
+  }, [flushStream]);
+
+  /**
+   * The persisted message has landed in the snapshot: retire the streams that
+   * existed when it finished. Anything newer belongs to the next message of the
+   * same execution, so it must survive the drop.
+   */
+  const dropStream = useCallback((executionId?: string | null, cutoff?: number) => {
+    if (!executionId) return;
+    const limit = cutoff ?? Number.POSITIVE_INFINITY;
+    setStreams((prev) => {
+      const next = { ...prev };
+      for (const [id, entry] of Object.entries(next)) {
+        if (entry.executionId === executionId && entry.at <= limit) {
+          delete next[id];
+          delete thinkBufRef.current[id];
+          delete textBufRef.current[id];
+        }
+      }
+      return next;
+    });
+  }, []);
 
   const refresh = useCallback(async (id: string) => {
     try {
@@ -132,6 +205,10 @@ export default function App() {
   useEffect(() => {
     if (!taskId) return;
     setSnap(null);
+    setStreams({});
+    chatStickRef.current = true;
+    setShowChatJump(false);
+    setNewWhileAway(false);
     setExportFiles(null);
     setTab('chat');
     setTargetRole('main');
@@ -139,62 +216,195 @@ export default function App() {
     void refresh(taskId);
     const source = new EventSource(`/api/tasks/${taskId}/events`);
     source.addEventListener('af.event', (event) => {
+      let finished: string | null = null;
       try {
         const parsed = JSON.parse((event as MessageEvent).data);
-        if (parsed.type === 'message.assistant') setStreaming(null);
+        if (parsed.type === 'message.assistant') finished = parsed.executionId ?? null;
       } catch {
         /* ignore */
       }
-      scheduleRefresh(taskId);
+      // Refresh first, then retire the live bubble: otherwise the stream is
+      // removed before the persisted message is in the snapshot and the text
+      // visibly disappears.
+      if (finished) {
+        const cutoff = Date.now();
+        void refresh(taskId).then(() => dropStream(finished, cutoff));
+      } else {
+        scheduleRefresh(taskId);
+      }
     });
     source.addEventListener('message.delta', (event) => {
       try {
         const delta = JSON.parse((event as MessageEvent).data);
-        const channel = delta.channel === 'thinking' ? 'thinking' : 'text';
+        const isThinking = delta.channel === 'thinking';
         const value = delta.replace ? delta.content : delta.delta;
         if (!value) return;
-        setStreaming((prev) => {
-          const base =
-            prev && prev.messageId === delta.messageId
-              ? prev
-              : { messageId: delta.messageId, text: '', thinking: '', executionId: delta.executionId };
-          return channel === 'thinking'
-            ? { ...base, thinking: delta.replace ? value : base.thinking + value }
-            : { ...base, text: delta.replace ? value : base.text + value };
-        });
+        if (delta.replace) {
+          // `*_end` carries the full text: apply it directly and drop buffers.
+          if (isThinking) delete thinkBufRef.current[delta.messageId];
+          else delete textBufRef.current[delta.messageId];
+          setStreams((prev) => {
+            const base = prev[delta.messageId] ?? {
+              messageId: delta.messageId,
+              text: '',
+              thinking: '',
+              executionId: delta.executionId,
+              at: Date.now(),
+            };
+            return {
+              ...prev,
+              [delta.messageId]: isThinking
+                ? { ...base, thinking: value, at: Date.now() }
+                : { ...base, text: value, at: Date.now() },
+            };
+          });
+          return;
+        }
+        if (isThinking) {
+          const buffered = thinkBufRef.current[delta.messageId];
+          if (buffered) buffered.thinking += value;
+          else
+            thinkBufRef.current[delta.messageId] = {
+              executionId: delta.executionId,
+              thinking: value,
+            };
+        } else {
+          const buffered = textBufRef.current[delta.messageId];
+          if (buffered) buffered.text += value;
+          else
+            textBufRef.current[delta.messageId] = {
+              executionId: delta.executionId,
+              text: value,
+            };
+        }
+        scheduleStreamFlush();
       } catch {
         /* ignore */
       }
     });
-    return () => source.close();
-  }, [taskId, refresh, scheduleRefresh]);
+    return () => {
+      source.close();
+      if (streamTimerRef.current != null) {
+        window.clearTimeout(streamTimerRef.current);
+        streamTimerRef.current = null;
+      }
+    };
+  }, [taskId, refresh, scheduleRefresh, dropStream, scheduleStreamFlush]);
 
   const chatSignal =
     (snap?.messages.length ?? 0) +
     (snap?.requests.length ?? 0) +
     (snap?.executions.length ?? 0) +
     (snap?.artifacts.length ?? 0) +
-    (streaming?.text.length ?? 0) +
-    (streaming?.thinking.length ?? 0) +
+    Object.values(streams).reduce((sum, s) => sum + s.text.length + s.thinking.length, 0) +
     (sendingMessage ? 1 : 0);
-  useEffect(() => {
+
+  /** Scroll to the newest content unless the reader deliberately scrolled away. */
+  const scrollToLatest = useCallback((smooth = false) => {
     const element = chatRef.current;
+    if (!element) return;
+    // Our own scroll fires a scroll event; do not read it as "user left the bottom".
+    programmaticScrollRef.current = Date.now();
+    if (smooth) {
+      element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' });
+    } else {
+      element.scrollTop = element.scrollHeight;
+    }
+  }, []);
+
+  // Any growth in the conversation (new message, streaming text, expanded
+  // thinking, images, markdown) must pull the viewport down when it is pinned.
+  useEffect(() => {
+    if (tab !== 'chat') return;
+    const element = chatRef.current;
+    if (!element) return;
+    const stream = element.firstElementChild ?? element;
+    let frame = 0;
+    const pin = () => {
+      if (!chatStickRef.current) return;
+      if (Date.now() - userHoldRef.current < 1200) return;
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        scrollToLatest();
+      });
+    };
+    const observer = new MutationObserver(pin);
+    observer.observe(stream, { childList: true, subtree: true, characterData: true });
+    const resize =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(pin);
+    resize?.observe(stream);
+    window.addEventListener('resize', pin);
+    pin();
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      resize?.disconnect();
+      window.removeEventListener('resize', pin);
+    };
+  }, [tab, taskId, scrollToLatest]);
+
+  useEffect(() => {
+    if (tab !== 'chat') return;
     const changed = chatSignal !== chatSignalRef.current;
     chatSignalRef.current = chatSignal;
-    if (tab !== 'chat' || !element) return;
     if (chatStickRef.current) {
-      element.scrollTop = element.scrollHeight;
+      scrollToLatest();
       setShowChatJump(false);
       setNewWhileAway(false);
     } else if (changed) {
       setShowChatJump(true);
       setNewWhileAway(true);
     }
-  }, [chatSignal, tab]);
+  }, [chatSignal, tab, scrollToLatest]);
+
+  // A stream is only "live" while its execution is. Once the execution finishes
+  // (or is superseded), the bubble must disappear even if its last delta landed
+  // after the completion event — otherwise chat says "正在输出" while the graph
+  // already says 已完成.
+  const snapRef = useRef<Snapshot | null>(null);
+  snapRef.current = snap;
+
+  const pruneStreams = useCallback(() => {
+    const current = snapRef.current;
+    if (!current) return;
+    const live = new Set(
+      current.executions
+        .filter(
+          (execution) =>
+            execution.runState === 'RUNNING' || RUNNING_STAGES.has(execution.stage),
+        )
+        .map((execution) => execution.id),
+    );
+    setStreams((prev) => {
+      const now = Date.now();
+      let changed = false;
+      const next: typeof prev = {};
+      for (const [id, entry] of Object.entries(prev)) {
+        // Three silent minutes means the process stopped talking to us.
+        if (live.has(entry.executionId) && now - entry.at < 180_000) {
+          next[id] = entry;
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, []);
+
+  useEffect(() => {
+    pruneStreams();
+  }, [snap, pruneStreams]);
+
+  // The execution state can change without an event we listen to; converge on a
+  // timer so a finished agent never keeps showing "正在输出".
+  useEffect(() => {
+    const timer = window.setInterval(pruneStreams, 4000);
+    return () => window.clearInterval(timer);
+  }, [pruneStreams]);
+
   const jumpChatToLatest = () => {
-    const element = chatRef.current;
-    if (!element) return;
-    element.scrollTop = element.scrollHeight;
+    scrollToLatest(true);
     chatStickRef.current = true;
     setShowChatJump(false);
     setNewWhileAway(false);
@@ -204,6 +414,13 @@ export default function App() {
     if (!element) return;
     const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
     const stick = distance <= 80;
+    // While streaming we set scrollTop every frame, which fires scroll events of
+    // its own. Only treat them as the reader's intent when a real gesture
+    // (wheel / pointer / touch / key) happened just before.
+    const gesture = Date.now() - userHoldRef.current < 600;
+    if (!gesture && Date.now() - programmaticScrollRef.current < 200) {
+      return;
+    }
     chatStickRef.current = stick;
     if (stick) {
       setShowChatJump(false);
@@ -334,23 +551,6 @@ export default function App() {
     try {
       for (const file of Array.from(files)) await uploadMaterial(snap.task.id, file);
       setNotice(`已上传 ${files.length} 份材料，可在「材料」Tab 中查看`);
-      scheduleRefresh(snap.task.id);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const doLoadSamples = async () => {
-    if (!snap) return;
-    setBusy(true);
-    try {
-      const res = await fetch(`/api/tasks/${snap.task.id}/samples`, { method: 'POST' });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.message ?? '载入示例材料失败');
-      const count = Array.isArray(data.uploaded) ? data.uploaded.length : 0;
-      setNotice(`已载入 ${count} 份示例材料，可在「材料」Tab 中查看；现在可以描述你的需求。`);
       scheduleRefresh(snap.task.id);
     } catch (err: any) {
       setError(err.message);
@@ -615,7 +815,23 @@ export default function App() {
 
             {tab === 'chat' && (
               <div className="chat-layout">
-                <div className="chat-scroll" ref={chatRef} onScroll={handleChatScroll}>
+                <div
+                  className="chat-scroll"
+                  ref={chatRef}
+                  onScroll={handleChatScroll}
+                  onPointerDown={() => {
+                    userHoldRef.current = Date.now();
+                  }}
+                  onWheel={() => {
+                    userHoldRef.current = Date.now();
+                  }}
+                  onTouchStart={() => {
+                    userHoldRef.current = Date.now();
+                  }}
+                  onKeyDown={() => {
+                    userHoldRef.current = Date.now();
+                  }}
+                >
                   <div className="chat-stream">
                     {chatItems.map((item) =>
                       item.type === 'message' ? (
@@ -630,28 +846,41 @@ export default function App() {
                         />
                       ),
                     )}
-                    {streaming && (
-                      <div className={`msg assistant streaming agent-${snap?.executions.find((execution) => execution.id === streaming.executionId)?.role ?? 'unknown'}`}>
-                        <div className="msg-head">
-                          <span className="msg-role">
-                            {roleLabel(
-                              snap?.executions.find((execution) => execution.id === streaming.executionId)?.role,
+                    {Object.values(streams)
+                      .sort((a, b) => a.at - b.at)
+                      .map((stream) => (
+                        <div
+                          key={stream.messageId}
+                          className={`msg assistant streaming agent-${
+                            snap?.executions.find((execution) => execution.id === stream.executionId)?.role ??
+                            'unknown'
+                          }`}
+                        >
+                          <div className="msg-head">
+                            <span className="msg-role">
+                              {roleLabel(
+                                snap?.executions.find((execution) => execution.id === stream.executionId)?.role,
+                              )}
+                            </span>
+                            <span className="hint">正在输出</span>
+                          </div>
+                          <div className="msg-body">
+                            <ThinkingPanel text={stream.thinking} live defaultOpen />
+                            {stream.text ? (
+                              <>
+                                <Markdown text={stream.text} />
+                                <span className="caret" />
+                              </>
+                            ) : (
+                              <span className="stream-wait" aria-label="正在生成回答">
+                                <i />
+                                <i />
+                                <i />
+                              </span>
                             )}
-                          </span>
-                          <span className="hint">正在输出</span>
+                          </div>
                         </div>
-                        <div className="msg-body">
-                          {streaming.thinking && (
-                            <div className="thinking-live">
-                              <span className="thinking-label">正在思考</span>
-                              <pre>{streaming.thinking}</pre>
-                            </div>
-                          )}
-                          {streaming.text ? <Markdown text={streaming.text} /> : null}
-                          <span className="caret" />
-                        </div>
-                      </div>
-                    )}
+                      ))}
 
                     {showReportReview && latestReport && latestReportVersion && (
                       <ReportReviewCard
@@ -680,7 +909,7 @@ export default function App() {
                       />
                     ))}
 
-                    {chatItems.length === 0 && pendingRequests.length === 0 && !streaming && !latestReport && internalAttention.length === 0 && (
+                    {chatItems.length === 0 && pendingRequests.length === 0 && Object.keys(streams).length === 0 && !latestReport && internalAttention.length === 0 && (
                       <div className="empty chat-empty">
                         {blockingCheckpoint ? '请先完成范围确认。' : '描述你的需求，或上传材料后让主 Agent 开始。'}
                       </div>
@@ -786,6 +1015,7 @@ export default function App() {
                         </div>
                         <UsageBar snap={snap} />
                       </div>
+                      <DomainBand snap={snap} variant="run" />
                       <PlanGraph key={snap.task.id} snap={snap} reviewer={reviewer}
                         reviewPanel={<ReportReviewPanel snap={snap} reviewer={reviewer} busy={busy || sendingMessage} canOperate={canOperate && showReportReview}
                           onConfirm={doConfirmReport} onRequestChange={requestReportChange} onEvidence={() => setTab('evidence')} />} />
@@ -817,6 +1047,7 @@ export default function App() {
                           <p>每个 Agent 的产出、公开来源和可展开的依据链。</p>
                         </div>
                       </div>
+                      <DomainBand snap={snap} variant="evidence" />
                       <ArtifactList snap={snap} />
                       {archives.length > 0 && (
                         <div className="archive-box">
@@ -835,6 +1066,7 @@ export default function App() {
                           )}
                         </div>
                       )}
+                      <ClaimContractCard snap={snap} />
                       <FindingsPanel snap={snap} />
                     </>
                   )}
@@ -846,6 +1078,7 @@ export default function App() {
                           <p>谁在什么时候做了什么、结果和意见是什么。</p>
                         </div>
                       </div>
+                      <DomainBand snap={snap} variant="audit" />
                       <AuditTimeline snap={snap} onExport={doExport} />
                     </>
                   )}
@@ -857,6 +1090,7 @@ export default function App() {
                           <p>材料按版本保存；子 Agent 只能读取委派范围内的内容。</p>
                         </div>
                       </div>
+                      <DomainBand snap={snap} variant="materials" />
                       <MaterialsPanel snap={snap} />
                     </>
                   )}
@@ -890,7 +1124,11 @@ export default function App() {
   );
 }
 
-function MessageItem({ message }: { message: Snapshot['messages'][number] & { thinkingCount?: number } }) {
+function MessageItem({
+  message,
+}: {
+  message: Snapshot['messages'][number] & { thinkingCount?: number };
+}) {
   const sender = message.sender === 'user' ? '您' : message.sender === 'system' ? 'AF' : message.role === 'main' ? '主 Agent' : roleLabel(message.role);
   return (
     <div className={`msg ${message.sender} agent-${message.role ?? 'unknown'}`}>
@@ -899,18 +1137,15 @@ function MessageItem({ message }: { message: Snapshot['messages'][number] & { th
         <span className="hint">{time(message.createdAt)}</span>
       </div>
       <div className="msg-body">
-        {message.thinking && message.sender !== 'user' && (
-          <details className="thinking-history">
-            <summary>
-              思考过程
-              {message.thinkingCount && message.thinkingCount > 1
-                ? ` · ${message.thinkingCount} 段`
-                : ''}
-              {' · '}
-              {message.thinking.length} 字
-            </summary>
-            <pre>{message.thinking}</pre>
-          </details>
+        {message.sender !== 'user' && (
+          <ThinkingPanel
+            text={message.thinking}
+            label="思考过程"
+            count={message.thinkingCount}
+            // A turn that produced no answer is *only* reasoning: keep it open,
+            // otherwise the bubble looks empty and the work seems to vanish.
+            defaultOpen={!message.content.trim()}
+          />
         )}
         {message.sender === 'user' ? message.content : <Markdown text={message.content} />}
       </div>
@@ -1111,7 +1346,8 @@ function MaterialsPanel({ snap }: { snap: Snapshot }) {
   return (
     <div className="materials-view">
       <div className="hint materials-summary">
-        共 {snap.artifacts.length} 个文件，分为用户上传、Agent 中间产物和最终交付。所有文件按版本保存并计算 SHA-256。
+        共 {snap.artifacts.length} 个文件，分为用户上传、Agent 中间产物和最终交付。所有文件按版本保存并计算
+        SHA-256；等级 A/B/C 描述来源权威性，由服务端按域名与文件类型判定，不由 Agent 声明。
       </div>
       {snap.artifacts.length === 0 && <div className="empty">尚未上传材料，Agent 也还没有生成中间文件。</div>}
       {groups.map((group) => (
@@ -1136,6 +1372,7 @@ function MaterialsPanel({ snap }: { snap: Snapshot }) {
                     onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setPreview({ artifact, version }); } }}>
                     <div className="material-topline">
                       <span className={`pill tone-${group.id === 'final' ? 'ok' : group.id === 'user' ? 'neutral' : 'info'}`}>{group.title}</span>
+                      <AuthorityTag level={artifact.authority} />
                       <span className="hint">v{version.version}</span>
                     </div>
                     <div className="material-name">{artifact.name}</div>

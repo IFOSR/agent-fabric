@@ -201,6 +201,9 @@ pub fn sync_knowledge(service: &ScenarioService, editable: &mut EditableScenario
                 vec![version_id]
             },
             status: "suggested".into(),
+            kind: "method".into(),
+            authority: "C".into(),
+            ..Default::default()
         };
         let pointer = format!("/knowledge/{}", knowledge_id);
         if editable.is_manual(&pointer) {

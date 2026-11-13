@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { currentReport, reviewGraphNodes, REPORT_REVIEW_NODE } from './report-review';
 import type { Snapshot } from './types';
 import { answerRequest } from './api';
+import { AuthorityTag, VerdictChips } from './DomainBand';
 
 const STATUS_LABEL: Record<string, string> = {
   CREATED: '已创建',
@@ -690,6 +691,23 @@ export function ExecutionList({ snap }: { snap: Snapshot }) {
             </div>
             <div className="exec-meta mono">{short(execution.id, 18)}</div>
             <div className="hint">{display.detail}</div>
+            {(() => {
+              const binding = snap.domain?.roleBindings?.[execution.role];
+              if (!binding) return null;
+              return (
+                <div
+                  className="exec-domain hint"
+                  title={
+                    binding.knowledge.length
+                      ? `可读知识：${binding.knowledge.join('、')}${binding.skills.length ? `\n技能：${binding.skills.join('、')}` : ''}`
+                      : '该角色未绑定领域知识'
+                  }
+                >
+                  领域包绑定：可读知识 {binding.knowledge.length} 条
+                  {binding.skills.length > 0 ? ` · 技能 ${binding.skills.length} 个` : ''}
+                </div>
+              );
+            })()}
             <div className="exec-stats">
               {execution.owner !== 'none' && <span>负责人 {ownerLabel(execution.owner)}</span>}
               {!terminal && <span>已等待 {elapsedText(waitingSince(execution), now)}</span>}
@@ -1008,6 +1026,7 @@ export function FindingsPanel({ snap }: { snap: Snapshot }) {
                 <span className="finding-title">{finding.title}</span>
                 <span className="pill tone-neutral">{roleLabel(finding.role)}</span>
                 <span className="mono">{finding.key}</span>
+                <VerdictChips verdicts={finding.verdicts} />
                 <span className="finding-chevron">{isOpen ? '收起' : '展开依据链'}</span>
               </button>
               <div className="finding-statement">{finding.statement}</div>
@@ -1034,6 +1053,17 @@ export function FindingsPanel({ snap }: { snap: Snapshot }) {
                         {result && <span className={`pill tone-${statusTone(result.reviewState)}`}>结果 {label(result.reviewState)}</span>}
                         {!result && <span className="hint">主 Agent 直接记录</span>}
                       </div>
+                      {(finding.claims ?? []).length > 0 && (
+                        <div className="chain-claims">
+                          {finding.claims.map((claim, index) => (
+                            <span className="claim-chip" key={`${claim.metric}-${index}`}>
+                              {claim.metric} = {claim.value}
+                              {claim.unit ? ` ${claim.unit}` : ''}
+                              {claim.period ? ` · ${claim.period}` : ''}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div className="chain-connector" />
@@ -1043,6 +1073,7 @@ export function FindingsPanel({ snap }: { snap: Snapshot }) {
                       {finding.evidence.map((item) => (
                         <div className="chain-evidence" key={item.id}>
                           <div className="chain-evidence-head">
+                            <AuthorityTag level={item.authority} />
                             <span className="chain-source-name">{item.materialName}</span>
                             {item.locator?.type === 'web' && item.locator?.url ? (
                               <a className="link mono" href={item.locator.url} target="_blank" rel="noreferrer">
@@ -1058,9 +1089,34 @@ export function FindingsPanel({ snap }: { snap: Snapshot }) {
                       ))}
                     </div>
                   </div>
+                  {finding.verdicts.length > 0 && (
+                    <>
+                      <div className="chain-connector" />
+                      <div className="chain-step">
+                        <div className="chain-label">
+                          4. 领域规则校验 · {finding.verdicts.length} 条
+                        </div>
+                        <div className="verdict-list">
+                          {finding.verdicts.map((verdict) => (
+                            <div className={`verdict-row verdict-${verdict.verdict}`} key={verdict.ruleId}>
+                              <code className="mono">{verdict.ruleId}</code>
+                              <span className={`pill tone-${verdict.verdict === 'fail' ? 'bad' : verdict.verdict === 'pass' ? 'ok' : 'warn'}`}>
+                                {verdict.verdict === 'pass' ? '通过' : verdict.verdict === 'fail' ? '冲突' : '不可判定'}
+                              </span>
+                              <span className="hint">{verdict.severity === 'error' ? '可阻断' : '仅提示'}</span>
+                              <span className="verdict-detail">{verdict.detail}</span>
+                              {verdict.businessMeaning && (
+                                <span className="verdict-meaning">{verdict.businessMeaning}</span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  )}
                   <div className="chain-connector" />
                   <div className="chain-step">
-                    <div className="chain-label">4. 处理与验收记录</div>
+                    <div className="chain-label">5. 处理与验收记录</div>
                     <div className="chain-card">
                       {review ? (
                         <div>
@@ -1110,6 +1166,30 @@ export function auditSummary(event: Snapshot['audit'][number], roleOverride?: st
   switch (event.type) {
     case 'task.created':
       return { title: '创建任务', detail: `${p.title ?? ''} · 场景 ${p.scenarioId ?? ''}@${p.scenarioVersion ?? ''}`, tone: 'neutral' };
+    case 'main.nudged':
+      return {
+        title: 'AF 监督提醒：主 Agent 空闲但计划未完成',
+        detail: `第 ${p.attempt ?? 1} 次提醒${Array.isArray(p.openNodes) ? ` · 未完成 ${p.openNodes.length} 个节点` : ''}`,
+        tone: 'warn',
+      };
+    case 'main.auto_recovered':
+      return {
+        title: 'AF 自动恢复主 Agent',
+        detail: `空闲 ${p.idleSeconds ?? '?'} 秒且仍有 ${Array.isArray(p.openNodes) ? p.openNodes.length : '?'} 个节点未完成`,
+        tone: 'warn',
+      };
+    case 'task.resumed':
+      return { title: '任务已恢复', detail: p.reason ?? '', tone: 'warn' };
+    case 'rule.evaluated':
+      return {
+        title: `规则判定 · ${p.ruleId ?? ''} · ${
+          p.verdict === 'pass' ? '通过' : p.verdict === 'fail' ? '冲突' : '不可判定'
+        }`,
+        detail: `${role}${p.findingKey ? ` · 结论 ${p.findingKey}` : ''}${
+          p.detail ? ` · ${clip(p.detail, 140)}` : ''
+        }${p.businessMeaning ? ` · ${clip(p.businessMeaning, 120)}` : ''}`,
+        tone: p.verdict === 'fail' ? 'bad' : p.verdict === 'pass' ? 'ok' : 'warn',
+      };
     case 'plan.updated':
       return {
         title: p.nodeId ? `更新任务图 · ${p.nodeId}` : '提交任务图',
@@ -1259,10 +1339,37 @@ function translateReason(reason: string): string {
   return map[reason] ?? reason;
 }
 
+const AUDIT_CATEGORIES: Array<{ id: string; label: string; match: (type: string) => boolean }> = [
+  { id: 'all', label: '全部', match: () => true },
+  {
+    id: 'domain',
+    label: '领域规则',
+    match: (type) => type === 'rule.evaluated' || type === 'finding.evaluated' || type.startsWith('finding.'),
+  },
+  {
+    id: 'review',
+    label: '结论与验收',
+    match: (type) =>
+      type.startsWith('result.') ||
+      type.startsWith('execution.') ||
+      type.startsWith('main.') ||
+      type.startsWith('task.'),
+  },
+  {
+    id: 'source',
+    label: '材料与来源',
+    match: (type) => type.startsWith('artifact.') || type.startsWith('material.'),
+  },
+  { id: 'report', label: '报告交付', match: (type) => type.startsWith('report.') || type.startsWith('archive.') },
+];
+
 export function AuditTimeline({ snap, onExport }: { snap: Snapshot; onExport: () => void }) {
   const [filter, setFilter] = useState('');
+  const [category, setCategory] = useState('all');
   const events = [...snap.audit].reverse();
+  const matcher = AUDIT_CATEGORIES.find((c) => c.id === category)?.match ?? (() => true);
   const filtered = events.filter((e) => {
+    if (!matcher(e.type)) return false;
     if (!filter) return true;
     const hay = `${e.type} ${e.actor.id} ${e.executionId ?? ''} ${JSON.stringify(e.payload)}`.toLowerCase();
     return hay.includes(filter.toLowerCase());
@@ -1278,7 +1385,19 @@ export function AuditTimeline({ snap, onExport }: { snap: Snapshot; onExport: ()
           </button>
         </div>
       </div>
-      <div className="audit-legend hint">最近 {snap.audit.length} 条，服务端按 seq 追加且不可修改；点“原始字段”查看结构化数据。</div>
+      <div className="audit-cats">
+        {AUDIT_CATEGORIES.map((item) => (
+          <button
+            key={item.id}
+            className={`chip ${category === item.id ? 'ok' : ''}`}
+            onClick={() => setCategory(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+        <span className="hint">共 {snap.audit.length} 条 · 显示 {filtered.length} 条</span>
+      </div>
+      <div className="audit-legend hint">服务端按 seq 追加且不可修改；点“原始字段”查看结构化数据。</div>
       <div className="timeline">
         {filtered.map((event) => {
           const info = auditSummary(event, snap.executions.find((x) => x.id === event.executionId)?.role);
@@ -1329,5 +1448,57 @@ export function UsageBar({ snap }: { snap: Snapshot }) {
         <strong>{usage.limits.maxParallelChildren}</strong>
       </div>
     </div>
+  );
+}
+
+/**
+ * Collapsed-by-default reasoning panel.
+ *
+ * Reasoning arrives as hundreds of deltas per turn; rendering it expanded made
+ * the chat flicker. It stays collapsed unless the user opens it, and while open
+ * the body is height-capped and auto-scrolls.
+ */
+export function ThinkingPanel({
+  text,
+  live = false,
+  label,
+  count,
+  defaultOpen = false,
+}: {
+  text?: string | null;
+  live?: boolean;
+  label?: string;
+  count?: number;
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const preRef = useRef<HTMLPreElement | null>(null);
+  const body = (text ?? '').trim();
+  const chars = body.length;
+
+  useEffect(() => {
+    if (!open || !preRef.current) return;
+    const element = preRef.current;
+    element.scrollTop = element.scrollHeight;
+  }, [open, body]);
+
+  if (!chars) return null;
+  const title = label ?? (live ? '正在思考' : '思考过程');
+  return (
+    <details
+      className={`thinking-panel${live ? ' is-live' : ''}`}
+      open={open}
+      onToggle={(event) => setOpen((event.currentTarget as HTMLDetailsElement).open)}
+    >
+      <summary>
+        <span className="thinking-panel-label">{title}</span>
+        {count && count > 1 ? <span className="thinking-panel-meta">{count} 段</span> : null}
+        <span className="thinking-panel-preview">
+          {body.replace(/\s+/g, ' ').slice(0, 70)}
+        </span>
+        <span className="thinking-panel-meta">{chars} 字</span>
+      </summary>
+      {open ? <pre ref={preRef}>{body}</pre> : null}
+    </details>
   );
 }

@@ -1,0 +1,39 @@
+{
+  "case": "tongwei-2025",
+  "note": "通威股份 2025 年年度报告（来源：上交所公告 PDF）。刻意保留缺口（缺 Dm 行业控制值、缺产能利用率），用于验证三态：缺数据必须落 not_evaluable，而不是判违规。",
+  "facts": {
+    "financials.balance.total_liabilities": 136391138210.41,
+    "financials.balance.total_assets": 187779256397.63,
+    "financials.asset_liability_ratio.latest": 0.7263,
+    "financials.metrics.ebitda_margin.latest": 0.0356,
+    "operations.supply_chain.top_supplier_concentration": 0.1195,
+    "industry.metrics.new_installed_capacity_pv_yoy": 14,
+    "industry.metrics.national_pv_curtailment_rate": 5,
+    "credit_limit_calculation.L0_total_liabilities": 136391138210.41,
+    "credit_limit_calculation.EQU_owner_equity": 51388118187.22,
+    "credit_limit_calculation.NA_effective_net_assets": 45541342149.78,
+    "credit_limit_calculation.Di_interest_bearing_debt_ratio": 0.690089,
+    "credit_limit_calculation.C_adjustment_factor": 1.0,
+    "credit_limit_calculation.M_adjustment_factor": 1.0
+  },
+  "expect": {
+    "verdicts": {
+      "K-RULE-MET-DEBT": "pass",
+      "K-RULE-FIN-DEBT70": "fail",
+      "K-RULE-FIN-EBITDA": "fail",
+      "K-RULE-FIN-INTEREST": "not_evaluable",
+      "K-CALC-PV-LIMIT": "not_evaluable",
+      "K-RULE-FAM-UTIL": "not_evaluable"
+    },
+    "computed": {
+      "K-RULE-MET-DEBT": 0.7263
+    },
+    "tolerances": {
+      "K-RULE-MET-DEBT": 0.0005
+    },
+    "notes": [
+      "缺 Dm（行业资产负债率控制值）→ 额度公式必须 not_evaluable，不能猜一个数",
+      "缺利息保障倍数 → 该规则 not_evaluable，不能判 fail"
+    ]
+  }
+}

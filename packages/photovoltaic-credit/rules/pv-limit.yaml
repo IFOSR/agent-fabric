@@ -1,0 +1,88 @@
+# 光伏行业规则（B 级整理稿，全部 pending：银行确认前只提示、不阻断）
+
+- id: K-RULE-PV-ALERT-CURTAIL
+  authority: B
+  status: pending
+  check: threshold
+  metric: industry.metrics.national_pv_curtailment_rate
+  op: ">="
+  value: 5
+  unit: percent
+  category: policy
+  severity: error
+  businessMeaning: 全国弃光率达到 5%，消纳瓶颈会直接压缩电站利用小时数与新建项目准入空间。
+  affects: [detailed_analysis, risk_admission_advice]
+  sourceRef: 全国新能源消纳监测预警中心 / 光伏滤网规则
+
+- id: K-RULE-PV-ALERT-CAPACITY
+  authority: B
+  status: pending
+  check: threshold
+  metric: industry.metrics.new_installed_capacity_pv_yoy
+  op: "<"
+  value: 0
+  unit: percent
+  category: policy
+  severity: error
+  businessMeaning: 光伏新增装机同比转负，行业进入需求收缩阶段，需下调扩产类授信偏好。
+  affects: [detailed_analysis, risk_and_credit_advice]
+  sourceRef: 国家能源局 / 光伏滤网规则
+
+- id: K-RULE-PV-ALERT-MARGIN
+  authority: B
+  status: pending
+  check: threshold
+  metric: financials.metrics.gross_margin.latest
+  op: "<"
+  value: 0.05
+  unit: ratio
+  category: policy
+  severity: error
+  businessMeaning: 光伏制造毛利率低于 5%，价格战已实质侵蚀盈利空间，需压降低毛利订单占用。
+  affects: [detailed_analysis, risk_and_credit_advice]
+  sourceRef: 光伏滤网规则更新-0413.xlsx / 风险评估-客户
+
+# 授信额度测算：T=[(Dm/(1-Dm)-L0/EQU)*NA+L0]*Di*C*M
+# 该公式来自银行额度计算表；C/M 调节系数缺失时按 1 输出基础测算额度。
+- id: K-CALC-PV-LIMIT
+  authority: B
+  status: pending
+  check: formula
+  expr: "((Dm/(1-Dm) - L0/EQU) * NA + L0) * Di * C * M"
+  inputs:
+    L0:
+      metric: credit_limit_calculation.L0_total_liabilities
+      required: true
+    EQU:
+      metric: credit_limit_calculation.EQU_owner_equity
+      required: true
+    NA:
+      metric: credit_limit_calculation.NA_effective_net_assets
+      required: true
+    Dm:
+      metric: credit_limit_calculation.Dm_asset_liability_ratio
+      required: true
+    Di:
+      metric: credit_limit_calculation.Di_interest_bearing_debt_ratio
+      required: true
+    C:
+      metric: credit_limit_calculation.C_adjustment_factor
+      required: true
+    M:
+      metric: credit_limit_calculation.M_adjustment_factor
+      required: true
+  constraints:
+    - "EQU != 0"
+    - "Dm < 1"
+    - "Dm >= 0"
+  tolerance:
+    absolute: 1
+    relative: 0
+  claim: credit_limit_calculation.amount
+  unit: cny
+  category: calculation
+  required: true
+  severity: error
+  businessMeaning: 授信额度必须由公式复算，禁止直接给出无来源的金额。
+  affects: [risk_and_credit_advice, detailed_analysis]
+  sourceRef: 光伏滤网规则更新-0413.xlsx / 额度计算

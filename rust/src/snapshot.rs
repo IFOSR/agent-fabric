@@ -511,9 +511,17 @@ pub fn build_snapshot(
                 v
             })
             .collect();
+        let latest = versions.last().cloned().unwrap_or_else(|| json!({}));
+        let artifact_authority = crate::source::authority_for(
+            a["kind"].as_str().unwrap_or(""),
+            &latest["meta"].clone(),
+            latest["name"].as_str().unwrap_or(""),
+        );
         artifacts.push(json!({
             "id": a["id"],
             "kind": a["kind"],
+            "authority": artifact_authority,
+            "sourceUrl": latest["meta"]["url"].clone(),
             "name": artifact_name,
             "currentVersion": a["current_version"],
             "versions": versions,
@@ -542,9 +550,14 @@ pub fn build_snapshot(
             )? {
                 let material = get_json(
                     &conn,
-                    "SELECT name FROM artifact_versions WHERE id=?",
+                    "SELECT name, meta FROM artifact_versions WHERE id=?",
                     rusqlite::params![ev["material_version_id"].as_str().unwrap_or("")],
                 )?;
+                let meta = material
+                    .as_ref()
+                    .and_then(|m| m["meta"].as_str())
+                    .and_then(|s| serde_json::from_str::<Value>(s).ok())
+                    .unwrap_or_else(|| json!({}));
                 evidence.push(json!({
                     "id": ev["id"],
                     "materialVersionId": ev["material_version_id"],
@@ -552,6 +565,8 @@ pub fn build_snapshot(
                     "locator": parse_json(ev.get("locator").and_then(Value::as_str).unwrap_or("{}"), json!({})),
                     "quote": ev["quote"],
                     "digest": ev["digest"],
+                    "authority": ev.get("authority").and_then(Value::as_str).unwrap_or("C"),
+                    "sourceUrl": meta.get("url").and_then(Value::as_str).unwrap_or(""),
                 }));
             }
         }
@@ -565,11 +580,132 @@ pub fn build_snapshot(
             "statement": f["statement"],
             "state": f["state"],
             "evidenceRefs": ids,
+            "verdicts": parse_json(f.get("verdicts").and_then(Value::as_str).unwrap_or("[]"), json!([])),
+            "claims": parse_json(f.get("claims").and_then(Value::as_str).unwrap_or("[]"), json!([])),
+            "citations": parse_json(f.get("citations").and_then(Value::as_str).unwrap_or("[]"), json!([])),
+            "evaluationId": f["evaluation_id"],
             "createdAt": f["created_at"],
             "role": role_by_execution.get(f["execution_id"].as_str().unwrap_or("")),
             "evidence": evidence,
         }));
     }
+
+    let frozen: Value = task
+        .get("effective_config")
+        .and_then(Value::as_str)
+        .and_then(|s| serde_json::from_str(s).ok())
+        .unwrap_or_else(|| json!({}));
+    let frozen_rules: Vec<crate::domain::RuleDef> = frozen
+        .get("rules")
+        .cloned()
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+    let mut verdict_counts: std::collections::BTreeMap<String, (usize, usize, usize)> =
+        std::collections::BTreeMap::new();
+    for finding in &findings {
+        if let Some(list) = finding["verdicts"].as_array() {
+            for verdict in list {
+                let id = verdict["ruleId"].as_str().unwrap_or("").to_string();
+                if id.is_empty() {
+                    continue;
+                }
+                let entry = verdict_counts.entry(id).or_default();
+                match verdict["verdict"].as_str().unwrap_or("") {
+                    "pass" => entry.0 += 1,
+                    "fail" => entry.1 += 1,
+                    "not_evaluable" => entry.2 += 1,
+                    _ => {}
+                }
+            }
+        }
+    }
+    let domain_rules: Vec<Value> = frozen_rules
+        .iter()
+        .map(|rule| {
+            let (pass, fail, unknown) = verdict_counts.get(&rule.id).copied().unwrap_or((0, 0, 0));
+            json!({
+                "id": rule.id,
+                "category": if rule.category.is_empty() { "calculation" } else { rule.category.as_str() },
+                "severity": rule.severity,
+                "effectiveSeverity": rule.effective_severity(),
+                "authority": rule.authority,
+                "status": rule.status,
+                "required": rule.required,
+                "businessMeaning": rule.business_meaning,
+                "sourceRef": rule.source_ref,
+                "packageId": rule.package_id,
+                "pass": pass,
+                "fail": fail,
+                "notEvaluable": unknown,
+            })
+        })
+        .collect();
+    let untouched: Vec<String> = domain_rules
+        .iter()
+        .filter(|r| {
+            r["pass"].as_u64().unwrap_or(0) == 0
+                && r["fail"].as_u64().unwrap_or(0) == 0
+                && r["notEvaluable"].as_u64().unwrap_or(0) == 0
+        })
+        .filter_map(|r| r["id"].as_str().map(|s| s.to_string()))
+        .collect();
+    let mut skill_ids = std::collections::BTreeSet::new();
+    if let Some(roles) = frozen["roles"].as_object() {
+        for (_, role) in roles {
+            if let Some(list) = role["skills"].as_array() {
+                for skill in list {
+                    if let Some(id) = skill["extensionId"].as_str() {
+                        if !skill["content"].as_str().unwrap_or("").trim().is_empty() {
+                            skill_ids.insert(id.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let mut role_bindings = serde_json::Map::new();
+    if let Some(roles) = frozen["roles"].as_object() {
+        for (role_id, role) in roles {
+            let knowledge: Vec<String> = frozen["knowledge"]
+                .as_array()
+                .map(|list| {
+                    list.iter()
+                        .filter(|entry| match entry["roles"].as_array() {
+                            Some(roles) => {
+                                roles.is_empty()
+                                    || roles.iter().any(|r| r.as_str() == Some(role_id.as_str()))
+                            }
+                            None => true,
+                        })
+                        .filter_map(|entry| entry["id"].as_str().map(|s| s.to_string()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let skills: Vec<String> = role["skills"]
+                .as_array()
+                .map(|list| {
+                    list.iter()
+                        .filter_map(|skill| skill["extensionId"].as_str().map(|s| s.to_string()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            role_bindings.insert(
+                role_id.clone(),
+                json!({ "knowledge": knowledge, "skills": skills }),
+            );
+        }
+    }
+    let domain = json!({
+        "roleBindings": Value::Object(role_bindings),
+        "revisionId": frozen["revisionId"],
+        "digest": frozen["digest"],
+        "packages": frozen["domainPackages"].clone(),
+        "knowledgeCount": frozen["knowledge"].as_array().map(|v| v.len()).unwrap_or(0),
+        "skillCount": skill_ids.len(),
+        "rules": domain_rules,
+        "authority": frozen["authority"].clone(),
+        "untouched": untouched,
+    });
 
     let results = get_all_json(
         &conn,
@@ -683,6 +819,7 @@ pub fn build_snapshot(
                 "maxParallelChildren": 10,
             }
         },
+        "domain": domain,
         "audit": audit,
         "cursor": task["event_seq"],
         "access": { "subjectId": subject_id, "permissions": permissions },

@@ -24,6 +24,7 @@ roles:
       - af.table_parse
       - af.web_search
       - af.web_fetch
+      - af.knowledge_read
       - af.finding_commit
       - af.report_render
       - af.progress_snapshot
@@ -38,6 +39,7 @@ roles:
       - af.material_read
       - af.web_search
       - af.web_fetch
+      - af.knowledge_read
       - af.ask_user
       - af.progress
       - af.submit_result
@@ -51,6 +53,7 @@ roles:
       - af.material_read
       - af.web_search
       - af.web_fetch
+      - af.knowledge_read
       - af.ask_user
       - af.progress
       - af.submit_result
@@ -65,6 +68,7 @@ roles:
       - af.table_parse
       - af.web_search
       - af.web_fetch
+      - af.knowledge_read
       - af.ask_user
       - af.progress
       - af.submit_result
@@ -78,14 +82,18 @@ roles:
       - af.material_read
       - af.web_search
       - af.web_fetch
+      - af.knowledge_read
       - af.ask_user
       - af.progress
       - af.submit_result
 
-knowledge:
-  - knowledge/credit-guidelines.md
-  - knowledge/research-method.md
-  - knowledge/financial-definitions.md
+# 领域包在构建面安装：行业知识、政策、规则、交付绑定。
+# 换行业只改这一行：photovoltaic-credit / battery-storage
+# 公司级材料仍走任务材料区，不进入知识。
+domainPackages:
+  - photovoltaic-credit
+
+knowledge: []
 
 reportTemplate: templates/report.md
 approvalRequired: []

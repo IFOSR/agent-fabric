@@ -1,0 +1,36 @@
+# 资格性/符合性审查否决项（整理稿，待机构确认）
+clauses:
+  - id: K-POL-TENDER-D01
+    category: disqualification
+    text: 未按招标文件要求签字、盖章或由法定代表人/授权代表签署
+    authority: B
+    status: pending
+    sourceRef: 公开招标文件否决项条款（整理）
+
+  - id: K-POL-TENDER-D02
+    category: disqualification
+    text: 投标报价超过最高限价或预算金额
+    authority: B
+    status: pending
+    sourceRef: 公开招标文件否决项条款（整理）
+
+  - id: K-POL-TENDER-D03
+    category: disqualification
+    text: 资格证明文件缺失或过期（营业执照、资质、社保、纳税、业绩）
+    authority: B
+    status: pending
+    sourceRef: 公开招标文件否决项条款（整理）
+
+  - id: K-POL-TENDER-D04
+    category: disqualification
+    text: 投标文件逾期送达或未送达指定地点
+    authority: B
+    status: pending
+    sourceRef: 公开招标文件否决项条款（整理）
+
+  - id: K-POL-TENDER-D05
+    category: disqualification
+    text: 关键商务/技术条款负偏离（工期、质保、付款方式）
+    authority: B
+    status: pending
+    sourceRef: 公开招标文件否决项条款（整理）

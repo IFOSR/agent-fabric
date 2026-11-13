@@ -209,6 +209,21 @@ CREATE TABLE IF NOT EXISTS findings (
 );
 CREATE INDEX IF NOT EXISTS findings_task ON findings(task_id);
 
+-- Immutable record of what the gate actually evaluated for one finding.
+CREATE TABLE IF NOT EXISTS evaluation_records (
+  id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL,
+  finding_id TEXT NOT NULL,
+  revision_id TEXT NOT NULL,
+  engine TEXT NOT NULL,
+  claims TEXT NOT NULL,
+  evidence TEXT NOT NULL,
+  verdicts TEXT NOT NULL,
+  decision TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS evaluation_task ON evaluation_records(task_id);
+
 CREATE TABLE IF NOT EXISTS execution_results (
   id TEXT PRIMARY KEY,
   task_id TEXT NOT NULL,
@@ -661,6 +676,32 @@ impl Db {
                 "thinking",
                 "ALTER TABLE messages ADD COLUMN thinking TEXT",
             ),
+            (
+                "findings",
+                "citations",
+                "ALTER TABLE findings ADD COLUMN citations TEXT NOT NULL DEFAULT '[]'",
+            ),
+            (
+                "findings",
+                "verdicts",
+                "ALTER TABLE findings ADD COLUMN verdicts TEXT NOT NULL DEFAULT '[]'",
+            ),
+            (
+                "evidence",
+                "authority",
+                "ALTER TABLE evidence ADD COLUMN authority TEXT NOT NULL DEFAULT 'C'",
+            ),
+            (
+                "findings",
+                "claims",
+                "ALTER TABLE findings ADD COLUMN claims TEXT NOT NULL DEFAULT '[]'",
+            ),
+            (
+                "findings",
+                "evaluation_id",
+                "ALTER TABLE findings ADD COLUMN evaluation_id TEXT",
+            ),
+  
         ] {
             let exists: i64 = conn.query_row(
                 "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name=?",
@@ -782,41 +823,6 @@ impl Db {
         })?)
     }
 
-    pub fn sim_state(&self, task_id: &str) -> Result<Value> {
-        let raw: Option<String> = self.read(|c| {
-            c.query_row(
-                "SELECT sim_state FROM tasks WHERE id=?",
-                params![task_id],
-                |row| row.get(0),
-            )
-            .optional()
-        })?;
-        Ok(raw
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_else(|| json!({})))
-    }
-
-    pub fn set_sim_state(&self, task_id: &str, patch: Value) -> Result<()> {
-        self.write(|tx| {
-            let raw: String = tx.tx.query_row(
-                "SELECT sim_state FROM tasks WHERE id=?",
-                params![task_id],
-                |row| row.get(0),
-            )?;
-            let mut current: Value = serde_json::from_str(&raw).unwrap_or_else(|_| json!({}));
-            if let (Some(obj), Some(patch)) = (current.as_object_mut(), patch.as_object()) {
-                for (k, v) in patch {
-                    obj.insert(k.clone(), v.clone());
-                }
-            }
-            tx.tx.execute(
-                "UPDATE tasks SET sim_state=?, updated_at=? WHERE id=?",
-                params![serde_json::to_string(&current)?, now_iso(), task_id],
-            )?;
-            Ok(())
-        })
-    }
-
     pub fn grants(&self, task_id: &str, subject_id: &str) -> Result<Vec<String>> {
         self.read(|c| {
             let mut stmt =
@@ -876,4 +882,55 @@ pub fn get_all_json(
         out.push(row?);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod finding_gate_tests {
+    use super::*;
+
+    /// The rule gate writes citations/verdicts on every finding; keep the schema
+    /// and the statement in sync with `real::tool_finding_commit`.
+    #[test]
+    fn findings_accept_citations_and_verdicts() {
+        let dir = std::env::temp_dir().join(format!(
+            "af-db-findings-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = Db::open(&dir.join("af.sqlite")).unwrap();
+        db.write(|tx| {
+            tx.tx.execute(
+                "INSERT INTO findings (id,task_id,execution_id,result_id,key,title,statement,state,evidence_refs,citations,verdicts,created_at)
+                 VALUES (?,?,?,NULL,?,?,?,?,?,?,?,?)",
+                params![
+                    "find_1",
+                    "task_1",
+                    "exec_1",
+                    "ledger",
+                    "资产负债率",
+                    "资产负债率 65.24%",
+                    "SUGGESTED",
+                    "[]",
+                    "[\"K-RULE-MET-DEBT\"]",
+                    "[{\"ruleId\":\"K-RULE-MET-DEBT\",\"verdict\":\"fail\"}]",
+                    now_iso()
+                ],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+        let row = db
+            .read(|c| {
+                get_json(
+                    c,
+                    "SELECT citations, verdicts FROM findings WHERE id=?",
+                    params!["find_1"],
+                )
+            })
+            .unwrap()
+            .expect("finding row");
+        assert!(row["citations"].as_str().unwrap().contains("K-RULE-MET-DEBT"));
+        assert!(row["verdicts"].as_str().unwrap().contains("fail"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

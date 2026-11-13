@@ -1,0 +1,64 @@
+# A/B/C 来源判定策略（数据，不是代码）。
+# 层级：内置默认 → common-credit → new-energy → 行业插件（后者整体替换前者）。
+# 修改后执行：af-server --data-dir <dir> --sync-packages
+
+# A 级：一手、可复核来源的域名（后缀匹配，带边界）
+primaryHosts:
+  # 信息披露 / 交易所
+  - sse.com.cn
+  - szse.cn
+  - cninfo.com.cn
+  - bse.cn
+  - neeq.com.cn
+  - chinaclear.cn
+  # 政府与监管（gov.cn 覆盖部委站点）
+  - gov.cn
+  - pbc.gov.cn
+  - nfra.gov.cn
+  - csrc.gov.cn
+  - ndrc.gov.cn
+  - stats.gov.cn
+  - nea.gov.cn
+  - miit.gov.cn
+  - mof.gov.cn
+  - customs.gov.cn
+  - samr.gov.cn
+  - chinabond.com.cn
+  # 国际官方
+  - sec.gov
+  - federalregister.gov
+  - europa.eu
+  - ecb.europa.eu
+
+# C 级：不能作为证据的页面（搜索、社区、百科）
+nonEvidenceHosts:
+  - duckduckgo.com
+  - bing.com
+  - google.com
+  - baidu.com
+  - so.com
+  - sogou.com
+  - sm.cn
+  - search.yahoo.com
+  - xueqiu.com
+  - weibo.com
+  - zhihu.com
+  - toutiao.com
+  - douyin.com
+  - baike.baidu.com
+  - wikipedia.org
+
+# 具备"一手文件"性质的文档类型关键词：
+# 用户上传这类文件时，只有提供原始来源链接（originUrl）才会升为 A，否则仍是 C（线索）。
+primaryDocTypes:
+  - 年度报告
+  - 年报
+  - 审计报告
+  - 招股说明书
+  - 公告
+  - 监管处罚
+  - 行政处罚
+  - 统计公报
+
+# 普通用户上传材料的默认等级
+materialDefault: C

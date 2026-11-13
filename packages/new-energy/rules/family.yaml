@@ -1,0 +1,29 @@
+# 新能源产业族规则（光伏、电池储能等共享）
+
+- id: K-RULE-FAM-UTIL
+  authority: B
+  status: pending
+  check: threshold
+  metric: operations.capacity_utilization.latest
+  op: "<"
+  value: 0.60
+  unit: ratio
+  category: policy
+  severity: error
+  businessMeaning: 产能利用率低于 60%，固定成本摊薄不足，需关注减产与减值压力。
+  affects: [detailed_analysis, risk_and_credit_advice]
+  sourceRef: 产业族共性判读（整理），待银行确认阈值
+
+- id: K-RULE-FAM-EXPORT
+  authority: B
+  status: pending
+  check: threshold
+  metric: operations.overseas_revenue_ratio.latest
+  op: ">"
+  value: 0.30
+  unit: ratio
+  category: policy
+  severity: error
+  businessMeaning: 海外收入占比超过 30%，需专项评估关税、双反、结算与履约风险。
+  affects: [risk_admission_advice, risk_and_credit_advice]
+  sourceRef: 产业族共性判读（整理），待银行确认阈值

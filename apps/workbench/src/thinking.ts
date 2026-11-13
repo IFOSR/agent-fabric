@@ -36,7 +36,8 @@ export function groupThinkingMessages<T extends ThinkingMessageLike>(
 
   for (const message of messages) {
     const thinking = message.thinking?.trim();
-    const thinkingOnly = message.sender === 'assistant' && !message.content.trim() && Boolean(thinking);
+    const thinkingOnly =
+      message.sender === 'assistant' && !message.content.trim() && Boolean(thinking);
     if (thinkingOnly) {
       if (pending) {
         pending.texts.push(thinking as string);
@@ -61,10 +62,7 @@ export function groupThinkingMessages<T extends ThinkingMessageLike>(
       }
       flush();
     }
-    out.push({
-      ...message,
-      thinkingCount: thinking && message.sender === 'assistant' && message.content.trim() ? 1 : undefined,
-    });
+    out.push(message);
   }
   flush();
   return out;

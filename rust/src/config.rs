@@ -140,6 +140,12 @@ pub struct ProfileConfig {
     pub name: String,
     #[serde(default = "default_max_tokens")]
     pub max_tokens: u32,
+    /// Model context window in tokens; drives Pi's compaction threshold.
+    #[serde(default = "default_context_window")]
+    pub context_window: u32,
+}
+fn default_context_window() -> u32 {
+    128_000
 }
 fn default_max_tokens() -> u32 {
     8192
@@ -155,8 +161,6 @@ pub struct ModelConfig {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PiConfig {
-    #[serde(default = "default_pi_mode")]
-    pub mode: String,
     #[serde(default = "default_pi_command")]
     pub command: String,
     #[serde(default = "default_pi_extension")]
@@ -185,7 +189,6 @@ fn default_pi_stop_grace() -> u64 {
 impl Default for PiConfig {
     fn default() -> Self {
         Self {
-            mode: default_pi_mode(),
             command: default_pi_command(),
             extension_path: default_pi_extension(),
             startup_timeout_ms: default_pi_startup(),
@@ -193,9 +196,6 @@ impl Default for PiConfig {
             passthrough_env: Vec::new(),
         }
     }
-}
-fn default_pi_mode() -> String {
-    "real".into()
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -408,7 +408,8 @@ pub fn load_config(explicit_path: Option<&str>, data_dir_override: Option<&str>)
             ProfileConfig {
                 provider: "deepseek".into(),
                 name: "deepseek-flash".into(),
-                max_tokens: 32000,
+                max_tokens: 8192,
+                context_window: 128_000,
             },
         );
         file.model.profiles.insert(
@@ -417,6 +418,7 @@ pub fn load_config(explicit_path: Option<&str>, data_dir_override: Option<&str>)
                 provider: "code-cli".into(),
                 name: "gpt-6-astra".into(),
                 max_tokens: 8192,
+                context_window: 128_000,
             },
         );
     }
@@ -436,16 +438,9 @@ pub fn load_config(explicit_path: Option<&str>, data_dir_override: Option<&str>)
     if let Some(host) = env_string("AF_HTTP_HOST") {
         file.http.host = host;
     }
-    if let Some(mode) = env_string("AF_PI_MODE") {
-        file.pi.mode = mode;
-    }
     if let Some(secret) = env_string("AF_SESSION_SECRET") {
         file.auth.session_secret = secret;
     }
-    if let Some(mode) = env_string("AF_PI_MODE") {
-        file.pi.mode = mode;
-    }
-
     let data_dir = if Path::new(&file.data_dir).is_absolute() {
         PathBuf::from(&file.data_dir)
     } else {

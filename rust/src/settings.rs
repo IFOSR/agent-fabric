@@ -75,8 +75,19 @@ impl SettingsService {
                 .into_iter()
                 .flatten()
                 .filter(|p| p["provider"].as_str() == Some(id))
-                .filter_map(|p| p["name"].as_str())
-                .map(|name| json!({ "id": name, "name": name }))
+                .filter_map(|p| {
+                    let name = p["name"].as_str()?;
+                    let mut model = Map::new();
+                    model.insert("id".into(), json!(name));
+                    model.insert("name".into(), json!(name));
+                    // Pi needs the window and the output budget; without them it
+                    // assumes 128k/16k and the compaction threshold is guessed.
+                    let max_tokens = p["maxTokens"].as_u64().unwrap_or(16_384);
+                    model.insert("maxTokens".into(), json!(max_tokens));
+                    let context_window = p["contextWindow"].as_u64().unwrap_or(128_000);
+                    model.insert("contextWindow".into(), json!(context_window));
+                    Some(Value::Object(model))
+                })
                 .collect();
             if models.is_empty() {
                 continue;
@@ -117,6 +128,7 @@ impl SettingsService {
                         "provider": p.provider,
                         "name": p.name,
                         "maxTokens": p.max_tokens,
+                        "contextWindow": p.context_window,
                     })
                 })
                 .collect()
@@ -373,7 +385,7 @@ impl SettingsService {
                 first_profile = Some(profile_id.clone());
             }
             if self.profile(&profile_id).is_none() {
-                self.add_profile(profile_id.clone(), id.clone(), model.to_string(), None)?;
+                self.add_profile(profile_id.clone(), id.clone(), model.to_string(), None, None)?;
             }
         }
         if let Some(first) = first_profile {
@@ -451,6 +463,7 @@ impl SettingsService {
         provider: String,
         name: String,
         max_tokens: Option<u32>,
+        context_window: Option<u32>,
     ) -> ApiResult<Value> {
         if id.trim().is_empty() || name.trim().is_empty() {
             return Err(ApiError::bad_request("profile id and name are required"));
@@ -470,6 +483,7 @@ impl SettingsService {
             "provider": provider,
             "name": name,
             "maxTokens": max_tokens.unwrap_or(8192),
+            "contextWindow": context_window.unwrap_or(128_000),
         }));
         self.put_value("profiles", &profiles)?;
         self.put_value("modelVerifications", &json!({}))?;
@@ -481,6 +495,7 @@ impl SettingsService {
         id: &str,
         name: String,
         max_tokens: Option<u32>,
+        context_window: Option<u32>,
     ) -> ApiResult<Value> {
         if name.trim().is_empty() {
             return Err(ApiError::bad_request("model name is required"));
@@ -493,6 +508,9 @@ impl SettingsService {
             "provider": existing["provider"],
             "name": name,
             "maxTokens": max_tokens.unwrap_or_else(|| existing["maxTokens"].as_u64().unwrap_or(8192) as u32),
+            "contextWindow": context_window
+                .or_else(|| existing["contextWindow"].as_u64().map(|v| v as u32))
+                .unwrap_or(128_000),
         });
         let mut profiles = self.get_value("profiles", json!([]));
         let arr = profiles

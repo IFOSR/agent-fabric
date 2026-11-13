@@ -74,6 +74,8 @@ pub struct Scenario {
     pub template_text: String,
     #[allow(dead_code)]
     pub limits: ScenarioLimits,
+    /// domain packages composed at build time (scenario- or repo-relative)
+    pub domain_packages: Vec<String>,
 }
 
 fn hash_dir(root: &Path) -> Result<String> {
@@ -169,6 +171,16 @@ pub fn load_scenario(dir: &Path) -> Result<Scenario> {
 
     let digest = hash_dir(dir)?;
     let snapshot_id = format!("scn_{}", &digest[..16]);
+    let domain_packages = manifest
+        .get("domainPackages")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(ToString::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
 
     Ok(Scenario {
         id,
@@ -183,10 +195,20 @@ pub fn load_scenario(dir: &Path) -> Result<Scenario> {
         report_template,
         template_text,
         limits,
+        domain_packages,
     })
 }
 
 impl Scenario {
+    /// Report disclaimer / delivery note declared by the scenario or its domain package.
+    pub fn delivery_summary(&self) -> String {
+        self.manifest
+            .get("deliverySummary")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string()
+    }
+
     pub fn materialize(&self, task_dir: &Path) -> Result<String> {
         let rel = format!("snapshots/{}", self.snapshot_id);
         let dest = task_dir.join(&rel);

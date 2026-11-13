@@ -1,0 +1,748 @@
+//! Runtime state and task lifecycle.
+//!
+//! This module used to also host a deterministic credit simulation engine. The
+//! simulated mode has been removed: AF now has a single execution path
+//! (`real`), so there is no second source of business conclusions.
+
+use crate::config::Config;
+use crate::db::{get_all_json, get_json, new_id, now_iso, Db};
+use crate::models::Actor;
+use crate::scenario::Scenario;
+use crate::settings::SettingsService;
+use crate::store::{BlobStore, TaskFs};
+use anyhow::{anyhow, Result};
+use rusqlite::params;
+use serde_json::{json, Value};
+use std::sync::{Arc, Mutex};
+use tokio::sync::broadcast;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub config: Arc<Config>,
+    pub db: Db,
+    pub scenario: Arc<Scenario>,
+    pub scenarios: Arc<crate::scenario::ScenarioService>,
+    pub settings: Arc<SettingsService>,
+    pub blobs: Arc<BlobStore>,
+    pub task_fs: Arc<TaskFs>,
+    pub hub: broadcast::Sender<crate::models::AfEvent>,
+    pub delta_hub: broadcast::Sender<Value>,
+    pub real: Arc<crate::real::RealRuntime>,
+    running: Arc<Mutex<std::collections::HashSet<String>>>,
+}
+
+impl AppState {
+    /// Supervise mains that armed down while their own plan nodes are still open.
+    /// Runs off the request path; every tick is a single cheap query.
+    pub fn start_supervisor(&self) {
+        let state = self.clone();
+        tokio::spawn(async move {
+            let mut ticker = tokio::time::interval(std::time::Duration::from_secs(20));
+            ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                ticker.tick().await;
+                let probe = state.clone();
+                let _ = tokio::task::spawn_blocking(move || {
+                    crate::real::supervise_idle_mains(&probe);
+                })
+                .await;
+            }
+        });
+    }
+
+    pub fn new(config: Config) -> Result<Self> {
+        let db = Db::open(&config.data_dir.join("db").join("af.sqlite"))?;
+        match crate::materials::repair_evidence_authority(&db) {
+            Ok(0) => {}
+            Ok(n) => tracing::info!(count = n, "recomputed evidence authority from source metadata"),
+            Err(err) => tracing::warn!(error = %err, "evidence authority repair skipped"),
+        }
+        let blobs = Arc::new(BlobStore::new(&config.data_dir));
+        let task_fs = Arc::new(TaskFs::new(&config.data_dir));
+        let config_arc = Arc::new(config.clone());
+        let scenarios = Arc::new(crate::scenario::ScenarioService::new(
+            config_arc.clone(),
+            db.clone(),
+            blobs.clone(),
+        ));
+        // A missing business scenario must not prevent the service from
+        // starting. The workspace imports the legacy directory when present and
+        // otherwise starts empty, driven by the scenario builder.
+        scenarios
+            .bootstrap()
+            .map_err(|e| anyhow!("bootstrap scenario workspace: {}", e.message))?;
+        let scenario = crate::scenario::load_scenario(&config.scenario_dir)
+            .unwrap_or_else(|_| fallback_scenario());
+        let settings = Arc::new(SettingsService::new(
+            config.clone(),
+            db.clone(),
+            scenarios.clone(),
+        ));
+        // Publish the Pi model directory at startup so a config change takes
+        // effect without waiting for the next execution to spawn.
+        if let Some(models) = settings.pi_models_config() {
+            let pi_dir = config.data_dir.join("pi-agent");
+            std::fs::create_dir_all(&pi_dir)?;
+            std::fs::write(
+                pi_dir.join("models.json"),
+                serde_json::to_vec_pretty(&models).unwrap_or_default(),
+            )?;
+        }
+        std::fs::create_dir_all(config.data_dir.join("db"))?;
+        let (delta_hub, _) = broadcast::channel(2048);
+        Ok(Self {
+            hub: db.hub(),
+            delta_hub,
+            real: Arc::new(crate::real::RealRuntime::new()),
+            config: config_arc,
+            db,
+            scenario: Arc::new(scenario),
+            scenarios,
+            settings,
+            blobs,
+            task_fs,
+            running: Arc::new(Mutex::new(std::collections::HashSet::new())),
+        })
+    }
+
+    pub fn is_running(&self, key: &str) -> bool {
+        self.running
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(key)
+    }
+}
+
+fn fallback_scenario() -> Scenario {
+    use std::collections::HashMap;
+    let mut roles = HashMap::new();
+    roles.insert(
+        "main".to_string(),
+        crate::scenario::RoleDecl {
+            prompt: String::new(),
+            name: Some("主 Agent".into()),
+            description: Some("承接业务任务并组织交付".into()),
+            model_profile: None,
+            skills: Vec::new(),
+            tools: Vec::new(),
+            allowed_material_scopes: Vec::new(),
+        },
+    );
+    Scenario {
+        id: "scn_uninitialized".into(),
+        version: "0.0.0".into(),
+        digest: "".into(),
+        snapshot_id: "scn_uninitialized".into(),
+        root: std::path::PathBuf::from("."),
+        manifest: json!({ "id": "scn_uninitialized", "roles": { "main": { "name": "主 Agent" } } }),
+        roles,
+        approval_required: Vec::new(),
+        checkpoints: Vec::new(),
+        report_template: "templates/report.md".into(),
+        template_text: "# 交付文档\n\n## 结论摘要 {#summary}\n\n## 待核实事项 {#missing}\n".into(),
+        limits: crate::scenario::ScenarioLimits {
+            max_parallel_children: 10,
+        },
+        domain_packages: Vec::new(),
+    }
+}
+
+/* ------------------------------------------------------------------ *
+ * small helpers shared by the lifecycle functions
+ * ------------------------------------------------------------------ */
+
+fn latest_user_message(state: &AppState, task_id: &str) -> Option<String> {
+    state
+        .db
+        .read(|c| {
+            get_json(
+                c,
+                "SELECT content FROM messages WHERE task_id=? AND sender='user' ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                params![task_id],
+            )
+        })
+        .ok()
+        .flatten()
+        .and_then(|v| v["content"].as_str().map(ToString::to_string))
+}
+
+fn task_status(state: &AppState, task_id: &str) -> Result<String> {
+    Ok(state.db.read(|c| {
+        c.query_row(
+            "SELECT status FROM tasks WHERE id=?",
+            params![task_id],
+            |row| row.get(0),
+        )
+    })?)
+}
+
+fn latest_main_execution(state: &AppState, task_id: &str) -> Result<String> {
+    Ok(state.db.read(|c| {
+        c.query_row(
+            "SELECT id FROM executions WHERE task_id=? AND role='main' ORDER BY created_at DESC, rowid DESC LIMIT 1",
+            params![task_id],
+            |row| row.get(0),
+        )
+    })?)
+}
+
+fn create_request(
+    state: &AppState,
+    task_id: &str,
+    execution_id: &str,
+    kind: &str,
+    title: &str,
+    body: &str,
+    options: Vec<String>,
+    meta: Value,
+    expires_at: &str,
+    actor_role: &str,
+) -> Result<String> {
+    let id = new_id("req");
+    state.db.write(|tx| {
+        tx.tx.execute(
+            "INSERT INTO human_requests
+              (id,task_id,execution_id,generation,kind,status,title,body,options,action_id,action_hash,expires_at,answer,answered_by,answered_at,meta,created_at)
+             VALUES (?,?,?,1,?, 'PENDING', ?,?,?, NULL,NULL,?,NULL,NULL,NULL,?,?)",
+            params![
+                id,
+                task_id,
+                execution_id,
+                kind,
+                title,
+                body,
+                serde_json::to_string(&options)?,
+                expires_at,
+                serde_json::to_string(&meta)?,
+                now_iso()
+            ],
+        )?;
+        tx.tx.execute(
+            "UPDATE executions SET run_state='WAITING_USER', updated_at=? WHERE id=?",
+            params![now_iso(), execution_id],
+        )?;
+        tx.audit(
+            task_id,
+            Some(execution_id),
+            Actor::agent(execution_id, actor_role),
+            "execution.waiting_user",
+            json!({ "requestId": id, "kind": kind }),
+        )?;
+        tx.audit(
+            task_id,
+            Some(execution_id),
+            Actor::agent(execution_id, actor_role),
+            "request.created",
+            json!({ "requestId": id, "kind": kind, "title": title }),
+        )?;
+        Ok(())
+    })?;
+    Ok(id)
+}
+
+fn commit_fact(
+    state: &AppState,
+    task_id: &str,
+    key: &str,
+    value: &str,
+    execution_id: Option<&str>,
+) -> Result<()> {
+    state.db.write(|tx| {
+        let version: i64 = tx
+            .tx
+            .query_row(
+                "SELECT COALESCE(MAX(version),0)+1 FROM context_entries WHERE task_id=? AND key=?",
+                params![task_id, key],
+                |row| row.get(0),
+            )
+            .unwrap_or(1);
+        tx.tx.execute(
+            "INSERT INTO context_entries (id,task_id,key,version,value,source_refs,status,committed_by,created_at)
+             VALUES (?,?,?,?,?, '[]', 'CONFIRMED', 'user', ?)",
+            params![new_id("ctx"), task_id, key, version, value, now_iso()],
+        )?;
+        tx.tx.execute(
+            "UPDATE tasks SET context_version=context_version+1, updated_at=? WHERE id=?",
+            params![now_iso(), task_id],
+        )?;
+        tx.audit(
+            task_id,
+            execution_id,
+            Actor::af(),
+            "context.committed",
+            json!({ "key": key, "value": value, "version": version }),
+        )?;
+        Ok(())
+    })
+}
+
+/* ------------------------------------------------------------------ *
+ * lifecycle
+ * ------------------------------------------------------------------ */
+
+pub fn create_scope_checkpoint(
+    state: &AppState,
+    task_id: &str,
+    main_execution: &str,
+    requirement: Option<&str>,
+) -> Result<()> {
+    let Some(checkpoint) = state.scenario.checkpoints.first() else {
+        return Ok(());
+    };
+    let task = state
+        .db
+        .get_task(task_id)?
+        .ok_or_else(|| anyhow!("task not found"))?;
+    let title = task["title"].as_str().unwrap_or("本次任务");
+    let requirement = requirement
+        .map(ToString::to_string)
+        .or_else(|| latest_user_message(state, task_id))
+        .or_else(|| {
+            let goal = task["goal"].as_str().unwrap_or("");
+            if goal.is_empty() || goal.contains("用户将在对话中说明任务需求") {
+                None
+            } else {
+                Some(goal.to_string())
+            }
+        });
+    let requirement_line = requirement
+        .as_deref()
+        .map(|value| format!("\n- 需求：{}", value.chars().take(300).collect::<String>()))
+        .unwrap_or_default();
+    // Checkpoint text comes from the scenario definition; never hardcode a
+    // vertical (the former credit wording lived here).
+    let body = format!(
+        "{}\n- 任务：{}{}",
+        checkpoint.question.trim(),
+        title,
+        requirement_line
+    );
+    create_request(
+        state,
+        task_id,
+        main_execution,
+        "question",
+        &checkpoint.title,
+        &body,
+        checkpoint.options.clone(),
+        json!({ "checkpointId": checkpoint.id, "factKey": checkpoint.fact_key, "required": checkpoint.required }),
+        "9999-12-31T23:59:59.999Z",
+        "main",
+    )?;
+    Ok(())
+}
+
+fn pending_checkpoint_count(state: &AppState, task_id: &str) -> Result<i64> {
+    Ok(state.db.read(|c| {
+        c.query_row(
+            "SELECT COUNT(*) FROM human_requests WHERE task_id=? AND status='PENDING' AND json_extract(meta,'$.checkpointId') IS NOT NULL",
+            params![task_id],
+            |row| row.get(0),
+        )
+    })?)
+}
+
+fn checkpoint_count(state: &AppState, task_id: &str) -> Result<i64> {
+    Ok(state.db.read(|c| {
+        c.query_row(
+            "SELECT COUNT(*) FROM human_requests WHERE task_id=? AND json_extract(meta,'$.checkpointId') IS NOT NULL",
+            params![task_id],
+            |row| row.get(0),
+        )
+    })?)
+}
+
+pub fn start_main_if_needed(state: &AppState, task_id: &str) -> Result<bool> {
+    let task = state
+        .db
+        .get_task(task_id)?
+        .ok_or_else(|| anyhow!("task not found"))?;
+    let status = task["status"].as_str().unwrap_or("");
+    if matches!(status, "STOPPED" | "STOPPING") {
+        return Ok(false);
+    }
+    if pending_checkpoint_count(state, task_id)? > 0 {
+        return Ok(false);
+    }
+    if state.is_running(&format!("main:{}", task_id)) {
+        return Ok(false);
+    }
+    let main_execution = latest_main_execution(state, task_id)?;
+    state.db.write(|tx| {
+        tx.audit(
+            task_id,
+            Some(&main_execution),
+            Actor::af(),
+            "execution.recovered",
+            json!({ "reason": "scope confirmed; starting main agent" }),
+        )?;
+        Ok(())
+    })?;
+    crate::real::start_main(state, task_id, None)?;
+    Ok(true)
+}
+
+pub fn handle_user_message_with_target(
+    state: &AppState,
+    task_id: &str,
+    content: &str,
+    target_role: Option<&str>,
+) -> Result<()> {
+    let task = state
+        .db
+        .get_task(task_id)?
+        .ok_or_else(|| anyhow!("task not found"))?;
+    let status = task["status"].as_str().unwrap_or("");
+    if matches!(status, "STOPPED" | "STOPPING") {
+        return Ok(());
+    }
+    let main_execution = latest_main_execution(state, task_id)?;
+    if pending_checkpoint_count(state, task_id)? > 0 {
+        return Ok(());
+    }
+    if checkpoint_count(state, task_id)? == 0 && !state.scenario.checkpoints.is_empty() {
+        create_scope_checkpoint(state, task_id, &main_execution, Some(content))?;
+        return Ok(());
+    }
+    crate::real::handle_user_message(state, task_id, content, target_role)
+}
+
+pub fn answer_request_side_effects(
+    state: &AppState,
+    task_id: &str,
+    request: &Value,
+    answer: &Value,
+) -> Result<()> {
+    let meta: Value = request
+        .get("meta")
+        .and_then(Value::as_str)
+        .and_then(|s| serde_json::from_str(s).ok())
+        .unwrap_or_else(|| json!({}));
+    if let Some(fact_key) = meta.get("factKey").and_then(Value::as_str) {
+        let value = answer
+            .get("value")
+            .and_then(Value::as_str)
+            .or_else(|| answer.get("decision").and_then(Value::as_str))
+            .unwrap_or("");
+        commit_fact(
+            state,
+            task_id,
+            fact_key,
+            value,
+            request["execution_id"].as_str(),
+        )?;
+    }
+    if meta.get("checkpointId").is_some() {
+        start_main_if_needed(state, task_id)?;
+    }
+    Ok(())
+}
+
+pub fn mark_stopped(state: &AppState, task_id: &str) -> Result<Vec<String>> {
+    crate::real::stop_task(state, task_id);
+    let now = now_iso();
+    let execs = state.db.read(|c| {
+        get_all_json(
+            c,
+            "SELECT id, role, status FROM executions WHERE task_id=? AND status NOT IN ('ACCEPTED','STOPPED','FAILED')",
+            params![task_id],
+        )
+    })?;
+    let mut stopped = Vec::new();
+    state.db.write(|tx| {
+        tx.tx.execute(
+            "UPDATE tasks SET status='STOPPED', stop_epoch=stop_epoch+1, updated_at=? WHERE id=?",
+            params![now, task_id],
+        )?;
+        tx.tx.execute(
+            "UPDATE human_requests SET status='CANCELLED', answered_at=? WHERE task_id=? AND status='PENDING'",
+            params![now, task_id],
+        )?;
+        for exec in &execs {
+            let id = exec["id"].as_str().unwrap_or("");
+            tx.tx.execute(
+                "UPDATE executions SET status='STOPPED', run_state='IDLE', cleanup_state='RELEASED', updated_at=? WHERE id=?",
+                params![now, id],
+            )?;
+            tx.audit(
+                task_id,
+                Some(id),
+                Actor::af(),
+                "execution.stopped",
+                json!({ "reason": "stopped by user" }),
+            )?;
+            tx.audit(
+                task_id,
+                Some(id),
+                Actor::af(),
+                "execution.released",
+                json!({ "reason": "task stopped" }),
+            )?;
+            stopped.push(id.to_string());
+        }
+        tx.audit(
+            task_id,
+            None,
+            Actor::af(),
+            "task.stopped",
+            json!({ "stoppedExecutions": stopped }),
+        )?;
+        Ok(())
+    })?;
+    Ok(stopped)
+}
+
+pub fn confirm_report(
+    state: &AppState,
+    task_id: &str,
+    user_id: &str,
+    version_id: &str,
+) -> Result<()> {
+    state.db.write(|tx| {
+        let task_status: String = tx
+            .tx
+            .query_row("SELECT status FROM tasks WHERE id=?", params![task_id], |row| {
+                row.get(0)
+            })?;
+        if matches!(task_status.as_str(), "STOPPED" | "STOPPING") {
+            return Err(anyhow!("task is stopped"));
+        }
+        let review = crate::snapshot::report_review_state(&tx.tx, task_id)?
+            .ok_or_else(|| anyhow!("report not found"))?;
+        if review["versionId"].as_str() != Some(version_id) {
+            return Err(anyhow!("报告版本已更新，请刷新后复核最新版本"));
+        }
+        if review["state"].as_str() == Some("superseded") {
+            return Err(anyhow!("已收到新的意见，请等待新版本报告生成后再复核"));
+        }
+        if review["state"].as_str() == Some("confirmed") {
+            return Ok(());
+        }
+        let report = get_json(
+            &tx.tx,
+            "SELECT * FROM artifact_versions WHERE id=? AND task_id=?",
+            params![version_id, task_id],
+        )?
+        .ok_or_else(|| anyhow!("report version not found"))?;
+        tx.tx.execute(
+            "UPDATE tasks SET status='DELIVERED', updated_at=? WHERE id=?",
+            params![now_iso(), task_id],
+        )?;
+        tx.tx.execute(
+            "UPDATE plan_nodes SET status='DONE', updated_at=? WHERE task_id=? AND node_id='review'",
+            params![now_iso(), task_id],
+        )?;
+        tx.audit(
+            task_id,
+            None,
+            Actor::user(user_id),
+            "report.confirmed",
+            json!({
+                "reportVersionId": version_id,
+                "digest": report["blob_digest"],
+                "version": report["version"],
+                "confirmedBy": user_id,
+                "confirmedAt": now_iso(),
+            }),
+        )?;
+        Ok(())
+    })?;
+    Ok(())
+}
+
+pub fn archive_approved(
+    state: &AppState,
+    task_id: &str,
+    request: &Value,
+    user_id: &str,
+) -> Result<()> {
+    let meta: Value = request
+        .get("meta")
+        .and_then(Value::as_str)
+        .and_then(|s| serde_json::from_str(s).ok())
+        .unwrap_or_else(|| json!({}));
+    let report_version_id = meta
+        .get("reportVersionId")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let request_id = request["id"].as_str().unwrap_or("");
+    state.db.write(|tx| {
+        let existing: Option<String> = tx
+            .tx
+            .query_row(
+                "SELECT id FROM archives WHERE task_id=? AND report_version_id=?",
+                params![task_id, report_version_id],
+                |row| row.get(0),
+            )
+            .ok();
+        if existing.is_some() {
+            return Ok(());
+        }
+        let archive_id = new_id("arc");
+        let manifest_digest =
+            crate::scenario::digest_text(&format!("{}:{}:{}", task_id, report_version_id, request_id));
+        tx.tx.execute(
+            "INSERT INTO archives (id,task_id,report_version_id,approval_id,manifest_digest,action_key,created_at)
+             VALUES (?,?,?,?,?,?,?)",
+            params![
+                archive_id,
+                task_id,
+                report_version_id,
+                request_id,
+                manifest_digest,
+                format!("archive:{}", report_version_id),
+                now_iso()
+            ],
+        )?;
+        tx.audit(
+            task_id,
+            request["execution_id"].as_str(),
+            Actor::user(user_id),
+            "action.approved",
+            json!({ "requestId": request_id, "reportVersionId": report_version_id }),
+        )?;
+        tx.audit(
+            task_id,
+            request["execution_id"].as_str(),
+            Actor::af(),
+            "action.committed",
+            json!({ "archiveId": archive_id }),
+        )?;
+        tx.audit(
+            task_id,
+            request["execution_id"].as_str(),
+            Actor::af(),
+            "report.archived",
+            json!({ "archiveId": archive_id, "reportVersionId": report_version_id, "manifestDigest": manifest_digest }),
+        )?;
+        Ok(())
+    })?;
+    Ok(())
+}
+
+pub fn audit_approval_rejected(
+    state: &AppState,
+    task_id: &str,
+    request: &Value,
+    user_id: &str,
+    note: Option<&str>,
+) -> Result<()> {
+    state.db.write(|tx| {
+        tx.audit(
+            task_id,
+            request["execution_id"].as_str(),
+            Actor::user(user_id),
+            "action.rejected",
+            json!({ "requestId": request["id"], "note": note }),
+        )?;
+        Ok(())
+    })?;
+    Ok(())
+}
+
+/// Spawn a replacement execution for one role after a rework decision.
+pub fn spawn_rework(
+    state: &AppState,
+    task_id: &str,
+    role: &str,
+    predecessor: &str,
+) -> Result<String> {
+    let effective = state
+        .scenarios
+        .for_task(task_id)
+        .map_err(|e| anyhow!(e.message))?
+        .ok_or_else(|| anyhow!("task scenario definition missing"))?;
+    let tools = effective
+        .roles
+        .get(role)
+        .map(|r| r.tools.clone())
+        .unwrap_or_default();
+    let execution_id = new_id("exec");
+    let now = now_iso();
+    state.db.write(|tx| {
+        tx.tx.execute(
+            "INSERT INTO executions (id,task_id,session_id,plan_node_id,role,status,run_state,cleanup_state,generation,deadline,predecessor_execution_id,progress,allowed_tools,created_at,updated_at)
+             VALUES (?,?,?,NULL,?, 'STARTING','IDLE','PRESENT',2,NULL,?,NULL,?,?,?)",
+            params![
+                execution_id,
+                task_id,
+                format!("sess_{}", &execution_id[execution_id.len().saturating_sub(12)..]),
+                role,
+                predecessor,
+                serde_json::to_string(&tools)?,
+                now,
+                now
+            ],
+        )?;
+        tx.audit(
+            task_id,
+            Some(&execution_id),
+            Actor::af(),
+            "execution.created",
+            json!({ "role": role, "generation": 2, "predecessor": predecessor, "reason": "rework" }),
+        )?;
+        Ok(())
+    })?;
+    crate::real::spawn_execution(
+        state,
+        task_id,
+        &execution_id,
+        &format!("你是 {role}。按返工意见重新完成本专业 part，并重新提交结果。"),
+    )?;
+    Ok(execution_id)
+}
+
+/// Restart main with an explicit continuation prompt. Used by the supervisor when
+/// the process is gone (restart, crash) but the plan still has main work left.
+pub fn resume_main(state: &AppState, task_id: &str, prompt: &str) -> Result<()> {
+    let status = task_status(state, task_id)?;
+    if matches!(status.as_str(), "STOPPED" | "STOPPING" | "DELIVERED") {
+        return Err(anyhow!("task {task_id} cannot be resumed from {status}"));
+    }
+    state.db.write(|tx| {
+        // Retire the dead main so supervision sees exactly one live main.
+        tx.tx.execute(
+            "UPDATE executions SET status='UNKNOWN', run_state='IDLE', cleanup_state='RELEASED', updated_at=?
+              WHERE task_id=? AND role='main' AND status='ACTIVE'
+                AND id <> (SELECT id FROM executions WHERE task_id=? AND role='main'
+                            ORDER BY created_at DESC, rowid DESC LIMIT 1)",
+            params![now_iso(), task_id, task_id],
+        )?;
+        tx.tx.execute(
+            "UPDATE tasks SET status='ACTIVE', updated_at=? WHERE id=?",
+            params![now_iso(), task_id],
+        )?;
+        tx.audit(
+            task_id,
+            None,
+            Actor::af(),
+            "task.resumed",
+            json!({ "reason": "supervisor detected idle main with open plan nodes" }),
+        )?;
+        Ok(())
+    })?;
+    crate::real::start_main(state, task_id, Some(prompt))
+}
+
+pub fn recover_main(state: &AppState, task_id: &str, user_id: &str) -> Result<()> {
+    let status = task_status(state, task_id)?;
+    if status == "STOPPED" {
+        return Err(anyhow!("stopped tasks cannot be recovered"));
+    }
+    state.db.write(|tx| {
+        tx.tx.execute(
+            "UPDATE tasks SET status='ACTIVE', updated_at=? WHERE id=?",
+            params![now_iso(), task_id],
+        )?;
+        tx.audit(
+            task_id,
+            None,
+            Actor::user(user_id),
+            "task.recovered",
+            json!({ "reason": "authorized recovery by user" }),
+        )?;
+        Ok(())
+    })?;
+    crate::real::start_main(state, task_id, None)
+}

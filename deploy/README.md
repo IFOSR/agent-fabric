@@ -17,7 +17,7 @@
 - `auth.sessionSecret`：通过环境变量 `AF_SESSION_SECRET` 注入，不使用默认值。
 - `auth.allowDevLogin`：接入真实办公入口后关闭；身份由入口签名或票据交换后签发会话。
 - `users` / `policies.defaultTaskAccess`：按项目角色配置。
-- `pi.mode`：`simulated` 用于演示/回归，`real` 用于真实模型。
+- 只有一个执行路径：`pi --mode rpc` + 真实模型；确定性模拟引擎已移除。
 - `runtime.backend`：目前只有 `local`（Rust 服务内启动 Pi 子进程）。
 
 SQLite 位于 `$AF_DATA_DIR/db/af.sqlite`，同一目录下是 `blobs/`、`tasks/`、`sessions/`、`runs/`。
@@ -53,7 +53,7 @@ pnpm dev:workbench                        # 可选：Vite 5173，代理 /api →
 cd rust/e2e && ./run_all.sh        # 浏览器 + API/SSE + 联网检索 + 治理链路 + 重启持久化
 ```
 
-Rust 内置的 `simulated` 确定性引擎（`rust/src/simulation.rs`）走同一套 API、数据库、
+历史版本中的确定性引擎已删除。当前所有业务结论都来自真实模型与真实证据；
 审批与审计，但**不产生真实模型决策**；它只用于回归链路与治理，不能作为
 “Agent 逻辑真实可用”的验收证据。
 

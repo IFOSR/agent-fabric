@@ -1,0 +1,32 @@
+{
+  "case": "catl-2024",
+  "note": "宁德时代 2024 年年度报告公开披露数据（营收 3620.13 亿元、归母净利 507.45 亿元、资产总计 7866.58 亿元、负债合计 5132.02 亿元）。该案例是 AF 演示用例：公司数字属案例，不属于行业知识；授信诉求（80 亿元/3 年）为演示设定，不参与回放。",
+  "facts": {
+    "financials.balance.total_liabilities": 513201949000.0,
+    "financials.balance.total_assets": 786658123000.0,
+    "financials.asset_liability_ratio.latest": 0.6524,
+    "financials.income.revenue": 362012554000.0,
+    "financials.income.net_profit": 50744682000.0,
+    "financials.cashflow.operating_cashflow": 96990345000.0
+  },
+  "expect": {
+    "verdicts": {
+      "K-RULE-MET-DEBT": "pass",
+      "K-RULE-FIN-DEBT70": "pass",
+      "K-RULE-FIN-EBITDA": "not_evaluable",
+      "K-RULE-FIN-INTEREST": "not_evaluable",
+      "K-RULE-BAT-CUSTOMER": "not_evaluable",
+      "K-RULE-BAT-STORAGE": "not_evaluable"
+    },
+    "computed": {
+      "K-RULE-MET-DEBT": 0.6524
+    },
+    "tolerances": {
+      "K-RULE-MET-DEBT": 0.0005
+    },
+    "notes": [
+      "只有年报摘要级数据：EBITDA、利息保障、客户集中度均不可得，必须落 not_evaluable",
+      "这次演示案例的核心价值是反例：宁德时代属电池储能，不应套用光伏插件规则"
+    ]
+  }
+}

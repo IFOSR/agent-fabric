@@ -3,26 +3,128 @@ mod audit;
 mod auth;
 mod config;
 mod db;
+mod domain;
 mod error;
 mod materials;
 mod models;
 mod pdf;
 mod real;
-mod report;
 mod scaffold;
 mod scenario;
 mod settings;
-mod simulation;
+mod runtime;
 mod snapshot;
+mod source;
 mod store;
 mod web;
 
 use anyhow::{Context, Result};
 use clap_lite::Args;
-use simulation::AppState;
+use runtime::AppState;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use tracing_subscriber::EnvFilter;
+
+fn packages_root(repo_root: &std::path::Path) -> std::path::PathBuf {
+    if repo_root.join("packages").is_dir() {
+        return repo_root.to_path_buf();
+    }
+    repo_root
+        .parent()
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(|| repo_root.to_path_buf())
+}
+
+fn domain_lint(repo_root: &std::path::Path, target: &str) -> Result<()> {
+    let repo_root = packages_root(repo_root);
+    let packages = domain::load_package_dir(&repo_root, target)?;
+    let composed = domain::compose(&packages);
+    // CLI lint cannot know the scenario role ids; role checks run at import time.
+    let known: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let issues = domain::lint(&composed, &known);
+    println!(
+        "domain lint: {} package(s), {} knowledge, {} rule(s), {} fixture(s)",
+        composed.packages.len(),
+        composed.knowledge.len(),
+        composed.rules.len(),
+        composed.fixtures.len()
+    );
+    for package in &composed.packages {
+        println!(
+            "  - {}@{} digest={} layers={:?}",
+            package.id,
+            package.version,
+            &package.digest[..12.min(package.digest.len())],
+            package.layers
+        );
+    }
+    let errors = issues.iter().filter(|i| i.is_error()).count();
+    for issue in &issues {
+        println!(
+            "[{}] {} {}：{}",
+            issue.severity, issue.code, issue.pointer, issue.message
+        );
+    }
+    if errors > 0 {
+        anyhow::bail!("{} error(s) in domain package", errors);
+    }
+    println!("domain lint OK ({} warning(s))", issues.len());
+    Ok(())
+}
+
+fn domain_replay(repo_root: &std::path::Path, target: &str) -> Result<()> {
+    let repo_root = packages_root(repo_root);
+    let packages = domain::load_package_dir(&repo_root, target)?;
+    let composed = domain::compose(&packages);
+    let fixtures: Vec<domain::LoadedFixture> = packages
+        .iter()
+        .flat_map(|p| p.fixtures.clone())
+        .collect();
+    if fixtures.is_empty() {
+        anyhow::bail!("domain package has no fixtures: {}", target);
+    }
+    let reports = domain::replay(&fixtures, &composed.rules);
+    let mut failed = 0usize;
+    let mut not_ok = 0usize;
+    for report in &reports {
+        println!(
+            "case {}: {} passed, {} failed{}",
+            report.case,
+            report.passed,
+            report.failed,
+            if report.ok() { " ✔" } else { " ✘" }
+        );
+        if !report.ok() {
+            not_ok += 1;
+        }
+        for result in &report.results {
+            if !result.ok {
+                failed += 1;
+                println!(
+                    "  ✘ {} expected={} actual={} {}",
+                    result.rule_id,
+                    result.expected,
+                    result.actual,
+                    result.message.clone().unwrap_or_default()
+                );
+            }
+        }
+        if !report.uncovered.is_empty() && !report.allow_uncovered {
+            println!(
+                "  ✘ 未覆盖的阻断规则：{}（fixture 必须覆盖，或显式 allowUncovered）",
+                report.uncovered.join("、")
+            );
+        }
+    }
+    if failed > 0 {
+        anyhow::bail!("{} replay mismatch(es)", failed);
+    }
+    if not_ok > 0 {
+        anyhow::bail!("{} fixture(s) incomplete: empty expectations or uncovered blocking rules", not_ok);
+    }
+    println!("domain replay OK");
+    Ok(())
+}
 
 mod clap_lite {
     #[derive(Debug, Default)]
@@ -36,6 +138,10 @@ mod clap_lite {
         pub name: Option<String>,
         pub from: Option<String>,
         pub force: bool,
+        pub domain_lint: Option<String>,
+        pub domain_replay: Option<String>,
+        pub sync_packages: bool,
+        pub packages: Option<String>,
     }
 
     impl Args {
@@ -67,6 +173,16 @@ mod clap_lite {
                     other if other.starts_with("--port=") => {
                         out.port = other["--port=".len()..].parse().ok()
                     }
+                    "--sync-packages" => out.sync_packages = true,
+                    other if other.starts_with("--packages=") => {
+                        out.packages = Some(other["--packages=".len()..].to_string())
+                    }
+                    other if other.starts_with("--domain-lint=") => {
+                        out.domain_lint = Some(other["--domain-lint=".len()..].to_string())
+                    }
+                    other if other.starts_with("--domain-replay=") => {
+                        out.domain_replay = Some(other["--domain-replay=".len()..].to_string())
+                    }
                     _ => {}
                 }
             }
@@ -94,6 +210,14 @@ async fn main() -> Result<()> {
         .compact()
         .init();
 
+    if let Some(target) = args.domain_lint.as_deref() {
+        let repo_root = config::find_repo_root(std::path::Path::new("."));
+        return domain_lint(&repo_root, target);
+    }
+    if let Some(target) = args.domain_replay.as_deref() {
+        let repo_root = config::find_repo_root(std::path::Path::new("."));
+        return domain_replay(&repo_root, target);
+    }
     if let Some(id) = args.new_scenario.as_deref() {
         let repo_root = config::find_repo_root(std::path::Path::new("."));
         let from = args
@@ -111,6 +235,25 @@ async fn main() -> Result<()> {
     let mut config = config::load_config(args.config.as_deref(), args.data_dir.as_deref())?;
     if let Some(port) = args.port {
         config.http.port = port;
+    }
+    if args.sync_packages {
+        let state = AppState::new(config.clone()).context("initialize AF services")?;
+        let references: Vec<String> = match args.packages.as_deref() {
+            Some(list) => list
+                .split(',')
+                .map(|item| item.trim().to_string())
+                .filter(|item| !item.is_empty())
+                .collect(),
+            None => scenario::load_scenario(&config.scenario_dir)
+                .map(|scenario| scenario.domain_packages.clone())
+                .unwrap_or_default(),
+        };
+        let summary = state
+            .scenarios
+            .sync_packages(&references)
+            .map_err(|err| anyhow::anyhow!(err.message))?;
+        println!("{}", serde_json::to_string_pretty(&summary)?);
+        return Ok(());
     }
     let scenario = scenario::load_scenario(&config.scenario_dir);
     if args.validate_only {
@@ -140,6 +283,7 @@ async fn main() -> Result<()> {
     }
 
     let state = AppState::new(config.clone()).context("initialize AF services")?;
+    state.start_supervisor();
     let router = api::router(state);
     let addr: SocketAddr = format!("{}:{}", config.http.host, config.http.port)
         .parse()

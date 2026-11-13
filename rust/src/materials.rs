@@ -24,6 +24,7 @@ pub fn guess_mime(name: &str) -> &'static str {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn upload(
     db: &Db,
     blobs: &BlobStore,
@@ -33,6 +34,8 @@ pub fn upload(
     mime: Option<&str>,
     bytes: &[u8],
     client_material_id: Option<&str>,
+    origin_url: Option<&str>,
+    doc_type: Option<&str>,
 ) -> Result<Value> {
     let safe_name = if filename.trim().is_empty() {
         "material.bin".to_string()
@@ -87,10 +90,14 @@ pub fn upload(
                 (artifact_id, 1)
             }
         };
+        // Provenance declared by the uploader: an origin URL lets the server
+        // classify the document without a human (see source::authority_with).
         let meta = json!({
             "clientMaterialId": client_material_id,
             "uploadedBy": user_id,
             "mime": mime,
+            "originUrl": origin_url,
+            "docType": doc_type,
         });
         tx.tx.execute(
             "INSERT INTO artifact_versions
@@ -194,6 +201,26 @@ pub fn material_text(db: &Db, blobs: &BlobStore, version_id: &str) -> Result<Str
     Ok(String::from_utf8_lossy(&bytes).to_string())
 }
 
+/// The A/B/C policy frozen for this task (falls back to the built-in default).
+pub fn task_authority_policy(db: &Db, task_id: &str) -> crate::source::AuthorityPolicy {
+    let row = get_json(
+        &db.read_conn(),
+        "SELECT r.effective AS effective
+           FROM tasks t JOIN scenario_revisions r ON r.id=t.scenario_revision_id
+          WHERE t.id=?",
+        params![task_id],
+    )
+    .ok()
+    .flatten();
+    row.and_then(|row| {
+        row["effective"]
+            .as_str()
+            .and_then(|raw| serde_json::from_str::<crate::scenario::schema::EffectiveScenario>(raw).ok())
+    })
+    .map(|effective| effective.authority)
+    .unwrap_or_default()
+}
+
 pub fn ensure_evidence(
     db: &Db,
     blobs: &BlobStore,
@@ -215,10 +242,29 @@ pub fn ensure_evidence(
     drop(conn);
     let id = new_id("ev");
     let locator_json = serde_json::to_string(&locator)?;
+    // Authority is derived from the source itself (URL/kind), never from the
+    // caller. A fetched exchange filing is A even though an agent fetched it.
+    let source = get_json(
+        &db.read_conn(),
+        "SELECT kind, name, meta FROM artifact_versions WHERE id=?",
+        params![material_version_id],
+    )?
+    .unwrap_or_else(|| json!({}));
+    let meta: Value = source["meta"]
+        .as_str()
+        .and_then(|s| serde_json::from_str(s).ok())
+        .unwrap_or_else(|| json!({}));
+    let policy = task_authority_policy(db, task_id);
+    let authority = crate::source::authority_with(
+        &policy,
+        source["kind"].as_str().unwrap_or(""),
+        &meta,
+        source["name"].as_str().unwrap_or(""),
+    );
     db.write(|tx| {
         tx.tx.execute(
-            "INSERT INTO evidence (id,task_id,material_version_id,locator,quote,digest,created_at)
-             VALUES (?,?,?,?,?,?,?)",
+            "INSERT INTO evidence (id,task_id,material_version_id,locator,quote,digest,authority,created_at)
+             VALUES (?,?,?,?,?,?,?,?)",
             params![
                 id,
                 task_id,
@@ -226,6 +272,7 @@ pub fn ensure_evidence(
                 locator_json,
                 quote,
                 digest,
+                authority,
                 now_iso()
             ],
         )?;
@@ -326,4 +373,48 @@ pub fn read_table_value(rows: &[Value], label: &str) -> Option<(f64, String)> {
     let raw = row["values"].as_array()?.get(1)?.as_str()?.replace(',', "");
     let value: f64 = raw.trim().parse().ok()?;
     Some((value, row["evidenceId"].as_str()?.to_string()))
+}
+
+/// One-off repair: `evidence.authority` is derived data, but rows written before
+/// the classifier existed are stuck at `C`. Recompute from the frozen source
+/// metadata so historical tasks report the same A/B/C the rule engine used.
+pub fn repair_evidence_authority(db: &Db) -> Result<usize> {
+    let rows = get_all_json(
+        &db.read_conn(),
+        "SELECT e.id, e.task_id, e.authority, av.kind, av.name, av.meta
+           FROM evidence e JOIN artifact_versions av ON av.id = e.material_version_id",
+        params![],
+    )?;
+    let mut policies: std::collections::HashMap<String, crate::source::AuthorityPolicy> =
+        std::collections::HashMap::new();
+    let mut fixed = 0usize;
+    for row in rows {
+        let task_id = row["task_id"].as_str().unwrap_or("").to_string();
+        let policy = policies
+            .entry(task_id.clone())
+            .or_insert_with(|| task_authority_policy(db, &task_id))
+            .clone();
+        let meta = row["meta"]
+            .as_str()
+            .and_then(|s| serde_json::from_str::<Value>(s).ok())
+            .unwrap_or_else(|| serde_json::json!({}));
+        let derived = crate::source::authority_with(
+            &policy,
+            row["kind"].as_str().unwrap_or(""),
+            &meta,
+            row["name"].as_str().unwrap_or(""),
+        );
+        let stored = row["authority"].as_str().unwrap_or("");
+        if stored != derived {
+            db.write(|tx| {
+                tx.tx.execute(
+                    "UPDATE evidence SET authority=? WHERE id=?",
+                    params![derived, row["id"].as_str().unwrap_or("")],
+                )?;
+                Ok(())
+            })?;
+            fixed += 1;
+        }
+    }
+    Ok(fixed)
 }

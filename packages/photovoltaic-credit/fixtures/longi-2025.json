@@ -1,0 +1,48 @@
+{
+  "case": "longi-2025",
+  "note": "隆基绿能 2025 年年度报告合并口径（来源：巨潮资讯 cninfo 年报原文）。企业数字属案例，不是行业知识；仅用于包回放与闸门演示。",
+  "facts": {
+    "financials.balance.total_liabilities": 99092656484.29,
+    "financials.balance.total_assets": 153803608808.29,
+    "financials.asset_liability_ratio.latest": 0.6443,
+    "financials.metrics.ebitda_margin.latest": 0.0215,
+    "financials.metrics.interest_coverage.latest": -6.65,
+    "financials.metrics.gross_margin.latest": 0.0081,
+    "financials.metrics.net_margin.latest": -0.0925,
+    "operations.supply_chain.accounts_payable_turnover_days": 137,
+    "operations.supply_chain.logistics_cost_ratio": 0.0402,
+    "operations.supply_chain.top_supplier_concentration": 0.2637,
+    "industry.metrics.new_installed_capacity_pv_yoy": 14,
+    "industry.metrics.national_pv_curtailment_rate": 5,
+    "credit_limit_calculation.L0_total_liabilities": 99092656484.29,
+    "credit_limit_calculation.EQU_owner_equity": 54710952324.0,
+    "credit_limit_calculation.NA_effective_net_assets": 47064961957.18,
+    "credit_limit_calculation.Dm_asset_liability_ratio": 0.185918130112303,
+    "credit_limit_calculation.Di_interest_bearing_debt_ratio": 0.288689867440471,
+    "credit_limit_calculation.C_adjustment_factor": 1.0,
+    "credit_limit_calculation.M_adjustment_factor": 1.0,
+    "credit_limit_calculation.amount": 7100913259.46
+  },
+  "expect": {
+    "verdicts": {
+      "K-RULE-MET-DEBT": "pass",
+      "K-RULE-FIN-EBITDA": "fail",
+      "K-RULE-FIN-INTEREST": "fail",
+      "K-RULE-FIN-DEBT70": "pass",
+      "K-RULE-PV-ALERT-CURTAIL": "fail",
+      "K-RULE-PV-ALERT-CAPACITY": "pass",
+      "K-RULE-PV-ALERT-MARGIN": "fail",
+      "K-CALC-PV-LIMIT": "pass",
+      "K-RULE-FAM-UTIL": "not_evaluable",
+      "K-ASSERT-EVD-LOCATOR": "not_evaluable"
+    },
+    "computed": {
+      "K-CALC-PV-LIMIT": 7100913259.46,
+      "K-RULE-MET-DEBT": 0.6443
+    },
+    "notes": [
+      "K-RULE-MET-DEBT 的 computed 是复算出的资产负债率，用于验证结论数字与报表一致",
+      "K-ASSERT-EVD-LOCATOR 在回放中无证据上下文，落 not_evaluable 是正确行为"
+    ]
+  }
+}

@@ -1,0 +1,79 @@
+# 投标领域规则：与信贷无关，用于验证四个端口不是信贷专用
+
+- id: K-ASSERT-TENDER-EVD
+  authority: A
+  status: confirmed
+  check: assert
+  assert: evidence_locator
+  severity: error
+  businessMeaning: 投标响应必须能回到招标文件条款/页码，否则无法自证响应。
+  affects: [qualification, technical, commercial]
+  sourceRef: K-TENDER-01
+
+- id: K-RULE-TENDER-DEADLINE
+  authority: B
+  status: pending
+  check: threshold
+  metric: tender.deadline.days_remaining
+  op: "<"
+  value: 0
+  unit: days
+  category: policy
+  severity: error
+  businessMeaning: 已过投标截止时间，投标无效。
+  affects: [overview, compliance]
+  sourceRef: 招标文件否决项 / K-POL-TENDER-D04
+
+- id: K-RULE-TENDER-MISSING
+  authority: B
+  status: pending
+  check: threshold
+  metric: tender.qualification.missing_items
+  op: ">"
+  value: 0
+  unit: count
+  category: policy
+  severity: error
+  businessMeaning: 资格性材料存在缺项，按否决项处理。
+  affects: [qualification]
+  sourceRef: 招标文件否决项 / K-POL-TENDER-D03
+
+- id: K-RULE-TENDER-DEVIATION
+  authority: B
+  status: pending
+  check: threshold
+  metric: tender.deviation.count
+  op: ">"
+  value: 0
+  unit: count
+  category: policy
+  severity: warning
+  businessMeaning: 存在偏离项，需逐条说明影响并确认是否构成否决。
+  affects: [compliance, risk]
+  sourceRef: K-TENDER-04
+
+- id: K-CALC-TENDER-RATIO
+  authority: A
+  status: confirmed
+  check: formula
+  expr: "bid / ceiling"
+  inputs:
+    bid:
+      metric: tender.price.bid_amount
+      required: true
+    ceiling:
+      metric: tender.price.ceiling_amount
+      required: true
+  constraints:
+    - "ceiling > 0"
+  tolerance:
+    absolute: 0
+    relative: 0.001
+  claim: tender.price.ratio
+  unit: ratio
+  category: calculation
+  required: true
+  severity: error
+  businessMeaning: 报价与限价之比必须由两个原始数字复算，禁止直接给结论。
+  affects: [commercial, compliance]
+  sourceRef: K-TENDER-02

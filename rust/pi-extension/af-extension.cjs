@@ -4366,6 +4366,16 @@ function result(value) {
   return { content: [{ type: "text", text }], details: { value } };
 }
 var Empty = typebox_exports.Object({});
+var ClaimSchema = typebox_exports.Object({
+  metric: typebox_exports.String(),
+  value: typebox_exports.Number(),
+  unit: typebox_exports.Optional(typebox_exports.String()),
+  entity: typebox_exports.Optional(typebox_exports.String()),
+  period: typebox_exports.Optional(typebox_exports.String()),
+  scope: typebox_exports.Optional(typebox_exports.String()),
+  evidenceId: typebox_exports.String(),
+  quote: typebox_exports.Optional(typebox_exports.String())
+});
 var Loosely = typebox_exports.Object({}, { additionalProperties: true });
 function afExtension(pi) {
   let stopped = false;
@@ -4429,7 +4439,15 @@ function afExtension(pi) {
     decision: typebox_exports.String(),
     note: typebox_exports.Optional(typebox_exports.String())
   }));
-  define("af_context_read", "\u8BFB\u53D6\u5171\u4EAB\u4E8B\u5B9E\u3001\u6750\u6599\u3001\u5DF2\u9A8C\u6536\u7ED3\u679C\u4E0E finding\u3002", Empty);
+  define("af_context_read", "\u8BFB\u53D6\u4EFB\u52A1\u4E0A\u4E0B\u6587\u3002\u9ED8\u8BA4\u8FD4\u56DE\u7D22\u5F15\uFF08\u4E8B\u5B9E\u3001\u8BA1\u5212\u3001\u6750\u6599\u3001\u5B50\u7ED3\u679C\u3001\u7ED3\u8BBA+\u6307\u6807\u53D6\u503C+\u5224\u5B9A\u8BA1\u6570\uFF09\uFF0C\u7D22\u5F15\u6309\u9700\u5206\u9875\u3002section=findings|results|materials|facts|plan \u5355\u72EC\u7FFB\u9875\uFF08offset/limit\uFF0C\u53EF\u6309 role \u8FC7\u6EE4\uFF09\uFF1BfindingId/key \u8BFB\u5355\u6761\u7ED3\u8BBA\u8BE6\u60C5\uFF1BresultId \u8BFB\u5B50\u7ED3\u679C\u8BE6\u60C5\u3002", typebox_exports.Object({
+    section: typebox_exports.Optional(typebox_exports.String()),
+    role: typebox_exports.Optional(typebox_exports.String()),
+    offset: typebox_exports.Optional(typebox_exports.Number()),
+    limit: typebox_exports.Optional(typebox_exports.Number()),
+    findingId: typebox_exports.Optional(typebox_exports.String()),
+    key: typebox_exports.Optional(typebox_exports.String()),
+    resultId: typebox_exports.Optional(typebox_exports.String())
+  }));
   define("af_context_commit", "\u63D0\u4EA4\u5171\u4EAB\u4E8B\u5B9E\u3002", typebox_exports.Object({
     key: typebox_exports.String(),
     value: typebox_exports.String(),
@@ -4454,13 +4472,15 @@ function afExtension(pi) {
     kind: typebox_exports.Optional(typebox_exports.String()),
     title: typebox_exports.Optional(typebox_exports.String())
   }));
-  define("af_submit_result", "\u63D0\u4EA4\u5B50\u6267\u884C\u7ED3\u679C\u5E76\u7B49\u5F85\u4E3B Agent \u9A8C\u6536\u3002", typebox_exports.Object({
+  define("af_submit_result", "\u63D0\u4EA4\u5B50\u6267\u884C\u7ED3\u679C\u5E76\u7B49\u5F85\u4E3B Agent \u9A8C\u6536\u3002findings \u5FC5\u987B\u662F\u7ED3\u6784\u5316 claim\uFF1A\u6570\u5B57\u653E claims\uFF0C\u670D\u52A1\u7AEF\u4F1A\u91CD\u65B0\u6838\u7B97\u3002", typebox_exports.Object({
     summary: typebox_exports.String(),
     findings: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
       key: typebox_exports.String(),
       title: typebox_exports.String(),
       statement: typebox_exports.String(),
       evidenceRefs: typebox_exports.Array(typebox_exports.String()),
+      claims: typebox_exports.Optional(typebox_exports.Array(ClaimSchema)),
+      citations: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
       confidence: typebox_exports.Optional(typebox_exports.String())
     }))),
     artifactRefs: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
@@ -4493,11 +4513,13 @@ function afExtension(pi) {
     focus: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String()))
   }));
   define("af_table_parse", "\u89E3\u6790 CSV \u8868\u683C\u5E76\u8FD4\u56DE\u884C\u4E0E evidenceId\u3002materialVersionId", typebox_exports.Object({ materialVersionId: typebox_exports.String() }));
-  define("af_finding_commit", "\u4E3B Agent \u8BB0\u5F55\u5E26\u8BC1\u636E\u7684\u7ED3\u8BBA\u3002", typebox_exports.Object({
+  define("af_finding_commit", "\u8BB0\u5F55\u5E26\u8BC1\u636E\u4E0E\u7ED3\u6784\u5316 claim \u7684\u7ED3\u8BBA\u3002\u6570\u5B57\u5FC5\u987B\u653E claims \u5E76\u7ED1\u5B9A evidenceId\uFF1Bcitations \u53EA\u4F5C\u6EAF\u6E90\uFF0C\u670D\u52A1\u7AEF\u81EA\u884C\u51B3\u5B9A\u5FC5\u67E5\u89C4\u5219\u3002", typebox_exports.Object({
     key: typebox_exports.String(),
     title: typebox_exports.String(),
     statement: typebox_exports.String(),
     evidenceRefs: typebox_exports.Array(typebox_exports.String()),
+    claims: typebox_exports.Optional(typebox_exports.Array(ClaimSchema)),
+    citations: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
     confidence: typebox_exports.Optional(typebox_exports.String())
   }));
   define("af_report_render", "\u6309\u6A21\u677F\u6E32\u67D3\u62A5\u544A\u7248\u672C\u3002title, sections:[{key,title,body,findingIds,status?}]", typebox_exports.Object({
@@ -4542,6 +4564,12 @@ function afExtension(pi) {
   }));
   define("af_skill_read", "\u5206\u9875\u8BFB\u53D6\u5DF2\u5B89\u88C5 Skill \u6B63\u6587\u3002extensionId, offset?, maxChars?", typebox_exports.Object({
     extensionId: typebox_exports.String(),
+    offset: typebox_exports.Optional(typebox_exports.Number()),
+    maxChars: typebox_exports.Optional(typebox_exports.Number())
+  }));
+  define("af_knowledge_read", "\u8BFB\u53D6\u573A\u666F\u77E5\u8BC6\u7D22\u5F15\u6216\u6B63\u6587\uFF08\u884C\u4E1A\u53E3\u5F84\u3001\u653F\u7B56\u3001\u89C4\u5219\u8BF4\u660E\uFF09\u3002\u4E0D\u4F20 id \u8FD4\u56DE\u7D22\u5F15\uFF1B\u4F20 id \u5206\u9875\u8BFB\u6B63\u6587\u3002", typebox_exports.Object({
+    id: typebox_exports.Optional(typebox_exports.String()),
+    kind: typebox_exports.Optional(typebox_exports.String()),
     offset: typebox_exports.Optional(typebox_exports.Number()),
     maxChars: typebox_exports.Optional(typebox_exports.Number())
   }));

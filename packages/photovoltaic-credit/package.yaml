@@ -1,0 +1,33 @@
+apiVersion: af.domain/v1
+id: photovoltaic-credit
+version: 1.0.0
+title: 光伏制造与电站（信贷插件）
+layers: [common-credit, new-energy, photovoltaic]
+requires:
+  af: ">=1.5"
+  packages: [common-credit@^1.0, new-energy@^1.0]
+assets:
+  metrics:
+    - { id: industry.metrics.national_pv_curtailment_rate, unit: percent, kind: point }
+    - { id: industry.metrics.new_installed_capacity_pv_yoy, unit: percent, kind: growth }
+    - { id: financials.metrics.gross_margin.latest, unit: ratio, kind: ratio }
+    - { id: credit_limit_calculation.L0_total_liabilities, unit: cny, kind: amount }
+    - { id: credit_limit_calculation.EQU_owner_equity, unit: cny, kind: amount }
+    - { id: credit_limit_calculation.NA_effective_net_assets, unit: cny, kind: amount }
+    - { id: credit_limit_calculation.Dm_asset_liability_ratio, unit: ratio, kind: ratio }
+    - { id: credit_limit_calculation.Di_interest_bearing_debt_ratio, unit: ratio, kind: ratio }
+    - { id: credit_limit_calculation.C_adjustment_factor, unit: factor, kind: ratio }
+    - { id: credit_limit_calculation.M_adjustment_factor, unit: factor, kind: ratio }
+    - { id: credit_limit_calculation.amount, unit: cny, kind: amount }
+  knowledge:
+    - knowledge/industry-pv.md
+    - knowledge/metric-pv.md
+  snapshot:
+    - knowledge/snapshot-pv-2025.md
+  policy:
+    - policy/pv-policy.yaml
+  rules:
+    - rules/pv-limit.yaml
+  fixtures:
+    - fixtures/longi-2025.json
+    - fixtures/tongwei-2025.json

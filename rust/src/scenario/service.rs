@@ -248,6 +248,469 @@ impl ScenarioService {
     /// Create the singleton workspace and its long-lived internal builder task.
     /// A legacy scenario directory is imported once as the initial revision;
     /// later environment changes cannot replace the fixed identity.
+    /// Re-apply the build-plane domain packages to the current editable config
+    /// and activate a new immutable revision. Package-contributed knowledge,
+    /// policy and rules are replaced; hand-authored content is preserved.
+    pub fn sync_packages(&self, references: &[String]) -> ApiResult<Value> {
+        let Some((previous_revision, mut editable)) = self.current_editable()? else {
+            return Err(ApiError::bad_request("当前工作空间还没有可同步的场景配置"));
+        };
+        let scenario_id = self
+            .workspace()?
+            .map(|ws| ws.scenario_id)
+            .ok_or_else(|| ApiError::bad_request("当前工作空间还没有场景身份"))?;
+        editable.domain_packages = references.to_vec();
+        // Knowledge paging is a platform capability; grant it additively so agents
+        // can read injected-but-truncated entries. Never remove customer tools.
+        if self.platform_tools().iter().any(|t| t == "af.knowledge_read") {
+            for role in editable.roles.values_mut() {
+                if !role.tools.iter().any(|t| t == "af.knowledge_read") {
+                    role.tools.push("af.knowledge_read".into());
+                }
+            }
+        }
+        let root = self.config.scenario_dir.clone();
+        self.apply_domain_packages(&mut editable, &root)?;
+        let effective = self.resolve(&scenario_id, "", &editable)?;
+        let revision = self.insert_revision(
+            &scenario_id,
+            Some(&previous_revision),
+            &editable,
+            &effective,
+            "system-package-sync",
+            None,
+            None,
+            true,
+        )?;
+        Ok(json!({
+            "revisionId": revision.revision_id,
+            "previousRevisionId": previous_revision,
+            "packages": editable.domain_package_refs,
+            "rules": editable.rules.len(),
+            "knowledge": editable.knowledge.len(),
+        }))
+    }
+
+    /// Shared build-plane step: drop package-contributed assets, compose the
+    /// declared packages, lint them, and write context/check/delivery assets.
+    fn apply_domain_packages(
+        &self,
+        editable: &mut EditableScenario,
+        scenario_root: &std::path::Path,
+    ) -> ApiResult<()> {
+        editable
+            .knowledge
+            .retain(|entry| entry.package_id.is_empty() && !entry.id.starts_with("legacy-"));
+        editable.rules.clear();
+        editable.package_skills.clear();
+        editable.domain_package_refs.clear();
+        if editable.domain_packages.is_empty() {
+            return Ok(());
+        }
+        let references = editable.domain_packages.clone();
+        let (_, composed) =
+            crate::domain::load_and_compose(scenario_root, &references).map_err(ApiError::from)?;
+        let known_roles: std::collections::BTreeSet<String> = editable.roles.keys().cloned().collect();
+        let mut issues = crate::domain::lint(&composed, &known_roles);
+        // Policy clauses become addressable context entries; a policy id must not
+        // collide with a knowledge id, otherwise `af_knowledge_read` is ambiguous.
+        let knowledge_ids: std::collections::BTreeSet<String> =
+            composed.knowledge.iter().map(|k| k.id.clone()).collect();
+        for clause in &composed.policy {
+            if knowledge_ids.contains(&clause.id) {
+                issues.push(crate::domain::LintIssue {
+                    code: "DUPLICATE_CONTEXT_ID".into(),
+                    severity: "error".into(),
+                    pointer: format!("/policy/{}", clause.id),
+                    message: format!("政策与知识使用了同一个 ID：{}", clause.id),
+                });
+            }
+        }
+        let errors: Vec<String> = issues
+            .iter()
+            .filter(|issue| issue.is_error())
+            .map(|issue| format!("[{}] {} {}", issue.code, issue.pointer, issue.message))
+            .collect();
+        if !errors.is_empty() {
+            return Err(ApiError::bad_request(&format!(
+                "领域包校验未通过：{}",
+                errors.join("；")
+            )));
+        }
+        for entry in &composed.knowledge {
+            editable.knowledge.push(KnowledgeDef {
+                id: entry.id.clone(),
+                title: entry.title.clone(),
+                text: entry.text.clone(),
+                source_version_ids: Vec::new(),
+                status: if entry.status.is_empty() {
+                    "pending".into()
+                } else {
+                    entry.status.clone()
+                },
+                kind: entry.kind.clone(),
+                roles: entry.roles.clone(),
+                authority: entry.authority.clone(),
+                as_of: entry.as_of.clone(),
+                source_ref: entry.source_ref.clone(),
+                package_id: entry.package_id.clone(),
+            });
+        }
+        editable.package_skills.extend(composed.skills.clone());
+        // F08: policy text must reach the model through the context port.
+        for clause in &composed.policy {
+            let mut text = String::new();
+            if !clause.category.is_empty() {
+                text.push_str(&format!("类别：{}\n\n", clause.category));
+            }
+            text.push_str(&clause.text);
+            if let Some(rule) = &clause.rule {
+                text.push_str(&format!(
+                    "\n\n关联检查：{}（{}，{}）",
+                    rule.id, rule.check, rule.category
+                ));
+            }
+            if !clause.source_ref.is_empty() {
+                text.push_str(&format!("\n\n来源：{}", clause.source_ref));
+            }
+            editable.knowledge.push(KnowledgeDef {
+                id: clause.id.clone(),
+                title: clause.text.chars().take(60).collect::<String>(),
+                text,
+                source_version_ids: Vec::new(),
+                status: if clause.status.is_empty() {
+                    "pending".into()
+                } else {
+                    clause.status.clone()
+                },
+                kind: "policy".into(),
+                roles: vec!["industry-analyst".into(), "risk-analyst".into(), "main".into()],
+                authority: clause.authority.clone(),
+                as_of: String::new(),
+                source_ref: clause.source_ref.clone(),
+                package_id: composed
+                    .packages
+                    .first()
+                    .map(|p| p.id.clone())
+                    .unwrap_or_default(),
+            });
+        }
+        editable.rules = composed.rules.clone();
+        editable.domain_package_refs = composed.packages.clone();
+        if let Some(policy) = &composed.authority {
+            editable.authority = policy.clone();
+        }
+        if let Some(policy) = &editable.authority_override {
+            editable.authority = policy.clone();
+        }
+        // Institutional sign-off overrides the status shipped in the package file.
+        let confirmations = editable.domain_confirmations.clone();
+        for entry in editable.knowledge.iter_mut() {
+            if let Some(record) = confirmations.get(&entry.id) {
+                if !record.status.is_empty() {
+                    entry.status = record.status.clone();
+                }
+                if crate::source::level_of(&record.authority).is_some() {
+                    entry.authority = record.authority.clone();
+                }
+            }
+        }
+        for rule in editable.rules.iter_mut() {
+            if let Some(record) = confirmations.get(&rule.id) {
+                if !record.status.is_empty() {
+                    rule.status = record.status.clone();
+                }
+                if crate::source::level_of(&record.authority).is_some() {
+                    rule.authority = record.authority.clone();
+                }
+            }
+        }
+        if let Some(delivery) = &composed.delivery {
+            if !delivery.template_text.trim().is_empty() {
+                editable.delivery.template = delivery.template_text.clone();
+            }
+            let binds = delivery.sections.clone();
+            editable.delivery.sections =
+                crate::scenario::template_sections(&editable.delivery.template)
+                    .into_iter()
+                    .map(|(key, title)| {
+                        let bind = binds.iter().find(|b| b.key == key);
+                        DeliverySectionDef {
+                            key,
+                            title: bind
+                                .and_then(|b| {
+                                    if b.title.trim().is_empty() {
+                                        None
+                                    } else {
+                                        Some(b.title.clone())
+                                    }
+                                })
+                                .unwrap_or(title),
+                            requirement: "按场景模板与证据要求填写，缺失项显式标注".into(),
+                            bind_findings: bind.map(|b| b.findings.clone()).unwrap_or_default(),
+                            bind_roles: bind.map(|b| b.roles.clone()).unwrap_or_default(),
+                            gap_section: bind.map(|b| b.gap_section).unwrap_or(false),
+                            required: bind.map(|b| b.required).unwrap_or(false),
+                        }
+                    })
+                    .collect();
+        }
+        Ok(())
+    }
+
+    /// Replace the A/B/C classification policy for this workspace and activate a
+    /// new revision. Package files remain the upstream default; this override is
+    /// stored with the workspace definition.
+    pub fn set_authority_policy(
+        &self,
+        policy: crate::source::AuthorityPolicy,
+        by: &str,
+    ) -> ApiResult<Value> {
+        let Some((previous_revision, mut editable)) = self.current_editable()? else {
+            return Err(ApiError::bad_request("当前工作空间还没有可更新的配置"));
+        };
+        let scenario_id = self
+            .workspace()?
+            .map(|ws| ws.scenario_id)
+            .ok_or_else(|| ApiError::bad_request("当前工作空间还没有场景身份"))?;
+        if policy.primary_hosts.iter().all(|h| h.trim().is_empty()) {
+            return Err(ApiError::bad_request("A 级来源域名不能为空"));
+        }
+        editable.authority_override = Some(policy.clone());
+        let root = self.config.scenario_dir.clone();
+        self.apply_domain_packages(&mut editable, &root)?;
+        let effective = self.resolve(&scenario_id, "", &editable)?;
+        let revision = self.insert_revision(
+            &scenario_id,
+            Some(&previous_revision),
+            &editable,
+            &effective,
+            by,
+            None,
+            None,
+            true,
+        )?;
+        Ok(json!({
+            "revisionId": revision.revision_id,
+            "previousRevisionId": previous_revision,
+            "primaryHosts": policy.primary_hosts.len(),
+            "nonEvidenceHosts": policy.non_evidence_hosts.len(),
+        }))
+    }
+
+    /// Read-only projection of the currently effective domain package: assets,
+    /// their A/B/C levels, rule strengths and the classification policy itself.
+    pub fn domain_view(&self) -> ApiResult<Value> {
+        let Some(effective) = self.current_effective()? else {
+            return Err(ApiError::bad_request("当前工作空间还没有生效的场景配置"));
+        };
+        let knowledge: Vec<Value> = effective
+            .knowledge
+            .iter()
+            .map(|entry| {
+                json!({
+                    "id": entry.id,
+                    "title": entry.title,
+                    "kind": if entry.kind.is_empty() { "未分类" } else { entry.kind.as_str() },
+                    "authority": if entry.authority.is_empty() { "C" } else { entry.authority.as_str() },
+                    "status": if entry.status.is_empty() { "pending" } else { entry.status.as_str() },
+                    "roles": entry.roles,
+                    "asOf": entry.as_of,
+                    "sourceRef": entry.source_ref,
+                    "packageId": entry.package_id,
+                    "chars": entry.text.chars().count(),
+                    "text": truncate_chars(&entry.text, 4000),
+                })
+            })
+            .collect();
+        let rules: Vec<Value> = effective
+            .rules
+            .iter()
+            .map(|rule| {
+                json!({
+                    "id": rule.id,
+                    "category": if rule.category.is_empty() { "calculation" } else { rule.category.as_str() },
+                    "check": rule.check,
+                    "authority": if rule.authority.is_empty() { "C" } else { rule.authority.as_str() },
+                    "status": if rule.status.is_empty() { "pending" } else { rule.status.as_str() },
+                    "severity": rule.severity,
+                    "effectiveSeverity": rule.effective_severity(),
+                    "required": rule.required,
+                    "metric": rule.metric,
+                    "op": rule.op,
+                    "value": rule.value,
+                    "expr": rule.expr,
+                    "assert": rule.assert,
+                    "unit": rule.unit,
+                    "businessMeaning": rule.business_meaning,
+                    "affects": rule.affects,
+                    "sourceRef": rule.source_ref,
+                    "packageId": rule.package_id,
+                })
+            })
+            .collect();
+        let sections: Vec<Value> = effective
+            .delivery
+            .sections
+            .iter()
+            .map(|section| {
+                json!({
+                    "key": section.key,
+                    "title": section.title,
+                    "required": section.required,
+                    "gapSection": section.gap_section,
+                    "bindFindings": section.bind_findings,
+                })
+            })
+            .collect();
+        // Skills are build-time assets; the view lists them with the roles they
+        // were bound to so the business side can see (not edit) them.
+        let mut skill_map: std::collections::BTreeMap<String, Value> = std::collections::BTreeMap::new();
+        for (role_id, role) in &effective.roles {
+            for skill in role.skills.iter().filter(|s| s.status == "PACKAGE") {
+                let entry = skill_map.entry(skill.extension_id.clone()).or_insert_with(|| {
+                    json!({
+                        "id": skill.extension_id,
+                        "name": skill.name,
+                        "description": skill.description,
+                        "digest": skill.digest,
+                        "chars": skill.content.chars().count(),
+                        "text": truncate_chars(&skill.content, 4000),
+                        "roles": Vec::<String>::new(),
+                    })
+                });
+                if let Some(list) = entry.get_mut("roles").and_then(|v| v.as_array_mut()) {
+                    list.push(json!(role_id));
+                }
+            }
+        }
+        let skills: Vec<Value> = skill_map.into_values().collect();
+        let policy = &effective.authority;
+        let knowledge_count = knowledge.len();
+        let rule_count = rules.len();
+        let pending = effective
+            .knowledge
+            .iter()
+            .filter(|k| k.status == "pending")
+            .count()
+            + effective.rules.iter().filter(|r| r.status == "pending").count();
+        Ok(json!({
+            "revisionId": effective.revision_id,
+            "scenarioId": effective.scenario_id,
+            "packages": effective.domain_packages,
+            "counts": {
+                "knowledge": knowledge_count,
+                "rules": rule_count,
+                "requiredSections": effective.delivery.sections.iter().filter(|s| s.required).count(),
+                "pendingConfirmations": pending,
+                "blockingRules": effective.rules.iter().filter(|r| r.effective_severity() == "error").count(),
+                "skills": skills.len(),
+            },
+            "authority": {
+                "primaryHosts": policy.primary_hosts,
+                "nonEvidenceHosts": policy.non_evidence_hosts,
+                "primaryDocTypes": policy.primary_doc_types,
+                "materialDefault": policy.material_default,
+            },
+            "knowledge": knowledge,
+            "rules": rules,
+            "skills": skills,
+            "sections": sections,
+        }))
+    }
+
+    /// Record institutional confirmation for package assets and activate a new
+    /// revision. Only settings managers reach here (enforced by the API layer).
+    pub fn confirm_domain_items(
+        &self,
+        ids: &[String],
+        status: &str,
+        authority: &str,
+        by: &str,
+        note: &str,
+    ) -> ApiResult<Value> {
+        if !status.is_empty() && !matches!(status, "confirmed" | "pending") {
+            return Err(ApiError::bad_request("status 只能是 confirmed 或 pending"));
+        }
+        if !authority.is_empty() && crate::source::level_of(authority).is_none() {
+            return Err(ApiError::bad_request("authority 只能是 A/B/C"));
+        }
+        if status.is_empty() && authority.is_empty() {
+            return Err(ApiError::bad_request("status 与 authority 至少提供一个"));
+        }
+        if ids.is_empty() {
+            return Err(ApiError::bad_request("ids 不能为空"));
+        }
+        let Some((previous_revision, mut editable)) = self.current_editable()? else {
+            return Err(ApiError::bad_request("当前工作空间还没有可更新的配置"));
+        };
+        let scenario_id = self
+            .workspace()?
+            .map(|ws| ws.scenario_id)
+            .ok_or_else(|| ApiError::bad_request("当前工作空间还没有场景身份"))?;
+        let known: std::collections::BTreeSet<String> = editable
+            .knowledge
+            .iter()
+            .map(|k| k.id.clone())
+            .chain(editable.rules.iter().map(|r| r.id.clone()))
+            .collect();
+        let unknown: Vec<&String> = ids.iter().filter(|id| !known.contains(*id)).collect();
+        if !unknown.is_empty() {
+            return Err(ApiError::bad_request(&format!(
+                "未知条目：{}",
+                unknown
+                    .iter()
+                    .map(|s| s.as_str())
+                    .collect::<Vec<_>>()
+                    .join("、")
+            )));
+        }
+        let at = now_iso();
+        for id in ids {
+            let existing = editable.domain_confirmations.get(id).cloned().unwrap_or_default();
+            editable.domain_confirmations.insert(
+                id.clone(),
+                crate::scenario::schema::DomainConfirmation {
+                    status: if status.is_empty() {
+                        existing.status
+                    } else {
+                        status.to_string()
+                    },
+                    authority: if authority.is_empty() {
+                        existing.authority
+                    } else {
+                        authority.to_string()
+                    },
+                    by: by.to_string(),
+                    at: at.clone(),
+                    note: note.to_string(),
+                },
+            );
+        }
+        let root = self.config.scenario_dir.clone();
+        self.apply_domain_packages(&mut editable, &root)?;
+        let effective = self.resolve(&scenario_id, "", &editable)?;
+        let revision = self.insert_revision(
+            &scenario_id,
+            Some(&previous_revision),
+            &editable,
+            &effective,
+            by,
+            None,
+            None,
+            true,
+        )?;
+        Ok(json!({
+            "revisionId": revision.revision_id,
+            "previousRevisionId": previous_revision,
+            "updated": ids.len(),
+            "status": status,
+            "authority": authority,
+            "by": by,
+            "at": at,
+        }))
+    }
+
     pub fn bootstrap(&self) -> ApiResult<WorkspaceInfo> {
         if let Some(existing) = self.workspace()? {
             // Always reconcile the internal builder tool grant. The builder must
@@ -666,6 +1129,7 @@ impl ScenarioService {
                 key,
                 title,
                 requirement: "按场景模板与证据要求填写，缺失项显式标注".into(),
+                ..Default::default()
             })
             .collect();
         editable.delivery.evidence_required = true;
@@ -765,8 +1229,15 @@ impl ScenarioService {
                     text,
                     source_version_ids: Vec::new(),
                     status: "confirmed".into(),
+                    ..Default::default()
                 });
             }
+        }
+        // Domain packages: industry knowledge, policy and deterministic rules are
+        // composed at build time and frozen into the editable scenario.
+        if !scenario.domain_packages.is_empty() {
+            editable.domain_packages = scenario.domain_packages.clone();
+            self.apply_domain_packages(&mut editable, &scenario.root)?;
         }
         // Merge legacy settings overrides. They were previously displayed but
         // not consistently used at execution time; migration keeps them.
@@ -879,6 +1350,9 @@ impl ScenarioService {
             role_catalog: String::new(),
             warnings: Vec::new(),
             created_at: now_iso(),
+            rules: editable.rules.clone(),
+            domain_packages: editable.domain_package_refs.clone(),
+            authority: editable.authority.clone(),
         };
 
         for (id, role) in &editable.roles {
@@ -915,6 +1389,22 @@ impl ScenarioService {
                 ));
             }
             let mut skills = Vec::new();
+            // Package skills are part of the built agent: they are injected here
+            // so the runtime contract (role.skills) stays unchanged.
+            for skill in &editable.package_skills {
+                if !skill.roles.is_empty() && !skill.roles.iter().any(|r| r == id) {
+                    continue;
+                }
+                skills.push(EffectiveSkill {
+                    extension_id: skill.id.clone(),
+                    digest: skill.digest.clone(),
+                    name: skill.name.clone(),
+                    description: skill.description.clone(),
+                    content: skill.content.clone(),
+                    status: "PACKAGE".into(),
+                    resources: Vec::new(),
+                });
+            }
             for binding in &role.skills {
                 match self.load_skill(&binding.extension_id, &binding.digest) {
                     Ok(Some((content, description, status, resources))) => skills.push(EffectiveSkill {
@@ -1253,6 +1743,31 @@ impl ScenarioService {
                 }
             }
         }
+        // Resolved-level domain lint: the same rule checks as package install, so a
+        // draft/apply/edit path cannot introduce a C-level or unparsable rule.
+        let known_roles: std::collections::BTreeSet<String> =
+            editable.roles.keys().cloned().collect();
+        let mut section_required: std::collections::BTreeMap<String, bool> =
+            std::collections::BTreeMap::new();
+        for section in &editable.delivery.sections {
+            section_required.insert(section.key.clone(), section.required);
+        }
+        for issue in crate::domain::lint_resolved(
+            &editable.knowledge,
+            &editable.rules,
+            &editable.delivery.sections,
+            &editable.delivery.template,
+            &known_roles,
+        ) {
+            push(
+                &issue.pointer,
+                &issue.code,
+                &issue.message,
+                &issue.severity,
+            );
+        }
+        let _ = section_required;
+
         for (idx, knowledge) in editable.knowledge.iter().enumerate() {
             if knowledge.text.trim().is_empty() {
                 push(
@@ -2414,6 +2929,7 @@ impl ScenarioService {
             limits: crate::scenario::ScenarioLimits {
                 max_parallel_children: self.config.policies.limits.max_parallel_children,
             },
+            domain_packages: Vec::new(),
         }))
     }
 
@@ -2807,6 +3323,9 @@ fn legacy_effective_from_manifest(scenario_id: &str, digest: &str, manifest: &Va
         role_catalog: String::new(),
         warnings: vec!["历史任务使用旧快照定义重建，仅用于恢复与回溯".into()],
         created_at: now_iso(),
+        rules: Vec::new(),
+        domain_packages: Vec::new(),
+        authority: Default::default(),
     };
     if let Some(roles) = manifest.get("roles").and_then(Value::as_object) {
         for (id, role) in roles {
@@ -2847,6 +3366,14 @@ fn legacy_effective_from_manifest(scenario_id: &str, digest: &str, manifest: &Va
     }
     effective.role_catalog = effective.role_catalog_text();
     effective
+}
+
+fn truncate_chars(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        text.to_string()
+    } else {
+        text.chars().take(max).collect::<String>() + "…"
+    }
 }
 
 pub fn snapshot_id_for(digest: &str) -> String {
@@ -3109,6 +3636,15 @@ fn apply_patch(
                 id: id.clone(),
                 title: item["title"].as_str().unwrap_or("业务资料").to_string(),
                 text: item["text"].as_str().unwrap_or("").to_string(),
+                kind: item["kind"].as_str().unwrap_or("").to_string(),
+                roles: item["roles"]
+                    .as_array()
+                    .map(|a| a.iter().filter_map(Value::as_str).map(ToString::to_string).collect())
+                    .unwrap_or_default(),
+                authority: item["authority"].as_str().unwrap_or("").to_string(),
+                as_of: item["asOf"].as_str().unwrap_or("").to_string(),
+                source_ref: item["sourceRef"].as_str().unwrap_or("").to_string(),
+                package_id: item["packageId"].as_str().unwrap_or("").to_string(),
                 source_version_ids: item["sourceVersionIds"]
                     .as_array()
                     .map(|a| {
@@ -3149,6 +3685,16 @@ fn apply_patch(
                     key: s["key"].as_str().unwrap_or("").to_string(),
                     title: s["title"].as_str().unwrap_or("").to_string(),
                     requirement: s["requirement"].as_str().unwrap_or("").to_string(),
+                    bind_findings: s["bindFindings"]
+                        .as_array()
+                        .map(|a| a.iter().filter_map(Value::as_str).map(ToString::to_string).collect())
+                        .unwrap_or_default(),
+                    bind_roles: s["bindRoles"]
+                        .as_array()
+                        .map(|a| a.iter().filter_map(Value::as_str).map(ToString::to_string).collect())
+                        .unwrap_or_default(),
+                    gap_section: s["gapSection"].as_bool().unwrap_or(false),
+                    required: s["required"].as_bool().unwrap_or(false),
                 })
                 .collect();
         }

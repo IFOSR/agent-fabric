@@ -163,9 +163,7 @@ model:
       maxTokens: 8192
 
 pi:
-  # real      = 真实 pi --mode rpc + 真实模型（业务验收默认）
-  # simulated = 确定性引擎（仅自动化测试 / 离线演示，不产生真实模型决策）
-  mode: real
+  # Single execution path: real `pi --mode rpc` + real model.
   command: pi
   extensionPath: rust/pi-extension/af-extension.cjs
   startupTimeoutMs: 30000

@@ -1,0 +1,53 @@
+apiVersion: af.domain/v1
+id: public-tender
+version: 1.0.0
+title: 公开招投标（非信贷垂类，用于验证通用性）
+layers: [public-tender]
+requires:
+  af: ">=1.5"
+assets:
+  metrics:
+    - { id: tender.deadline.days_remaining, unit: days, kind: point, description: 距投标截止剩余天数（负数=已逾期） }
+    - { id: tender.price.bid_amount, unit: cny, kind: amount, description: 投标报价 }
+    - { id: tender.price.ceiling_amount, unit: cny, kind: amount, description: 最高限价/预算金额 }
+    - { id: tender.price.ratio, unit: ratio, kind: ratio, description: 报价与最高限价之比 }
+    - { id: tender.deviation.count, unit: count, kind: point, description: 技术/商务偏离条数 }
+    - { id: tender.qualification.missing_items, unit: count, kind: point, description: 资格性材料缺项数 }
+  knowledge:
+    - knowledge/tender-method.md
+    - knowledge/bid-structure.md
+  policy:
+    - policy/disqualification.yaml
+  rules:
+    - rules/tender.yaml
+  delivery:
+    template: delivery/bid.md
+    sections:
+      - key: overview
+        title: 一、项目与投标范围
+        findings: ["overview-", "main-overview"]
+        required: true
+      - key: qualification
+        title: 二、资格与强制性要求响应
+        findings: ["qualification-", "main-qualification"]
+        required: true
+      - key: technical
+        title: 三、技术方案与实施计划
+        findings: ["technical-", "main-technical"]
+        required: true
+      - key: commercial
+        title: 四、商务报价与合同条款
+        findings: ["commercial-", "main-commercial"]
+        required: true
+      - key: compliance
+        title: 五、合规、格式与废标风险
+        findings: ["compliance-", "main-compliance"]
+        required: true
+      - key: risk
+        title: 六、主要风险与澄清事项
+        findings: ["risk-", "main-risk"]
+      - key: missing
+        title: 七、待确认事项与材料缺口
+        gapSection: true
+  fixtures:
+    - fixtures/tender-demo.json

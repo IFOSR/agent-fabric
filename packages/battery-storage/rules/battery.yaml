@@ -1,0 +1,29 @@
+# 动力电池与储能行业规则（B 级整理稿，pending：银行确认前只提示）
+
+- id: K-RULE-BAT-CUSTOMER
+  authority: B
+  status: pending
+  check: threshold
+  metric: operations.customer_concentration.top5_revenue_ratio
+  op: ">"
+  value: 0.50
+  unit: ratio
+  category: policy
+  severity: error
+  businessMeaning: 前五大客户收入占比超过 50%，单一客户议价与回款风险显著上升。
+  affects: [risk_admission_advice, risk_and_credit_advice]
+  sourceRef: 新能源行业信贷政策整理（待确认）
+
+- id: K-RULE-BAT-STORAGE
+  authority: B
+  status: pending
+  check: threshold
+  metric: operations.storage_revenue_ratio.latest
+  op: "<"
+  value: 0.10
+  unit: ratio
+  category: policy
+  severity: error
+  businessMeaning: 储能业务占比低于 10%，第二增长曲线尚未形成，对动力电池周期更敏感。
+  affects: [detailed_analysis]
+  sourceRef: 新能源行业信贷政策整理（待确认）

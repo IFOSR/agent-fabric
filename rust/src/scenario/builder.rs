@@ -1,7 +1,7 @@
 //! AF built-in scenario understanding and maintenance capability.
 //!
 //! In real mode a Pi execution drives the conversation with the tools declared
-//! in `service::builder_tool_names()`. In simulated mode a deterministic turn
+//! in `service::builder_tool_names()`. The builder never fabricates business
 //! engine performs the same state transitions through the same service so the
 //! product loop can be tested without a model. Both paths persist drafts,
 //! sources, previews and applications identically.
@@ -9,12 +9,10 @@
 use crate::db::{new_id, now_iso};
 use crate::error::ApiResult;
 use crate::scenario::schema::*;
-use crate::scenario::service::{compute_gaps, render_template_from_sections, ApplyCommand};
-use crate::scenario::sources;
-use crate::scenario::ScenarioService;
-use crate::simulation::AppState;
+use crate::scenario::service::{compute_gaps, render_template_from_sections};
+use crate::runtime::AppState;
 use rusqlite::params;
-use serde_json::{json, Value};
+use serde_json::json;
 
 const ROLE_HINTS: &[(&str, &str, &str, &str)] = &[
     (
@@ -264,6 +262,7 @@ fn delivery_for(domain: &str) -> DeliveryDef {
                     key: key.to_string(),
                     title: title.to_string(),
                     requirement: req.to_string(),
+                    ..Default::default()
                 })
                 .collect(),
             ..Default::default()
@@ -274,6 +273,7 @@ fn delivery_for(domain: &str) -> DeliveryDef {
                 key: key.into(),
                 title: title.into(),
                 requirement: requirement.into(),
+                ..Default::default()
             })
             .collect(),
         evidence_required: true,
@@ -487,127 +487,3 @@ fn understanding_reply(editable: &EditableScenario, draft_seq: i64, applied: boo
     out
 }
 
-pub fn run_deterministic_turn(
-    state: &AppState,
-    task_id: &str,
-    actor_id: &str,
-    content: &str,
-    message_id: &str,
-) -> ApiResult<Value> {
-    let scenario_service: &ScenarioService = &state.scenarios;
-    let draft = scenario_service.create_draft(actor_id, true)?;
-    let draft_id = draft["id"].as_str().unwrap_or("").to_string();
-    let seq = draft["seq"].as_i64().unwrap_or(0);
-    let mut editable = scenario_service.editable_from_draft(&draft_id)?;
-    sources::sync_knowledge(scenario_service, &mut editable)?;
-    let texts = latest_user_texts(state, task_id);
-
-    if is_apply_intent(content) {
-        // If the user asked to apply, first fold their latest instruction into
-        // the draft (unless the message is purely an apply command).
-        scenario_service.save_draft(&draft_id, &editable, seq, "EDITING")?;
-        let preview = scenario_service.preview(&draft_id)?;
-        let validation = preview["validation"].clone();
-        if !preview["applicable"].as_bool().unwrap_or(false) {
-            let issues: Vec<String> = validation["issues"]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .filter(|i| i["severity"].as_str() == Some("error"))
-                        .filter_map(|i| i["message"].as_str().map(ToString::to_string))
-                        .collect()
-                })
-                .unwrap_or_default();
-            let reply = format!(
-                "还差一些必要信息，暂时不能应用：\n{}\n\n你可以补充说明，或在预览中直接修改。",
-                bullet(&issues)
-            );
-            assistant_message(state, task_id, &reply)?;
-            return Ok(json!({ "reply": reply, "applied": false, "draftId": draft_id, "seq": preview["draftSeq"] }));
-        }
-        let preview_digest = preview["previewDigest"].as_str().unwrap_or("").to_string();
-        let seq_now = preview["draftSeq"].as_i64().unwrap_or(0);
-        scenario_service.authorize_apply(
-            &draft_id,
-            seq_now,
-            &preview_digest,
-            actor_id,
-            "message",
-            Some(message_id),
-        )?;
-        let applied = scenario_service.apply(ApplyCommand {
-            draft_id: draft_id.clone(),
-            expected_seq: seq_now,
-            preview_digest: Some(preview_digest),
-            actor_id: actor_id.to_string(),
-            source: "message".into(),
-            source_ref: Some(message_id.to_string()),
-            idempotency_key: Some(format!("msg:{}", message_id)),
-        })?;
-        let reply = understanding_reply(&editable, seq_now, true);
-        assistant_message(state, task_id, &reply)?;
-        return Ok(json!({
-            "applied": true,
-            "draftId": draft_id,
-            "revision": applied,
-            "reply": reply,
-        }));
-    }
-
-    if !is_preview_intent(content) {
-        let added = derive_definition(&mut editable, &texts);
-        let _ = added;
-        sources::sync_knowledge(scenario_service, &mut editable)?;
-        let validation = scenario_service.validate(&editable);
-        editable.gaps = compute_gaps(&editable, &validation);
-        let saved = scenario_service.save_draft(
-            &draft_id,
-            &editable,
-            seq,
-            if validation["ok"].as_bool().unwrap_or(false) {
-                "READY_TO_APPLY"
-            } else {
-                "EDITING"
-            },
-        )?;
-        state.db.write(|tx| {
-            tx.audit(
-                task_id,
-                None,
-                crate::models::Actor::user(actor_id),
-                "scenario.draft_patched",
-                json!({
-                    "draftId": draft_id,
-                    "draftSeq": saved["seq"],
-                    "messageId": message_id,
-                    "source": "conversation",
-                }),
-            )?;
-            Ok(())
-        })?;
-        let reply = understanding_reply(&editable, saved["seq"].as_i64().unwrap_or(0), false);
-        assistant_message(state, task_id, &reply)?;
-        return Ok(json!({
-            "applied": false,
-            "draftId": draft_id,
-            "seq": saved["seq"],
-            "reply": reply,
-            "gaps": editable.gaps,
-        }));
-    }
-
-    // Preview intent: never change the applied configuration.
-    let preview = scenario_service.preview(&draft_id)?;
-    let reply = format!(
-        "{}\n\n预览不会生效。请在上方预览中逐项查看业务定义、角色 Prompt、工具状态和交付模板；需要调整可以直接修改，确认后再说“确认应用”。",
-        understanding_reply(&editable, preview["draftSeq"].as_i64().unwrap_or(0), false)
-    );
-    assistant_message(state, task_id, &reply)?;
-    Ok(json!({
-        "applied": false,
-        "draftId": draft_id,
-        "seq": preview["draftSeq"],
-        "reply": reply,
-        "preview": preview,
-    }))
-}

@@ -12,7 +12,7 @@ export interface Meta {
     gaps?: string[];
   };
   readiness?: ScenarioReadiness;
-  piMode: string;
+  piMode?: string;
   piInstalled?: boolean;
   piCommand?: string;
   runtime: string;
@@ -82,10 +82,37 @@ export interface Snapshot {
     createdAt: string;
     answer: null | { value?: string; decision?: string; note?: string };
   }>;
+  domain: {
+    revisionId: string;
+    digest: string;
+    packages: Array<{ id: string; version: string; digest: string; layers: string[] }>;
+    knowledgeCount: number;
+    skillCount: number;
+    rules: Array<{
+      id: string;
+      category: string;
+      severity: string;
+      effectiveSeverity: string;
+      authority: string;
+      status: string;
+      required: boolean;
+      businessMeaning: string;
+      sourceRef: string;
+      packageId: string;
+      pass: number;
+      fail: number;
+      notEvaluable: number;
+    }>;
+    authority: { primaryHosts?: string[]; nonEvidenceHosts?: string[]; primaryDocTypes?: string[]; materialDefault?: string } | null;
+    roleBindings: Record<string, { knowledge: string[]; skills: string[] }>;
+    untouched: string[];
+  };
   artifacts: Array<{
     id: string;
     kind: string;
     name: string;
+    authority?: string;
+    sourceUrl?: string;
     currentVersion: number;
     versions: Array<{ id: string; version: number; kind: string; name: string; digest: string; mime: string; size: number; createdAt: string; createdByRole: string | null; meta: any }>;
   }>;
@@ -99,7 +126,19 @@ export interface Snapshot {
     evidenceRefs: string[];
     resultId: string | null;
     role: string | null;
-    evidence: Array<{ id: string; materialName: string; locator: any; quote: string; digest: string }>;
+    verdicts: Array<{
+      ruleId: string;
+      verdict: string;
+      severity: string;
+      detail: string;
+      businessMeaning: string;
+      affects?: string[];
+      sourceRef?: string;
+    }>;
+    claims: Array<{ metric: string; value: number; unit?: string; entity?: string; period?: string; scope?: string; evidenceId: string }>;
+    citations: string[];
+    evaluationId: string | null;
+    evidence: Array<{ id: string; materialName: string; locator: any; quote: string; digest: string; authority: string; sourceUrl: string }>;
   }>;
   results: Array<{
     id: string;
@@ -302,4 +341,72 @@ export interface ScenarioPreview {
     evidenceRequired?: boolean;
     checkpoints?: Array<{ id: string; title: string; question: string; options: string[]; required: boolean }>;
   }>;
+}
+
+
+export interface DomainKnowledgeEntry {
+  id: string;
+  title: string;
+  kind: string;
+  authority: string;
+  status: string;
+  roles: string[];
+  asOf?: string;
+  sourceRef?: string;
+  packageId?: string;
+  chars: number;
+  text: string;
+}
+
+export interface DomainRule {
+  id: string;
+  category: string;
+  check: string;
+  authority: string;
+  status: string;
+  severity: string;
+  effectiveSeverity: string;
+  required: boolean;
+  metric?: string;
+  op?: string;
+  value?: number;
+  expr?: string;
+  assert?: string;
+  unit?: string;
+  businessMeaning?: string;
+  affects?: string[];
+  sourceRef?: string;
+  packageId?: string;
+}
+
+export interface DomainView {
+  revisionId: string;
+  scenarioId: string;
+  packages: Array<{ id: string; version: string; digest: string; layers: string[] }>;
+  counts: {
+    knowledge: number;
+    rules: number;
+    requiredSections: number;
+    pendingConfirmations: number;
+    blockingRules: number;
+    skills: number;
+  };
+  authority: {
+    primaryHosts: string[];
+    nonEvidenceHosts: string[];
+    primaryDocTypes: string[];
+    materialDefault: string;
+  };
+  knowledge: DomainKnowledgeEntry[];
+  rules: DomainRule[];
+  skills: Array<{
+    id: string;
+    name: string;
+    description: string;
+    digest: string;
+    chars: number;
+    text: string;
+    roles: string[];
+  }>;
+  sections: Array<{ key: string; title: string; required: boolean; gapSection: boolean; bindFindings: string[] }>;
 }

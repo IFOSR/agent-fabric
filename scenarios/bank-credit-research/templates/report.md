@@ -12,4 +12,6 @@
 
 ## 六、授信建议与风险缓释 {#recommendation}
 
-## 七、待核实事项与材料缺口 {#missing}
+## 七、敏感性分析 {#sensitivity}
+
+## 八、待核实事项与材料缺口 {#missing}

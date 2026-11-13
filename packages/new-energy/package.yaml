@@ -1,0 +1,16 @@
+apiVersion: af.domain/v1
+id: new-energy
+version: 1.0.0
+title: 新能源产业族（光伏 / 电池储能 / 风电 …）
+layers: [common-credit, new-energy]
+requires:
+  af: ">=1.5"
+  packages: [common-credit@^1.0]
+assets:
+  metrics:
+    - { id: operations.capacity_utilization.latest, unit: ratio, kind: ratio }
+    - { id: operations.overseas_revenue_ratio.latest, unit: ratio, kind: ratio }
+  knowledge:
+    - knowledge/family-risk-factors.md
+  rules:
+    - rules/family.yaml

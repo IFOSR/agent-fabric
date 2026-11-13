@@ -111,6 +111,21 @@ pub struct KnowledgeDef {
     /// confirmed | suggested | pending
     #[serde(default = "default_pending")]
     pub status: String,
+    /// metric | method | rule | policy | snapshot | evidence | meta | "" (legacy)
+    #[serde(default)]
+    pub kind: String,
+    /// empty = visible to every role
+    #[serde(default)]
+    pub roles: Vec<String>,
+    /// A | B | C | "" (legacy)
+    #[serde(default)]
+    pub authority: String,
+    #[serde(default)]
+    pub as_of: String,
+    #[serde(default)]
+    pub source_ref: String,
+    #[serde(default)]
+    pub package_id: String,
 }
 
 fn default_pending() -> String {
@@ -126,6 +141,18 @@ pub struct DeliverySectionDef {
     pub title: String,
     #[serde(default)]
     pub requirement: String,
+    /// finding key prefixes bound to this section (empty = legacy mapping)
+    #[serde(default)]
+    pub bind_findings: Vec<String>,
+    /// restrict to findings produced by these roles
+    #[serde(default)]
+    pub bind_roles: Vec<String>,
+    /// rendered from unresolved gaps instead of findings
+    #[serde(default)]
+    pub gap_section: bool,
+    /// required sections are enforced by the server-side report gate
+    #[serde(default)]
+    pub required: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -212,6 +239,27 @@ pub struct EditableScenario {
     pub gaps: Vec<String>,
     #[serde(default)]
     pub field_sources: BTreeMap<String, FieldSource>,
+    /// domain package references (scenario- or repo-relative)
+    #[serde(default)]
+    pub domain_packages: Vec<String>,
+    /// deterministic rules contributed by domain packages
+    #[serde(default)]
+    pub rules: Vec<crate::domain::RuleDef>,
+    /// Skills shipped by domain packages; bound to roles at resolve time.
+    #[serde(default)]
+    pub package_skills: Vec<crate::domain::PackageSkill>,
+    /// packaged composition identity (id/version/digest) for audit
+    #[serde(default)]
+    pub domain_package_refs: Vec<crate::domain::PackageRef>,
+    /// A/B/C classification policy frozen with this definition
+    #[serde(default)]
+    pub authority: crate::source::AuthorityPolicy,
+    /// Institutional confirmations/overrides for package assets (id -> record).
+    #[serde(default)]
+    pub domain_confirmations: BTreeMap<String, DomainConfirmation>,
+    /// Deployment-level override of the package A/B/C policy (UI editable).
+    #[serde(default)]
+    pub authority_override: Option<crate::source::AuthorityPolicy>,
 }
 
 fn schema_version() -> u32 {
@@ -231,8 +279,32 @@ impl Default for EditableScenario {
             source_ids: Vec::new(),
             gaps: Vec::new(),
             field_sources: BTreeMap::new(),
+            domain_packages: Vec::new(),
+            rules: Vec::new(),
+            package_skills: Vec::new(),
+            domain_package_refs: Vec::new(),
+            authority: Default::default(),
+            domain_confirmations: BTreeMap::new(),
+            authority_override: None,
         }
     }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DomainConfirmation {
+    /// confirmed | pending (empty = keep the package value)
+    #[serde(default)]
+    pub status: String,
+    /// A | B | C (empty = keep the package value)
+    #[serde(default)]
+    pub authority: String,
+    #[serde(default)]
+    pub by: String,
+    #[serde(default)]
+    pub at: String,
+    #[serde(default)]
+    pub note: String,
 }
 
 impl EditableScenario {
@@ -304,6 +376,7 @@ pub fn default_main_tools() -> Vec<String> {
         "af.report_render",
         "af.archive_report",
         "af.skill_read",
+        "af.knowledge_read",
         "af.plugin_call",
     ]
     .iter()
@@ -323,6 +396,7 @@ pub fn default_specialist_tools() -> Vec<String> {
         "af.progress",
         "af.submit_result",
         "af.skill_read",
+        "af.knowledge_read",
         "af.plugin_call",
     ]
     .iter()
@@ -440,6 +514,15 @@ pub struct EffectiveScenario {
     pub warnings: Vec<String>,
     #[serde(default)]
     pub created_at: String,
+    /// deterministic rules frozen into the task snapshot
+    #[serde(default)]
+    pub rules: Vec<crate::domain::RuleDef>,
+    /// installed domain packages (id/version/digest) for audit
+    #[serde(default)]
+    pub domain_packages: Vec<crate::domain::PackageRef>,
+    /// A/B/C classification policy (frozen per task)
+    #[serde(default)]
+    pub authority: crate::source::AuthorityPolicy,
 }
 
 impl Default for EffectiveScenario {
@@ -459,6 +542,9 @@ impl Default for EffectiveScenario {
             role_catalog: String::new(),
             warnings: Vec::new(),
             created_at: String::new(),
+            rules: Vec::new(),
+            domain_packages: Vec::new(),
+            authority: Default::default(),
         }
     }
 }
@@ -497,6 +583,11 @@ impl EffectiveScenario {
             "knowledge": self.knowledge.iter().enumerate()
                 .map(|(i, _)| format!("knowledge/{:02}.md", i)).collect::<Vec<_>>(),
             "reportTemplate": "templates/report.md",
+            "deliverySections": self.delivery.sections,
+            "deliverySummary": self.delivery.summary,
+            "rules": self.rules,
+            "domainPackages": self.domain_packages,
+            "authority": self.authority,
             "checkpoints": self.checkpoints,
             "approvalRequired": [],
             "limits": { "maxParallelChildren": 10 },

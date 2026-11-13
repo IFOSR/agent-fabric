@@ -1,0 +1,21 @@
+apiVersion: af.domain/v1
+id: battery-storage
+version: 1.0.0
+title: 动力电池与储能（信贷插件）
+layers: [common-credit, new-energy, battery-storage]
+requires:
+  af: ">=1.5"
+  packages: [common-credit@^1.0, new-energy@^1.0]
+assets:
+  metrics:
+    - { id: operations.customer_concentration.top5_revenue_ratio, unit: ratio, kind: ratio }
+    - { id: operations.storage_revenue_ratio.latest, unit: ratio, kind: ratio }
+  knowledge:
+    - knowledge/industry-battery.md
+    - knowledge/metric-battery.md
+  policy:
+    - policy/battery-policy.yaml
+  rules:
+    - rules/battery.yaml
+  fixtures:
+    - fixtures/catl-2024.json

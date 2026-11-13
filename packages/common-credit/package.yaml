@@ -1,0 +1,66 @@
+apiVersion: af.domain/v1
+id: common-credit
+version: 1.0.0
+title: 通用信贷（所有行业共用）
+layers: [common-credit]
+requires:
+  af: ">=1.5"
+assets:
+  skills:
+    - id: SKILL-FIN-VERIFY
+      file: skills/financial-verification.md
+      name: 财务交叉核验方法
+      description: 三表勾稽、同业校验与异常项识别，提交数字前的固定动作。
+      roles: [financial-analyst]
+    - id: SKILL-EVIDENCE-CITE
+      file: skills/evidence-citation.md
+      name: 证据引用规范
+      description: A/B/C 来源的引用写法与常见错误。
+      roles: []
+  authority: authority/authority.yaml
+  metrics:
+    - { id: financials.balance.total_liabilities, unit: cny, kind: amount }
+    - { id: financials.balance.total_assets, unit: cny, kind: amount }
+    - { id: financials.asset_liability_ratio.latest, unit: ratio, kind: ratio }
+    - { id: financials.metrics.ebitda_margin.latest, unit: ratio, kind: ratio }
+    - { id: financials.metrics.interest_coverage.latest, unit: times, kind: ratio }
+  knowledge:
+    - knowledge/evidence-rules.md
+    - knowledge/metric-financial.md
+    - knowledge/metric-supply-chain.md
+    - knowledge/scorecard-admission.md
+    - knowledge/report-contract.md
+  rules:
+    - rules/common.yaml
+  delivery:
+    template: delivery/report.md
+    sections:
+      - key: subject
+        title: 一、标的主体与股权治理
+        findings: ["main-company", "company-", "company-profile"]
+        required: true
+      - key: industry
+        title: 二、行业与竞争格局
+        findings: ["industry-", "main-industry"]
+        required: true
+      - key: operations
+        title: 三、经营与商业模式
+        findings: ["main-business", "operations-", "risk-concentration"]
+        required: true
+      - key: financial
+        title: 四、财务质量与偿债能力
+        findings: ["main-trend", "main-solvency", "main-conflict", "fin-"]
+        required: true
+      - key: risk
+        title: 五、风险、舆情与合规
+        findings: ["risk-", "main-risk"]
+        required: true
+      - key: recommendation
+        title: 六、授信建议与风险缓释
+        findings: ["main-recommendation", "recommend-"]
+      - key: sensitivity
+        title: 七、敏感性分析
+        findings: ["main-sensitivity", "sens-"]
+      - key: missing
+        title: 八、待核实事项与材料缺口
+        gapSection: true

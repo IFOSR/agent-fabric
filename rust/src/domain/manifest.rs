@@ -1,0 +1,1365 @@
+//! Package manifest parsing, composition and static lint.
+//!
+//! Knowledge files carry their own metadata in an `<!--@ ... -->` YAML block so a
+//! single Markdown file may hold many addressable entries. AF stores entries as
+//! `KnowledgeDef` with a stable id, which is what findings cite.
+
+use crate::domain::checker::RuleDef;
+use anyhow::{bail, Context, Result};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/* ------------------------------------------------------------------ *
+ * manifest
+ * ------------------------------------------------------------------ */
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackageManifest {
+    #[serde(default)]
+    pub api_version: String,
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub version: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub requires: Requires,
+    #[serde(default)]
+    pub layers: Vec<String>,
+    /// Ids this package intentionally replaces from a lower layer. Anything
+    /// else colliding across packages is a build error.
+    #[serde(default)]
+    pub overrides: Vec<String>,
+    #[serde(default)]
+    pub assets: Assets,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MetricDef {
+    pub id: String,
+    #[serde(default)]
+    pub unit: String,
+    /// point | ratio | growth | amount
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub description: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Requires {
+    #[serde(default)]
+    pub af: Option<String>,
+    #[serde(default)]
+    pub packages: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Assets {
+    /// Declared metric contract: rules may only reference these ids.
+    #[serde(default)]
+    pub metrics: Vec<MetricDef>,
+    #[serde(default)]
+    pub knowledge: Vec<String>,
+    #[serde(default)]
+    pub snapshot: Vec<String>,
+    #[serde(default)]
+    pub policy: Vec<String>,
+    #[serde(default)]
+    pub rules: Vec<String>,
+    /// Optional authority policy file (A/B/C classification).
+    /// Role-bound method files shipped with the package (build-time capability).
+    #[serde(default)]
+    pub skills: Vec<SkillAsset>,
+    #[serde(default)]
+    pub authority: Option<String>,
+    #[serde(default)]
+    pub delivery: Option<DeliveryAsset>,
+    #[serde(default)]
+    pub fixtures: Vec<String>,
+}
+
+/// A skill file declared by a package. Skills are part of the built agent, not
+/// something the business user configures at runtime.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillAsset {
+    #[serde(default)]
+    pub id: String,
+    pub file: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    /// Role ids this skill is bound to; empty means every role.
+    #[serde(default)]
+    pub roles: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackageSkill {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub content: String,
+    #[serde(default)]
+    pub digest: String,
+    #[serde(default)]
+    pub roles: Vec<String>,
+    #[serde(default)]
+    pub package_id: String,
+    #[serde(default)]
+    pub file: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeliveryAsset {
+    #[serde(default)]
+    pub template: String,
+    #[serde(default)]
+    pub sections: Vec<SectionBind>,
+}
+
+/// Declarative replacement for the credit-specific section match in `report.rs`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SectionBind {
+    pub key: String,
+    #[serde(default)]
+    pub title: String,
+    /// finding key prefixes, e.g. ["industry-", "main-industry"]
+    #[serde(default)]
+    pub findings: Vec<String>,
+    /// only findings produced by these roles
+    #[serde(default)]
+    pub roles: Vec<String>,
+    #[serde(default)]
+    pub required: bool,
+    /// rendered from unresolved gaps instead of findings
+    #[serde(default)]
+    pub gap_section: bool,
+}
+
+/* ------------------------------------------------------------------ *
+ * assets
+ * ------------------------------------------------------------------ */
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KnowledgeEntry {
+    pub id: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub text: String,
+    /// metric | method | rule | policy | snapshot | evidence | meta
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub roles: Vec<String>,
+    #[serde(default)]
+    pub authority: String,
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub as_of: String,
+    #[serde(default)]
+    pub source_ref: String,
+    #[serde(default)]
+    pub package_id: String,
+    #[serde(default)]
+    pub file: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PolicyClause {
+    pub id: String,
+    #[serde(default)]
+    pub category: String,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub authority: String,
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub source_ref: String,
+    #[serde(default)]
+    pub rule: Option<RuleDef>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PolicyFile {
+    #[serde(default)]
+    pub clauses: Vec<PolicyClause>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FixtureFile {
+    #[serde(default)]
+    pub case: String,
+    #[serde(default)]
+    pub facts: BTreeMap<String, Value>,
+    #[serde(default)]
+    pub expect: ReplayExpectation,
+}
+
+pub use crate::domain::replay::ReplayExpectation;
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FixtureRef {
+    pub case: String,
+    pub path: String,
+    pub package_id: String,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct LoadedPackage {
+    pub dir: PathBuf,
+    pub digest: String,
+    pub manifest: PackageManifest,
+    pub knowledge: Vec<KnowledgeEntry>,
+    pub skills: Vec<PackageSkill>,
+    pub policy: Vec<PolicyClause>,
+    pub rules: Vec<RuleDef>,
+    pub delivery: Option<DeliveryAsset>,
+    pub template_text: String,
+    pub fixtures: Vec<LoadedFixture>,
+    pub metrics: BTreeMap<String, MetricDef>,
+    pub authority: Option<crate::source::AuthorityPolicy>,
+    /// Problems detected while loading this single package (before composition).
+    pub issues: Vec<LintIssue>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct LoadedFixture {
+    pub case: String,
+    pub path: PathBuf,
+    pub facts: BTreeMap<String, Value>,
+    pub expect: ReplayExpectation,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackageRef {
+    pub id: String,
+    pub version: String,
+    pub digest: String,
+    pub layers: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ComposedKnowledge {
+    pub entry: KnowledgeEntry,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ComposedDelivery {
+    pub template_text: String,
+    pub sections: Vec<SectionBind>,
+    pub package_id: String,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ComposedPackage {
+    pub packages: Vec<PackageRef>,
+    pub metrics: BTreeMap<String, MetricDef>,
+    pub knowledge: Vec<KnowledgeEntry>,
+    pub skills: Vec<PackageSkill>,
+    pub rules: Vec<RuleDef>,
+    pub policy: Vec<PolicyClause>,
+    pub authority: Option<crate::source::AuthorityPolicy>,
+    pub delivery: Option<ComposedDelivery>,
+    pub fixtures: Vec<FixtureRef>,
+    pub issues: Vec<LintIssue>,
+}
+
+/* ------------------------------------------------------------------ *
+ * lint
+ * ------------------------------------------------------------------ */
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LintIssue {
+    pub code: String,
+    pub severity: String,
+    pub pointer: String,
+    pub message: String,
+}
+
+impl LintIssue {
+    pub fn is_error(&self) -> bool {
+        self.severity == "error"
+    }
+}
+
+/* ------------------------------------------------------------------ *
+ * loading
+ * ------------------------------------------------------------------ */
+
+pub fn load_package(dir: &Path) -> Result<LoadedPackage> {
+    let manifest_path = dir.join("package.yaml");
+    let text = fs::read_to_string(&manifest_path)
+        .with_context(|| format!("read {}", manifest_path.display()))?;
+    let manifest: PackageManifest =
+        serde_yaml::from_str(&text).with_context(|| format!("parse {}", manifest_path.display()))?;
+    if manifest.id.trim().is_empty() {
+        bail!("package.yaml 缺少 id：{}", manifest_path.display());
+    }
+    let digest = digest_dir(dir)?;
+    let mut package = LoadedPackage {
+        dir: dir.to_path_buf(),
+        digest,
+        manifest: manifest.clone(),
+        ..Default::default()
+    };
+    {
+        let mut seen_metrics = BTreeSet::new();
+        for metric in &manifest.assets.metrics {
+            if metric.id.trim().is_empty() {
+                package.issues.push(LintIssue {
+                    code: "METRIC_WITHOUT_ID".into(),
+                    severity: "error".into(),
+                    pointer: "/assets/metrics".into(),
+                    message: "指标契约缺少 id".into(),
+                });
+                continue;
+            }
+            if metric.unit.trim().is_empty() {
+                package.issues.push(LintIssue {
+                    code: "METRIC_MISSING_UNIT".into(),
+                    severity: "error".into(),
+                    pointer: format!("/assets/metrics/{}", metric.id),
+                    message: format!("指标 {} 缺少单位", metric.id),
+                });
+            }
+            if !seen_metrics.insert(metric.id.clone()) {
+                package.issues.push(LintIssue {
+                    code: "DUPLICATE_METRIC_IN_PACKAGE".into(),
+                    severity: "error".into(),
+                    pointer: format!("/assets/metrics/{}", metric.id),
+                    message: format!("同一包内指标重复：{}", metric.id),
+                });
+            }
+            package.metrics.insert(metric.id.clone(), metric.clone());
+        }
+    }
+
+    for file in &manifest.assets.knowledge {
+        package.knowledge.extend(read_knowledge_file(dir, file, None, &manifest.id)?);
+    }
+    for file in &manifest.assets.snapshot {
+        package
+            .knowledge
+            .extend(read_knowledge_file(dir, file, Some("snapshot"), &manifest.id)?);
+    }
+    for skill in &manifest.assets.skills {
+        let path = dir.join(&skill.file);
+        let content = fs::read_to_string(&path)
+            .with_context(|| format!("read skill {}", path.display()))?;
+        let id = if skill.id.trim().is_empty() {
+            format!(
+                "SKILL-{}",
+                skill.file.replace(['/', '\\'], "-").trim_end_matches(".md").to_uppercase()
+            )
+        } else {
+            skill.id.clone()
+        };
+        let digest = {
+            let mut hasher = Sha256::new();
+            hasher.update(content.as_bytes());
+            format!("sha256:{:x}", hasher.finalize())
+        };
+        package.skills.push(PackageSkill {
+            id,
+            name: if skill.name.trim().is_empty() {
+                skill.file.clone()
+            } else {
+                skill.name.clone()
+            },
+            description: skill.description.clone(),
+            content: content.trim().to_string(),
+            digest,
+            roles: skill.roles.clone(),
+            package_id: manifest.id.clone(),
+            file: skill.file.clone(),
+        });
+    }
+    for file in &manifest.assets.policy {
+        let path = dir.join(file);
+        let text = fs::read_to_string(&path).with_context(|| format!("read {}", path.display()))?;
+        let parsed: PolicyFile =
+            serde_yaml::from_str(&text).with_context(|| format!("parse {}", path.display()))?;
+        for mut clause in parsed.clauses {
+            if let Some(rule) = clause.rule.as_mut() {
+                if rule.id.trim().is_empty() {
+                    rule.id = clause.id.clone();
+                }
+                rule.package_id = manifest.id.clone();
+                if rule.authority.is_empty() {
+                    rule.authority = clause.authority.clone();
+                }
+                if rule.status.is_empty() {
+                    rule.status = clause.status.clone();
+                }
+                if rule.source_ref.is_empty() {
+                    rule.source_ref = clause.source_ref.clone();
+                }
+                package.rules.push(rule.clone());
+            }
+            package.policy.push(clause);
+        }
+    }
+    for file in &manifest.assets.rules {
+        let path = dir.join(file);
+        let text = fs::read_to_string(&path).with_context(|| format!("read {}", path.display()))?;
+        let parsed: Vec<RuleDef> =
+            serde_yaml::from_str(&text).with_context(|| format!("parse {}", path.display()))?;
+        for mut rule in parsed {
+            rule.package_id = manifest.id.clone();
+            package.rules.push(rule);
+        }
+    }
+    if let Some(file) = manifest.assets.authority.clone() {
+        let path = dir.join(&file);
+        let text = fs::read_to_string(&path).with_context(|| format!("read {}", path.display()))?;
+        let policy: crate::source::AuthorityPolicy =
+            serde_yaml::from_str(&text).with_context(|| format!("parse {}", path.display()))?;
+        package.authority = Some(policy);
+    }
+    if let Some(delivery) = manifest.assets.delivery.clone() {
+        let template_text = if delivery.template.is_empty() {
+            String::new()
+        } else {
+            let path = dir.join(&delivery.template);
+            fs::read_to_string(&path).with_context(|| format!("read {}", path.display()))?
+        };
+        package.delivery = Some(delivery);
+        package.template_text = template_text;
+    }
+    for file in &manifest.assets.fixtures {
+        let path = dir.join(file);
+        let text = fs::read_to_string(&path).with_context(|| format!("read {}", path.display()))?;
+        let parsed: FixtureFile =
+            serde_yaml::from_str(&text).with_context(|| format!("parse {}", path.display()))?;
+        package.fixtures.push(LoadedFixture {
+            case: parsed.case.clone(),
+            path: path.clone(),
+            facts: parsed.facts,
+            expect: parsed.expect,
+        });
+    }
+    {
+        let mut dup_knowledge = BTreeSet::new();
+        for entry in &package.knowledge {
+            if !dup_knowledge.insert(entry.id.clone()) {
+                package.issues.push(LintIssue {
+                    code: "DUPLICATE_KNOWLEDGE_IN_PACKAGE".into(),
+                    severity: "error".into(),
+                    pointer: format!("/knowledge/{}", entry.id),
+                    message: format!("同一包内知识 ID 重复：{}", entry.id),
+                });
+            }
+        }
+        let mut dup_rules = BTreeSet::new();
+        let mut dup_skills = BTreeSet::new();
+        for skill in &package.skills {
+            if !dup_skills.insert(skill.id.clone()) {
+                package.issues.push(LintIssue {
+                    code: "DUPLICATE_SKILL_IN_PACKAGE".into(),
+                    severity: "error".into(),
+                    pointer: format!("/skills/{}", skill.id),
+                    message: format!("同一包内技能 ID 重复：{}", skill.id),
+                });
+            }
+        }
+        for rule in &package.rules {
+            if !dup_rules.insert(rule.id.clone()) {
+                package.issues.push(LintIssue {
+                    code: "DUPLICATE_RULE_IN_PACKAGE".into(),
+                    severity: "error".into(),
+                    pointer: format!("/rules/{}", rule.id),
+                    message: format!("同一包内规则 ID 重复：{}（不允许最后写入者覆盖）", rule.id),
+                });
+            }
+        }
+        let mut dup_policy = BTreeSet::new();
+        for clause in &package.policy {
+            if !dup_policy.insert(clause.id.clone()) {
+                package.issues.push(LintIssue {
+                    code: "DUPLICATE_POLICY_IN_PACKAGE".into(),
+                    severity: "error".into(),
+                    pointer: format!("/policy/{}", clause.id),
+                    message: format!("同一包内政策 ID 重复：{}", clause.id),
+                });
+            }
+        }
+    }
+    Ok(package)
+}
+
+fn read_knowledge_file(
+    dir: &Path,
+    file: &str,
+    default_kind: Option<&str>,
+    package_id: &str,
+) -> Result<Vec<KnowledgeEntry>> {
+    let path = dir.join(file);
+    let text = fs::read_to_string(&path).with_context(|| format!("read {}", path.display()))?;
+    let mut entries = Vec::new();
+    let mut cursor = 0usize;
+    while let Some(start) = text[cursor..].find("<!--@") {
+        let start = cursor + start;
+        let Some(end_rel) = text[start + 5..].find("-->") else {
+            bail!("{} 中的元数据块没有闭合", path.display());
+        };
+        let end = start + 5 + end_rel;
+        let header = &text[start + 5..end];
+        let mut entry: KnowledgeEntry = serde_yaml::from_str(header)
+            .with_context(|| format!("{} 元数据块解析失败", path.display()))?;
+        let body_start = end + 3;
+        let next = text[body_start..]
+            .find("<!--@")
+            .map(|i| body_start + i)
+            .unwrap_or(text.len());
+        entry.text = text[body_start..next].trim().to_string();
+        if entry.kind.is_empty() {
+            entry.kind = default_kind.unwrap_or("method").to_string();
+        }
+        if entry.id.trim().is_empty() {
+            bail!("{} 中存在缺少 id 的知识条目", path.display());
+        }
+        entry.package_id = package_id.to_string();
+        entry.file = file.to_string();
+        entries.push(entry);
+        cursor = next;
+        if cursor >= text.len() {
+            break;
+        }
+    }
+    if entries.is_empty() && !text.trim().is_empty() {
+        // A plain Markdown file without metadata becomes one entry named after the file.
+        let id = file
+            .trim_end_matches(".md")
+            .replace(['/', '\\'], "-")
+            .to_uppercase();
+        entries.push(KnowledgeEntry {
+            id: format!("K-FILE-{}", id),
+            title: id,
+            text: text.trim().to_string(),
+            kind: default_kind.unwrap_or("method").to_string(),
+            authority: "C".into(),
+            status: "pending".into(),
+            package_id: package_id.to_string(),
+            file: file.to_string(),
+            ..Default::default()
+        });
+    }
+    Ok(entries)
+}
+
+pub fn digest_dir(dir: &Path) -> Result<String> {
+    let mut files: Vec<(String, PathBuf)> = Vec::new();
+    collect_files(dir, dir, &mut files)?;
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut hasher = Sha256::new();
+    for (rel, path) in files {
+        hasher.update(rel.as_bytes());
+        hasher.update([0]);
+        hasher.update(fs::read(path)?);
+        hasher.update([0]);
+    }
+    Ok(hex::encode(hasher.finalize()))
+}
+
+fn collect_files(base: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) -> Result<()> {
+    if !dir.is_dir() {
+        return Ok(());
+    }
+    let mut entries: Vec<_> = fs::read_dir(dir)?.filter_map(|e| e.ok()).collect();
+    entries.sort_by_key(|e| e.file_name());
+    for entry in entries {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name == ".DS_Store" {
+            continue;
+        }
+        let ty = entry.file_type()?;
+        if ty.is_dir() {
+            collect_files(base, &path, out)?;
+        } else if ty.is_file() {
+            let rel = path
+                .strip_prefix(base)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            out.push((rel, path));
+        }
+    }
+    Ok(())
+}
+
+/* ------------------------------------------------------------------ *
+ * compose
+ * ------------------------------------------------------------------ */
+
+/// Compose packages in declaration order; a later layer overrides an earlier
+/// entry with the same id (common -> family -> industry).
+pub fn compose(packages: &[LoadedPackage]) -> ComposedPackage {
+    let mut out = ComposedPackage::default();
+    let mut knowledge: BTreeMap<String, KnowledgeEntry> = BTreeMap::new();
+    let mut rules: BTreeMap<String, RuleDef> = BTreeMap::new();
+    let mut policy: BTreeMap<String, PolicyClause> = BTreeMap::new();
+
+    for package in packages {
+        out.packages.push(PackageRef {
+            id: package.manifest.id.clone(),
+            version: package.manifest.version.clone(),
+            digest: package.digest.clone(),
+            layers: package.manifest.layers.clone(),
+        });
+        out.issues.extend(package.issues.clone());
+        for metric in package.metrics.values() {
+            if let Some(existing) = out.metrics.get(&metric.id) {
+                if existing.unit != metric.unit && !package.manifest.overrides.iter().any(|o| o == &metric.id) {
+                    out.issues.push(LintIssue {
+                        code: "METRIC_UNIT_CONFLICT".into(),
+                        severity: "error".into(),
+                        pointer: format!("/metrics/{}", metric.id),
+                        message: format!(
+                            "指标 {} 单位冲突（{} vs {}），需在包 manifest 声明 overrides",
+                            metric.id, existing.unit, metric.unit
+                        ),
+                    });
+                }
+            }
+            out.metrics.insert(metric.id.clone(), metric.clone());
+        }
+        let mut insert_with_override = |kind: &str, id: &str, exists: bool, declared: bool| {
+            if exists && !declared && kind != "policy" {
+                out.issues.push(LintIssue {
+                    code: "CROSS_PACKAGE_OVERRIDE_UNDECLARED".into(),
+                    severity: "error".into(),
+                    pointer: format!("/{}/{}", kind, id),
+                    message: format!(
+                        "包 {} 覆盖了 {}/{} 但未在 overrides 中声明",
+                        package.manifest.id, kind, id
+                    ),
+                });
+            }
+        };
+        for entry in &package.knowledge {
+            let exists = knowledge.contains_key(&entry.id);
+            insert_with_override(
+                "knowledge",
+                &entry.id,
+                exists,
+                package.manifest.overrides.iter().any(|o| o == &entry.id),
+            );
+            knowledge.insert(entry.id.clone(), entry.clone());
+        }
+        for skill in &package.skills {
+            let exists = out.skills.iter().any(|s| s.id == skill.id);
+            insert_with_override(
+                "skills",
+                &skill.id,
+                exists,
+                package.manifest.overrides.iter().any(|o| o == &skill.id),
+            );
+            out.skills.retain(|s| s.id != skill.id);
+            out.skills.push(skill.clone());
+        }
+        for rule in &package.rules {
+            let exists = rules.contains_key(&rule.id);
+            insert_with_override(
+                "rules",
+                &rule.id,
+                exists,
+                package.manifest.overrides.iter().any(|o| o == &rule.id),
+            );
+            rules.insert(rule.id.clone(), rule.clone());
+        }
+        for clause in &package.policy {
+            policy.insert(clause.id.clone(), clause.clone());
+        }
+        if let Some(policy) = &package.authority {
+            out.authority = Some(policy.clone());
+        }
+        if let Some(delivery) = &package.delivery {
+            out.delivery = Some(ComposedDelivery {
+                template_text: package.template_text.clone(),
+                sections: delivery.sections.clone(),
+                package_id: package.manifest.id.clone(),
+            });
+        }
+        for fixture in &package.fixtures {
+            out.fixtures.push(FixtureRef {
+                case: fixture.case.clone(),
+                path: fixture.path.to_string_lossy().to_string(),
+                package_id: package.manifest.id.clone(),
+            });
+        }
+    }
+    out.knowledge = knowledge.into_values().collect();
+    out.rules = rules.into_values().collect();
+    out.policy = policy.into_values().collect();
+    out
+}
+
+/* ------------------------------------------------------------------ *
+ * lint
+ * ------------------------------------------------------------------ */
+
+#[derive(Debug, Clone, Copy)]
+pub struct LintOptions {
+    /// Package build: every rule metric must be declared in the metric contract.
+    pub check_metric_contract: bool,
+}
+
+impl Default for LintOptions {
+    fn default() -> Self {
+        Self {
+            check_metric_contract: true,
+        }
+    }
+}
+
+pub fn lint(composed: &ComposedPackage, known_roles: &BTreeSet<String>) -> Vec<LintIssue> {
+    lint_with(composed, known_roles, LintOptions::default())
+}
+
+pub fn lint_with(
+    composed: &ComposedPackage,
+    known_roles: &BTreeSet<String>,
+    options: LintOptions,
+) -> Vec<LintIssue> {
+    // Loading/composition problems are part of the same report.
+    let mut issues: Vec<LintIssue> = composed.issues.clone();
+    let mut push = |code: &str, severity: &str, pointer: String, message: String| {
+        issues.push(LintIssue {
+            code: code.to_string(),
+            severity: severity.to_string(),
+            pointer,
+            message,
+        });
+    };
+
+    let mut seen_knowledge: BTreeSet<&str> = BTreeSet::new();
+    let mut metrics: BTreeSet<&str> = BTreeSet::new();
+    for entry in &composed.knowledge {
+        if !seen_knowledge.insert(entry.id.as_str()) {
+            push(
+                "DUPLICATE_KNOWLEDGE_ID",
+                "error",
+                format!("/knowledge/{}", entry.id),
+                format!("知识条目 ID 重复：{}", entry.id),
+            );
+        }
+        if !entry.id.starts_with("K-") {
+            push(
+                "KNOWLEDGE_ID_FORMAT",
+                "warning",
+                format!("/knowledge/{}", entry.id),
+                format!("知识 ID 建议使用 K-<CLASS>-<SUBJECT>-<NN>：{}", entry.id),
+            );
+        }
+        if entry.kind == "metric" {
+            metrics.insert(entry.id.as_str());
+            if entry.as_of.is_empty() {
+                // metric definitions are timeless; only note as info-level warning when empty source
+            }
+        }
+        if entry.kind == "snapshot" && entry.as_of.is_empty() {
+            push(
+                "SNAPSHOT_MISSING_AS_OF",
+                "error",
+                format!("/knowledge/{}", entry.id),
+                format!("时效数据必须声明 asOf：{}", entry.id),
+            );
+        }
+        if entry.authority.is_empty() {
+            push(
+                "MISSING_AUTHORITY",
+                "error",
+                format!("/knowledge/{}", entry.id),
+                format!("知识条目缺少 authority：{}", entry.id),
+            );
+        }
+        if entry.kind == "policy" && entry.status.is_empty() {
+            push(
+                "POLICY_MISSING_STATUS",
+                "error",
+                format!("/knowledge/{}", entry.id),
+                format!("政策条目必须声明 status：{}", entry.id),
+            );
+        }
+        for role in &entry.roles {
+            if !known_roles.is_empty()
+                && role != "all"
+                && !known_roles.contains(role)
+                && role != "main"
+            {
+                push(
+                    "UNKNOWN_ROLE",
+                    "warning",
+                    format!("/knowledge/{}/roles", entry.id),
+                    format!("知识条目引用了不存在的角色：{}", role),
+                );
+            }
+        }
+    }
+
+    let mut seen_rules: BTreeSet<&str> = BTreeSet::new();
+    for rule in &composed.rules {
+        if !seen_rules.insert(rule.id.as_str()) {
+            push(
+                "DUPLICATE_RULE_ID",
+                "error",
+                format!("/rules/{}", rule.id),
+                format!("规则 ID 重复：{}", rule.id),
+            );
+        }
+        if !matches!(rule.authority.as_str(), "A" | "B" | "C") {
+            push(
+                "RULE_AUTHORITY_INVALID",
+                "error",
+                format!("/rules/{}/authority", rule.id),
+                format!("authority 只能是 A/B/C：{}", rule.authority),
+            );
+        }
+        if !matches!(rule.status.as_str(), "confirmed" | "pending" | "suggested") {
+            push(
+                "RULE_STATUS_INVALID",
+                "error",
+                format!("/rules/{}/status", rule.id),
+                format!("status 只能是 confirmed/pending/suggested：{}", rule.status),
+            );
+        }
+        if !matches!(rule.severity.as_str(), "error" | "warning") {
+            push(
+                "RULE_SEVERITY_INVALID",
+                "error",
+                format!("/rules/{}/severity", rule.id),
+                format!("severity 只能是 error/warning：{}", rule.severity),
+            );
+        }
+        if !matches!(rule.category.as_str(), "calculation" | "policy") {
+            push(
+                "RULE_CATEGORY_INVALID",
+                "error",
+                format!("/rules/{}/category", rule.id),
+                format!("category 只能是 calculation/policy：{}", rule.category),
+            );
+        }
+        if rule.authority == "C" {
+            push(
+                "C_LEVEL_RULE_FORBIDDEN",
+                "error",
+                format!("/rules/{}", rule.id),
+                format!("C 级资产不得配置为规则：{}", rule.id),
+            );
+        }
+        match rule.check.as_str() {
+            "threshold" => {
+                if rule.metric.trim().is_empty() {
+                    push(
+                        "THRESHOLD_MISSING_METRIC",
+                        "error",
+                        format!("/rules/{}", rule.id),
+                        format!("threshold 缺 metric：{}", rule.id),
+                    );
+                } else if options.check_metric_contract && !composed.metrics.contains_key(&rule.metric) {
+                    push(
+                        "METRIC_NOT_DECLARED",
+                        "error",
+                        format!("/rules/{}/metric", rule.id),
+                        format!("规则引用了未声明的指标：{}", rule.metric),
+                    );
+                }
+                if !matches!(rule.op.as_str(), "<" | "<=" | ">" | ">=" | "==" | "!=") {
+                    push(
+                        "THRESHOLD_OP_INVALID",
+                        "error",
+                        format!("/rules/{}/op", rule.id),
+                        format!("不支持的比较符 {}：{}", rule.op, rule.id),
+                    );
+                }
+                if rule.unit.trim().is_empty() {
+                    push(
+                        "THRESHOLD_MISSING_UNIT",
+                        "error",
+                        format!("/rules/{}", rule.id),
+                        format!("threshold 必须声明 unit：{}", rule.id),
+                    );
+                }
+            }
+            "formula" => {
+                if rule.expr.trim().is_empty() || rule.inputs.is_empty() {
+                    push(
+                        "FORMULA_INCOMPLETE",
+                        "error",
+                        format!("/rules/{}", rule.id),
+                        format!("formula 缺 expr 或 inputs：{}", rule.id),
+                    );
+                }
+                if rule.constraints.is_empty() {
+                    push(
+                        "FORMULA_MISSING_CONSTRAINTS",
+                        "error",
+                        format!("/rules/{}", rule.id),
+                        format!("formula 必须声明前置条件 constraints：{}", rule.id),
+                    );
+                }
+                for (var, input) in &rule.inputs {
+                    if options.check_metric_contract && !composed.metrics.contains_key(&input.metric) {
+                        push(
+                            "METRIC_NOT_DECLARED",
+                            "error",
+                            format!("/rules/{}/inputs/{}", rule.id, var),
+                            format!("公式输入引用了未声明的指标：{}", input.metric),
+                        );
+                    }
+                }
+                if options.check_metric_contract
+                    && !rule.claim.is_empty()
+                    && !composed.metrics.contains_key(&rule.claim)
+                {
+                    push(
+                        "METRIC_NOT_DECLARED",
+                        "error",
+                        format!("/rules/{}/claim", rule.id),
+                        format!("公式结论指标未声明：{}", rule.claim),
+                    );
+                }
+                // Parse the expression at build time with dummy values so a typo
+                // fails installation instead of silently becoming not_evaluable.
+                let mut vars: BTreeMap<String, f64> = BTreeMap::new();
+                for (index, var) in rule.inputs.keys().enumerate() {
+                    vars.insert(var.clone(), 2.0 + index as f64);
+                }
+                if let Err(err) = crate::domain::checker::validate_expression(&rule.expr, &vars) {
+                    push(
+                        "FORMULA_EXPR_INVALID",
+                        "error",
+                        format!("/rules/{}/expr", rule.id),
+                        format!("公式无法解析（{}）：{}", err, rule.expr),
+                    );
+                }
+                for constraint in &rule.constraints {
+                    if let Err(err) = crate::domain::checker::validate_condition(constraint, &vars) {
+                        push(
+                            "FORMULA_CONSTRAINT_INVALID",
+                            "error",
+                            format!("/rules/{}/constraints", rule.id),
+                            format!("前置条件无法解析（{}）：{}", err, constraint),
+                        );
+                    }
+                }
+                if rule.tolerance.is_none() && !rule.claim.is_empty() {
+                    push(
+                        "FORMULA_MISSING_TOLERANCE",
+                        "warning",
+                        format!("/rules/{}", rule.id),
+                        format!("公式比对结论时建议声明 tolerance：{}", rule.id),
+                    );
+                }
+            }
+            "assert" => {
+                if !matches!(
+                    rule.assert.as_str(),
+                    "evidence_locator" | "evidence_authority_min"
+                ) {
+                    push(
+                        "ASSERT_TYPE_INVALID",
+                        "error",
+                        format!("/rules/{}/assert", rule.id),
+                        format!("不支持的断言类型 {}：{}", rule.assert, rule.id),
+                    );
+                }
+                if rule.assert == "evidence_authority_min" {
+                    let level = rule
+                        .params
+                        .get("level")
+                        .and_then(Value::as_str)
+                        .unwrap_or("");
+                    if !matches!(level, "A" | "B" | "C") {
+                        push(
+                            "ASSERT_LEVEL_INVALID",
+                            "error",
+                            format!("/rules/{}/params/level", rule.id),
+                            format!("evidence_authority_min 需要 level=A/B/C：{}", rule.id),
+                        );
+                    }
+                }
+            }
+            other => push(
+                "UNKNOWN_CHECK_KIND",
+                "error",
+                format!("/rules/{}", rule.id),
+                format!("未知检查类型 {}：{}", other, rule.id),
+            ),
+        }
+        if rule.authority == "B" && rule.status != "confirmed" && rule.severity == "error" {
+            push(
+                "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+                "warning",
+                format!("/rules/{}", rule.id),
+                format!("B 级规则未确认，运行时将自动降级为 warning：{}", rule.id),
+            );
+        }
+        if rule.authority == "A" && rule.status != "confirmed" && rule.severity == "error" {
+            push(
+                "A_RULE_PENDING_DOWNGRADED",
+                "warning",
+                format!("/rules/{}", rule.id),
+                format!("A 级规则未确认，运行时降级为 warning：{}", rule.id),
+            );
+        }
+    }
+
+    if let Some(policy) = &composed.authority {
+        for (field, hosts) in [
+            ("primaryHosts", &policy.primary_hosts),
+            ("nonEvidenceHosts", &policy.non_evidence_hosts),
+        ] {
+            if hosts.is_empty() {
+                push(
+                    "AUTHORITY_HOSTS_EMPTY",
+                    "error",
+                    format!("/authority/{}", field),
+                    format!("{} 不能为空，否则无法判定来源等级", field),
+                );
+            }
+            for host in hosts {
+                if host.trim().is_empty() || host.contains('/') || host.contains(' ') {
+                    push(
+                        "AUTHORITY_HOST_INVALID",
+                        "error",
+                        format!("/authority/{}", field),
+                        format!("域名格式非法：{}", host),
+                    );
+                }
+            }
+        }
+        if crate::source::level_of(&policy.material_default).is_none() {
+            push(
+                "AUTHORITY_LEVEL_INVALID",
+                "error",
+                "/authority/materialDefault".into(),
+                format!("materialDefault 只能是 A/B/C：{}", policy.material_default),
+            );
+        }
+    }
+
+    // delivery binds must match template keys and must not reference unknown roles
+    if let Some(delivery) = &composed.delivery {
+        let keys: BTreeSet<String> = crate::scenario::template_sections(&delivery.template_text)
+            .into_iter()
+            .map(|(k, _)| k)
+            .collect();
+        let mut seen = BTreeSet::new();
+        for section in &delivery.sections {
+            if !seen.insert(section.key.clone()) {
+                push(
+                    "DUPLICATE_SECTION_KEY",
+                    "error",
+                    format!("/delivery/{}", section.key),
+                    format!("章节 key 重复：{}", section.key),
+                );
+            }
+            if !keys.is_empty() && !keys.contains(&section.key) {
+                push(
+                    "SECTION_NOT_IN_TEMPLATE",
+                    "error",
+                    format!("/delivery/{}", section.key),
+                    format!("章节 {} 不在交付模板中", section.key),
+                );
+            }
+            for role in &section.roles {
+                if !known_roles.is_empty() && role != "all" && !known_roles.contains(role) {
+                    push(
+                        "UNKNOWN_ROLE",
+                        "warning",
+                        format!("/delivery/{}/roles", section.key),
+                        format!("章节 {} 引用了不存在的角色：{}", section.key, role),
+                    );
+                }
+            }
+            if section.findings.is_empty() && !section.gap_section {
+                push(
+                    "SECTION_WITHOUT_BINDING",
+                    "warning",
+                    format!("/delivery/{}", section.key),
+                    format!("章节 {} 未绑定任何 finding 前缀", section.key),
+                );
+            }
+        }
+        for key in keys {
+            if !delivery.sections.iter().any(|s| s.key == key) {
+                push(
+                    "TEMPLATE_SECTION_UNBOUND",
+                    "warning",
+                    format!("/delivery/{}", key),
+                    format!("模板章节 {} 没有绑定声明", key),
+                );
+            }
+        }
+    }
+
+    // pending ratio
+    let judgeable: Vec<&KnowledgeEntry> = composed
+        .knowledge
+        .iter()
+        .filter(|e| e.kind != "method" && e.kind != "meta")
+        .collect();
+    if !judgeable.is_empty() {
+        let pending = judgeable
+            .iter()
+            .filter(|e| e.status == "pending" || e.status.is_empty())
+            .count();
+        if pending * 100 / judgeable.len() > 20 {
+            push(
+                "PENDING_RATIO_HIGH",
+                "warning",
+                "/knowledge".into(),
+                format!(
+                    "待确认条目占比 {}%（{} / {}），超过 20% 阈值",
+                    pending * 100 / judgeable.len(),
+                    pending,
+                    judgeable.len()
+                ),
+            );
+        }
+    }
+
+    issues
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    fn temp_package(name: &str, manifest: &str, files: &[(&str, &str)]) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("af-pkg-{}-{}", name, std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let mut f = fs::File::create(dir.join("package.yaml")).unwrap();
+        f.write_all(manifest.as_bytes()).unwrap();
+        for (path, content) in files {
+            let target = dir.join(path);
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent).unwrap();
+            }
+            let mut f = fs::File::create(target).unwrap();
+            f.write_all(content.as_bytes()).unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn loads_entries_from_metadata_blocks() {
+        let dir = temp_package(
+            "entries",
+            "id: demo\nversion: 1.0.0\nassets:\n  knowledge: [knowledge/a.md]\n",
+            &[(
+                "knowledge/a.md",
+                "<!--@\nid: K-MET-FIN-01\nkind: metric\nauthority: A\nstatus: confirmed\ntitle: 资产负债率\n-->\n正文一\n\n<!--@\nid: K-MET-FIN-02\nkind: metric\nauthority: A\nstatus: confirmed\ntitle: 净利率\n-->\n正文二\n",
+            )],
+        );
+        let package = load_package(&dir).unwrap();
+        assert_eq!(package.knowledge.len(), 2);
+        assert_eq!(package.knowledge[0].id, "K-MET-FIN-01");
+        assert_eq!(package.knowledge[1].text, "正文二");
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn later_layer_overrides_same_id() {
+        let base = temp_package(
+            "base",
+            "id: common\nversion: 1.0.0\nassets:\n  knowledge: [k.md]\n",
+            &[(
+                "k.md",
+                "<!--@\nid: K-RULE-X\nkind: rule\nauthority: B\nstatus: pending\ntitle: base\n-->\nbase\n",
+            )],
+        );
+        let over = temp_package(
+            "over",
+            "id: industry\nversion: 1.0.0\nassets:\n  knowledge: [k.md]\n",
+            &[(
+                "k.md",
+                "<!--@\nid: K-RULE-X\nkind: rule\nauthority: B\nstatus: confirmed\ntitle: industry\n-->\nindustry\n",
+            )],
+        );
+        let composed = compose(&[
+            load_package(&base).unwrap(),
+            load_package(&over).unwrap(),
+        ]);
+        assert_eq!(composed.knowledge.len(), 1);
+        assert_eq!(composed.knowledge[0].title, "industry");
+        fs::remove_dir_all(&base).ok();
+        fs::remove_dir_all(&over).ok();
+    }
+
+    #[test]
+    fn lint_rejects_c_level_rule_and_snapshot_without_as_of() {
+        let dir = temp_package(
+            "lint",
+            "id: demo\nversion: 1.0.0\nassets:\n  rules: [rules/r.yaml]\n  snapshot: [s.md]\n",
+            &[
+                (
+                    "rules/r.yaml",
+                    "- id: K-RULE-BAD\n  authority: C\n  status: confirmed\n  check: threshold\n  metric: m\n  op: \"<\"\n  value: 1\n  unit: ratio\n  severity: error\n",
+                ),
+                (
+                    "s.md",
+                    "<!--@\nid: K-SNAP-1\nkind: snapshot\nauthority: A\nstatus: confirmed\ntitle: 快照\n-->\n数据\n",
+                ),
+            ],
+        );
+        let package = load_package(&dir).unwrap();
+        let composed = compose(&[package]);
+        let issues = lint(&composed, &BTreeSet::new());
+        assert!(issues.iter().any(|i| i.code == "C_LEVEL_RULE_FORBIDDEN"));
+        assert!(issues.iter().any(|i| i.code == "SNAPSHOT_MISSING_AS_OF"));
+        assert!(issues.iter().filter(|i| i.is_error()).count() >= 2);
+        fs::remove_dir_all(&dir).ok();
+    }
+}
+
+#[cfg(test)]
+mod contract_tests {
+    use super::*;
+    use std::fs;
+    use std::io::Write;
+    use std::path::PathBuf;
+
+    fn pkg(tag: &str, manifest: &str, files: &[(&str, &str)]) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "af-manifest-{}-{}",
+            tag,
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let mut f = fs::File::create(dir.join("package.yaml")).unwrap();
+        f.write_all(manifest.as_bytes()).unwrap();
+        for (path, content) in files {
+            let target = dir.join(path);
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent).unwrap();
+            }
+            let mut f = fs::File::create(target).unwrap();
+            f.write_all(content.as_bytes()).unwrap();
+        }
+        dir
+    }
+
+    fn lint_errors(dir: &PathBuf) -> Vec<String> {
+        let package = load_package(dir).unwrap();
+        let composed = compose(&[package]);
+        lint(&composed, &BTreeSet::new())
+            .into_iter()
+            .filter(|issue| issue.is_error())
+            .map(|issue| issue.code)
+            .collect()
+    }
+
+    #[test]
+    fn duplicate_rule_inside_one_package_is_an_error() {
+        let dir = pkg(
+            "dup-rule",
+            "id: demo\nversion: 1.0.0\nassets:\n  metrics:\n    - { id: m, unit: ratio }\n  rules: [r.yaml]\n",
+            &[(
+                "r.yaml",
+                "- id: K-RULE-X\n  authority: B\n  status: pending\n  check: threshold\n  metric: m\n  op: \"<\"\n  value: 1\n  unit: ratio\n  severity: error\n- id: K-RULE-X\n  authority: B\n  status: pending\n  check: threshold\n  metric: m\n  op: \">\"\n  value: 2\n  unit: ratio\n  severity: error\n",
+            )],
+        );
+        let errors = lint_errors(&dir);
+        assert!(
+            errors.contains(&"DUPLICATE_RULE_IN_PACKAGE".to_string()),
+            "{:?}",
+            errors
+        );
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn cross_package_override_must_be_declared() {
+        let base = pkg(
+            "ov-base",
+            "id: base\nversion: 1.0.0\nassets:\n  metrics:\n    - { id: m, unit: ratio }\n  rules: [r.yaml]\n",
+            &[(
+                "r.yaml",
+                "- id: K-RULE-X\n  authority: B\n  status: pending\n  check: threshold\n  metric: m\n  op: \"<\"\n  value: 1\n  unit: ratio\n  severity: error\n",
+            )],
+        );
+        let over = pkg(
+            "ov-over",
+            "id: over\nversion: 1.0.0\nassets:\n  metrics:\n    - { id: m, unit: ratio }\n  rules: [r.yaml]\n",
+            &[(
+                "r.yaml",
+                "- id: K-RULE-X\n  authority: B\n  status: confirmed\n  check: threshold\n  metric: m\n  op: \"<\"\n  value: 0.5\n  unit: ratio\n  severity: error\n",
+            )],
+        );
+        let composed = compose(&[load_package(&base).unwrap(), load_package(&over).unwrap()]);
+        let issues = lint(&composed, &BTreeSet::new());
+        assert!(issues
+            .iter()
+            .any(|i| i.code == "CROSS_PACKAGE_OVERRIDE_UNDECLARED"));
+
+        // Declaring the override makes it an explicit, reviewable change.
+        let over2 = pkg(
+            "ov-over2",
+            "id: over2\nversion: 1.0.0\noverrides: [K-RULE-X]\nassets:\n  metrics:\n    - { id: m, unit: ratio }\n  rules: [r.yaml]\n",
+            &[(
+                "r.yaml",
+                "- id: K-RULE-X\n  authority: B\n  status: confirmed\n  check: threshold\n  metric: m\n  op: \"<\"\n  value: 0.5\n  unit: ratio\n  severity: error\n",
+            )],
+        );
+        let composed = compose(&[load_package(&base).unwrap(), load_package(&over2).unwrap()]);
+        let issues = lint(&composed, &BTreeSet::new());
+        assert!(!issues
+            .iter()
+            .any(|i| i.code == "CROSS_PACKAGE_OVERRIDE_UNDECLARED"));
+        fs::remove_dir_all(&base).ok();
+        fs::remove_dir_all(&over).ok();
+        fs::remove_dir_all(&over2).ok();
+    }
+
+    #[test]
+    fn dsl_typos_are_rejected_at_install_time() {
+        let dir = pkg(
+            "dsl",
+            "id: demo\nversion: 1.0.0\nassets:\n  metrics:\n    - { id: m, unit: ratio }\n  rules: [r.yaml]\n",
+            &[(
+                "r.yaml",
+                "- id: K-RULE-A\n  authority: B\n  status: confirmed\n  check: threshold\n  metric: not.declared\n  op: \"<\"\n  value: 1\n  unit: ratio\n  severity: error\n- id: K-RULE-B\n  authority: B\n  status: confirmed\n  check: threshold\n  metric: m\n  op: \"=~\"\n  value: 1\n  unit: ratio\n  severity: error\n- id: K-RULE-C\n  authority: B\n  status: confirmed\n  check: formula\n  expr: \"((A\"\n  inputs:\n    A: { metric: m }\n  constraints: [\"A > 0\"]\n  severity: error\n",
+            )],
+        );
+        let errors = lint_errors(&dir);
+        assert!(errors.contains(&"METRIC_NOT_DECLARED".to_string()), "{:?}", errors);
+        assert!(errors.contains(&"THRESHOLD_OP_INVALID".to_string()), "{:?}", errors);
+        assert!(errors.contains(&"FORMULA_EXPR_INVALID".to_string()), "{:?}", errors);
+        fs::remove_dir_all(&dir).ok();
+    }
+}

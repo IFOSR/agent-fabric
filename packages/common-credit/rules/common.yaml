@@ -1,0 +1,92 @@
+# 通用信贷规则（所有行业继承）
+# authority: A 公开一手可复核 / B 机构整理稿待确认 / C 禁止用于规则
+# severity 只有在 A 级，或 B 级且 status=confirmed 时才可能为 error，
+# 否则运行时自动降级为 warning（见 docs/domain-package-design.md §4.3）。
+
+- id: K-ASSERT-EVD-LOCATOR
+  authority: A
+  status: confirmed
+  check: assert
+  assert: evidence_locator
+  severity: error
+  businessMeaning: 结论必须能回到原文定位（URL/页码/行号），否则只是传闻。
+  affects: [risk_admission_advice, detailed_analysis]
+  sourceRef: 通用证据规则 K-EVD-01
+
+- id: K-RULE-MET-DEBT
+  authority: A
+  status: confirmed
+  check: formula
+  expr: "TL / TA"
+  inputs:
+    TL:
+      metric: financials.balance.total_liabilities
+      required: true
+    TA:
+      metric: financials.balance.total_assets
+      required: true
+  constraints:
+    - "TA != 0"
+  tolerance:
+    absolute: 0
+    relative: 0.005
+  claim: financials.asset_liability_ratio.latest
+  unit: ratio
+  severity: error
+  businessMeaning: 资产负债率必须与合并资产负债表原值一致，偏差超过 0.5% 视为口径或计算错误。
+  affects: [detailed_analysis, risk_and_credit_advice]
+  sourceRef: K-MET-FIN-01
+
+- id: K-ASSERT-EVD-INDUSTRY-A
+  authority: B
+  status: pending
+  check: assert
+  assert: evidence_authority_min
+  params:
+    level: A
+  severity: error
+  businessMeaning: 行业结论至少需要一条一手来源（监管统计、协会、年报行业章节）。
+  affects: [detailed_analysis]
+  sourceRef: K-EVD-03
+
+- id: K-RULE-FIN-EBITDA
+  authority: B
+  status: pending
+  check: threshold
+  metric: financials.metrics.ebitda_margin.latest
+  op: "<"
+  value: 0.10
+  unit: ratio
+  category: policy
+  severity: error
+  businessMeaning: EBITDA 利润率低于 10%，盈利现金化能力明显不足（光伏滤网规则-风险评估/客户）。
+  affects: [risk_admission_advice, detailed_analysis, risk_and_credit_advice, sensitivity_analysis]
+  sourceRef: 光伏滤网规则更新-0413.xlsx / 风险评估-客户 / EBITDA利润率
+
+- id: K-RULE-FIN-INTEREST
+  authority: B
+  status: pending
+  check: threshold
+  metric: financials.metrics.interest_coverage.latest
+  op: "<"
+  value: 1.5
+  unit: times
+  category: policy
+  severity: error
+  businessMeaning: 利息保障倍数低于 1.5，利润口径无法覆盖利息支出。
+  affects: [detailed_analysis, risk_and_credit_advice]
+  sourceRef: 银行信贷政策整理稿 / 授信风控底线
+
+- id: K-RULE-FIN-DEBT70
+  authority: B
+  status: pending
+  check: threshold
+  metric: financials.asset_liability_ratio.latest
+  op: ">"
+  value: 0.70
+  unit: ratio
+  category: policy
+  severity: error
+  businessMeaning: 资产负债率高于 70% 的通用底线，需要附加缓释条件或额度压降。
+  affects: [risk_admission_advice, risk_and_credit_advice]
+  sourceRef: 银行信贷政策整理稿 / 授信风控底线

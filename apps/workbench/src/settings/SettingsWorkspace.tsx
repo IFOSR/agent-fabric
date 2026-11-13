@@ -637,6 +637,10 @@ export function SettingsWorkspace({
                                 Token 预算 <strong>{profile.maxTokens.toLocaleString()}</strong>
                               </span>
                               <span>
+                                上下文窗口{' '}
+                                <strong>{((profile as any).contextWindow ?? 128000).toLocaleString()}</strong>
+                              </span>
+                              <span>
                                 独立指定 <strong>{assigned.length} 个 Agent</strong>
                               </span>
                             </div>
@@ -1084,10 +1088,13 @@ function ModelForm({
     const maxTokensRaw = String(form.get('maxTokens') ?? '').trim();
     const maxTokens = maxTokensRaw ? Number(maxTokensRaw) : undefined;
     if (maxTokens !== undefined && (!Number.isFinite(maxTokens) || maxTokens < 1)) return;
+    const contextWindowRaw = String(form.get('contextWindow') ?? '').trim();
+    const contextWindow = contextWindowRaw ? Number(contextWindowRaw) : undefined;
+    if (contextWindow !== undefined && (!Number.isFinite(contextWindow) || contextWindow < 1000)) return;
     if (editing) {
       if (
         await run(
-          () => updateModelProfile(profile.id, { name, maxTokens }),
+          () => updateModelProfile(profile.id, { name, maxTokens, contextWindow }),
           '模型已更新，后续新启动的 Agent 将使用新的模型名称',
         )
       )
@@ -1102,6 +1109,7 @@ function ModelForm({
             provider: selectedProvider,
             name,
             maxTokens,
+            contextWindow,
           }),
         '模型已添加，可在服务卡片中设为默认或分配给 Agent',
       )
@@ -1186,6 +1194,19 @@ function ModelForm({
             </Field>
             <Field label="Token 预算" help="单次执行的最大输出 token；留空使用默认值 8192。">
               <input className="input mono" name="maxTokens" type="number" min={1} defaultValue={profile?.maxTokens ?? ''} placeholder="8192" />
+            </Field>
+            <Field
+              label="上下文窗口"
+              help="模型的真实上下文长度（token）。Pi 用它计算压缩阈值，填错会导致该压缩时不压缩、或压缩过早。"
+            >
+              <input
+                className="input mono"
+                name="contextWindow"
+                type="number"
+                min={1000}
+                defaultValue={(profile as any)?.contextWindow ?? ''}
+                placeholder="128000"
+              />
             </Field>
           </div>
         </section>
