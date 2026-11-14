@@ -1,0 +1,20 @@
+[
+  {
+    "authority": "B",
+    "status": "pending",
+    "id": "R-CONSTRUCTION-ACCEPTANCE",
+    "check": "threshold",
+    "metric": "construction.defects.critical",
+    "op": ">",
+    "value": 0,
+    "unit": "count",
+    "category": "policy",
+    "required": true,
+    "severity": "error",
+    "businessMeaning": "演示委托约定关键缺陷数应为零",
+    "affects": [
+      "assessment"
+    ],
+    "sourceRef": "K-BUILD-METHOD"
+  }
+]

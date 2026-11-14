@@ -1,0 +1,1446 @@
+[
+  {
+    "id": "K-SCORE-PV-IND-1",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "industry.metrics.new_installed_capacity_pv_yoy",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "percent"
+      },
+      "cases": [
+        {
+          "when": [
+            "X < -19.5445"
+          ],
+          "expr": "3"
+        },
+        {
+          "when": [
+            "-19.5445 < X < 2.239"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "2.239 < X < 35.42"
+          ],
+          "expr": "0.5"
+        },
+        {
+          "when": [
+            "X > 35.42"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.ind_1",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "新增装机容量:光伏发电:累计同比扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A3:M3"
+  },
+  {
+    "id": "K-SCORE-PV-IND-2",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "industry.metrics.new_installed_capacity_power_station_yoy",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "percent"
+      },
+      "cases": [
+        {
+          "when": [
+            "X < -30.286"
+          ],
+          "expr": "3"
+        },
+        {
+          "when": [
+            "-30.286 < X < -17.132"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "-17.132 < X < 13.0"
+          ],
+          "expr": "0.5"
+        },
+        {
+          "when": [
+            "X > 13.0"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.ind_2",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "新增装机容量:光伏电站:累计同比扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A4:M4"
+  },
+  {
+    "id": "K-SCORE-PV-IND-3",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "industry.metrics.new_installed_capacity_distributed_pv_yoy",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "percent"
+      },
+      "cases": [
+        {
+          "when": [
+            "X < -12.02"
+          ],
+          "expr": "3"
+        },
+        {
+          "when": [
+            "-12.02 < X < 19.605"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "19.605 < X < 73.395"
+          ],
+          "expr": "0.5"
+        },
+        {
+          "when": [
+            "X > 73.395"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.ind_3",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "新增装机容量:分布式光伏:累计同比扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A5:M5"
+  },
+  {
+    "id": "K-SCORE-PV-IND-4",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "industry.metrics.spi_monthly_average",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "point"
+      },
+      "cases": [
+        {
+          "when": [
+            "X > 93.173"
+          ],
+          "expr": "3"
+        },
+        {
+          "when": [
+            "93.173 > X > 68.788"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "68.788 > X > 52.47"
+          ],
+          "expr": "0.5"
+        },
+        {
+          "when": [
+            "X < 52.47"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.ind_4",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "光伏价格指数(SPI):月:平均值扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A6:M6"
+  },
+  {
+    "id": "K-SCORE-PV-IND-5",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "industry.metrics.solar_power_generation_yoy",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "percent"
+      },
+      "cases": [
+        {
+          "when": [
+            "X < 8.58"
+          ],
+          "expr": "3"
+        },
+        {
+          "when": [
+            "8.58 < X < 11.08"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "11.08 < X < 14.4"
+          ],
+          "expr": "0.5"
+        },
+        {
+          "when": [
+            "X > 14.4"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.ind_5",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "发电量:太阳能:累计同比扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A7:M7"
+  },
+  {
+    "id": "K-SCORE-PV-IND-6",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "industry.metrics.national_pv_curtailment_rate",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "percent"
+      },
+      "cases": [
+        {
+          "when": [
+            "X > 3.21"
+          ],
+          "expr": "3"
+        },
+        {
+          "when": [
+            "3.21 > X > 2.36"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "2.36 > X > 2.0"
+          ],
+          "expr": "0.5"
+        },
+        {
+          "when": [
+            "X < 2.0"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.ind_6",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "弃光率:全国:累计值扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A8:M8"
+  },
+  {
+    "id": "K-SCORE-PV-IND-7",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "industry.metrics.solar_power_investment_completed_yoy",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "percent"
+      },
+      "cases": [
+        {
+          "when": [
+            "X < -0.57"
+          ],
+          "expr": "3"
+        },
+        {
+          "when": [
+            "-0.57 < X < 26.16"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "26.16 < X < 67.8"
+          ],
+          "expr": "0.5"
+        },
+        {
+          "when": [
+            "X > 67.8"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.ind_7",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "电源工程:投资完成额:太阳能:累计同比扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A9:M9"
+  },
+  {
+    "id": "K-SCORE-PV-SUPPLIERS",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "operations.supply_chain.top_supplier_concentration",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "ratio"
+      },
+      "cases": [
+        {
+          "when": [
+            "0 <= X <= 0.5"
+          ],
+          "expr": "0"
+        },
+        {
+          "when": [
+            "0.5 < X <= 0.8"
+          ],
+          "expr": "0.5"
+        },
+        {
+          "when": [
+            "0.8 < X <= 1"
+          ],
+          "expr": "1.5"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X >= 0",
+      "X <= 1"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.suppliers",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "供应商集中度扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-RANKING / Sheet1 C23"
+  },
+  {
+    "id": "K-SCORE-PV-RANKING",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "operations.ranking.percentile",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "ratio"
+      },
+      "cases": [
+        {
+          "when": [
+            "0 < X <= 0.2"
+          ],
+          "expr": "0"
+        },
+        {
+          "when": [
+            "0.2 < X <= 0.4"
+          ],
+          "expr": "0.5"
+        },
+        {
+          "when": [
+            "0.4 < X <= 0.6"
+          ],
+          "expr": "1"
+        },
+        {
+          "when": [
+            "0.6 < X <= 0.8"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "0.8 < X <= 1"
+          ],
+          "expr": "3"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X > 0",
+      "X <= 1"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.ranking",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "已核实名次分位扣分（不推定缺失排名）；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-RANKING / Sheet1 E15"
+  },
+  {
+    "id": "K-SCORE-PV-FIN-5",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "financials.metrics.ebitda_margin.latest",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "ratio"
+      },
+      "cases": [
+        {
+          "when": [
+            "X > 0.2",
+            "X < 0.3"
+          ],
+          "expr": "1"
+        },
+        {
+          "when": [
+            "X > 0.1",
+            "X < 0.2"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "X < 0.1"
+          ],
+          "expr": "2.5"
+        },
+        {
+          "when": [
+            "X > 0.3"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.fin_5",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "EBITDA利润率扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D5:E7、G4:H7"
+  },
+  {
+    "id": "K-SCORE-PV-FIN-8",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "financials.metrics.gross_margin.latest",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "ratio"
+      },
+      "cases": [
+        {
+          "when": [
+            "X > 0.03",
+            "X < 0.1"
+          ],
+          "expr": "1"
+        },
+        {
+          "when": [
+            "X > -0.05",
+            "X < 0.03"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "X < -0.05"
+          ],
+          "expr": "2.5"
+        },
+        {
+          "when": [
+            "X > 0.1"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.fin_8",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "毛利率扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D8:E10、G4:H7"
+  },
+  {
+    "id": "K-SCORE-PV-FIN-17",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "financials.metrics.cash_current_liabilities_ratio.latest",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "ratio"
+      },
+      "cases": [
+        {
+          "when": [
+            "X > 0.02",
+            "X < 0.05"
+          ],
+          "expr": "1"
+        },
+        {
+          "when": [
+            "X > -0.02",
+            "X < 0.02"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "X < -0.02"
+          ],
+          "expr": "2.5"
+        },
+        {
+          "when": [
+            "X > 0.05"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.fin_17",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "现金流动负债比率扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D17:E19、G4:H7"
+  },
+  {
+    "id": "K-SCORE-PV-FIN-35",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "financials.metrics.current_ratio.latest",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "times"
+      },
+      "cases": [
+        {
+          "when": [
+            "X > 1.2788",
+            "X < 1.4183000000000001"
+          ],
+          "expr": "1"
+        },
+        {
+          "when": [
+            "X > 1.1521",
+            "X < 1.2788"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "X < 1.1521"
+          ],
+          "expr": "2.5"
+        },
+        {
+          "when": [
+            "X > 1.4183000000000001"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.fin_35",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "流动比率扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D35:E37、G4:H7"
+  },
+  {
+    "id": "K-SCORE-PV-FIN-38",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "financials.asset_liability_ratio.latest",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "ratio"
+      },
+      "cases": [
+        {
+          "when": [
+            "X > 0.68",
+            "X < 0.8"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "X > 0.8",
+            "X < 0.87"
+          ],
+          "expr": "1"
+        },
+        {
+          "when": [
+            "X > 0.87"
+          ],
+          "expr": "2.5"
+        },
+        {
+          "when": [
+            "X < 0.68"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.fin_38",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "资产负债率扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D38:E40、G4:H7"
+  },
+  {
+    "id": "K-SCORE-PV-FIN-41",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "financials.metrics.quick_ratio.latest",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "times"
+      },
+      "cases": [
+        {
+          "when": [
+            "X > 0.6",
+            "X < 0.9"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "X > 0.4",
+            "X < 0.6"
+          ],
+          "expr": "1"
+        },
+        {
+          "when": [
+            "X < 0.4"
+          ],
+          "expr": "2.5"
+        },
+        {
+          "when": [
+            "X > 0.9"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.fin_41",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "速动比率扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D41:E43、G4:H7"
+  },
+  {
+    "id": "K-SCORE-PV-FIN-47",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "financials.metrics.revenue_growth.latest",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "percent"
+      },
+      "cases": [
+        {
+          "when": [
+            "X > -0.2",
+            "X < 12.0"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "X > -15.0",
+            "X < -0.2"
+          ],
+          "expr": "1"
+        },
+        {
+          "when": [
+            "X < -15.0"
+          ],
+          "expr": "2.5"
+        },
+        {
+          "when": [
+            "X > 12.0"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.fin_47",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "销售收入增长率扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D47:E49、G4:H7"
+  },
+  {
+    "id": "K-SCORE-PV-FIN-50",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "financials.metrics.interest_coverage.latest",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "times"
+      },
+      "cases": [
+        {
+          "when": [
+            "X > 2.3",
+            "X < 4.0"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "X > 1.5",
+            "X < 2.3"
+          ],
+          "expr": "1"
+        },
+        {
+          "when": [
+            "X < 1.5"
+          ],
+          "expr": "2.5"
+        },
+        {
+          "when": [
+            "X > 4.0"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.fin_50",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "利息保障倍数扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D50:E52、G4:H7"
+  },
+  {
+    "id": "K-SCORE-PV-FIN-53",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "financials.metrics.net_margin.latest",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "ratio"
+      },
+      "cases": [
+        {
+          "when": [
+            "X > 0.055",
+            "X < 0.1"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "X > 0.03",
+            "X < 0.055"
+          ],
+          "expr": "1"
+        },
+        {
+          "when": [
+            "X < 0.03"
+          ],
+          "expr": "2.5"
+        },
+        {
+          "when": [
+            "X > 0.1"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.fin_53",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "净利率扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D53:E55、G4:H7"
+  },
+  {
+    "id": "K-SCORE-PV-FIN-59",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "financials.cashflow.operating_net",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "cny"
+      },
+      "cases": [
+        {
+          "when": [
+            "X > -1000000000.0",
+            "X < 1200000000.0"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "X > -2000000000.0",
+            "X < -1000000000.0"
+          ],
+          "expr": "1"
+        },
+        {
+          "when": [
+            "X < -2000000000.0"
+          ],
+          "expr": "2.5"
+        },
+        {
+          "when": [
+            "X > 1200000000.0"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.fin_59",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "经营活动产生的净现金流量扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D59:E61、G4:H7"
+  },
+  {
+    "id": "K-SCORE-PV-FIN-62",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "financials.metrics.free_cash_flow.latest",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "cny"
+      },
+      "cases": [
+        {
+          "when": [
+            "X > -1500000000.0",
+            "X < 1000000000.0"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "X > -3000000000.0",
+            "X < -1500000000.0"
+          ],
+          "expr": "1"
+        },
+        {
+          "when": [
+            "X < -3000000000.0"
+          ],
+          "expr": "2.5"
+        },
+        {
+          "when": [
+            "X > 1000000000.0"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.fin_62",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "自由现金流扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D62:E64、G4:H7"
+  },
+  {
+    "id": "K-SCORE-PV-FIN-74",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "financials.metrics.inventory_turnover.latest",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "times"
+      },
+      "cases": [
+        {
+          "when": [
+            "X > 2.0",
+            "X < 4.0"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "X > 1.0",
+            "X < 2.0"
+          ],
+          "expr": "1"
+        },
+        {
+          "when": [
+            "X < 1.0"
+          ],
+          "expr": "2.5"
+        },
+        {
+          "when": [
+            "X > 4.0"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.fin_74",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "存货周转率扣分；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D74:E76、G4:H7"
+  },
+  {
+    "id": "K-SCORE-PV-LOSS-CURRENT",
+    "authority": "B",
+    "status": "pending",
+    "check": "formula",
+    "expr": "0",
+    "inputs": {
+      "X": {
+        "metric": "financials.income.net_profit",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "X": "cny"
+      },
+      "cases": [
+        {
+          "when": [
+            "X < 0"
+          ],
+          "expr": "1.5"
+        },
+        {
+          "when": [
+            "X >= 0"
+          ],
+          "expr": "0"
+        }
+      ],
+      "policyDerived": true,
+      "aggregation": "partial_only"
+    },
+    "constraints": [
+      "X == X"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "score.deductions.loss_current",
+    "unit": "point",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "当期净利润为负的事件扣分（是否与比率累计待确认）；规则试算，不等于已批准评分",
+    "affects": [
+      "risk",
+      "financial",
+      "industry",
+      "operations"
+    ],
+    "sourceRef": "K-PV-REF-FINANCIAL / D80、G5:H5"
+  }
+]

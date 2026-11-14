@@ -1,0 +1,19 @@
+[
+  {
+    "id": "OB-CONSTRUCTION-ACCEPTANCE",
+    "title": "演示委托约定关键缺陷数应为零",
+    "section": "assessment",
+    "owner": "domain-reviewer",
+    "sourceRef": "合成演示委托书 §2 / 2026-11-13",
+    "knowledgeRefs": [
+      "K-BUILD-METHOD"
+    ],
+    "metrics": [
+      "construction.defects.critical"
+    ],
+    "minPeriods": 1,
+    "policyRequired": true,
+    "decisionCritical": true,
+    "instruction": "检查原始记录的对象、日期、测量范围和单位，正文列出已核实指标及规则判定；缺记录单列影响与补证动作，待确认委托条件不得直接作正式放行依据。"
+  }
+]

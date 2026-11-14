@@ -1,0 +1,42 @@
+[
+  {
+    "file": "光伏滤网规则更新-0413.xlsx",
+    "sha256": "745573258295fd53f331a1fa48c92823b13ca8a40f6c85944ff5a00c6f0ffceb",
+    "repository": "https://github.com/IFOSR/credit-agent",
+    "commit": "24f13cea44b12216e359092ed28420886bae7cc5",
+    "path": "docs/光伏滤网规则更新-0413.xlsx",
+    "authority": "B",
+    "status": "pending",
+    "note": "原件含历史样本数据；只有下列规则投影被执行，不将企业样本或示例分数导入事实。"
+  },
+  {
+    "file": "补充规则-to殷总20260427.xlsx",
+    "sha256": "5acf6056be8bd3cd82ef2a7de86ee4b102ff9383920cb14b95ad76a7e17cd8b7",
+    "repository": "https://github.com/IFOSR/credit-agent",
+    "commit": "24f13cea44b12216e359092ed28420886bae7cc5",
+    "path": "docs/补充规则-to殷总20260427.xlsx",
+    "authority": "B",
+    "status": "pending",
+    "note": "原件含历史样本数据；只有下列规则投影被执行，不将企业样本或示例分数导入事实。"
+  },
+  {
+    "file": "to-殷总补充得分2.xlsx",
+    "sha256": "bd683d0d4aa15e047abc91b0cad5c68cf8aa0e642363446196dfb4f4c8bfdda9",
+    "repository": "https://github.com/IFOSR/credit-agent",
+    "commit": "24f13cea44b12216e359092ed28420886bae7cc5",
+    "path": "docs/to-殷总补充得分2.xlsx",
+    "authority": "B",
+    "status": "pending",
+    "note": "原件含历史样本数据；只有下列规则投影被执行，不将企业样本或示例分数导入事实。"
+  },
+  {
+    "file": "光伏行业2025—2026年趋.docx",
+    "sha256": "4d001d60644a0f3ee7046b449ffe93940bfc2fb2926211e43048c13706019636",
+    "repository": "https://github.com/IFOSR/credit-agent",
+    "commit": "24f13cea44b12216e359092ed28420886bae7cc5",
+    "path": "docs/光伏行业2025—2026年趋.docx",
+    "authority": "B",
+    "status": "pending",
+    "note": "迁入合规与信贷投向原文；行业观点不是当前企业事实或已授权银行政策。"
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "case": "construction-acceptance-exception",
+  "note": "合成测试；待确认政策仅警告，不得作为正式放行依据",
+  "facts": {
+    "construction.defects.critical": 1
+  },
+  "expect": {
+    "verdicts": {
+      "R-CONSTRUCTION-ACCEPTANCE": "fail"
+    }
+  }
+}

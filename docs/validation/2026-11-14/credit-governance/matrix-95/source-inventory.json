@@ -1,0 +1,29 @@
+[
+  {
+    "year": 2025,
+    "url": "https://pdf.dfcfw.com/pdf/H2_AN202604281821711124_1.pdf",
+    "sha256": "10233740d54740b89dfd772eecac5f04d8fef639489acd3b18b1a35e81bce2c1",
+    "bytes": 3311470,
+    "authority": "B",
+    "extraction": "pdftotext -layout",
+    "pages": 314
+  },
+  {
+    "year": 2024,
+    "url": "https://pdf.dfcfw.com/pdf/H2_AN202504291664614542_1.pdf",
+    "sha256": "3dbaf5314ab01f44b58f58e8ad75fea0dce3ced0001db516829f2624b615a3a0",
+    "bytes": 1875585,
+    "authority": "B",
+    "extraction": "pdftotext -layout",
+    "pages": 301
+  },
+  {
+    "year": 2023,
+    "url": "https://pdf.dfcfw.com/pdf/H2_AN202404291631640243_1.pdf",
+    "sha256": "12551fe2d5dce1084ee2f7428516a825bd9fdc2c14bc1cf0ed713c242cff82be",
+    "bytes": 5528948,
+    "authority": "B",
+    "extraction": "pdftotext -layout",
+    "pages": 320
+  }
+]

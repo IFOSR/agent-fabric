@@ -1,0 +1,12 @@
+{
+  "case": "food-cold-chain-normal",
+  "note": "合成测试；待确认政策仅警告，不得作为正式放行依据",
+  "facts": {
+    "coldchain.temperature.max": 8
+  },
+  "expect": {
+    "verdicts": {
+      "R-FOOD-COLD-CHAIN": "pass"
+    }
+  }
+}

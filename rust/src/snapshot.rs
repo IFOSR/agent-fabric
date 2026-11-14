@@ -150,6 +150,12 @@ pub fn build_snapshot(
         rusqlite::params![task_id],
     )?
     .ok_or_else(|| anyhow::anyhow!("task not found"))?;
+    let frozen: Value = task
+        .get("effective_config")
+        .and_then(Value::as_str)
+        .and_then(|s| serde_json::from_str(s).ok())
+        .unwrap_or_else(|| json!({}));
+    let authority_policy: crate::source::AuthorityPolicy = serde_json::from_value(frozen["authority"].clone()).unwrap_or_default();
     let scenario_row = get_json(
         &conn,
         "SELECT * FROM scenario_snapshots WHERE id=?",
@@ -321,6 +327,13 @@ pub fn build_snapshot(
         } else {
             None
         };
+        let mut allowed_tools: Vec<String> = serde_json::from_str(e["allowed_tools"].as_str().unwrap_or("[]")).unwrap_or_default();
+        if role == "main" && task["kind"].as_str() != Some(crate::scenario::service::BUILDER_TASK_KIND) {
+            // Match the two framework capabilities granted by handle_tool.
+            for tool in ["af.progress_snapshot", "af.apply_requirement"] {
+                if !allowed_tools.iter().any(|granted| granted == tool) { allowed_tools.push(tool.to_string()); }
+            }
+        }
         executions.push(json!({
             "id": id,
             "taskId": e["task_id"],
@@ -339,6 +352,7 @@ pub fn build_snapshot(
             "createdAt": e["created_at"],
             "updatedAt": e["updated_at"],
             "predecessorExecutionId": e["predecessor_execution_id"],
+            "allowedTools": allowed_tools,
             "toolCalls": tool_calls,
             "findings": findings,
             "error": error,
@@ -369,6 +383,10 @@ pub fn build_snapshot(
         0
     };
     let pending_work = pending_child_count > 0 || open_main_nodes > 0;
+    let supervision_boundary = crate::real::supervision_boundary(&conn, task_id)?;
+    let pause = get_json(&conn,
+        "SELECT occurred_at, payload FROM audit_events WHERE task_id=? AND type='main.supervision_paused' AND seq>? ORDER BY seq DESC LIMIT 1",
+        rusqlite::params![task_id, supervision_boundary])?;
     for execution in executions.iter_mut() {
         if execution["role"].as_str() != Some("main") {
             continue;
@@ -379,12 +397,13 @@ pub fn build_snapshot(
         let updated_at = execution["updatedAt"].as_str().unwrap_or("").to_string();
         let unavailable =
             cleanup == "RELEASED" || matches!(status, "FAILED" | "UNKNOWN" | "STOPPED");
+        let truncation = get_json(&conn,
+            "SELECT seq, occurred_at, payload FROM audit_events WHERE task_id=? AND execution_id=? AND type='execution.truncated' AND seq>? AND seq>(SELECT COALESCE(MAX(seq),0) FROM audit_events WHERE task_id=? AND execution_id=? AND type='message.assistant') ORDER BY seq DESC LIMIT 1",
+            rusqlite::params![task_id, execution["id"].as_str().unwrap_or(""), supervision_boundary, task_id, execution["id"].as_str().unwrap_or("")])?;
         let (stage, owner, since) = if !is_current_main(&execution["id"], &latest_main) {
             ("SUPERSEDED", "none", updated_at.clone())
         } else if status == "BLOCKED" {
             ("BLOCKED", "none", updated_at.clone())
-        } else if unavailable && task_active {
-            ("MAIN_UNAVAILABLE", "af", updated_at.clone())
         } else if pending_request_map.contains_key(execution["id"].as_str().unwrap_or("")) {
             (
                 "WAITING_USER",
@@ -398,6 +417,18 @@ pub fn build_snapshot(
             ("MAIN_BUSY", "agent", updated_at.clone())
         } else if matches!(run_state, "WAITING_USER" | "WAITING_APPROVAL") {
             ("WAITING_USER", "user", updated_at.clone())
+        } else if pending_work && task_active && pause.is_some() {
+            let pause = pause.as_ref().unwrap();
+            let payload = parse_json(pause["payload"].as_str().unwrap_or("{}"), json!({}));
+            execution["error"] = json!(format!("{}。发送新的继续指令会开启新一轮有上限的恢复。", payload["reason"].as_str().unwrap_or("自动续执行已暂停")));
+            ("MAIN_PAUSED", "user", pause["occurred_at"].as_str().unwrap_or(&updated_at).to_string())
+        } else if pending_work && task_active && truncation.is_some() {
+            let truncation = truncation.as_ref().unwrap();
+            let payload = parse_json(truncation["payload"].as_str().unwrap_or("{}"), json!({}));
+            execution["error"] = json!(format!("模型输出达到长度上限（输出 {} token），本轮未完成；AF 将有限重试，已有内容和已验收结果均保留。", payload["outputTokens"].as_i64().unwrap_or(0)));
+            ("MAIN_INTERRUPTED", "af", truncation["occurred_at"].as_str().unwrap_or(&updated_at).to_string())
+        } else if unavailable && task_active {
+            ("MAIN_UNAVAILABLE", "af", updated_at.clone())
         } else if pending_work {
             ("MAIN_PENDING", "main", updated_at.clone())
         } else {
@@ -410,14 +441,16 @@ pub fn build_snapshot(
 
     let messages = get_all_json(
         &conn,
-        "SELECT * FROM messages WHERE task_id=? ORDER BY created_at DESC LIMIT 300",
+        "SELECT rowid AS ordinal, * FROM messages WHERE task_id=? ORDER BY created_at, rowid",
         rusqlite::params![task_id],
     )?
     .into_iter()
-    .rev()
     .map(|m| {
         json!({
             "id": m["id"],
+            "ordinal": m["ordinal"],
+            "streamState": m["stream_state"],
+            "revision": m["stream_revision"],
             "sender": m["sender"],
             "role": m["role"],
             "content": m["content"],
@@ -440,7 +473,7 @@ pub fn build_snapshot(
 
     let requests = get_all_json(
         &conn,
-        "SELECT * FROM human_requests WHERE task_id=? ORDER BY created_at DESC LIMIT 100",
+        "SELECT * FROM human_requests WHERE task_id=? ORDER BY created_at, rowid",
         rusqlite::params![task_id],
     )?
     .into_iter()
@@ -488,6 +521,7 @@ pub fn build_snapshot(
         )?.into_iter().map(|v| {
             let created_by = v["created_by_execution_id"].as_str();
             json!({
+                "authority": crate::source::authority_with(&authority_policy, v["kind"].as_str().unwrap_or(""), &parse_json(v.get("meta").and_then(Value::as_str).unwrap_or("{}"), json!({})), v["name"].as_str().unwrap_or("")),
                 "id": v["id"],
                 "artifactId": v["artifact_id"],
                 "version": v["version"],
@@ -512,7 +546,8 @@ pub fn build_snapshot(
             })
             .collect();
         let latest = versions.last().cloned().unwrap_or_else(|| json!({}));
-        let artifact_authority = crate::source::authority_for(
+        let artifact_authority = crate::source::authority_with(
+            &authority_policy,
             a["kind"].as_str().unwrap_or(""),
             &latest["meta"].clone(),
             latest["name"].as_str().unwrap_or(""),
@@ -590,17 +625,12 @@ pub fn build_snapshot(
         }));
     }
 
-    let frozen: Value = task
-        .get("effective_config")
-        .and_then(Value::as_str)
-        .and_then(|s| serde_json::from_str(s).ok())
-        .unwrap_or_else(|| json!({}));
     let frozen_rules: Vec<crate::domain::RuleDef> = frozen
         .get("rules")
         .cloned()
         .and_then(|v| serde_json::from_value(v).ok())
         .unwrap_or_default();
-    let mut verdict_counts: std::collections::BTreeMap<String, (usize, usize, usize)> =
+    let mut verdict_counts: std::collections::BTreeMap<String, (usize, usize, usize, usize)> =
         std::collections::BTreeMap::new();
     for finding in &findings {
         if let Some(list) = finding["verdicts"].as_array() {
@@ -614,6 +644,7 @@ pub fn build_snapshot(
                     "pass" => entry.0 += 1,
                     "fail" => entry.1 += 1,
                     "not_evaluable" => entry.2 += 1,
+                    "not_applicable" => entry.3 += 1,
                     _ => {}
                 }
             }
@@ -622,12 +653,15 @@ pub fn build_snapshot(
     let domain_rules: Vec<Value> = frozen_rules
         .iter()
         .map(|rule| {
-            let (pass, fail, unknown) = verdict_counts.get(&rule.id).copied().unwrap_or((0, 0, 0));
+            let (pass, fail, unknown, not_applicable) = verdict_counts.get(&rule.id).copied().unwrap_or((0, 0, 0, 0));
             json!({
                 "id": rule.id,
                 "category": if rule.category.is_empty() { "calculation" } else { rule.category.as_str() },
                 "severity": rule.severity,
                 "effectiveSeverity": rule.effective_severity(),
+                "check": rule.check,
+                "metric": rule.metric,
+                "affects": rule.affects,
                 "authority": rule.authority,
                 "status": rule.status,
                 "required": rule.required,
@@ -637,6 +671,7 @@ pub fn build_snapshot(
                 "pass": pass,
                 "fail": fail,
                 "notEvaluable": unknown,
+                "notApplicable": not_applicable,
             })
         })
         .collect();
@@ -673,7 +708,7 @@ pub fn build_snapshot(
                         .filter(|entry| match entry["roles"].as_array() {
                             Some(roles) => {
                                 roles.is_empty()
-                                    || roles.iter().any(|r| r.as_str() == Some(role_id.as_str()))
+                                    || roles.iter().any(|r| r.as_str() == Some("all") || r.as_str() == Some(role_id.as_str()))
                             }
                             None => true,
                         })
@@ -691,12 +726,21 @@ pub fn build_snapshot(
                 .unwrap_or_default();
             role_bindings.insert(
                 role_id.clone(),
-                json!({ "knowledge": knowledge, "skills": skills }),
+                json!({ "knowledge": knowledge, "skills": skills, "name": role["name"], "description": role["description"], "prompt": role["prompt"], "promptDigest": role["promptDigest"], "tools": role["tools"], "skillDetails": role["skills"] }),
             );
         }
     }
+    let reads = get_all_json(&conn,
+        "SELECT * FROM tool_calls WHERE task_id=? AND tool_name IN ('af.knowledge_read','af.skill_read') ORDER BY created_at, rowid",
+        rusqlite::params![task_id])?.into_iter().map(|row| json!({
+            "id": row["id"], "executionId": row["execution_id"], "toolId": row["tool_name"],
+            "state": row["state"], "args": parse_json(row["args"].as_str().unwrap_or("{}"), json!({})), "at": row["created_at"],
+        })).collect::<Vec<_>>();
     let domain = json!({
+        "reads": reads,
         "roleBindings": Value::Object(role_bindings),
+        "knowledge": frozen["knowledge"],
+        "delivery": frozen["delivery"],
         "revisionId": frozen["revisionId"],
         "digest": frozen["digest"],
         "packages": frozen["domainPackages"].clone(),
@@ -733,11 +777,10 @@ pub fn build_snapshot(
 
     let audit = get_all_json(
         &conn,
-        "SELECT * FROM audit_events WHERE task_id=? ORDER BY seq DESC LIMIT 300",
+        "SELECT * FROM audit_events WHERE task_id=? ORDER BY seq",
         rusqlite::params![task_id],
     )?
     .into_iter()
-    .rev()
     .map(|e| {
         json!({
             "recordId": e["record_id"],

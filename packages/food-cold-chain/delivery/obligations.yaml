@@ -1,0 +1,19 @@
+[
+  {
+    "id": "OB-FOOD-COLD-CHAIN",
+    "title": "最高记录温度不得超过演示委托条件 8°C",
+    "section": "assessment",
+    "owner": "domain-reviewer",
+    "sourceRef": "合成演示委托书 §2 / 2026-11-13",
+    "knowledgeRefs": [
+      "K-COLD-METHOD"
+    ],
+    "metrics": [
+      "coldchain.temperature.max"
+    ],
+    "minPeriods": 1,
+    "policyRequired": true,
+    "decisionCritical": true,
+    "instruction": "检查原始记录的对象、日期、测量范围和单位，正文列出已核实指标及规则判定；缺记录单列影响与补证动作，待确认委托条件不得直接作正式放行依据。"
+  }
+]

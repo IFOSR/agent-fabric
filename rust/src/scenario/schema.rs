@@ -136,6 +136,15 @@ fn default_pending() -> String {
 #[serde(rename_all = "camelCase")]
 pub struct DeliverySectionDef {
     #[serde(default)]
+    pub required_tables: std::collections::BTreeMap<String, Vec<String>>,
+    /// Reader-facing subsections and presentation requirements, frozen with the domain package.
+    #[serde(default)]
+    pub required_headings: Vec<String>,
+    #[serde(default)]
+    pub require_table: bool,
+    #[serde(default)]
+    pub require_chart: bool,
+    #[serde(default)]
     pub key: String,
     #[serde(default)]
     pub title: String,
@@ -158,6 +167,8 @@ pub struct DeliverySectionDef {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct DeliveryDef {
+    #[serde(default)]
+    pub obligations: Vec<crate::assurance::Obligation>,
     #[serde(default)]
     pub summary: String,
     #[serde(default)]
@@ -373,6 +384,7 @@ pub fn default_main_tools() -> Vec<String> {
         "af.web_search",
         "af.web_fetch",
         "af.finding_commit",
+        "af.calculate",
         "af.report_render",
         "af.archive_report",
         "af.skill_read",

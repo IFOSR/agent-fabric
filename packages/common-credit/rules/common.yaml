@@ -18,6 +18,8 @@
   status: confirmed
   check: formula
   expr: "TL / TA"
+  params:
+    inputUnits: { TL: cny, TA: cny }
   inputs:
     TL:
       metric: financials.balance.total_liabilities

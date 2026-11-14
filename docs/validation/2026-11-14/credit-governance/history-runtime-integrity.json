@@ -1,0 +1,57 @@
+{
+  "baseline": "SQLite consistent backup before runtime maintenance; compared after rev_3e602218c52c62b8 applied",
+  "checks": [
+    {
+      "kind": "task-frozen-config",
+      "id": "task_6587bc15e2f3",
+      "unchanged": true
+    },
+    {
+      "kind": "task-frozen-config",
+      "id": "task_3d15b05ae217",
+      "unchanged": true
+    },
+    {
+      "kind": "task-frozen-config",
+      "id": "task_10d0bda80c9a",
+      "unchanged": true
+    },
+    {
+      "kind": "task-frozen-config",
+      "id": "task_8ede50ae494c",
+      "unchanged": true
+    },
+    {
+      "kind": "task-frozen-config",
+      "id": "task_1b2f3dadb0f6",
+      "unchanged": true
+    },
+    {
+      "kind": "task-frozen-config",
+      "id": "task_5a17994f626b",
+      "unchanged": true
+    },
+    {
+      "kind": "task-frozen-config",
+      "id": "task_05d26b712e2b",
+      "unchanged": true
+    },
+    {
+      "kind": "report-version",
+      "id": "artv_43f7be2d4326",
+      "unchanged": true
+    },
+    {
+      "kind": "report-version",
+      "id": "artv_246f634038ea",
+      "unchanged": true
+    },
+    {
+      "kind": "report-version",
+      "id": "artv_0f055d9df213",
+      "unchanged": true
+    }
+  ],
+  "result": "PASS",
+  "checkedAt": "2026-11-14T07:31:43.241008+00:00"
+}

@@ -277,6 +277,7 @@ fn delivery_for(domain: &str) -> DeliveryDef {
             })
             .collect(),
         evidence_required: true,
+        obligations: Vec::new(),
     }
 }
 

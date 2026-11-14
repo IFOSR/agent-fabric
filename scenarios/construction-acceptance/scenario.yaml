@@ -1,0 +1,72 @@
+{
+  "id": "construction-acceptance",
+  "version": "0.2.0",
+  "runtime": "pi",
+  "modelProfile": "bank-default",
+  "roles": {
+    "main": {
+      "name": "主 Agent",
+      "description": "核对抽检记录和缺项，形成可复核验收意见",
+      "prompt": "prompts/main.md",
+      "tools": [
+        "af.plan",
+        "af.plan_update",
+        "af.delegate",
+        "af.review_result",
+        "af.report_render",
+        "af.context_commit",
+        "af.progress_snapshot",
+        "af.apply_requirement",
+        "af.context_read",
+        "af.material_list",
+        "af.material_read",
+        "af.knowledge_read",
+        "af.skill_read",
+        "af.calculate",
+        "af.finding_commit",
+        "af.ask_user",
+        "af.progress",
+        "af.submit_result"
+      ]
+    },
+    "domain-reviewer": {
+      "name": "工程质量验收（演示）审查 Agent",
+      "description": "核对抽检记录和缺项，形成可复核验收意见",
+      "prompt": "prompts/reviewer.md",
+      "tools": [
+        "af.context_read",
+        "af.material_list",
+        "af.material_read",
+        "af.knowledge_read",
+        "af.skill_read",
+        "af.calculate",
+        "af.finding_commit",
+        "af.ask_user",
+        "af.progress",
+        "af.submit_result"
+      ]
+    }
+  },
+  "domainPackages": [
+    "construction-acceptance"
+  ],
+  "knowledge": [],
+  "reportTemplate": "templates/report.md",
+  "approvalRequired": [],
+  "checkpoints": [
+    {
+      "id": "scope",
+      "factKey": "scope",
+      "title": "确认任务范围与规范版本",
+      "question": "请确认对象、适用地区、规范日期和交付范围；有缺口请先补充。",
+      "options": [
+        "范围已确认",
+        "需要补充材料"
+      ],
+      "required": true
+    }
+  ],
+  "limits": {
+    "maxParallelChildren": 4
+  }
+}

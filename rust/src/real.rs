@@ -6,7 +6,7 @@ use crate::models::Actor;
 use crate::runtime::AppState;
 use crate::web;
 use anyhow::{anyhow, bail, Result};
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
@@ -14,11 +14,57 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+/// A turn has one AF identity from its first token through durable replay.
+#[derive(Clone)]
+pub struct LiveMessage {
+    id: String,
+    created_at: String,
+    revision: u64,
+    blocks: std::collections::BTreeMap<(usize, String), String>,
+}
+
+impl LiveMessage {
+    fn new() -> Self {
+        Self { id: new_id("msg"), created_at: now(), revision: 0, blocks: Default::default() }
+    }
+    fn update(&mut self, index: usize, channel: &str, text: &str, replace: bool) {
+        self.revision += 1;
+        let block = self.blocks.entry((index, channel.to_string())).or_default();
+        if replace { *block = text.to_string(); } else { block.push_str(text); }
+    }
+    fn text(&self, channel: &str) -> String {
+        self.blocks.iter().filter(|((_, c), _)| c == channel)
+            .map(|(_, text)| text.as_str()).collect()
+    }
+}
+
+fn persist_live_message(db: &Db, task_id: &str, execution_id: &str, live: &LiveMessage,
+    text: &str, thinking: &str, complete: bool) -> Result<Option<i64>> {
+    let exec = execution_row(db, execution_id)?;
+    db.write(|tx| {
+        let changed = tx.tx.execute(
+            "INSERT INTO messages (id,task_id,session_id,execution_id,sender,role,content,thinking,created_at,stream_state,stream_revision)
+             VALUES (?,?,?,?,'assistant',?,?,?,?,?,?)
+             ON CONFLICT(id) DO UPDATE SET content=excluded.content,thinking=excluded.thinking,stream_state=excluded.stream_state,stream_revision=excluded.stream_revision
+             WHERE messages.stream_state='streaming'",
+            params![live.id, task_id, exec["session_id"].as_str().unwrap_or(""), execution_id,
+                exec["role"].as_str().unwrap_or("main"), text, thinking, live.created_at,
+                if complete { "complete" } else { "streaming" }, (live.revision + u64::from(complete)) as i64],
+        )?;
+        if complete && changed > 0 {
+            tx.audit(task_id, Some(execution_id), Actor::agent(execution_id, exec["role"].as_str().unwrap_or("main")),
+                "message.assistant", json!({"messageId": live.id, "chars": text.chars().count(), "thinkingChars": thinking.chars().count()}))?;
+        }
+        if changed == 0 { return Ok(None); }
+        Ok(Some(tx.tx.query_row("SELECT rowid FROM messages WHERE id=?", params![live.id], |r| r.get(0))?))
+    })
+}
+
 pub struct PiProcess {
     pub stdin: Arc<Mutex<ChildStdin>>,
     pub child: Arc<Mutex<Child>>,
     pub run_state: Arc<Mutex<String>>,
-    pub current_message: Arc<Mutex<Option<String>>>,
+    pub current_message: Arc<Mutex<Option<LiveMessage>>>,
 }
 
 pub struct RealRuntime {
@@ -346,8 +392,8 @@ fn build_system_prompt(state: &AppState, task_id: &str, execution_id: &str) -> R
 - 判断为需求变更时调用 af_apply_requirement：content 必填，affectedNodes 传受影响节点或角色；服务端会做下游闭包和返工。不要只口头答应。\n\
 - 子 Agent：完成分配范围后用 af_submit_result 提交 findings、evidenceRefs 和 unresolved；不要声称已经验收。用户直接 @ 你时只回答/执行当前请求，不擅自修改已验收结果。\n\
 - 公开年报和公开数据要主动检索；网络错误可换来源或重试，不要要求用户补件。\n\
-- 报告正文中的数字必须用 `{{claim:<metric>}}` 占位符引用已核实 claim；服务端会替换为核对过的值并在替换后拒绝任何其他数字（年份除外）。确有必须出现的字面数字，用 allowedLiterals 显式列出。
-- 用中文回复，简洁、结构化。\n\n## 本执行可用工具\n{}\n",
+- 报告正文中的数字必须用 `{{{{claim:<metric>}}}}` 占位符引用已核实 claim（双层花括号，不是单层）；服务端会替换为核对过的值并在替换后拒绝任何其他数字（年份除外）。确有必须出现的字面数字，用 allowedLiterals 显式列出。
+- 对话进度简洁；报告须充分论证，包含比较表、图注和局限，不可用摘要代替完整分析。长报告逐章 af_report_render(draft=true) 保存，最后 useDraft=true、sections=[] 合成；图用 charts 的核实 metrics 或定性 flow。\n\n## 本执行可用工具\n{}\n",
             role_def.prompt.trim(),
             tool_lines
         );
@@ -388,6 +434,8 @@ fn build_system_prompt(state: &AppState, task_id: &str, execution_id: &str) -> R
         if !template.trim().is_empty() {
             prompt.push_str("\n\n## 报告模板（章节 key 必须一致）\n");
             prompt.push_str(&template);
+            prompt.push_str(&format!("\n\n交付校验要求：{}", serde_json::to_string(&effective.delivery.sections).unwrap_or_default()));
+            if !effective.delivery.obligations.is_empty() { prompt.push_str("\n业务履约清单由领域包冻结。先用 af_context_read(section=obligations) 分页读取，按 owner 委派。长章用 af_report_render(stage=true) 按小节 appendBody、逐批 assessments 保存未校验片段，最后 useDraft=true 全量校验发布，避免长输出截断。每章 assessments 逐项提交 obligationId/status/analysis/creditImpact/nextAction，缺口必须有 reason；清单声明 assessmentFields 时必须按允许值填写 review；未核实的数值或事件不能标 supported。定性事项附 findingIds 且引用规定知识。已有结果必须写入正文，已有输入必须完成计算。af_report_render(assessOnly=true,title=预检,sections=[]) 可检查未闭环事项，不生成报告。"); }
         }
         if !effective.business.name.trim().is_empty() {
             prompt.push_str(&format!(
@@ -653,12 +701,11 @@ pub fn send_prompt(state: &AppState, execution_id: &str, text: &str) -> Result<(
     let Some(process) = state.real.get(execution_id) else {
         bail!("no live Pi process for {}", execution_id);
     };
-    let running = process
+    let mut run_state = process
         .run_state
         .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_str()
-        == "RUNNING";
+        .unwrap_or_else(|e| e.into_inner());
+    let running = run_state.as_str() == "RUNNING";
     // Pi's own queue semantics: idle prompts start a turn; messages sent during
     // a run use steer, delivered after the current tool batch and before the next
     // LLM call. AF does not maintain a second queue.
@@ -667,9 +714,27 @@ pub fn send_prompt(state: &AppState, execution_id: &str, text: &str) -> Result<(
         "id": new_id("cmd"),
         "message": text,
     });
+    if !running {
+        let exec = execution_row(&state.db, execution_id)?;
+        state.db.write(|tx| {
+            tx.tx.execute("UPDATE executions SET run_state='RUNNING', updated_at=? WHERE id=?", params![now(), execution_id])?;
+            tx.audit(exec["task_id"].as_str().unwrap_or(""), Some(execution_id), Actor::af(), "execution.running", json!({"reason":"prompt dispatched"}))?;
+            Ok(())
+        })?;
+        *run_state = "RUNNING".into();
+    }
     let mut stdin = process.stdin.lock().unwrap_or_else(|e| e.into_inner());
-    writeln!(stdin, "{}", record)?;
-    stdin.flush()?;
+    let sent = writeln!(stdin, "{}", record).and_then(|_| stdin.flush());
+    if let Err(error) = sent {
+        if !running {
+            *run_state = "IDLE".into();
+            let _ = state.db.write(|tx| {
+                tx.tx.execute("UPDATE executions SET run_state='IDLE', updated_at=? WHERE id=?", params![now(), execution_id])?;
+                Ok(())
+            });
+        }
+        return Err(error.into());
+    }
     Ok(())
 }
 
@@ -686,15 +751,13 @@ fn on_record(
             *process.run_state.lock().unwrap_or_else(|e| e.into_inner()) = "RUNNING".into();
         }
         "message_start" => {
-            let id = record["message"]["id"]
-                .as_str()
-                .or_else(|| record["messageId"].as_str())
-                .map(ToString::to_string)
-                .unwrap_or_else(|| new_id("turn"));
-            *process
-                .current_message
-                .lock()
-                .unwrap_or_else(|e| e.into_inner()) = Some(id);
+            if record["message"]["role"].as_str() == Some("assistant") {
+                let _ = state.db.write(|tx| {
+                    tx.tx.execute("UPDATE messages SET stream_state='interrupted', stream_revision=stream_revision+1 WHERE execution_id=? AND stream_state='streaming'", params![execution_id])?;
+                    Ok(())
+                });
+                *process.current_message.lock().unwrap_or_else(|e| e.into_inner()) = Some(LiveMessage::new());
+            }
         }
         "message_update" => {
             let delta = &record["assistantMessageEvent"];
@@ -707,37 +770,34 @@ fn on_record(
                 _ => ("", None),
             };
             if let Some(text) = payload {
-                if !text.is_empty() {
-                    let message_id = process
-                        .current_message
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .clone()
-                        .unwrap_or_else(|| {
-                            let id = new_id("turn");
-                            *process
-                                .current_message
-                                .lock()
-                                .unwrap_or_else(|e| e.into_inner()) = Some(id.clone());
-                            id
-                        });
-                    let mut payload = json!({
-                        "taskId": task_id,
-                        "executionId": execution_id,
-                        "messageId": message_id,
-                        "channel": channel,
-                        "delta": text,
-                    });
-                    if event_type == "thinking_end" || event_type == "text_end" {
-                        payload["replace"] = json!(true);
-                        payload["content"] = json!(text);
-                    }
-                    let _ = state.delta_hub.send(payload);
+                let mut current = process.current_message.lock().unwrap_or_else(|e| e.into_inner());
+                let live = current.get_or_insert_with(LiveMessage::new);
+                let index = delta["contentIndex"].as_u64().unwrap_or(0) as usize;
+                live.update(index, channel, text, event_type.ends_with("_end"));
+                let answer = live.text("text");
+                let thinking = live.text("thinking");
+                // Commit before publishing: refreshing after a visible token can
+                // always recover it. Full channel values make reconnect idempotent.
+                match persist_live_message(&state.db, task_id, execution_id, live, &answer, &thinking, false) {
+                    Ok(Some(ordinal)) => { let _ = state.delta_hub.send(json!({
+                        "taskId": task_id, "executionId": execution_id, "messageId": live.id,
+                        "createdAt": live.created_at, "channel": channel, "replace": true,
+                        "content": live.text(channel),
+                        "message": {"id": live.id, "sender": "assistant", "role": execution_row(&state.db, execution_id).ok().map(|e| e["role"].clone()),
+                            "executionId": execution_id, "createdAt": live.created_at, "ordinal": ordinal,
+                            "content": answer, "thinking": thinking, "streamState": "streaming", "revision": live.revision},
+                    })); }
+                    Ok(None) => {}, // A stopped/completed record cannot publish late tokens.
+                    Err(error) => tracing::error!(%error, "failed to persist streamed message"),
                 }
             }
         }
         "agent_settled" => {
             *process.run_state.lock().unwrap_or_else(|e| e.into_inner()) = "IDLE".into();
+            let _ = state.db.write(|tx| {
+                tx.tx.execute("UPDATE messages SET stream_state='interrupted', stream_revision=stream_revision+1 WHERE execution_id=? AND stream_state='streaming'", params![execution_id])?;
+                Ok(())
+            });
             *process
                 .current_message
                 .lock()
@@ -783,18 +843,16 @@ fn on_record(
                     }
                 }
             }
-            if !text.trim().is_empty() || !thinking.trim().is_empty() {
-                let _ = insert_message_with_thinking(
-                    &state.db,
-                    task_id,
-                    execution_id,
-                    "assistant",
-                    &execution_row(&state.db, execution_id)
-                        .map(|e| e["role"].as_str().unwrap_or("main").to_string())
-                        .unwrap_or_else(|_| "main".into()),
-                    &text,
-                    Some(&thinking),
-                );
+            let live = process.current_message.lock().unwrap_or_else(|e| e.into_inner())
+                .clone().unwrap_or_else(LiveMessage::new);
+            // Some runtimes emit an empty end frame after cancellation. Preserve
+            // the last durable channel rather than erasing visible output.
+            if text.is_empty() { text = live.text("text"); }
+            if thinking.is_empty() { thinking = live.text("thinking"); }
+            if !text.is_empty() || !thinking.is_empty() || !live.blocks.is_empty() {
+                if let Err(error) = persist_live_message(&state.db, task_id, execution_id, &live, &text, &thinking, true) {
+                    tracing::error!(%error, "failed to finalize assistant message");
+                }
             }
             if message.get("stopReason").and_then(Value::as_str) == Some("length") {
                 // The model hit the output budget (or the request exceeded the
@@ -908,7 +966,17 @@ fn maybe_nudge_main(state: &AppState, task_id: &str, execution_id: &str) {
     nudge_main_if_stuck(state, task_id, execution_id);
 }
 
+/// Explicit human intervention starts a fresh bounded recovery window. Keep
+/// historical attempts for audit, but never charge them to a new request.
+pub fn supervision_boundary(conn: &rusqlite::Connection, task_id: &str) -> rusqlite::Result<i64> {
+    Ok(conn.query_row(
+        "SELECT COALESCE(MAX(seq),0) FROM audit_events WHERE task_id=? AND type IN ('message.user','task.recovered','request.answered')",
+        params![task_id], |row| row.get(0),
+    )?)
+}
+
 fn nudge_main_if_stuck(state: &AppState, task_id: &str, execution_id: &str) {
+    let boundary = state.db.read(|conn| supervision_boundary(conn, task_id)).unwrap_or(0);
     let Ok(Some(task)) = state.db.read(|c| {
         get_json(
             c,
@@ -924,15 +992,15 @@ fn nudge_main_if_stuck(state: &AppState, task_id: &str, execution_id: &str) {
     ) {
         return;
     }
-    // Waiting on the human, or on review of a child result: those paths already
-    // prompt main, a second nudge would only duplicate work.
+    // Human decisions must remain blocking. Child review is main's work: the
+    // initial notification may have been lost, or main may have settled before
+    // reviewing it. Recover that work with the same bounded supervision window.
     let pending: i64 = state
         .db
         .read(|c| {
             c.query_row(
-                "SELECT (SELECT COUNT(*) FROM human_requests WHERE task_id=? AND status='PENDING')
-                      + (SELECT COUNT(*) FROM execution_results WHERE task_id=? AND review_state='AWAITING_REVIEW')",
-                params![task_id, task_id],
+                "SELECT COUNT(*) FROM human_requests WHERE task_id=? AND status='PENDING'",
+                params![task_id],
                 |row| row.get(0),
             )
         })
@@ -940,6 +1008,11 @@ fn nudge_main_if_stuck(state: &AppState, task_id: &str, execution_id: &str) {
     if pending > 0 {
         return;
     }
+    let pending_reviews: Vec<String> = state.db.read(|c| {
+        let mut stmt=c.prepare("SELECT r.id,e.role FROM execution_results r JOIN executions e ON e.id=r.execution_id WHERE r.task_id=? AND r.review_state='PENDING' ORDER BY r.created_at,r.rowid")?;
+        let rows=stmt.query_map(params![task_id],|row|Ok(format!("- resultId: {} · {}",row.get::<_,String>(0)?,row.get::<_,String>(1)?)))?.collect::<std::result::Result<Vec<_>,_>>()?;
+        Ok(rows)
+    }).unwrap_or_default();
     let plan_version = task["plan_version"].as_i64().unwrap_or(0);
     // Children still working means main is legitimately idle; only step in when
     // main is the last thing between the plan and the report.
@@ -955,7 +1028,7 @@ fn nudge_main_if_stuck(state: &AppState, task_id: &str, execution_id: &str) {
             )
         })
         .unwrap_or(0);
-    if children_open > 0 {
+    if children_open > 0 && pending_reviews.is_empty() {
         return;
     }
     let open_nodes: Vec<String> = state
@@ -976,38 +1049,23 @@ fn nudge_main_if_stuck(state: &AppState, task_id: &str, execution_id: &str) {
             Ok(rows)
         })
         .unwrap_or_default();
-    if open_nodes.is_empty() {
+    if open_nodes.is_empty() && pending_reviews.is_empty() {
         return;
     }
-    // Truncated turns cannot be fixed by prompting: the request itself is over
-    // the window. Stop supervising instead of burning calls on the same failure.
-    let (truncated, last_truncation): (i64, Option<String>) = state
-        .db
-        .read(|c| {
-            c.query_row(
-                "SELECT COUNT(*), MAX(occurred_at) FROM audit_events WHERE task_id=? AND type='execution.truncated'",
-                params![task_id],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-        })
-        .unwrap_or((0, None));
-    let truncated_recently = last_truncation
-        .as_deref()
-        .and_then(|at| chrono::DateTime::parse_from_rfc3339(at).ok())
-        .map(|at| {
-            chrono::Utc::now()
-                .signed_duration_since(at.with_timezone(&chrono::Utc))
-                .num_seconds()
-                < 600
-        })
-        .unwrap_or(false);
-    if truncated_recently && truncated >= 2 {
+    let review_prompt=if pending_reviews.is_empty(){String::new()}else{format!("\n待主 Agent 实质验收的子结果：\n{}\n先用 af_context_read(resultId=...) 核查证据和结论，再调用 af_review_result 接受或返工；不能把提醒视为已验收，也不要在待验收时发布报告。",pending_reviews.join("\n"))};
+    // stopReason=length means an output budget was exhausted; it does not prove
+    // the input exceeded the context window. Allow one focused continuation,
+    // then pause repeated truncation within this human-request window.
+    let truncated: i64 = state.db.read(|c| {
+        c.query_row("SELECT COUNT(*) FROM audit_events WHERE task_id=? AND execution_id=? AND type='execution.truncated' AND seq>?", params![task_id, execution_id, boundary], |row| row.get(0))
+    }).unwrap_or(0);
+    if truncated >= 2 {
         let paused: i64 = state
             .db
             .read(|c| {
                 c.query_row(
-                    "SELECT COUNT(*) FROM audit_events WHERE task_id=? AND type='main.supervision_paused'",
-                    params![task_id],
+                    "SELECT COUNT(*) FROM audit_events WHERE task_id=? AND type='main.supervision_paused' AND seq>?",
+                    params![task_id, boundary],
                     |row| row.get(0),
                 )
             })
@@ -1020,7 +1078,7 @@ fn nudge_main_if_stuck(state: &AppState, task_id: &str, execution_id: &str) {
                     Actor::af(),
                     "main.supervision_paused",
                     json!({
-                        "reason": "模型输出连续被截断（上下文超过窗口），继续唤醒不会产生进展",
+                        "reason": "本轮模型输出两次达到长度上限，自动续执行已暂停；请缩小本轮交付范围或调整模型输出预算后继续",
                         "truncatedTurns": truncated,
                     }),
                 )?;
@@ -1033,8 +1091,8 @@ fn nudge_main_if_stuck(state: &AppState, task_id: &str, execution_id: &str) {
         .db
         .read(|c| {
             c.query_row(
-                "SELECT COUNT(*), MAX(occurred_at) FROM audit_events WHERE task_id=? AND type='main.nudged'",
-                params![task_id],
+                "SELECT COUNT(*), MAX(occurred_at) FROM audit_events WHERE task_id=? AND type='main.nudged' AND seq>?",
+                params![task_id, boundary],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
         })
@@ -1044,8 +1102,8 @@ fn nudge_main_if_stuck(state: &AppState, task_id: &str, execution_id: &str) {
             .db
             .read(|c| {
                 c.query_row(
-                    "SELECT COUNT(*) FROM audit_events WHERE task_id=? AND type='main.supervision_paused'",
-                    params![task_id],
+                    "SELECT COUNT(*) FROM audit_events WHERE task_id=? AND type='main.supervision_paused' AND seq>?",
+                    params![task_id, boundary],
                     |row| row.get(0),
                 )
             })
@@ -1098,8 +1156,8 @@ fn nudge_main_if_stuck(state: &AppState, task_id: &str, execution_id: &str) {
             .db
             .read(|c| {
                 c.query_row(
-                    "SELECT COUNT(*), MAX(occurred_at) FROM audit_events WHERE task_id=? AND type='main.auto_recovered'",
-                    params![task_id],
+                    "SELECT COUNT(*), MAX(occurred_at) FROM audit_events WHERE task_id=? AND type='main.auto_recovered' AND seq>?",
+                    params![task_id, boundary],
                     |row| Ok((row.get(0)?, row.get(1)?)),
                 )
             })
@@ -1117,7 +1175,7 @@ fn nudge_main_if_stuck(state: &AppState, task_id: &str, execution_id: &str) {
             let prompt = format!(
                 "【AF 恢复】你上一次的回答中断了。计划里还有 {} 个主 Agent 节点未完成：\n{}\n\n请先用 af_context_read / af_plan_update 了解当前进度，再继续完成剩余节点（必要时调用 af_report_render 生成报告）。任务已完成的部分不要重做。",
                 open_nodes.len(),
-                open_nodes.join("\n")
+                format!("{}{}",open_nodes.join("\n"),review_prompt)
             );
             match crate::runtime::resume_main(state, task_id, &prompt) {
                 Err(err) => tracing::warn!(task = task_id, error = %err, "supervisor failed to resume main"),
@@ -1128,7 +1186,7 @@ fn nudge_main_if_stuck(state: &AppState, task_id: &str, execution_id: &str) {
                         None,
                         Actor::af(),
                         "main.auto_recovered",
-                        json!({ "openNodes": open_nodes, "idleSeconds": stale_for }),
+                        json!({ "openNodes": open_nodes, "pendingReviews":pending_reviews,"idleSeconds": stale_for }),
                     )?;
                     Ok(())
                 });
@@ -1137,11 +1195,16 @@ fn nudge_main_if_stuck(state: &AppState, task_id: &str, execution_id: &str) {
         }
         return;
     }
-    let text = format!(
-        "【AF 监督提醒】计划里还有 {} 个主 Agent 节点未完成：\n{}\n\n         直接继续执行，不要重新读取上下文或进度（你已经读过）。\n         如果剩余节点是报告渲染：立即调用 af_report_render，sections 必须覆盖交付契约要求的全部章节，正文数字只能用 {{{{claim:<metric>}}}} 引用；         如果上次调用被拒绝，按错误信息修正参数后重试。\n         只有确实需要用户决策时才用 af_ask_user，否则不要结束回合。",
+    let mut text = format!(
+        "【AF 监督提醒】计划里还有 {} 个主 Agent 节点未完成：\n{}\n\n         直接继续执行，不要重新读取上下文或进度（你已经读过）。\n         如果剩余节点是报告渲染：立即调用 af_report_render，长报告可逐章 draft=true 保存，最后 useDraft=true、sections=[] 合成；必须覆盖交付契约全部章节，不能压缩必答分析。正文数字只能用 {{{{claim:<metric>}}}} 引用；         如果上次调用被拒绝，按错误信息修正参数后重试。\n         只有确实需要用户决策时才用 af_ask_user，否则不要结束回合。",
         open_nodes.len(),
         open_nodes.join("\n")
     );
+    text.push_str(&review_prompt);
+    if truncated > 0 {
+        text.push_str("\n上次模型输出达到长度上限，思考已保存但未形成下一次工具调用。这不表示审核完成，也不证明输入超出上下文。请缩小单次动作：只完成下一项必要工具调用，然后逐项推进；复用已验收结论，不重做分析、不一次新增大量指标，不以没有依据的数字填补缺口。");
+    }
+
     if send_prompt(state, execution_id, &text).is_ok() {
         let _ = state.db.write(|tx| {
             tx.audit(
@@ -1149,7 +1212,7 @@ fn nudge_main_if_stuck(state: &AppState, task_id: &str, execution_id: &str) {
                 Some(execution_id),
                 Actor::af(),
                 "main.nudged",
-                json!({ "attempt": attempts + 1, "openNodes": open_nodes }),
+                json!({ "attempt": attempts + 1, "openNodes": open_nodes,"pendingReviews":pending_reviews }),
             )?;
             Ok(())
         });
@@ -1158,6 +1221,10 @@ fn nudge_main_if_stuck(state: &AppState, task_id: &str, execution_id: &str) {
 
 fn on_exit(state: &AppState, task_id: &str, execution_id: &str) {
     state.real.remove(execution_id);
+    let _ = state.db.write(|tx| {
+        tx.tx.execute("UPDATE messages SET stream_state='interrupted', stream_revision=stream_revision+1 WHERE execution_id=? AND stream_state='streaming'", params![execution_id])?;
+        Ok(())
+    });
     let Ok(exec) = execution_row(&state.db, execution_id) else {
         return;
     };
@@ -1585,6 +1652,12 @@ pub fn on_checkpoint_answer(state: &AppState, task_id: &str) -> Result<()> {
 }
 
 pub fn stop_task(state: &AppState, task_id: &str) {
+    // Freeze the last visible tokens before terminating the process, including
+    // runtimes whose descendants keep stdout open after the direct child exits.
+    let _ = state.db.write(|tx| {
+        tx.tx.execute("UPDATE messages SET stream_state='interrupted', stream_revision=stream_revision+1 WHERE task_id=? AND stream_state='streaming'", params![task_id])?;
+        Ok(())
+    });
     let ids = state
         .db
         .read(|c| {
@@ -1609,6 +1682,15 @@ pub fn stop_task(state: &AppState, task_id: &str) {
 // ---------------------------------------------------------------------------
 // Internal tool API
 // ---------------------------------------------------------------------------
+
+fn denied_tool(state: &AppState, identity: &ExecIdentity, tool: &str, reason: &str) -> ApiResult<Value> {
+    state.db.write(|tx| {
+        tx.audit(&identity.task_id, Some(&identity.execution_id), Actor::agent(&identity.execution_id, &identity.role),
+            "tool.denied", json!({"toolId": tool, "reason": reason, "generation": identity.generation}))?;
+        Ok(())
+    })?;
+    Err(ApiError::forbidden(reason))
+}
 
 pub fn authenticate(state: &AppState, headers: &axum::http::HeaderMap) -> ApiResult<ExecIdentity> {
     let token = auth::execution_token_from_headers(headers).ok_or_else(|| {
@@ -1693,10 +1775,10 @@ pub async fn handle_tool(
         .any(|t| t == &tool_id && t.starts_with("af.scenario_"))
         || tool_id.starts_with("af.extension_");
     if is_builder && !builder_tools.contains(&tool_id) {
-        return Err(ApiError::forbidden("该工具不对场景维护执行开放"));
+        return denied_tool(state, &identity, &tool_id, "该工具不对场景维护执行开放");
     }
     if !is_builder && builder_only {
-        return Err(ApiError::forbidden("业务执行不能修改场景配置"));
+        return denied_tool(state, &identity, &tool_id, "业务执行不能修改场景配置");
     }
     let execution = execution_row(&state.db, &identity.execution_id)?;
     let mut allowed: Vec<String> = execution["allowed_tools"]
@@ -1711,10 +1793,10 @@ pub async fn handle_tool(
         }
     }
     if !allowed.iter().any(|t| t == &tool_id) {
-        return Err(ApiError::forbidden(format!(
+        return denied_tool(state, &identity, &tool_id, &format!(
             "tool {} is not granted to this execution",
             tool_id
-        )));
+        ));
     }
     let call_row = new_id("tc");
     state.db.write(|tx| {
@@ -1760,6 +1842,7 @@ pub async fn handle_tool(
         "material_read" => tool_material_read(state, &identity, &args),
         "table_parse" => tool_table_parse(state, &identity, &args),
         "finding_commit" => tool_finding_commit(state, &identity, &args),
+        "calculate" => tool_calculate(state, &identity, &args),
         "submit_result" => tool_submit_result(state, &identity, &args),
         "review_result" => tool_review_result(state, &identity, &args),
         "report_render" => tool_report_render(state, &identity, &args),
@@ -2494,7 +2577,7 @@ fn tool_context_read(state: &AppState, id: &ExecIdentity, args: &Value) -> Resul
     // Progressive disclosure with paging: the answer is always small enough for
     // the model window, and `nextOffset` guarantees nothing is silently lost.
     if let Some(finding_id) = args["findingId"].as_str().or(args["key"].as_str()) {
-        return context_read_finding(state, task_id, finding_id)
+        return context_read_finding(state, task_id, finding_id, args)
             .map(|v| bounded_tool_payload(v, 16_000));
     }
     if let Some(result_id) = args["resultId"].as_str() {
@@ -2502,7 +2585,51 @@ fn tool_context_read(state: &AppState, id: &ExecIdentity, args: &Value) -> Resul
             .map(|v| bounded_tool_payload(v, 16_000));
     }
 
+    // A selector alone is a targeted index, never an unfiltered findings dump.
+    // Keep conflicting candidates visible with their owning finding IDs so the
+    // model can verify identity and revise bindings without altering history.
+    if let Some(selector) = args["claimSelector"].as_str() {
+        if args.get("inputPath").is_some() { bail!("展开计算链 inputPath 必须同时指定 findingId 或 key"); }
+        let rows=state.db.read(|c|get_all_json(c,"SELECT id,key,title,state,execution_id,claims FROM findings WHERE task_id=? ORDER BY created_at,id",params![task_id]))?;
+        let role=args["role"].as_str();
+        let mut matches=Vec::new();
+        for row in rows {
+            if let Some(role)=role {
+                let owner:Option<String>=state.db.read(|c|c.query_row("SELECT role FROM executions WHERE id=?",params![row["execution_id"].as_str().unwrap_or("")],|r|r.get(0)).optional())?;
+                if owner.as_deref()!=Some(role) { continue; }
+            }
+            let claims=crate::report::claims(&[&row]);
+            for claim in claims.iter().filter(|c|crate::report::claim_matches(selector,c)) {
+                matches.push(json!({"findingId":row["id"],"key":row["key"],"title":row["title"],"state":row["state"],"claim":claim_summary(claim)}));
+            }
+        }
+        let offset=args["offset"].as_u64().unwrap_or(0) as usize;
+        let limit=(args["limit"].as_u64().unwrap_or(10) as usize).clamp(1,30);
+        return Ok(json!({"claimSelector":selector,"total":matches.len(),"matches":matches.iter().skip(offset).take(limit).collect::<Vec<_>>(),"nextOffset":if offset+limit<matches.len(){Some(offset+limit)}else{None},"hint":"候选不自动合并。核查主体/期间/口径后，stage=true 且章节 replaceFindingIds=true 可替换绑定；展开计算链需 findingId+claimSelector。"}));
+    }
+
     let section = args["section"].as_str().unwrap_or("overview");
+    if section == "report_drafts" {
+        let task=task_row(&state.db,task_id)?;
+        let rows=state.db.read(|c|get_all_json(c,"SELECT section_key,content,updated_at FROM report_section_drafts WHERE task_id=? AND requirement_version=? ORDER BY section_key",params![task_id,task["requirement_version"].as_i64().unwrap_or(1)]))?;
+        if let Some(key)=args["reportSection"].as_str() {
+            let row=rows.iter().find(|r|r["section_key"]==key).ok_or_else(||anyhow!("章节 {} 尚无已保存片段",key))?;
+            let content=row["content"].as_str().unwrap_or("");
+            let offset=args["offset"].as_u64().unwrap_or(0) as usize;
+            let limit=(args["limit"].as_u64().unwrap_or(6000) as usize).clamp(100,12000);
+            let total=content.chars().count();
+            return Ok(json!({"sectionKey":key,"content":content.chars().skip(offset).take(limit).collect::<String>(),"offset":offset,"nextOffset":if offset+limit<total{Some(offset+limit)}else{None},"validated":false}));
+        }
+        return Ok(json!({"sections":rows.iter().map(|r|json!({"key":r["section_key"],"chars":r["content"].as_str().unwrap_or("").chars().count(),"updatedAt":r["updated_at"]})).collect::<Vec<_>>(),"hint":"reportSection 指定章节，offset/limit 按字符分页；片段不是已发布报告"}));
+    }
+    if section == "obligations" {
+        let effective = state.scenarios.for_task(task_id).map_err(|e|anyhow!(e.message))?.ok_or_else(||anyhow!("task scenario missing"))?;
+        let offset=args["offset"].as_u64().unwrap_or(0) as usize;
+        let limit=(args["limit"].as_u64().unwrap_or(15) as usize).clamp(1,30);
+        let role=args["role"].as_str();
+        let items: Vec<_>=effective.delivery.obligations.iter().filter(|o|role.is_none_or(|r|o.owner==r)).collect();
+        return Ok(json!({"revisionId":effective.revision_id,"total":items.len(),"items":items.iter().skip(offset).take(limit).collect::<Vec<_>>(),"nextOffset":if offset+limit<items.len(){Some(offset+limit)}else{None},"hint":"逐项取证/计算，knowledgeRefs 用于 finding citations；主Agent在对应章节 assessments 登记结果，发布前 assessOnly=true 核对。"}));
+    }
     let role = args["role"].as_str().filter(|r| !r.trim().is_empty());
     let offset = args["offset"].as_u64().unwrap_or(0) as usize;
     let limit = (args["limit"].as_u64().unwrap_or(25) as usize).clamp(1, 60);
@@ -2659,6 +2786,8 @@ fn tool_context_read(state: &AppState, id: &ExecIdentity, args: &Value) -> Resul
                                 "value": c["value"],
                                 "unit": c["unit"],
                                 "period": c["period"],
+                                "entity": c["entity"],
+                                "scope": c["scope"],
                             }))
                             .collect()
                     })
@@ -2714,7 +2843,7 @@ fn verdict_counts(raw: &str) -> (usize, usize, usize) {
     (pass, fail, unknown)
 }
 
-fn context_read_finding(state: &AppState, task_id: &str, id_or_key: &str) -> Result<Value> {
+fn context_read_finding(state: &AppState, task_id: &str, id_or_key: &str, args: &Value) -> Result<Value> {
     let row = state.db.read(|c| {
         get_json(
             c,
@@ -2725,6 +2854,14 @@ fn context_read_finding(state: &AppState, task_id: &str, id_or_key: &str) -> Res
     let Some(finding) = row else {
         bail!("找不到结论 {id_or_key}（可先用 af_context_read 查看索引里的 findingId / key）");
     };
+    if let Some(selector)=args["claimSelector"].as_str() {
+        let claims=crate::report::claims(&[&finding]);
+        let mut claim=crate::report::resolve_claim(selector,&claims)?;
+        for variable in args["inputPath"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+            claim=claim["derivation"]["inputs"].get(variable).ok_or_else(||anyhow!("计算链中没有输入 {}",variable))?;
+        }
+        return Ok(json!({"findingId":finding["id"],"claim":claim_summary(claim),"inputs":claim["derivation"]["inputs"].as_object().map(|o|o.iter().map(|(k,v)|(k.clone(),claim_summary(v))).collect::<serde_json::Map<_,_>>()),"hint":"inputPath 按公式变量逐层展开；原始证据与完整计算链未省略或修改"}));
+    }
     let evidence_ids: Vec<String> = finding["evidence_refs"]
         .as_str()
         .and_then(|s| serde_json::from_str(s).ok())
@@ -2764,8 +2901,8 @@ fn context_read_finding(state: &AppState, task_id: &str, id_or_key: &str) -> Res
             "statement": finding["statement"],
             "state": finding["state"],
             "executionId": finding["execution_id"],
-            "claims": finding.get("claims").and_then(|v| v.as_str()).and_then(|s| serde_json::from_str::<Value>(s).ok()),
-            "verdicts": finding.get("verdicts").and_then(|v| v.as_str()).and_then(|s| serde_json::from_str::<Value>(s).ok()),
+            "claims": serde_json::from_str::<Vec<Value>>(finding["claims"].as_str().unwrap_or("[]"))?.iter().map(claim_summary).collect::<Vec<_>>(),
+            "verdicts": serde_json::from_str::<Vec<Value>>(finding["verdicts"].as_str().unwrap_or("[]"))?.into_iter().filter(|v|v["verdict"]!="not_applicable").collect::<Vec<_>>(),
             "citations": finding.get("citations").and_then(|v| v.as_str()).and_then(|s| serde_json::from_str::<Value>(s).ok()),
             "evaluationId": finding["evaluation_id"],
         },
@@ -3136,6 +3273,13 @@ fn commit_finding(
     result_id: Option<&str>,
     dry_run: bool,
 ) -> Result<Value> {
+    commit_finding_with_calculation(state, id, args, result_id, dry_run, None)
+}
+
+fn commit_finding_with_calculation(
+    state: &AppState, id: &ExecIdentity, args: &Value,
+    result_id: Option<&str>, dry_run: bool, calculated: Option<Vec<Value>>,
+) -> Result<Value> {
     let key = args["key"].as_str().unwrap_or("");
     let title = args["title"].as_str().unwrap_or(key);
     let statement = args["statement"].as_str().unwrap_or("");
@@ -3175,7 +3319,23 @@ fn commit_finding(
     if verified.items.is_empty() {
         bail!("至少要引用一条可定位的证据（evidenceRefs）");
     }
-    let claims = parse_claims(&args["claims"], &verified)?;
+    let calculated_metric = calculated.as_ref().and_then(|claims| claims.last()).and_then(|claim| claim["metric"].as_str()).map(str::to_string);
+    let mut claims = parse_claims(&args["claims"], &verified)?;
+    // Check quoted passages when facts are committed, not only at publication.
+    // A numeric anchor somewhere else in the document is not a valid excerpt.
+    let mut source_cache = std::collections::HashMap::new();
+    for claim in &claims {
+        verify_assumption_source(state, &id.task_id, &serde_json::to_value(claim)?)?;
+        if claim.quote.trim().is_empty() { continue; }
+        let evidence = verified.items.iter().find(|e| e["evidenceId"] == claim.evidence_id).unwrap();
+        let version = evidence["materialVersionId"].as_str().unwrap_or("");
+        if !source_cache.contains_key(version) {
+            source_cache.insert(version.to_string(), crate::materials::material_text(&state.db, &state.blobs, version)?);
+        }
+        crate::report::verify_source_excerpt(&serde_json::to_value(claim)?, &json!({"id":claim.evidence_id,"quote":evidence["quote"]}), source_cache.get(version).map(String::as_str))?;
+        crate::calculation::verify_raw_input(&serde_json::to_value(claim)?, source_cache.get(version).map(String::as_str).unwrap_or(""))?;
+    }
+    if let Some(calculated) = calculated { for claim in calculated { claims.push(serde_json::from_value(claim)?); } }
     let facts = claims_to_facts(&claims);
 
     let effective = state
@@ -3188,6 +3348,19 @@ fn commit_finding(
         .unwrap_or_default();
     // The server decides the rule set. `citations` only adds provenance.
     let mut verdicts = crate::domain::checker::evaluate_scoped(&rules, &facts, &verified.ctx());
+    // A required rule bound to this finding's delivery section still applies
+    // when its input is missing. Absence is a gap, never a way to skip a check.
+    if let Some(scenario) = &effective {
+        for (rule, verdict) in rules.iter().zip(verdicts.iter_mut()) {
+            let bound = scenario.delivery.sections.iter().any(|section|
+                rule.affects.contains(&section.key)
+                && section.bind_findings.iter().any(|prefix| key.starts_with(prefix))
+                && (section.bind_roles.is_empty() || section.bind_roles.iter().any(|role| role == "all" || role == &id.role)));
+            if rule.required && bound && verdict.verdict == "not_applicable" {
+                *verdict = crate::domain::checker::evaluate_one(rule, &facts, &verified.ctx());
+            }
+        }
+    }
     for citation in &citations {
         let known_rule = rules.iter().any(|r| &r.id == citation);
         let known_context = effective
@@ -3207,7 +3380,10 @@ fn commit_finding(
         .collect();
     let required_missing: Vec<_> = verdicts
         .iter()
-        .filter(|v| v.verdict == "not_evaluable" && rules.iter().any(|r| r.id == v.rule_id && r.required))
+        .filter(|v| v.verdict == "not_evaluable" && rules.iter().any(|r| r.id == v.rule_id && r.required
+            // A verified intermediate value (e.g. net assets) is not a claim
+            // that every downstream formula (e.g. credit limit) is complete.
+            && calculated_metric.as_ref().is_none_or(|metric| r.check != "formula" || r.claim == *metric)))
         .cloned()
         .collect();
     let policy_hits: Vec<_> = verdicts
@@ -3368,7 +3544,7 @@ fn commit_finding(
         "decision": decision,
         "evidenceCount": evidence.len(),
         "claims": claims.len(),
-        "verdicts": verdicts,
+        "verdicts": verdicts.iter().filter(|v|v.verdict!="not_applicable").collect::<Vec<_>>(),
         "calculationFailures": calculation_failed.iter().map(|v| &v.rule_id).collect::<Vec<_>>(),
         "policyHits": policy_hits.iter().map(|v| &v.rule_id).collect::<Vec<_>>(),
         "unverifiable": required_missing.iter().map(|v| &v.rule_id).collect::<Vec<_>>(),
@@ -3376,7 +3552,7 @@ fn commit_finding(
         "note": match state_name {
             "REJECTED" => "计算/口径校验未通过：该 claim 被拒绝，不会进入报告。",
             "UNVERIFIED" => "必需校验缺少输入：结论列为待核实，不得表述为确定事实。",
-            _ if !policy_hits.is_empty() => "事实已核实，但命中授信政策：报告会展示该风险，批准动作受限。",
+            _ if !policy_hits.is_empty() => "结论已通过服务端检查，但命中领域政策：报告会展示该风险，批准动作受限。",
             _ => "已通过服务端校验。",
         }
     }))
@@ -3386,7 +3562,137 @@ fn tool_finding_commit(state: &AppState, id: &ExecIdentity, args: &Value) -> Res
     commit_finding(state, id, args, None, false)
 }
 
-#[derive(Debug, Clone, serde::Serialize)]
+fn verify_claim_sources(state: &AppState, task_id: &str, claim: &Value, rules: &[crate::domain::RuleDef], cache: &mut std::collections::HashMap<String, String>, depth: usize) -> Result<()> {
+    if depth > 12 { bail!("计算依赖超过十二层，请拆分核对"); }
+    if claim.get("derivation").is_some_and(|d| !d.is_null()) {
+        crate::calculation::verify(claim, rules)?;
+        for input in claim["derivation"]["inputs"].as_object().unwrap().values() {
+            verify_claim_sources(state, task_id, input, rules, cache, depth + 1)?;
+        }
+        return Ok(());
+    }
+    verify_assumption_source(state, task_id, claim)?;
+    let eid = claim["evidenceId"].as_str().unwrap_or("");
+    let evidence = state.db.read(|c| get_json(c, "SELECT * FROM evidence WHERE id=? AND task_id=?", params![eid,task_id]))?
+        .ok_or_else(|| anyhow!("证据 {} 不存在或不属于本任务", eid))?;
+    let version = evidence["material_version_id"].as_str().unwrap_or("");
+    if !cache.contains_key(version) {
+        cache.insert(version.to_string(), crate::materials::material_text(&state.db, &state.blobs, version)?);
+    }
+    crate::calculation::verify_raw_input(claim, cache.get(version).map(String::as_str).unwrap_or(""))
+}
+
+// Assumptions are explicit Agent proposals, never issuer disclosures or user approvals.
+fn verify_assumption_source(state: &AppState, task_id: &str, claim: &Value) -> Result<()> {
+    let row=state.db.read(|c| get_json(c, "SELECT av.meta FROM evidence e JOIN artifact_versions av ON av.id=e.material_version_id WHERE e.id=? AND e.task_id=?", params![claim["evidenceId"].as_str().unwrap_or(""), task_id]))?;
+    let meta: Value=row.and_then(|r| r["meta"].as_str().and_then(|m|serde_json::from_str(m).ok())).unwrap_or_default();
+    if meta["docType"] == "scenario-assumption" {
+        for field in ["metric", "value", "unit", "entity", "period", "scope"] {
+            if claim[field] != meta["scenarioAssumption"]["claim"][field] {
+                bail!("情景假设证据不能改作历史事实或其他口径：{} 不匹配", field);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn record_calculation_assumption(state: &AppState, id: &ExecIdentity, input: &Value) -> Result<Value> {
+    let declaration=&input["assumption"];
+    for field in ["rationale", "limitations"] {
+        if declaration[field].as_str().unwrap_or("").trim().is_empty() { bail!("情景假设必须提供 assumption.{}",field); }
+    }
+    if ["evidenceId", "findingId", "derivation", "quote"].iter().any(|field| input.get(*field).is_some()) {
+        bail!("独立情景假设不能借用年报 evidenceId、findingId、quote 或自填计算链");
+    }
+    let mut claim=input.clone();claim.as_object_mut().unwrap().remove("assumption");
+    let proposal=json!({"status":"agent_proposed", "approvedByUser":false, "claim":claim,
+        "rationale":declaration["rationale"], "limitations":declaration["limitations"], "executionId":id.execution_id, "role":id.role});
+    let text=format!("情景假设（Agent提出，未经用户确认；不是历史事实或预测）\n{}",serde_json::to_string_pretty(&proposal)?);
+    let client_id=format!("scenario-assumption:{}",crate::scenario::digest_text(&text));
+    let material=materials::upload_by_actor(&state.db,&state.blobs,&id.task_id,Actor::agent(&id.execution_id,&id.role),
+        &format!("情景假设 · {}.txt",input["metric"].as_str().unwrap_or("")),Some("text/plain"),text.as_bytes(),Some(&client_id),None,Some("scenario-assumption"))?;
+    let version=material["materialVersionId"].as_str().unwrap();
+    state.db.write(|tx| {
+        tx.tx.execute("UPDATE artifact_versions SET meta=json_set(meta,'$.scenarioAssumption',json(?)) WHERE id=?",params![proposal.to_string(),version])?;
+        tx.audit(&id.task_id,Some(&id.execution_id),Actor::agent(&id.execution_id,&id.role),"assumption.declared",
+            json!({"materialVersionId":version,"proposal":proposal,"authority":"C"}))?;
+        Ok(())
+    })?;
+    claim["evidenceId"]=json!(materials::ensure_evidence(&state.db,&state.blobs,&id.task_id,version,&text)?);
+    claim["quote"]=json!(text);
+    Ok(claim)
+}
+
+fn tool_calculate(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
+    let effective = state.scenarios.for_task(&id.task_id).map_err(|e| anyhow!(e.message))?
+        .ok_or_else(|| anyhow!("task scenario definition missing"))?;
+    let rule_id = args["ruleId"].as_str().unwrap_or("");
+    let rule = effective.rules.iter().find(|r| r.id == rule_id)
+        .ok_or_else(|| anyhow!("计算规则 {} 不在任务冻结领域包中",rule_id))?;
+    let supplied = args["inputs"].as_object().ok_or_else(|| anyhow!("inputs 必须按公式变量提供输入"))?;
+    let mut inputs = std::collections::BTreeMap::new();
+    let mut cache = std::collections::HashMap::new();
+    // Check the frozen formula contract before creating any proposed-assumption material.
+    let has_assumptions=supplied.values().any(|input| input.get("assumption").is_some());
+    if has_assumptions {
+        let mut preview=std::collections::BTreeMap::new();
+        for (variable,input) in supplied {
+            let mut claim=input.clone();
+            if input.get("assumption").is_some() {
+                if !input["metric"].as_str().unwrap_or("").starts_with("sensitivity.assumptions.") || rule.inputs.get(variable).map(|i|i.metric.as_str()) != input["metric"].as_str() {
+                    bail!("只有冻结公式声明的 sensitivity.assumptions 输入可登记为情景假设；财务原值必须取证");
+                }
+                claim["evidenceId"]=json!("pending-assumption");
+            } else if let Some(fid)=input["findingId"].as_str() {
+                let finding=state.db.read(|c|get_json(c,"SELECT claims FROM findings WHERE id=? AND task_id=? AND state='CONFIRMED'",params![fid,id.task_id]))?.ok_or_else(||anyhow!("输入引用 {} 不是本任务已确认的结论",fid))?;
+                let claims:Vec<Value>=serde_json::from_str(finding["claims"].as_str().unwrap_or("[]"))?;
+                let selector=if let Some(period)=input["period"].as_str(){format!("{}@{}",input["metric"].as_str().unwrap_or(""),period)}else{input["metric"].as_str().unwrap_or("").to_string()};
+                claim=crate::report::resolve_claim(&selector,&claims)?.clone();
+            }
+            preview.insert(variable.clone(),claim);
+        }
+        crate::calculation::compute(rule,&preview)?;
+    }
+    for (variable, input) in supplied {
+        let claim = if input.get("assumption").is_some() {
+            record_calculation_assumption(state,id,input)?
+        } else if let Some(fid) = input["findingId"].as_str() {
+            let finding = state.db.read(|c| get_json(c,"SELECT claims FROM findings WHERE id=? AND task_id=? AND state='CONFIRMED'",params![fid,id.task_id]))?
+                .ok_or_else(|| anyhow!("输入引用 {} 不是本任务已确认的结论",fid))?;
+            let all: Vec<Value> = serde_json::from_str(finding["claims"].as_str().unwrap_or("[]"))?;
+            let selector = if let Some(period) = input["period"].as_str() { format!("{}@{}",input["metric"].as_str().unwrap_or(""),period) }
+                else { input["metric"].as_str().unwrap_or("").to_string() };
+            crate::report::resolve_claim(&selector,&all)?.clone()
+        } else {
+            if input.get("derivation").is_some() { bail!("派生输入请引用已确认 findingId，不能自填计算链"); }
+            input.clone()
+        };
+        verify_claim_sources(state,&id.task_id,&claim,&effective.rules,&mut cache,0)
+            .map_err(|e|anyhow!("输入 {} ({})：{}",variable,claim["metric"].as_str().unwrap_or(""),e))?;
+        inputs.insert(variable.clone(),claim);
+    }
+    let claim = crate::calculation::compute(rule,&inputs)?;
+    let evidence: Vec<_> = crate::calculation::evidence_ids(&claim).into_iter().collect();
+    let mut values: Vec<_> = inputs.values().cloned().collect();
+    values.push(claim.clone());
+    let commit = json!({"key":args["key"],"title":args["title"],"statement":args["statement"],"evidenceRefs":evidence,"citations":[rule_id]});
+    let mut result = commit_finding_with_calculation(state,id,&commit,None,false,Some(values))?;
+    result["claim"]=claim_summary(&claim);
+    result["note"]=json!("数值由冻结公式计算，输入可以来自不同页，但主体、报告期间、口径和单位必须一致。政策待确认时，测算不等于审批结论。");
+    Ok(result)
+}
+
+/// Keep full recursive provenance in the finding/audit store. Repeating it in
+/// every model reply can exhaust the context before report writing starts.
+fn claim_summary(claim: &Value) -> Value {
+    let mut summary=claim.clone();
+    if let Some(derivation)=claim.get("derivation").filter(|d|!d.is_null()) {
+        summary["derivation"]=json!({"ruleId":derivation["ruleId"],"expression":derivation["expression"],"packageId":derivation["packageId"],"status":derivation["status"],"evidenceIds":crate::calculation::evidence_ids(claim),"inputCount":derivation["inputs"].as_object().map(|o|o.len()),"fullProvenanceStored":true});
+    }
+    summary
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 struct Claim {
     metric: String,
     value: f64,
@@ -3402,6 +3708,8 @@ struct Claim {
     evidence_id: String,
     #[serde(default)]
     quote: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    derivation: Option<Value>,
 }
 
 struct VerifiedEvidence {
@@ -3507,6 +3815,7 @@ fn parse_claims(raw: &Value, verified: &VerifiedEvidence) -> Result<Vec<Claim>> 
         .filter_map(|item| item["evidenceId"].as_str().map(ToString::to_string))
         .collect();
     for item in items {
+        if item.get("derivation").is_some() { bail!("派生指标只能通过 af_calculate 由冻结公式计算，不能提交自填计算链"); }
         let metric = item["metric"].as_str().unwrap_or("").trim().to_string();
         if metric.is_empty() {
             bail!("claim 缺少 metric");
@@ -3527,6 +3836,7 @@ fn parse_claims(raw: &Value, verified: &VerifiedEvidence) -> Result<Vec<Claim>> 
             scope: item["scope"].as_str().unwrap_or("").to_string(),
             evidence_id,
             quote: item["quote"].as_str().unwrap_or("").to_string(),
+            derivation: None,
         });
     }
     Ok(out)
@@ -3550,6 +3860,11 @@ fn tool_knowledge_read(state: &AppState, id: &ExecIdentity, args: &Value) -> Res
     let offset = args["offset"].as_u64().unwrap_or(0) as usize;
     let target = args["id"].as_str().unwrap_or("");
     if !target.is_empty() {
+        if let Some(rule) = effective.rules.iter().find(|rule| rule.id == target) {
+            return Ok(json!({"id":rule.id,"kind":"formula-rule","title":rule.business_meaning,
+                "authority":rule.authority,"status":rule.status,"sourceRef":rule.source_ref,
+                "rule":rule,"content":serde_json::to_string_pretty(rule)?,"nextOffset":Value::Null}));
+        }
         let entry = effective
             .knowledge
             .iter()
@@ -3595,7 +3910,8 @@ fn tool_knowledge_read(state: &AppState, id: &ExecIdentity, args: &Value) -> Res
     Ok(json!({
         "count": items.len(),
         "items": items,
-        "hint": "用 af_knowledge_read 传 id 读取正文，大段内容按 offset/maxChars 分页",
+        "calculationRules": effective.rules.iter().filter(|r|r.check=="formula").map(|r|json!({"id":r.id,"title":r.business_meaning,"claim":r.claim,"status":r.status})).collect::<Vec<_>>(),
+        "hint": "用 af_knowledge_read 传知识或公式规则 id 读取正文/完整输入单位契约，大段知识按 offset/maxChars 分页",
     }))
 }
 
@@ -3625,10 +3941,22 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         .unwrap_or_default();
     let result_id = new_id("res");
     let requirement = state.db.requirement_version(&id.task_id)?;
-    let finding_ids: Vec<String> = findings
+    let mut finding_ids: Vec<String> = findings
         .iter()
         .filter_map(|f| f["key"].as_str().map(ToString::to_string))
         .collect();
+    let refs: Vec<String> = args["findingRefs"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
+    let mut referenced = Vec::new();
+    let mut ref_seen=std::collections::BTreeSet::new();
+    for fid in &refs {
+        if !ref_seen.insert(fid) { bail!("重复 findingRefs {}",fid); }
+        let row=state.db.read(|c|get_json(c,"SELECT * FROM findings WHERE id=? AND task_id=? AND execution_id=? AND state='CONFIRMED'",params![fid,id.task_id,id.execution_id]))?
+            .ok_or_else(||anyhow!("findingRefs {} 必须是本任务、本执行已确认的结论",fid))?;
+        let key=row["key"].as_str().unwrap_or("").to_string();
+        if finding_ids.contains(&key) { bail!("结论 {} 不得同时重写和引用",key); }
+        finding_ids.push(key);
+        referenced.push(row);
+    }
     // Validate every finding first; a single invalid one rejects the submission so
     // a child execution can never persist an unchecked CONFIRMED claim.
     let mut failures: Vec<String> = Vec::new();
@@ -3656,7 +3984,10 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
             params![result_id, id.task_id, id.execution_id, version, requirement, summary, serde_json::to_string(&finding_ids)?, serde_json::to_string(&evidence_refs)?, serde_json::to_string(&unresolved)?, now()],
         )?;
         tx.tx.execute("UPDATE executions SET status='SUBMITTED', run_state='IDLE', updated_at=? WHERE id=?", params![now(), id.execution_id])?;
-        tx.audit(&id.task_id, Some(&id.execution_id), Actor::agent(&id.execution_id, &id.role), "result.submitted", json!({ "resultId": result_id, "summary": summary, "unresolved": unresolved }))?;
+        for fid in &refs {
+            tx.tx.execute("UPDATE findings SET result_id=? WHERE id=? AND task_id=? AND execution_id=? AND result_id IS NULL",params![result_id,fid,id.task_id,id.execution_id])?;
+        }
+        tx.audit(&id.task_id, Some(&id.execution_id), Actor::agent(&id.execution_id, &id.role), "result.submitted", json!({ "resultId": result_id, "summary": summary, "unresolved": unresolved, "findingRefs": refs }))?;
         Ok(())
     })?;
     if let Ok(main) = latest_main(state, &id.task_id) {
@@ -3665,6 +3996,7 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
     Ok(json!({
         "resultId": result_id,
         "status": "SUBMITTED",
+        "referencedFindings": referenced.iter().map(|f|json!({"findingId":f["id"],"key":f["key"],"state":f["state"]})).collect::<Vec<_>>(),
         "findings": committed
             .iter()
             .map(|item| json!({
@@ -3878,26 +4210,8 @@ fn render_claim_placeholders(
     section_findings: &[&Value],
     allowed_literals: &Value,
 ) -> Result<String> {
-    let mut claims: std::collections::BTreeMap<String, (f64, String, String)> =
-        std::collections::BTreeMap::new();
-    for finding in section_findings {
-        let items: Vec<Value> = finding["claims"]
-            .as_str()
-            .and_then(|s| serde_json::from_str(s).ok())
-            .unwrap_or_default();
-        for claim in items {
-            if let Some(metric) = claim["metric"].as_str() {
-                claims.insert(
-                    metric.to_string(),
-                    (
-                        claim["value"].as_f64().unwrap_or(0.0),
-                        claim["unit"].as_str().unwrap_or("").to_string(),
-                        claim["evidenceId"].as_str().unwrap_or("").to_string(),
-                    ),
-                );
-            }
-        }
-    }
+    if body.contains('\u{1}') || body.contains('\u{2}') { bail!("报告正文含非法控制字符"); }
+    let claims = crate::report::claims(section_findings);
 
     // Protected spans keep substituted numbers out of the literal check.
     const OPEN: char = '\u{1}';
@@ -3911,19 +4225,10 @@ fn render_claim_placeholders(
             bail!("claim 占位符未闭合：{}", &rest[start..(start + 40).min(rest.len())]);
         };
         let metric = after[..end].trim();
-        let Some((value, unit, evidence)) = claims.get(metric) else {
-            bail!(
-                "章节引用了本章未核实的数字 {}：请先在 finding 的 claims 中声明并绑定证据",
-                metric
-            );
-        };
+        let claim = crate::report::resolve_claim(metric, &claims)?;
         out.push(OPEN);
-        out.push_str(&format!(
-            "{} {}（证据 {}）",
-            crate::domain::checker::fmt_num(*value),
-            unit,
-            evidence
-        ));
+        out.push_str(&crate::report::value_text(claim));
+        for eid in crate::calculation::evidence_ids(claim) { out.push_str(&format!("（证据 {}）", eid)); }
         out.push(CLOSE);
         rest = &after[end + 2..];
     }
@@ -3940,6 +4245,17 @@ fn render_claim_placeholders(
         })
         .unwrap_or_default();
     let mut offending: Vec<String> = Vec::new();
+    // A permitted date, identifier or bond name applies to that exact text,
+    // not to every occurrence of the digits inside it elsewhere in the report.
+    let allowed_spans: Vec<(usize, usize)> = allowed.iter()
+        .filter(|literal| literal.chars().any(|c| c.is_ascii_digit()) && literal.chars().any(|c| !c.is_ascii_digit() && c != '.'))
+        .flat_map(|literal| out.match_indices(literal.as_str()).filter_map(|(start, _)| {
+            let end = start + literal.len();
+            let numeric = |c: char| c.is_ascii_digit() || c == '.';
+            let joined_left = literal.chars().next().is_some_and(numeric) && out[..start].chars().next_back().is_some_and(numeric);
+            let joined_right = literal.chars().next_back().is_some_and(numeric) && out[end..].chars().next().is_some_and(numeric);
+            if joined_left || joined_right { None } else { Some((start, end)) }
+        })).collect();
     let mut protected = false;
     let mut digits = String::new();
     let mut flush = |digits: &mut String, protected: bool, offending: &mut Vec<String>| {
@@ -3959,7 +4275,11 @@ fn render_claim_placeholders(
             offending.push(literal);
         }
     };
-    for ch in out.chars() {
+    for (offset, ch) in out.char_indices() {
+        if allowed_spans.iter().any(|(start, end)| *start <= offset && offset < *end) {
+            flush(&mut digits, protected, &mut offending);
+            continue;
+        }
         match ch {
             OPEN => {
                 flush(&mut digits, protected, &mut offending);
@@ -3990,16 +4310,81 @@ fn render_claim_placeholders(
     Ok(out.chars().filter(|c| *c != OPEN && *c != CLOSE).collect())
 }
 
+/// Incremental authoring is deliberately not publication or business acceptance.
+/// Persist small edits so output limits do not force the model to omit analysis.
+fn stage_report_sections(state: &AppState, id: &ExecIdentity, args: &Value, task: &Value) -> Result<Value> {
+    if args["assessOnly"] == true { bail!("stage 与 assessOnly 不能同时使用"); }
+    let effective = state.scenarios.for_task(&id.task_id).map_err(|e|anyhow!(e.message))?.ok_or_else(||anyhow!("task scenario missing"))?;
+    let patches = args["sections"].as_array().filter(|a|!a.is_empty()).ok_or_else(||anyhow!("stage 需要至少一个章节片段"))?;
+    let requirement=task["requirement_version"].as_i64().unwrap_or(1);
+    let mut updates=Vec::new();
+    let mut keys=std::collections::BTreeSet::new();
+    for patch in patches {
+        let key=patch["key"].as_str().unwrap_or("");
+        if !effective.delivery.sections.iter().any(|s|s.key==key) || !keys.insert(key.to_string()) { bail!("未知或重复章节 {}",key); }
+        let saved=state.db.read(|c|get_json(c,"SELECT content FROM report_section_drafts WHERE task_id=? AND requirement_version=? AND section_key=?",params![id.task_id,requirement,key]))?;
+        let mut section:Value=saved.and_then(|s|serde_json::from_str(s["content"].as_str().unwrap_or("")).ok()).unwrap_or_else(||json!({"key":key}));
+        for field in ["title","body","charts"] { if let Some(value)=patch.get(field) { section[field]=value.clone(); } }
+        if let Some(body)=patch["appendBody"].as_str() {
+            if patch.get("body").is_some() { bail!("body 替换与 appendBody 追加不能同时使用"); }
+            section["body"]=json!(format!("{}\n\n{}",section["body"].as_str().unwrap_or(""),body).trim());
+        }
+        if let Some(ids)=patch["findingIds"].as_array() {
+            let mut all=if patch["replaceFindingIds"] == true { Vec::new() } else { section["findingIds"].as_array().cloned().unwrap_or_default() };
+            for fid in ids {
+                let valid:i64=state.db.read(|c|c.query_row("SELECT count(*) FROM findings WHERE id=? AND task_id=? AND state='CONFIRMED'",params![fid.as_str().unwrap_or(""),id.task_id],|r|r.get(0)))?;
+                if valid!=1 { bail!("finding {} 不是本任务已确认结论",fid); }
+                if !all.contains(fid) { all.push(fid.clone()); }
+            }
+            section["findingIds"]=json!(all);
+        } else if patch["replaceFindingIds"] == true {
+            bail!("replaceFindingIds=true 必须显式提供 findingIds 数组");
+        }
+        if let Some(items)=patch["assessments"].as_array() {
+            let mut all=section["assessments"].as_array().cloned().unwrap_or_default();
+            let mut seen=std::collections::BTreeSet::new();
+            for item in items {
+                let oid=item["obligationId"].as_str().unwrap_or("");
+                if !effective.delivery.obligations.iter().any(|o|o.id==oid && o.section==key) || !seen.insert(oid) { bail!("未知、重复或章节不符的履约事项 {}",oid); }
+                all.retain(|a|a["obligationId"]!=oid); all.push(item.clone());
+            }
+            section["assessments"]=json!(all);
+        }
+        if let Some(literals)=args.get("allowedLiterals") { section["allowedLiterals"]=literals.clone(); }
+        updates.push(section);
+    }
+    state.db.write(|tx| {
+        for section in &updates {
+            tx.tx.execute("INSERT INTO report_section_drafts(task_id,requirement_version,section_key,content,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(task_id,requirement_version,section_key) DO UPDATE SET content=excluded.content,updated_at=excluded.updated_at",params![id.task_id,requirement,section["key"].as_str().unwrap_or(""),section.to_string(),now()])?;
+        }
+        tx.audit(&id.task_id,Some(&id.execution_id),Actor::agent(&id.execution_id,"main"),"report.fragments_staged",json!({"sectionKeys":keys,"requirementVersion":requirement,"validated":false,"contentDigest":crate::scenario::digest_text(&serde_json::to_string(&updates)?)}))?;
+        Ok(())
+    })?;
+    Ok(json!({"status":"FRAGMENTS_STAGED","validated":false,"sections":updates.iter().map(|s|json!({"key":s["key"],"bodyChars":s["body"].as_str().unwrap_or("").chars().count(),"assessments":s["assessments"].as_array().map(Vec::len).unwrap_or(0)})).collect::<Vec<_>>(),"next":"片段已保存，尚未验收或发布。继续 stage=true 按小节 appendBody/逐批 assessments；同 obligationId 替换。af_context_read(section=report_drafts) 可读取。最终 useDraft=true,sections=[] 仍执行所有证据/计算/结构/履约检查。"}))
+}
+
 fn tool_report_render(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
     if id.role != "main" {
         bail!("af_report_render is main-only");
     }
-    let title = args["title"].as_str().unwrap_or("信贷调查报告");
-    let provided: Vec<Value> = args["sections"].as_array().cloned().unwrap_or_default();
-    if provided.is_empty() {
-        bail!("sections required");
-    }
+    let title = args["title"].as_str().unwrap_or("分析报告");
     let task = task_row(&state.db, &id.task_id)?;
+    if args["stage"] == true { return stage_report_sections(state, id, args, &task); }
+    let draft = args["draft"].as_bool().unwrap_or(false);
+    let mut provided: Vec<Value> = if args["useDraft"].as_bool().unwrap_or(false) {
+        state.db.read(|c| get_all_json(c, "SELECT content FROM report_section_drafts WHERE task_id=? AND requirement_version=? ORDER BY section_key", params![id.task_id, task["requirement_version"].as_i64().unwrap_or(1)]))?
+            .iter().filter_map(|r| serde_json::from_str(r["content"].as_str().unwrap_or("")).ok()).collect()
+    } else { Vec::new() };
+    let mut supplied_keys = std::collections::BTreeSet::new();
+    for section in args["sections"].as_array().cloned().unwrap_or_default() {
+        let key = section["key"].as_str().unwrap_or("").to_string();
+        if !supplied_keys.insert(key.clone()) { bail!("重复章节 {}", key); }
+        provided.retain(|s| s["key"] != key);
+        let mut section = section;
+        section["allowedLiterals"] = args["allowedLiterals"].clone();
+        provided.push(section);
+    }
+    if provided.is_empty() && args["assessOnly"] != true { bail!("sections required；合成草稿时传 useDraft=true"); }
     let (pending_nodes, pending_results) = {
         let conn = state.db.read_conn();
         let nodes = get_all_json(
@@ -4014,7 +4399,7 @@ fn tool_report_render(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         )?;
         (nodes, results)
     };
-    if !pending_nodes.is_empty() || pending_results > 0 {
+    if args["assessOnly"] != true && (!pending_nodes.is_empty() || pending_results > 0) {
         let names = pending_nodes
             .iter()
             .map(|n| {
@@ -4038,6 +4423,16 @@ fn tool_report_render(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         .ok_or_else(|| anyhow!("task scenario definition missing"))?;
     let contract = effective.delivery.sections.clone();
     let strict = !contract.is_empty();
+    if !effective.delivery.obligations.is_empty() {
+        for section in &provided {
+            for literal in section["allowedLiterals"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                if literal.chars().any(|c|c.is_ascii_digit()) && literal.chars().all(|c|c.is_ascii_digit() || c.is_whitespace() || ".,+-%％−()（）".contains(c)) {
+                    bail!("业务报告不能将纯数值 {} 加入 allowedLiterals；事实和情景参数须绑定 claim，编号/政策文本须使用完整字面量并说明出处",literal);
+                }
+            }
+        }
+    }
+    provided.sort_by_key(|s| contract.iter().position(|c| Some(c.key.as_str()) == s["key"].as_str()).unwrap_or(usize::MAX));
 
     // All findings once, with their execution role so section binds can filter.
     let findings: Vec<Value> = {
@@ -4048,7 +4443,103 @@ fn tool_report_render(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
             params![id.task_id],
         )?
     };
+    if args["assessOnly"] == true {
+        let assessment = crate::assurance::assess(&effective, &findings, &provided, true);
+        state.db.write(|tx| { tx.audit(&id.task_id, Some(&id.execution_id), Actor::agent(&id.execution_id, &id.role), "report.assessed", json!({"revisionId":effective.revision_id,"requirementVersion":task["requirement_version"],"obligationCount":assessment["obligationCount"],"criticalOpenItems":assessment["criticalOpenItems"],"canPublish":assessment["canPublish"]}))?; Ok(()) })?;
+        return Ok(assessment);
+    }
     let finding_by_id = |fid: &str| findings.iter().find(|f| f["id"].as_str() == Some(fid));
+    let evidence_rows = state.db.read(|c| get_all_json(c,
+        "SELECT e.*, v.name AS source_title, v.meta AS source_meta, v.blob_digest AS source_digest, v.mime AS source_mime FROM evidence e LEFT JOIN artifact_versions v ON v.id=e.material_version_id WHERE e.task_id=? ORDER BY e.created_at,e.id", params![id.task_id]))?;
+    let evidence_by_id: std::collections::BTreeMap<String, &Value> = evidence_rows.iter().filter_map(|e| e["id"].as_str().map(|id| (id.to_string(),e))).collect();
+    let mut selected_evidence = std::collections::BTreeSet::new();
+    let mut source_cache: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    // Check every section binding before verifying sources. One metric can appear
+    // in several chapters; reporting only its name made agents repair the wrong
+    // chapter repeatedly. Do not select candidates or change draft bindings here.
+    let mut binding_errors = Vec::new();
+    for section in &provided {
+        let spec = contract.iter().find(|s| s.key == section["key"]);
+        let selected = section["findingIds"].as_array();
+        let selected_findings: Vec<&Value> = findings.iter().filter(|finding| {
+            if finding["state"] != "CONFIRMED" { return false; }
+            if let Some(ids) = selected { ids.iter().any(|fid| fid == &finding["id"]) }
+            else { spec.is_some_and(|spec| spec.bind_findings.iter().any(|prefix| finding["key"].as_str().unwrap_or("").starts_with(prefix)) && (spec.bind_roles.is_empty() || spec.bind_roles.iter().any(|r| r == "all" || r == finding["execution_role"].as_str().unwrap_or("")))) }
+        }).collect();
+        let claims = crate::report::claims(&selected_findings);
+        for selector in crate::report::metric_selectors(section) {
+            if let Err(error) = crate::report::resolve_claim(&selector, &claims) {
+                binding_errors.push(format!("章节 {}（{}）：{}", section["key"].as_str().unwrap_or(""), section["title"].as_str().unwrap_or(""), error));
+            }
+        }
+    }
+    if !binding_errors.is_empty() {
+        bail!("报告逐章证据绑定检查未通过（{}项）；请分别核实每章引用，保留本章其他指标的完整绑定，不能以单条替换整章：\n{}", binding_errors.len(), binding_errors.join("\n"));
+    }
+    for section in &provided {
+        let spec = contract.iter().find(|s| s.key == section["key"]);
+        let selected = section["findingIds"].as_array();
+        let selected_findings: Vec<&Value> = findings.iter().filter(|finding| {
+            if finding["state"] != "CONFIRMED" { return false; }
+            if let Some(ids) = selected { ids.iter().any(|fid| fid == &finding["id"]) }
+            else { spec.is_some_and(|spec| spec.bind_findings.iter().any(|prefix| finding["key"].as_str().unwrap_or("").starts_with(prefix)) && (spec.bind_roles.is_empty() || spec.bind_roles.iter().any(|r| r == "all" || r == finding["execution_role"].as_str().unwrap_or("")))) }
+        }).collect();
+        let available_claims = crate::report::claims(&selected_findings);
+        for selector in crate::report::metric_selectors(section) {
+            let claim = crate::report::resolve_claim(&selector, &available_claims)?;
+            if claim.get("derivation").is_some_and(|d| !d.is_null()) {
+                verify_claim_sources(state, &id.task_id, claim, &effective.rules, &mut source_cache, 0)?;
+                selected_evidence.extend(crate::calculation::evidence_ids(claim));
+                continue;
+            }
+            let eid = claim["evidenceId"].as_str().unwrap_or("");
+            let evidence = evidence_by_id.get(eid).ok_or_else(|| anyhow!("指标 {} 的证据 {} 不存在",selector,eid))?;
+            let digest = evidence["source_digest"].as_str().unwrap_or("");
+            let mime = evidence["source_mime"].as_str().unwrap_or("");
+            let source = if !digest.is_empty() && (mime.starts_with("text/") || mime.contains("json") || mime.contains("xml")) {
+                if !source_cache.contains_key(digest) {
+                    let bytes = state.blobs.read(digest)?;
+                    source_cache.insert(digest.to_string(), String::from_utf8_lossy(&bytes).to_string());
+                }
+                source_cache.get(digest).map(String::as_str)
+            } else { None };
+            crate::report::verify_source_excerpt(claim,evidence,source)?;
+            if !effective.delivery.obligations.is_empty() && claim["quote"].as_str().unwrap_or("").trim().is_empty() {
+                let mut raw=claim.clone();raw["quote"]=evidence["quote"].clone();
+                crate::calculation::verify_raw_input(&raw,source.unwrap_or(evidence["quote"].as_str().unwrap_or("")))?;
+            }
+            if !claim["quote"].as_str().unwrap_or("").trim().is_empty() {
+                verify_claim_sources(state, &id.task_id, claim, &effective.rules, &mut source_cache, 0)?;
+            }
+            selected_evidence.insert(eid.to_string());
+        }
+        for finding in selected_findings {
+            let evidences = serde_json::from_str::<Vec<String>>(finding["evidence_refs"].as_str().unwrap_or("[]")).unwrap_or_default();
+            let mut supporting: Vec<_> = evidences.into_iter().filter(|eid| evidence_by_id.contains_key(eid)).collect();
+            supporting.sort_by_key(|eid| {
+                let ev = evidence_by_id[eid];
+                let authority = ev["authority"].as_str().unwrap_or("C");
+                let quote = ev["quote"].as_str().unwrap_or("");
+                let useful = quote.chars().count() >= 12 && quote.chars().any(|c| c.is_ascii_digit()) && !["Advertisement", "China 简体中文", "You searched", "AI/HBM/服务器", "财经首页", "您当前位置"].iter().any(|t| quote.starts_with(t));
+                (if useful { 0 } else { 1 }, authority.to_string(), eid.clone())
+            });
+            selected_evidence.extend(supporting.into_iter().filter(|eid| {
+                let quote = evidence_by_id[eid]["quote"].as_str().unwrap_or("");
+                quote.chars().count() >= 12 && quote.chars().any(|c| c.is_ascii_digit()) && !["Advertisement", "China 简体中文", "You searched", "AI/HBM/服务器", "财经首页", "您当前位置"].iter().any(|t| quote.starts_with(t))
+            }).take(1));
+        }
+    }
+    let mut source_numbers = std::collections::BTreeMap::new();
+    let mut references = std::collections::BTreeMap::new();
+    for ev in &evidence_rows {
+        let eid = ev["id"].as_str().unwrap_or("");
+        if !selected_evidence.contains(eid) { continue; }
+        let source = ev["material_version_id"].as_str().unwrap_or(eid).to_string();
+        let next = source_numbers.len() + 1;
+        let number = *source_numbers.entry(source).or_insert(next);
+        references.insert(eid.to_string(), number);
+    }
+
 
     // Policy hits come from every CONFIRMED finding, not just bound sections, so
     // a verified risk cannot be hidden by leaving it out of the narrative.
@@ -4137,11 +4628,10 @@ fn tool_report_render(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
     };
 
     let mut markdown = format!(
-        "# {}\n\n> 任务：{} · 最新需求版本 v{} · 生成时间 {}\n\n",
+        "# {}\n\n> 研究初稿 · 生成日期 {} · 供人工复核\n\n## 阅读说明\n\n本文区分已核实事实、分析判断与待核实事项。数值引文对应文末参考文献；来源等级反映取证层级，不等同于授信评级。缺失数据不按零处理，情景假设不视为预测。\n\n## 目录\n\n{}\n\n",
         title,
-        id.task_id,
-        task["requirement_version"],
-        now()
+        &chrono::Utc::now().with_timezone(&chrono::FixedOffset::east_opt(8 * 3600).unwrap()).format("%Y-%m-%d 北京时间").to_string(),
+        provided.iter().map(|s| format!("- {}", contract.iter().find(|c| Some(c.key.as_str()) == s["key"].as_str()).map(|c| c.title.as_str()).unwrap_or(s["title"].as_str().unwrap_or("章节")))).collect::<Vec<_>>().join("\n")
     );
     let mut missing: Vec<String> = Vec::new();
     let mut required_missing: Vec<String> = Vec::new();
@@ -4166,34 +4656,17 @@ fn tool_report_render(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         // Server decides which findings belong to this section.
         let mut section_findings: Vec<&Value> = Vec::new();
         if let Some(spec) = spec {
+            let selected_ids = section["findingIds"].as_array();
             for finding in &findings {
-                if finding["state"].as_str() != Some("CONFIRMED") {
-                    continue;
-                }
-                let fkey = finding["key"].as_str().unwrap_or("");
-                let prefix_ok = spec
-                    .bind_findings
-                    .iter()
-                    .any(|prefix| fkey.starts_with(prefix.as_str()));
-                if !prefix_ok {
-                    continue;
-                }
-                if !spec.bind_roles.is_empty() {
-                    let role = finding["execution_role"].as_str().unwrap_or("");
-                    if !spec.bind_roles.iter().any(|r| r == "all" || r == role) {
-                        continue;
-                    }
-                }
-                section_findings.push(finding);
-            }
-            if let Some(ids) = section["findingIds"].as_array() {
-                for fid in ids.iter().filter_map(Value::as_str) {
-                    if let Some(row) = finding_by_id(fid) {
-                        if !section_findings.iter().any(|f| f["id"] == row["id"]) {
-                            section_findings.push(row);
-                        }
-                    }
-                }
+                if finding["state"].as_str() != Some("CONFIRMED") { continue; }
+                let selected = if let Some(ids) = selected_ids {
+                    ids.iter().any(|fid| fid == &finding["id"])
+                } else {
+                    let fkey = finding["key"].as_str().unwrap_or("");
+                    spec.bind_findings.iter().any(|prefix| fkey.starts_with(prefix.as_str()))
+                        && (spec.bind_roles.is_empty() || spec.bind_roles.iter().any(|r| r == "all" || r == finding["execution_role"].as_str().unwrap_or("")))
+                };
+                if selected { section_findings.push(finding); }
             }
         }
 
@@ -4202,40 +4675,44 @@ fn tool_report_render(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
             let rendered = render_claim_placeholders(
                 &model_body,
                 &section_findings,
-                &args["allowedLiterals"],
+                &section["allowedLiterals"],
             )?;
-            parts.push(rendered);
+            parts.push(crate::report::readable_citations(&rendered, &references));
         }
-        // Server-rendered numbers: the only place numeric claims appear.
-        let mut claim_lines: Vec<String> = Vec::new();
-        for finding in &section_findings {
-            let claims: Vec<Value> = finding["claims"]
-                .as_str()
-                .and_then(|s| serde_json::from_str(s).ok())
-                .unwrap_or_default();
-            for claim in claims {
-                claim_lines.push(format!(
-                    "- `{}` = **{}** {}（主体 {}；期间 {}；口径 {}）· 证据 {}",
-                    claim["metric"].as_str().unwrap_or(""),
-                    crate::domain::checker::fmt_num(claim["value"].as_f64().unwrap_or(0.0)),
-                    claim["unit"].as_str().unwrap_or(""),
-                    if claim["entity"].as_str().unwrap_or("").is_empty() { "-" } else { claim["entity"].as_str().unwrap_or("") },
-                    if claim["period"].as_str().unwrap_or("").is_empty() { "-" } else { claim["period"].as_str().unwrap_or("") },
-                    if claim["scope"].as_str().unwrap_or("").is_empty() { "-" } else { claim["scope"].as_str().unwrap_or("") },
-                    claim["evidenceId"].as_str().unwrap_or(""),
-                ));
+        // Charts are generated from verified claims, never from model-provided numeric arrays.
+        let mut chart_specs = section["charts"].clone();
+        if let Some(charts) = chart_specs.as_array_mut() {
+            for chart in charts {
+                for field in ["title", "caption"] {
+                    if let Some(text) = chart[field].as_str() {
+                        chart[field] = json!(crate::report::readable_citations(&render_claim_placeholders(text, &section_findings, &section["allowedLiterals"])?, &references));
+                    }
+                }
+                if let Some(steps) = chart["steps"].as_array_mut() {
+                    for step in steps { if let Some(text) = step.as_str() { *step = json!(render_claim_placeholders(text, &section_findings, &section["allowedLiterals"])?); } }
+                }
             }
         }
-        if !claim_lines.is_empty() {
-            parts.push(format!(
-                "**服务端核算数字（不可编辑，逐项可追溯）**\n\n{}",
-                claim_lines.join("\n")
-            ));
+        let charts = crate::report::charts_markdown(&chart_specs, &section_findings, &references)?;
+        if let Some(spec) = spec {
+            crate::report::validate_section(&model_body, spec, chart_specs.as_array().map(|c| c.len()).unwrap_or(0))?;
+        }
+        if !charts.is_empty() { parts.push(charts); }
+        let section_refs: std::collections::BTreeSet<String> = section_findings.iter().flat_map(|f| serde_json::from_str::<Vec<String>>(f["evidence_refs"].as_str().unwrap_or("[]")).unwrap_or_default()).collect();
+        if !section_refs.is_empty() {
+            let numbers=section_refs.iter().filter_map(|e|references.get(e)).collect::<std::collections::BTreeSet<_>>();
+            parts.push(format!("本章依据：{}。", numbers.into_iter().map(|n|format!("[{n}]")).collect::<Vec<_>>().join("、")));
         }
         if let Some(spec) = spec {
             if spec.gap_section {
-                if unresolved.is_empty() {
-                    parts.push("- 暂无缺失材料\n- 报告结论需人工复核后归档".into());
+                if !effective.delivery.obligations.is_empty() {
+                    // Accepted child results are historical observations. A later
+                    // calculation can resolve them without editing that result.
+                    // Current gaps come from the publication-time assessments;
+                    // preserve the old observations in version metadata for audit.
+                    parts.push("当前待核事项见本章及文末业务履约清单。执行过程中提交的原始待核记录另存于本报告审计快照，不直接作为当前缺口；原始记录的保留不表示问题仍未解决，也不表示已经闭环。".into());
+                } else if unresolved.is_empty() {
+                    parts.push("本轮已验收结果未登记额外缺口；不代表材料已穷尽。请结合上述分析及原始资料复核后归档。".into());
                 } else {
                     let mut seen = std::collections::BTreeSet::new();
                     let lines: Vec<String> = unresolved
@@ -4273,14 +4750,55 @@ fn tool_report_render(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
             .iter()
             .filter_map(|f| f["id"].as_str().map(ToString::to_string))
             .collect();
+        // Freeze the exact claim-to-finding choice used by this chapter. This
+        // is part of the report snapshot so a later reviewer can reproduce
+        // why a particular derivation was selected when several confirmed
+        // findings contain the same metric under different entity labels.
+        let available_claims = crate::report::claims(&section_findings);
+        let reference_bindings: Vec<Value> = crate::report::metric_selectors(section)
+            .into_iter()
+            .filter_map(|selector| {
+                let claim = crate::report::resolve_claim(&selector, &available_claims).ok()?;
+                let evidence_ids = crate::calculation::evidence_ids(claim);
+                Some(json!({
+                    "selector": selector,
+                    "findingId": claim["_reportFindingId"],
+                    "metric": claim["metric"],
+                    "entity": claim["entity"],
+                    "period": claim["period"],
+                    "scope": claim["scope"],
+                    "unit": claim["unit"],
+                    "value": claim["value"],
+                    "evidenceIds": evidence_ids,
+                }))
+            })
+            .collect();
         sections_out.push(json!({
             "key": key,
             "title": heading,
             "status": status,
             "findingIds": ids,
+            "referenceBindings": reference_bindings,
             "body": body,
         }));
         markdown.push_str(&format!("## {}\n\n{}\n\n", heading, body));
+    }
+
+    let mut assurance = crate::assurance::assess(&effective, &findings, &provided, !draft);
+    if draft && assurance["canPublish"] != true {
+        bail!("领域履约未完成：{}", assurance["errors"]);
+    }
+    if draft {
+        state.db.write(|tx| {
+            for section in &provided {
+                tx.tx.execute("INSERT INTO report_section_drafts(task_id,requirement_version,section_key,content,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(task_id,requirement_version,section_key) DO UPDATE SET content=excluded.content,updated_at=excluded.updated_at", params![id.task_id, task["requirement_version"].as_i64().unwrap_or(1), section["key"].as_str().unwrap_or(""), section.to_string(), now()])?;
+            }
+            tx.audit(&id.task_id, Some(&id.execution_id), Actor::agent(&id.execution_id,"main"), "report.section_saved", json!({"sectionKeys": provided.iter().map(|s| s["key"].clone()).collect::<Vec<_>>(), "requirementVersion": task["requirement_version"]}))?;
+            Ok(())
+        })?;
+        let rows = state.db.read(|c| get_all_json(c, "SELECT section_key FROM report_section_drafts WHERE task_id=? AND requirement_version=?", params![id.task_id, task["requirement_version"].as_i64().unwrap_or(1)]))?;
+        let saved: Vec<_> = rows.iter().filter_map(|r| r["section_key"].as_str()).collect();
+        return Ok(json!({"status":"DRAFT_SAVED", "savedSections":saved, "remainingSections":contract.iter().filter(|c| c.required && !saved.contains(&c.key.as_str())).map(|c| &c.key).collect::<Vec<_>>(), "next":"继续逐章保存；完成后用 useDraft=true、draft=false、sections=[] 合成。草稿尚未交付。"}));
     }
 
     // Required sections that were not supplied at all are also missing.
@@ -4308,9 +4826,48 @@ fn tool_report_render(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         );
     }
 
+    if assurance["canPublish"] != true {
+        state.db.write(|tx| { tx.audit(&id.task_id, Some(&id.execution_id), Actor::af(), "report.assurance_rejected", json!({"revisionId":effective.revision_id,"requirementVersion":task["requirement_version"],"errors":assurance["errors"]}))?; Ok(()) })?;
+        bail!("领域履约未完成：{}", assurance["errors"]);
+    }
+    // Assessments are reader-facing too: they obey the same numeric/source gate.
+    for row in assurance["rows"].as_array_mut().into_iter().flatten() {
+        let section = provided.iter().find(|s| s["key"] == row["section"]).unwrap();
+        let selected: Vec<&Value> = findings.iter().filter(|f| f["state"] == "CONFIRMED" && section["findingIds"].as_array().is_some_and(|ids| ids.contains(&f["id"]))).collect();
+        for field in ["analysis", "creditImpact", "nextAction", "reason"] {
+            if let Some(value) = row["assessment"][field].as_str() {
+                row["assessment"][field] = json!(crate::report::readable_citations(&render_claim_placeholders(value, &selected, &section["allowedLiterals"])?, &references));
+            }
+        }
+        if let Some(review)=row["assessment"]["review"].as_object_mut() {
+            for value in review.values_mut() { if let Some(raw)=value.as_str() {
+                *value=json!(crate::report::readable_citations(&render_claim_placeholders(raw,&selected,&section["allowedLiterals"])?,&references));
+            } }
+        }
+    }
+    if assurance["obligationCount"].as_u64().unwrap_or(0) > 0 {
+        let rows=assurance["rows"].as_array().cloned().unwrap_or_default();
+        let audit_findings: std::collections::BTreeSet<String> = rows.iter().flat_map(|r|r["findingIds"].as_array().cloned().unwrap_or_default()).filter_map(|v|v.as_str().map(str::to_string)).collect();
+        let audit_evidence: std::collections::BTreeSet<String> = rows.iter().flat_map(|r|r["evidenceIds"].as_array().cloned().unwrap_or_default()).filter_map(|v|v.as_str().map(str::to_string)).collect();
+        assurance["findings"] = json!(findings.iter().filter(|f|f["id"].as_str().is_some_and(|id|audit_findings.contains(id))).collect::<Vec<_>>());
+        assurance["evidence"] = json!(evidence_rows.iter().filter(|e|e["id"].as_str().is_some_and(|id|audit_evidence.contains(id))).collect::<Vec<_>>());
+        assurance["requirementVersion"] = task["requirement_version"].clone();
+        let boundary = if assurance["decisionBoundary"] == "research_only" { "关键取证或政策条件未闭环：本报告仅供研究复核，不形成完整评分、正式准入或审批额度。" } else { "履约取证与交付清单已核对；业务判断及授信决定仍须人工复核。" };
+        markdown = markdown.replacen("## 阅读说明", &format!("> **决策边界：{}**\n\n## 阅读说明",boundary), 1);
+        if let Some(first)=contract.first() {
+            let heading=format!("## {}\n",first.title);
+            markdown=markdown.replacen(&heading,&format!("{}{}",crate::assurance::overview(&assurance),heading),1);
+        }
+        if let Some(industry)=contract.iter().find(|s|s.key=="industry") {
+            let heading=format!("## {}\n\n",industry.title);
+            markdown=markdown.replacen(&heading,&format!("{}{}",heading,crate::assurance::policy_markdown(&assurance)),1);
+        }
+        markdown.push_str(&crate::assurance::markdown(&assurance));
+    }
+
     // Policy hits are appended by the server so a verified risk cannot be hidden.
     if !policy_hits.is_empty() {
-        markdown.push_str("## 授信政策命中（服务端判定，不可省略）\n\n");
+        markdown.push_str("## 领域政策约束与处置要求\n\n");
         markdown.push_str("| 规则 | 级别 | 命中结论 | 关联结论 |\n|---|---|---|---|\n");
         for row in &policy_hits {
             markdown.push_str(&format!(
@@ -4322,41 +4879,53 @@ fn tool_report_render(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
             ));
         }
         markdown.push_str(
-            "\n以上为已核实事实与授信政策的冲突：事实必须保留在报告中，批准动作需人工审批或附加缓释条件。\n\n",
+            "\n以上结论与领域政策存在冲突：相关事实及证据必须保留在报告中，批准动作需人工审批或附加处置条件。\n\n",
         );
     }
 
-    markdown.push_str("## 依据附录\n\n");
-    for fid in &used_findings {
-        if let Some(f) = finding_by_id(fid) {
-            let evid: Vec<String> = f["evidence_refs"]
-                .as_str()
-                .and_then(|s| serde_json::from_str(&s).ok())
-                .unwrap_or_default();
-            markdown.push_str(&format!(
-                "### {}\n\n{}\n\n",
-                f["title"].as_str().unwrap_or(""),
-                f["statement"].as_str().unwrap_or("")
-            ));
-            for e in evid {
-                if let Ok(Some(ev)) = state
-                    .db
-                    .read(|c| get_json(c, "SELECT * FROM evidence WHERE id=?", params![e]))
-                {
-                    let locator = ev["locator"].as_str().unwrap_or("");
-                    markdown.push_str(&format!(
-                        "- 证据 {} · {}级来源（{}）：{}\n",
-                        e,
-                        ev["authority"].as_str().unwrap_or("C"),
-                        locator,
-                        ev["quote"].as_str().unwrap_or("")
-                    ));
-                }
-            }
+    markdown.push_str("## 参考文献与取证说明\n\n文献编号对应原始材料或公开网页，同一来源的多个取证定位合并列示；逐条证据原文仍保留在任务依据记录中。A/B/C 为领域包来源分级，不是企业信用评级。\n\n| 编号 | 来源材料 | 等级与取证日期 | 定位 |\n|---|---|---|---|\n");
+    let mut bibliography: std::collections::BTreeMap<usize, Vec<&Value>> = std::collections::BTreeMap::new();
+    for ev in &evidence_rows {
+        if let Some(number) = ev["id"].as_str().and_then(|eid| references.get(eid)) {
+            bibliography.entry(*number).or_default().push(ev);
         }
     }
+    for (number, group) in &bibliography {
+        let ev = group[0];
+        let source_meta: Value = serde_json::from_str(ev["source_meta"].as_str().unwrap_or("{}")).unwrap_or_default();
+        let raw_title = ev["source_title"].as_str().unwrap_or("来源材料");
+        let title = source_meta["title"].as_str().filter(|t| !t.is_empty()).unwrap_or(raw_title);
+        let digest = ev["source_digest"].as_str().unwrap_or("");
+        let source_text = if digest.is_empty() { None } else {
+            if !source_cache.contains_key(digest) {
+                if let Ok(bytes) = state.blobs.read(digest) { source_cache.insert(digest.to_string(), String::from_utf8_lossy(&bytes).to_string()); }
+            }
+            source_cache.get(digest).map(String::as_str)
+        };
+        let url = ["url", "sourceUrl", "originUrl"].iter()
+            .filter_map(|key| source_meta[*key].as_str())
+            .map(str::trim).find(|url| !url.is_empty()).unwrap_or("");
+        let title = crate::report::source_label(title, url, source_text);
+        let source = if url.starts_with("https://") || url.starts_with("http://") {
+            format!("[{}]({})", crate::report::cell(&title).replace(['[',']'], ""), url.replace(')', "%29").replace(' ', "%20"))
+        } else { crate::report::cell(&title) };
+        let locations: Vec<String> = group.iter().filter_map(|ev| {
+            let locator: Value = serde_json::from_str(ev["locator"].as_str().unwrap_or("{}")).ok()?;
+            if let Some(page) = locator["page"].as_i64() { Some(format!("第 {} 页", page)) }
+            else { locator["line"].as_i64().or_else(|| locator["startLine"].as_i64()).map(|line| format!("第 {} 行",line)) }
+        }).collect();
+        let distinct: std::collections::BTreeSet<String> = locations.into_iter().collect();
+        let locator = if distinct.is_empty() { "见任务依据记录".into() } else { distinct.iter().take(6).cloned().collect::<Vec<_>>().join("、") };
+        markdown.push_str(&format!("| [{}] | {} | {} · {} | {} |\n", number, source, crate::report::cell(ev["authority"].as_str().unwrap_or("C")), ev["created_at"].as_str().unwrap_or("").split('T').next().unwrap_or("未记录"), crate::report::cell(&locator)));
+    }
+    if bibliography.is_empty() { markdown.push_str("| - | 尚无已核实来源 | - | 需补证后形成信用判断 |\n"); }
     let sections = sections_out;
+    let report_references: Vec<Value> = sections.iter()
+        .flat_map(|section| section["referenceBindings"].as_array().cloned().unwrap_or_default())
+        .collect();
+    assurance["reportReferences"] = json!(report_references);
 
+    let assurance_digest=crate::scenario::digest_text(&assurance.to_string());
     let (digest, size) = state.blobs.put_text(&markdown)?;
     let version_id = new_id("artv");
     let artifact_id = new_id("art");
@@ -4371,7 +4940,8 @@ fn tool_report_render(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
             tx.tx.execute("INSERT INTO artifacts (id,task_id,kind,name,current_version,created_at) VALUES (?,?,'report',?,1,?)", params![artifact_id, id.task_id, title, now])?;
             (artifact_id.clone(), 1)
         };
-        let meta = json!({ "sections": sections, "missingSections": missing, "requirementVersion": task["requirement_version"] });
+        let meta = json!({ "sections": sections, "missingSections": missing, "requirementVersion": task["requirement_version"], "presentationVersion": 4, "referenceCount": bibliography.len(), "assurance": assurance, "assuranceDigest": assurance_digest, "historicalUnresolved": unresolved });
+        tx.tx.execute("DELETE FROM report_section_drafts WHERE task_id=? AND requirement_version=?", params![id.task_id, task["requirement_version"].as_i64().unwrap_or(1)])?;
         tx.tx.execute(
             "INSERT INTO artifact_versions (id,artifact_id,task_id,version,kind,name,blob_digest,mime,size,created_by_execution_id,record_id,meta,created_at)
              VALUES (?,?,?,?, 'report', ?,?, 'text/markdown', ?,?,NULL,?,?)",
@@ -4392,13 +4962,13 @@ fn tool_report_render(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         )?;
         let ready = if pending_parts == 0 { "REVIEWING" } else { "ACTIVE" };
         tx.tx.execute("UPDATE tasks SET status=?, updated_at=? WHERE id=?", params![ready, now, id.task_id])?;
-        let rendered = tx.audit(&id.task_id, Some(&id.execution_id), Actor::agent(&id.execution_id, "main"), "report.rendered", json!({ "artifactVersionId": version_id, "version": version, "digest": digest, "missingSections": missing }))?;
+        let rendered = tx.audit(&id.task_id, Some(&id.execution_id), Actor::agent(&id.execution_id, "main"), "report.rendered", json!({ "artifactVersionId": version_id, "version": version, "digest": digest, "missingSections": missing, "assurance": crate::assurance::summary(&assurance), "assuranceDigest": assurance_digest }))?;
         tx.tx.execute("UPDATE artifact_versions SET record_id=? WHERE id=?", params![rendered.record_id, version_id])?;
         tx.audit(&id.task_id, Some(&id.execution_id), Actor::af(), "artifact.created", json!({ "artifactId": artifact_id, "artifactVersionId": version_id, "kind": "report", "name": title }))?;
         Ok(version)
     })?;
     Ok(
-        json!({ "artifactVersionId": version_id, "artifactId": artifact_id, "version": version, "digest": digest, "missingSections": missing }),
+        json!({ "artifactVersionId": version_id, "artifactId": artifact_id, "version": version, "digest": digest, "missingSections": missing, "assurance": crate::assurance::summary(&assurance), "assuranceDigest": assurance_digest }),
     )
 }
 
@@ -4697,6 +5267,7 @@ mod scenario_runtime_tests {
             .unwrap();
 
         let prompt = build_system_prompt(&state, task_id, execution_id).unwrap();
+        assert!(prompt.contains("`{{claim:<metric>}}`"), "Pi must receive the exact double-brace syntax accepted by report rendering");
         assert!(prompt.contains("设备投标响应"), "business missing from prompt");
         assert!(prompt.contains("可用专业角色目录"), "role catalog missing");
         assert!(prompt.contains("合规 Agent"), "specialist catalog missing");
@@ -4903,7 +5474,7 @@ mod finding_gate_tests {
                         task_id,
                         "artv_gate",
                         "{\"line\":12}",
-                        "资产总计 1000，负债合计 100",
+                        "资产总计 1000，负债合计 100，资产负债率10%",
                         "digest",
                         now
                     ],
@@ -4918,6 +5489,46 @@ mod finding_gate_tests {
             generation: 1,
         };
         (state, identity)
+    }
+
+    #[test]
+    fn durable_stream_replays_all_blocks_and_history_without_truncation() {
+        let (state, identity) = setup();
+        state.db.write(|tx| {
+            tx.tx.execute("UPDATE tasks SET effective_config=(SELECT effective FROM scenario_revisions WHERE id=tasks.scenario_revision_id) WHERE id=?", params![identity.task_id])?;
+            tx.tx.execute("INSERT INTO executions (id,task_id,session_id,role,status,run_state,cleanup_state,generation,allowed_tools,created_at,updated_at) VALUES (?,?,'sess_trace','main','ACTIVE','RUNNING','PRESENT',1,'[]',?,?)", params![identity.execution_id, identity.task_id, now(), now()])?;
+            Ok(())
+        }).unwrap();
+        let mut live = LiveMessage::new();
+        live.update(0, "thinking", "第一段思考", false);
+        live.update(1, "text", "第一段正文", false);
+        live.update(2, "thinking", "第二段", false);
+        live.update(2, "thinking", "第二段思考", true);
+        live.update(3, "text", "第二段正文", false);
+        persist_live_message(&state.db, &identity.task_id, &identity.execution_id, &live, &live.text("text"), &live.text("thinking"), false).unwrap();
+        let snapshot = || crate::snapshot::build_snapshot(&state.db, &identity.task_id, "user_test", vec![]).unwrap();
+        let during = snapshot();
+        assert_eq!(during["messages"][0]["content"], "第一段正文第二段正文");
+        assert_eq!(during["messages"][0]["thinking"], "第一段思考第二段思考");
+        assert_eq!(during["messages"][0]["streamState"], "streaming");
+        persist_live_message(&state.db, &identity.task_id, &identity.execution_id, &live, &live.text("text"), &live.text("thinking"), true).unwrap();
+        // Late frames cannot overwrite completed history.
+        persist_live_message(&state.db, &identity.task_id, &identity.execution_id, &live, "late", "late", false).unwrap();
+        for i in 0..310 {
+            insert_message_with_thinking(&state.db, &identity.task_id, &identity.execution_id, "assistant", if i % 2 == 0 {"main"} else {"risk-analyst"}, &format!("record {i}"), Some("独立思考")).unwrap();
+        }
+        let after = snapshot();
+        assert_eq!(after["messages"].as_array().unwrap().len(), 311);
+        let final_message = after["messages"].as_array().unwrap().iter().find(|m| m["id"] == live.id).unwrap();
+        for key in ["id", "content", "thinking", "createdAt", "ordinal", "executionId"] {
+            assert_eq!(final_message[key], during["messages"][0][key], "{key}");
+        }
+        assert_eq!(final_message["streamState"], "complete");
+        assert!(final_message["revision"].as_u64().unwrap() > during["messages"][0]["revision"].as_u64().unwrap());
+        assert_eq!(after["messages"], snapshot()["messages"]);
+        assert!(after["domain"]["knowledge"].as_array().unwrap().len() > 0);
+        assert!(after["domain"]["roleBindings"]["main"]["knowledge"].as_array().unwrap().len() > 0);
+        assert!(after["audit"].as_array().unwrap().len() > 300);
     }
 
     fn finding_args(claim_value: f64, metric: &str) -> Value {
@@ -4947,6 +5558,223 @@ mod finding_gate_tests {
                 "evidenceId": "ev_gate"
             }]
         })
+    }
+
+    #[test]
+    fn report_named_literals_do_not_whitelist_unrelated_facts() {
+        let allowed = json!(["2026-04-29", "隆22转债", "K-MET-FIN-01"]);
+        let text = "披露日期 2026-04-29，债券隆22转债，规范 K-MET-FIN-01。";
+        assert_eq!(render_claim_placeholders(text, &[], &allowed).unwrap(), text);
+        for invalid in ["隆22转债余额22亿元", "日期2026-04-290", "规范K-MET-FIN-010", "毛利率29%"] {
+            assert!(render_claim_placeholders(invalid, &[], &allowed).is_err(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn continuation_prompt_is_busy_until_runtime_settles() {
+        let (state, identity) = setup();
+        state.db.write(|tx| {
+            tx.tx.execute("INSERT INTO executions (id,task_id,session_id,role,status,run_state,cleanup_state,generation,allowed_tools,created_at,updated_at) VALUES (?,?,'sess_prompt','main','ACTIVE','IDLE','PRESENT',1,'[]',?,?)", params![identity.execution_id, identity.task_id, now(), now()])?;
+            Ok(())
+        }).unwrap();
+        let mut child = Command::new("cat").stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
+        let process = Arc::new(PiProcess { stdin: Arc::new(Mutex::new(child.stdin.take().unwrap())), child: Arc::new(Mutex::new(child)), run_state: Arc::new(Mutex::new("IDLE".into())), current_message: Arc::new(Mutex::new(None)) });
+        state.real.put(&identity.execution_id, process.clone());
+        send_prompt(&state, &identity.execution_id, "继续").unwrap();
+        assert_eq!(execution_row(&state.db, &identity.execution_id).unwrap()["run_state"], "RUNNING");
+        send_prompt(&state, &identity.execution_id, "补充约束").unwrap();
+        let dispatched: i64 = state.db.read(|c| c.query_row("SELECT COUNT(*) FROM audit_events WHERE task_id=? AND type='execution.running'", params![identity.task_id], |r| r.get(0))).unwrap();
+        assert_eq!(dispatched, 1, "a steering message must not start a second turn");
+        on_record(&state, &identity.task_id, &identity.execution_id, &process, json!({"type":"agent_settled"}));
+        assert_eq!(execution_row(&state.db, &identity.execution_id).unwrap()["run_state"], "IDLE");
+        let mut child = process.child.lock().unwrap();
+        child.kill().unwrap(); child.wait().unwrap();
+    }
+
+    #[test]
+    fn supervisor_resumes_pending_review_without_accepting_and_respects_human_wait() {
+        let (state, identity) = setup();
+        state.db.write(|tx| {
+            tx.tx.execute("INSERT INTO executions (id,task_id,session_id,role,status,run_state,cleanup_state,generation,allowed_tools,created_at,updated_at) VALUES (?,?,'sess_review','main','ACTIVE','IDLE','PRESENT',1,'[]',?,?)",params![identity.execution_id,identity.task_id,now(),now()])?;
+            tx.tx.execute("INSERT INTO executions (id,task_id,session_id,role,status,run_state,cleanup_state,generation,allowed_tools,created_at,updated_at) VALUES ('exec_review_child',?,'sess_child','financial-analyst','SUBMITTED','IDLE','PRESENT',1,'[]',?,?)",params![identity.task_id,now(),now()])?;
+            tx.tx.execute("INSERT INTO execution_results (id,task_id,execution_id,version,requirement_version,summary,findings,artifact_refs,evidence_refs,unresolved,review_state,created_at) VALUES ('result_review_child',?,'exec_review_child',1,1,'需要实质验收','[]','[]','[]','[]','PENDING',?)",params![identity.task_id,now()])?;
+            Ok(())
+        }).unwrap();
+        tool_plan(&state,&identity,&json!({"nodes":[{"nodeId":"child","title":"专业分析","assignee":"financial-analyst","deps":[]}]})).unwrap();
+        let mut child=Command::new("cat").stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
+        let process=Arc::new(PiProcess{stdin:Arc::new(Mutex::new(child.stdin.take().unwrap())),child:Arc::new(Mutex::new(child)),run_state:Arc::new(Mutex::new("IDLE".into())),current_message:Arc::new(Mutex::new(None))});
+        state.real.put(&identity.execution_id,process.clone());
+        nudge_main_if_stuck(&state,&identity.task_id,&identity.execution_id);
+        let event=state.db.read(|c|get_json(c,"SELECT payload FROM audit_events WHERE task_id=? AND type='main.nudged' ORDER BY seq DESC LIMIT 1",params![identity.task_id])).unwrap();
+        let run_state=execution_row(&state.db,&identity.execution_id).unwrap()["run_state"].clone();
+        *process.run_state.lock().unwrap()="IDLE".into();
+        nudge_main_if_stuck(&state,&identity.task_id,&identity.execution_id);
+        let count=||state.db.read(|c|c.query_row("SELECT COUNT(*) FROM audit_events WHERE task_id=? AND type='main.nudged'",params![identity.task_id],|r|r.get::<_,i64>(0))).unwrap();
+        let after_cooldown=count();
+        state.db.write(|tx|{
+            tx.audit(&identity.task_id,Some(&identity.execution_id),Actor::af(),"message.user",json!({}))?;
+            tx.tx.execute("INSERT INTO human_requests (id,task_id,execution_id,kind,status,title,body,expires_at,created_at) VALUES ('req_review',?,?,'question','PENDING','确认政策','{}',?,?)",params![identity.task_id,identity.execution_id,now(),now()])?;
+            Ok(())
+        }).unwrap();
+        nudge_main_if_stuck(&state,&identity.task_id,&identity.execution_id);
+        let after_human=count();
+        let review:String=state.db.read(|c|c.query_row("SELECT review_state FROM execution_results WHERE id='result_review_child'",[],|r|r.get(0))).unwrap();
+        let mut child=process.child.lock().unwrap();child.kill().unwrap();child.wait().unwrap();
+        assert_eq!(run_state,"RUNNING");
+        assert!(event.unwrap()["payload"].as_str().unwrap().contains("result_review_child"));
+        assert_eq!(after_cooldown,1,"review reminders must remain rate limited");
+        assert_eq!(after_human,1,"pending human decisions block automatic continuation");
+        assert_eq!(review,"PENDING","supervision never substitutes for substantive review");
+    }
+
+    #[test]
+    fn human_continuation_resets_supervision_and_snapshot_explains_truncation() {
+        let (state, identity) = setup();
+        state.db.write(|tx| {
+            tx.tx.execute("INSERT INTO executions (id,task_id,session_id,role,status,run_state,cleanup_state,generation,allowed_tools,created_at,updated_at) VALUES (?,?,'sess_supervision','main','ACTIVE','IDLE','PRESENT',1,'[]',?,?)", params![identity.execution_id, identity.task_id, now(), now()])?;
+            Ok(())
+        }).unwrap();
+        tool_plan(&state, &identity, &json!({"nodes":[{"nodeId":"report","title":"报告渲染","assignee":"main","deps":[]}]})).unwrap();
+        let event = |kind: &str, payload: Value| state.db.write(|tx| {
+            tx.audit(&identity.task_id, Some(&identity.execution_id), Actor::af(), kind, payload)?;
+            Ok(())
+        }).unwrap();
+        let snap = || crate::snapshot::build_snapshot(&state.db, &identity.task_id, "user_test", vec![]).unwrap();
+        for _ in 0..10 { event("main.nudged", json!({})); }
+        nudge_main_if_stuck(&state, &identity.task_id, &identity.execution_id);
+        assert_eq!(snap()["executions"][0]["stage"], "MAIN_PAUSED");
+        event("message.user", json!({"targetRole":"main"}));
+        let boundary = supervision_boundary(&state.db.read_conn(), &identity.task_id).unwrap();
+        assert!(boundary > 10);
+        assert_eq!(snap()["executions"][0]["stage"], "MAIN_PENDING");
+        nudge_main_if_stuck(&state, &identity.task_id, &identity.execution_id);
+        assert_eq!(snap()["executions"][0]["stage"], "MAIN_PENDING", "old cap must not pause a new request");
+        event("message.assistant", json!({}));
+        event("execution.truncated", json!({"outputTokens":8192}));
+        assert_eq!(snap()["executions"][0]["stage"], "MAIN_INTERRUPTED");
+        assert!(snap()["executions"][0]["error"].as_str().unwrap().contains("8192"));
+        event("message.assistant", json!({}));
+        assert_eq!(snap()["executions"][0]["stage"], "MAIN_PENDING", "a later complete message supersedes the interruption");
+        event("execution.truncated", json!({"outputTokens":8192}));
+        nudge_main_if_stuck(&state, &identity.task_id, &identity.execution_id);
+        assert_eq!(snap()["executions"][0]["stage"], "MAIN_PAUSED", "retries stay bounded within a request");
+        event("task.recovered", json!({}));
+        assert_eq!(snap()["executions"][0]["stage"], "MAIN_PENDING");
+        let old_attempts: i64 = state.db.read(|c| c.query_row("SELECT COUNT(*) FROM audit_events WHERE task_id=? AND type='main.nudged'",params![identity.task_id], |r| r.get(0))).unwrap();
+        assert_eq!(old_attempts, 10, "reset must preserve history");
+    }
+
+    #[test]
+    fn stopped_stream_keeps_visible_tokens_and_refuses_late_frames() {
+        let (state, identity) = setup();
+        state.db.write(|tx| {
+            tx.tx.execute("INSERT INTO executions (id,task_id,session_id,role,status,run_state,cleanup_state,generation,allowed_tools,created_at,updated_at) VALUES (?,?,'sess_stop','main','ACTIVE','RUNNING','PRESENT',1,'[]',?,?)", params![identity.execution_id, identity.task_id, now(), now()])?;
+            Ok(())
+        }).unwrap();
+        let mut live = LiveMessage::new();
+        live.update(0, "text", "停止前已经可见的正文", false);
+        live.update(1, "thinking", "停止前的思考", false);
+        persist_live_message(&state.db, &identity.task_id, &identity.execution_id, &live, &live.text("text"), &live.text("thinking"), false).unwrap();
+        stop_task(&state, &identity.task_id);
+        live.update(0, "text", "迟到内容", false);
+        assert!(persist_live_message(&state.db, &identity.task_id, &identity.execution_id, &live, &live.text("text"), "", false).unwrap().is_none());
+        let snap = crate::snapshot::build_snapshot(&state.db, &identity.task_id, "user_test", vec![]).unwrap();
+        assert_eq!(snap["messages"][0]["content"], "停止前已经可见的正文");
+        assert_eq!(snap["messages"][0]["thinking"], "停止前的思考");
+        assert_eq!(snap["messages"][0]["streamState"], "interrupted");
+        let mut orphan = LiveMessage::new();
+        orphan.update(0, "text", "重启前已经保存", false);
+        persist_live_message(&state.db, &identity.task_id, &identity.execution_id, &orphan, &orphan.text("text"), "", false).unwrap();
+        let config = (*state.config).clone();
+        drop(state);
+        let recovered = AppState::new(config).unwrap();
+        let snap = crate::snapshot::build_snapshot(&recovered.db, &identity.task_id, "user_test", vec![]).unwrap();
+        let restored = snap["messages"].as_array().unwrap().iter().find(|m| m["id"] == orphan.id).unwrap();
+        assert_eq!(restored["content"], "重启前已经保存");
+        assert_eq!(restored["streamState"], "interrupted");
+        assert_eq!(restored["revision"], orphan.revision + 1);
+    }
+
+    #[tokio::test]
+    async fn generated_industries_assemble_read_evaluate_and_audit_without_industry_code() {
+        for package in ["food-cold-chain", "construction-acceptance"] {
+            let data = std::env::temp_dir().join(format!("af-industry-{}", uuid::Uuid::new_v4().simple()));
+            std::fs::create_dir_all(&data).unwrap();
+            let config_path = data.join("af.yaml");
+            std::fs::write(&config_path, format!("projectId: af-industry\ndataDir: {}\nscenario:\n  dir: {}\npolicies:\n  roleTools:\n    main: [af.plan, af.delegate, af.review_result, af.report_render, af.knowledge_read]\n    domain-reviewer: [af.context_read, af.material_list, af.material_read, af.knowledge_read, af.finding_commit, af.submit_result]\npi:\n  mode: real\n  command: /bin/true\n", data.display(), repo_root().join("scenarios").join(package).display())).unwrap();
+            let config = crate::config::load_config(Some(config_path.to_str().unwrap()), None).unwrap();
+            let state = AppState::new(config).unwrap();
+            let effective = state.scenarios.current_effective().unwrap().expect("assembled revision");
+            assert_eq!(effective.domain_packages[0].id, package);
+            assert!(effective.roles["domain-reviewer"].tools.contains(&"af.knowledge_read".to_string()));
+            assert!(!effective.roles["domain-reviewer"].tools.contains(&"af.delegate".to_string()));
+            assert!(effective.delivery.sections.iter().any(|s| s.required));
+            let identity = ExecIdentity { task_id: "task_industry".into(), execution_id: "exec_industry".into(), role: "domain-reviewer".into(), generation: 1 };
+            state.db.write(|tx| {
+                tx.tx.execute("INSERT INTO tasks (id,title,goal,owner_id,status,scenario_id,scenario_snapshot_id,created_at,updated_at,scenario_revision_id,effective_config) VALUES (?,?,'test','user_test','ACTIVE',?,'scn_industry',?,?,?,?)", params![identity.task_id, package, effective.scenario_id, now(), now(), effective.revision_id, serde_json::to_string(&*effective)?])?;
+                tx.tx.execute("INSERT INTO executions (id,task_id,session_id,role,status,run_state,cleanup_state,generation,allowed_tools,created_at,updated_at) VALUES (?,?,'sess_industry',?,'ACTIVE','RUNNING','PRESENT',1,?,?,?)", params![identity.execution_id, identity.task_id, identity.role, serde_json::to_string(&effective.roles["domain-reviewer"].tools)?, now(), now()])?;
+                Ok(())
+            }).unwrap();
+            let knowledge = &effective.knowledge[0];
+            let read = handle_tool(&state, identity.clone(), "af.knowledge_read", json!({"id": knowledge.id}), "read").await.unwrap();
+            assert_eq!(read["content"], knowledge.text);
+            let build_id = format!("K-AF-BUILD-{}", package.to_uppercase());
+            let build = handle_tool(&state, identity.clone(), "af.knowledge_read", json!({"id": build_id}), "build-contract").await.unwrap();
+            let intake_manifest: Value = serde_json::from_str(&std::fs::read_to_string(repo_root().join("packages").join(package).join("build-manifest.json")).unwrap()).unwrap();
+            assert!(build["content"].as_str().unwrap().contains(intake_manifest["intakeDigest"].as_str().unwrap()));
+            assert!(build["content"].as_str().unwrap().contains("metric@period#scope!findingId"));
+            assert!(effective.knowledge.iter().any(|k| k.id == build_id));
+            let section = effective.delivery.sections.iter().find(|s| s.key == "assessment").unwrap();
+            assert!(section.require_table);
+            assert_eq!(section.required_tables["指标、证据与履约评价"].last().unwrap(), "判断影响");
+            assert!(handle_tool(&state, identity.clone(), "af.delegate", json!({}), "denied").await.is_err());
+            let intake: Value = serde_json::from_str(&std::fs::read_to_string(repo_root().join("examples/domain-intake").join(format!("{package}.json"))).unwrap()).unwrap();
+            let metric = intake["metrics"][0]["id"].as_str().unwrap();
+            for (index, fixture) in intake["fixtures"].as_array().unwrap().iter().enumerate() {
+                let material = materials::upload(&state.db, &state.blobs, &identity.task_id, "user_test", &format!("case-{index}.txt"), Some("text/plain"), fixture.to_string().as_bytes(), None, None, None).unwrap();
+                let evidence = materials::ensure_evidence(&state.db, &state.blobs, &identity.task_id, material["materialVersionId"].as_str().unwrap(), metric).unwrap();
+                let claims = fixture["facts"].get(metric).map(|v| vec![json!({"metric": metric, "value": v, "unit": intake["metrics"][0]["unit"], "evidenceId": evidence, "entity":"合成验收对象", "period":"2025", "scope":format!("case-{index}")})]).unwrap_or_default();
+                let finding = handle_tool(&state, identity.clone(), "af.finding_commit", json!({"key": format!("assessment-{index}"), "statement": "根据任务材料检查演示委托条件", "evidenceRefs": [evidence], "citations": [knowledge.id], "claims": claims}), "commit").await.unwrap();
+                assert_eq!(finding["verdicts"][0]["verdict"], fixture["expect"]["verdicts"][&effective.rules[0].id]);
+            }
+            let snap = crate::snapshot::build_snapshot(&state.db, &identity.task_id, "user_test", vec![]).unwrap();
+            assert_eq!(snap["findings"].as_array().unwrap().len(), 3);
+            assert_eq!(snap["domain"]["reads"].as_array().unwrap().len(), 2);
+            assert_eq!(snap["domain"]["rules"][0]["pass"], 1);
+            assert_eq!(snap["domain"]["rules"][0]["fail"], 1);
+            assert_eq!(snap["domain"]["rules"][0]["notEvaluable"], 1);
+            assert!(snap["audit"].as_array().unwrap().iter().any(|e| e["type"] == "tool.denied"));
+            assert_eq!(snap["findings"][0]["evidence"][0]["materialVersionId"], snap["artifacts"][0]["versions"][0]["id"]);
+            assert_eq!(effective.delivery.obligations.len(),1);
+            let main=ExecIdentity{role:"main".into(),execution_id:"exec_domain_main".into(),..identity.clone()};
+            state.db.write(|tx|{tx.tx.execute("INSERT INTO executions (id,task_id,session_id,role,status,run_state,cleanup_state,generation,allowed_tools,created_at,updated_at) VALUES (?,?,'sess_domain_main','main','ACTIVE','IDLE','PRESENT',1,'[]',?,?)",params![main.execution_id,main.task_id,now(),now()])?;Ok(())}).unwrap();
+            let ids:Vec<_>=snap["findings"].as_array().unwrap().iter().filter(|f|f["state"]=="CONFIRMED").map(|f|f["id"].clone()).collect();
+            let finding_id = |key: &str| snap["findings"].as_array().unwrap().iter().find(|f| f["key"] == key).unwrap()["id"].as_str().unwrap();
+            let normal = format!("{{{{claim:{metric}@2025#case-0!{}}}}}", finding_id("assessment-0"));
+            let abnormal = format!("{{{{claim:{metric}@2025#case-1!{}}}}}", finding_id("assessment-1"));
+            let analysis = "仅核查演示委托条件，正常与异常记录分别保留，尚未取得正式放行授权；责任岗应复核原始记录与有效标准。";
+            let mut report=json!({"title":"跨行业履约测试","sections":[{"key":"assessment","body":format!("正常样本 {normal}，异常样本 {abnormal}。{analysis}"),"findingIds":ids,"assessments":[{"obligationId":effective.delivery.obligations[0].id,"status":"supported","analysis":"展示正常与异常测量原值及各自证据","creditImpact":"异常需要复查，待确认政策不能直接作为正式验收结论","nextAction":"责任岗复核对象、记录及有效标准后再决策"}]},{"key":"missing","body":"未取得正式委托标准确认与完整抽检范围，需补证复核。"}]});
+            let before: i64 = state.db.read(|c| c.query_row("SELECT COUNT(*) FROM artifact_versions WHERE kind='report'", [], |r| r.get(0))).unwrap();
+            let error = tool_report_render(&state, &main, &report).unwrap_err();
+            assert!(error.to_string().contains("必答小节"), "{error}");
+            report["sections"][0]["body"] = json!(format!("### 指标、证据与履约评价\n\n{analysis}\n\n正常样本 {normal}，异常样本 {abnormal}。"));
+            let error = tool_report_render(&state, &main, &report).unwrap_err();
+            assert!(error.to_string().contains("表"), "{error}");
+            let after: i64 = state.db.read(|c| c.query_row("SELECT COUNT(*) FROM artifact_versions WHERE kind='report'", [], |r| r.get(0))).unwrap();
+            assert_eq!(before, after, "结构不合格时不能写入已发布报告");
+            let table = format!("| 指标 | 主体 | 期间 | 范围 | 数值 | 单位 | 证据 | 规则判定 | 判断影响 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| 观测值 | 合成验收对象 | 对应观察期 | 正常样本 | {normal} | 见指标值 | 任务原始记录 | 符合演示条件 | 待正式标准复核 |\n| 观测值 | 合成验收对象 | 对应观察期 | 异常样本 | {abnormal} | 见指标值 | 任务原始记录 | 超出委托条件 | 暂缓判断并复查 |");
+            report["sections"][0]["body"] = json!(format!("### 指标、证据与履约评价\n\n{analysis}\n\n{}", table.replace("判断影响", "备注")));
+            let error = tool_report_render(&state, &main, &report).unwrap_err();
+            assert!(error.to_string().contains("专业分析表"), "{error}");
+            report["sections"][0]["body"] = json!(format!("### 指标、证据与履约评价\n\n{analysis}\n\n{table}"));
+            let rendered=tool_report_render(&state,&main,&report).unwrap();
+            assert_eq!(rendered["assurance"]["policyPending"],1);
+            assert_eq!(rendered["assurance"]["decisionBoundary"],"research_only");
+            let meta:String=state.db.read(|c|c.query_row("SELECT meta FROM artifact_versions WHERE id=?",params![rendered["artifactVersionId"].as_str().unwrap()],|r|r.get(0))).unwrap();
+            let frozen:Value=serde_json::from_str(&meta).unwrap();
+            assert!(!frozen["assurance"]["evidence"].as_array().unwrap().is_empty());
+            assert!(!frozen["assurance"]["reportReferences"].as_array().unwrap().is_empty());
+        }
     }
 
     #[test]
@@ -5083,19 +5911,142 @@ mod finding_gate_tests {
         assert_eq!(confirmed, 0, "no unvalidated CONFIRMED finding may exist");
     }
 
+    // These pre-existing presentation tests also exercise compatibility with
+    // reports whose frozen task predates the business-obligation contract.
+    fn freeze_legacy_delivery(state: &AppState, id: &ExecIdentity) {
+        let mut effective=(*state.scenarios.for_task(&id.task_id).unwrap().unwrap()).clone();
+        effective.delivery.obligations.clear();
+        state.db.write(|tx| { tx.tx.execute("UPDATE tasks SET effective_config=? WHERE id=?",params![serde_json::to_string(&effective)?,id.task_id])?;Ok(()) }).unwrap();
+    }
+
+    #[test]
+    fn business_assurance_gates_publication_and_freezes_versioned_evidence() {
+        let (state, id)=setup();
+        let effective=state.scenarios.for_task(&id.task_id).unwrap().unwrap();
+        assert_eq!(effective.delivery.obligations.len(),95);
+        assert_eq!(effective.knowledge.iter().find(|k|k.id=="K-POL-PV-B01").unwrap().package_id,"photovoltaic-credit");
+        let preflight=tool_report_render(&state,&id,&json!({"assessOnly":true,"sections":[]})).unwrap();
+        assert_eq!(preflight["canPublish"],false);
+        assert_eq!(preflight["criticalOpenItems"].as_array().unwrap().len(),90);
+        let page=tool_context_read(&state,&id,&json!({"section":"obligations","limit":10})).unwrap();
+        assert_eq!(page["items"].as_array().unwrap().len(),10);
+        assert_eq!(page["nextOffset"],10);
+        let mut report=render_args(&["subject","industry","operations","financial","risk","recommendation","sensitivity","missing"]);
+        assert!(tool_report_render(&state,&id,&report).unwrap_err().to_string().contains("领域履约未完成"));
+        for section in report["sections"].as_array_mut().unwrap() {
+            section["assessments"]=json!(effective.delivery.obligations.iter().filter(|o|section["key"]==o.section).map(|o|json!({"obligationId":o.id,"status":"gap","reason":"合成回归未提供该事项所需原始材料","analysis":"本项尚未取证，不将未知作为零值或无风险","creditImpact":"不足以支持本项完整判断","nextAction":"由指定责任角色按冻结知识清单补证","review":o.assessment_fields.iter().map(|(field,choices)|(field.clone(),choices.iter().find(|s|["缺输入","未核实","政策待确认"].contains(&s.as_str())).cloned().unwrap_or_else(||"本次完整观察期间待确认".into()))).collect::<std::collections::BTreeMap<_,_>>()})).collect::<Vec<_>>());
+        }
+        let first=tool_report_render(&state,&id,&report).unwrap();
+        assert_eq!(first["assurance"]["decisionBoundary"],"research_only");
+        let mut args=finding_args(0.10,"financials.asset_liability_ratio.latest");
+        for claim in args["claims"].as_array_mut().unwrap() {
+            claim["entity"]=json!("测试主体"); claim["period"]=json!("2025");claim["scope"]=json!("合并");
+        }
+        let finding=commit_finding(&state,&id,&args,None,false).unwrap();
+        assert!(tool_report_render(&state,&id,&report).unwrap_err().to_string().contains("已核实指标"));
+        report["sections"][3]["findingIds"]=json!([finding["findingId"]]);
+        let selector=format!("financials.asset_liability_ratio.latest@2025#合并!{}",finding["findingId"].as_str().unwrap());
+        report["sections"][3]["body"]=json!(format!("{}\n已核实资产负债率 {{{{claim:{selector}}}}}；其余年度未取证。",report["sections"][3]["body"].as_str().unwrap()));
+        let metric=report["sections"][3]["assessments"].as_array_mut().unwrap().iter_mut().find(|a|a["obligationId"]=="OB-PV-METRIC-13").unwrap();
+        metric["status"]=json!("supported");
+        metric["review"]=json!({"数值状态":"已计算","评分状态":"政策待确认","条件与口径":"同一合并主体"});
+        let historical_gap="资产负债率尚未计算：这是后续取证前的历史观察";
+        state.db.write(|tx| {
+            tx.tx.execute("INSERT INTO execution_results (id,task_id,execution_id,version,requirement_version,summary,findings,artifact_refs,evidence_refs,unresolved,review_state,created_at) VALUES ('result_historical_gap',?,?,1,1,'早期取证','[]','[]','[]',?,'ACCEPTED',?)",params![id.task_id,id.execution_id,json!([historical_gap]).to_string(),now()])?;
+            Ok(())
+        }).unwrap();
+        let second=tool_report_render(&state,&id,&report).unwrap();
+        assert_eq!(second["version"],2);
+        let frozen_before:String=state.db.read(|c|c.query_row("SELECT meta FROM artifact_versions WHERE id=?",params![second["artifactVersionId"].as_str().unwrap()],|r|r.get(0))).unwrap();
+        let before:Value=serde_json::from_str(&frozen_before).unwrap();
+        assert_eq!(before["historicalUnresolved"],json!([historical_gap]));
+        let published=String::from_utf8(state.blobs.read(second["digest"].as_str().unwrap()).unwrap()).unwrap();
+        assert!(!published.contains(historical_gap),"historical child observations must not contradict later verified calculations in the reader-facing current gap list");
+        assert!(published.contains("合成回归未提供该事项所需原始材料"),"current publication-time gaps must remain visible");
+        assert!(published.contains("原始待核记录另存于本报告审计快照"));
+        let bindings=before["sections"][3]["referenceBindings"].as_array().unwrap();
+        assert_eq!(bindings.len(),1);
+        assert_eq!(bindings[0]["selector"],selector);
+        assert_eq!(bindings[0]["findingId"],finding["findingId"]);
+        assert_eq!(bindings[0]["entity"],"测试主体");
+        assert_eq!(bindings[0]["period"],"2025");
+        assert_eq!(bindings[0]["scope"],"合并");
+        assert_eq!(bindings[0]["value"],0.1);
+        assert_eq!(bindings[0]["unit"],"ratio");
+        assert_eq!(bindings[0]["evidenceIds"],json!(["ev_gate"]));
+        assert_eq!(before["assurance"]["reportReferences"],json!(bindings));
+        assert_eq!(before["assuranceDigest"],crate::scenario::digest_text(&before["assurance"].to_string()));
+        for (finding_ids, claim_selector) in [(json!([]),selector.clone()),(json!([finding["findingId"]]),"financials.asset_liability_ratio.latest@2025#合并!another-task-finding".into())] {
+            let mut invalid=report.clone();
+            invalid["sections"][3]["findingIds"]=finding_ids;
+            invalid["sections"][3]["body"]=json!(report["sections"][3]["body"].as_str().unwrap().replace(&selector,&claim_selector));
+            assert!(tool_report_render(&state,&id,&invalid).is_err(),"an explicit selector must not bypass chapter/task binding");
+        }
+        state.db.write(|tx| {tx.tx.execute("UPDATE evidence SET quote='后续取证变化' WHERE id='ev_gate'",[])?;Ok(())}).unwrap();
+        let stored:String=state.db.read(|c|c.query_row("SELECT meta FROM artifact_versions WHERE id=?",params![second["artifactVersionId"].as_str().unwrap()],|r|r.get(0))).unwrap();
+        let frozen:Value=serde_json::from_str(&stored).unwrap();
+        assert_eq!(stored,frozen_before,"later evidence or failed publication cannot rewrite an existing report snapshot");
+        assert_eq!(frozen["assurance"]["evidence"][0]["quote"],"资产总计 1000，负债合计 100，资产负债率10%");
+        assert_eq!(frozen["assurance"]["configDigest"],effective.digest);
+        let exported=crate::audit::export(&state.db,&state.blobs,&state.task_fs,&id.task_id,"user_test").unwrap();
+        assert_eq!(exported["files"].as_array().unwrap().iter().filter(|f|f["path"].as_str().unwrap_or("").starts_with("assurance/")).count(),2);
+        state.db.write(|tx| {tx.tx.execute("UPDATE artifact_versions SET meta=json_set(meta,'$.assurance.decisionBoundary','forged') WHERE id=?",params![second["artifactVersionId"].as_str().unwrap()])?;Ok(())}).unwrap();
+        assert!(crate::audit::export(&state.db,&state.blobs,&state.task_fs,&id.task_id,"user_test").is_err());
+        let original=String::from_utf8(state.blobs.read(first["digest"].as_str().unwrap()).unwrap()).unwrap();
+        assert!(original.contains("关键取证或政策条件未闭环"));
+        assert!(original.contains("合规准入逐项核查"));
+        assert!(!original.contains("后续取证变化"));
+    }
+
+    #[test]
+    fn child_result_references_saved_findings_without_rewriting_claims() {
+        let (state,id)=setup();
+        let child=ExecIdentity{execution_id:"child_refs".into(),role:"financial-analyst".into(),..id.clone()};
+        let finding=commit_finding(&state,&child,&finding_args(0.1,"financials.asset_liability_ratio.latest"),None,false).unwrap();
+        let fid=finding["findingId"].as_str().unwrap();
+        let before:String=state.db.read(|c|c.query_row("SELECT claims FROM findings WHERE id=?",params![fid],|r|r.get(0))).unwrap();
+        let args=json!({"summary":"已保存的计算与取证，请按原结论验收","findingRefs":[fid],"unresolved":["尚缺未取得的期间"]});
+        let other=ExecIdentity{execution_id:"unrelated_child".into(),..child.clone()};
+        assert!(tool_submit_result(&state,&other,&args).unwrap_err().to_string().contains("本任务、本执行"));
+        let submitted=tool_submit_result(&state,&child,&args).unwrap();
+        assert_eq!(submitted["referencedFindings"][0]["findingId"],fid);
+        let after:String=state.db.read(|c|c.query_row("SELECT claims FROM findings WHERE id=?",params![fid],|r|r.get(0))).unwrap();
+        assert_eq!(before,after);
+        let result:String=state.db.read(|c|c.query_row("SELECT findings FROM execution_results WHERE id=?",params![submitted["resultId"].as_str().unwrap()],|r|r.get(0))).unwrap();
+        assert!(result.contains("fin-debt"));
+        state.db.write(|tx|{tx.tx.execute("UPDATE findings SET state='UNVERIFIED' WHERE id=?",params![fid])?;Ok(())}).unwrap();
+        assert!(tool_submit_result(&state,&child,&args).is_err());
+    }
+
     fn render_args(keys: &[&str]) -> Value {
+        let package: Value = serde_yaml::from_str(&std::fs::read_to_string(repo_root().join("packages/common-credit/package.yaml")).unwrap()).unwrap();
         json!({
             "title": "测试报告",
-            "sections": keys
-                .iter()
-                .map(|key| json!({ "key": key, "title": *key, "body": format!("{} 正文", key) }))
-                .collect::<Vec<_>>()
+            "sections": keys.iter().map(|key| {
+                let spec = package["assets"]["delivery"]["sections"].as_array().unwrap().iter().find(|s| s["key"] == *key);
+                let headings = spec.and_then(|s| s["requiredHeadings"].as_array()).cloned().unwrap_or_default();
+                let body = headings.iter().filter_map(Value::as_str).map(|h| {
+                    let columns=spec.and_then(|s|s["requiredTables"][h].as_array()).map(|a|a.iter().filter_map(Value::as_str).collect::<Vec<_>>()).unwrap_or(vec!["指标","事实","信用影响"]);
+                    format!("### {}\n\n资料尚未取得；这限制了信用判断，需取得原文后核实。\n\n| {} |\n|{}|\n| {} |\n",h,columns.join(" | "),vec!["---";columns.len()].join("|"),vec!["待核实";columns.len()].join(" | "))
+                }).collect::<Vec<_>>().join("\n");
+                let charts = if spec.is_some_and(|s| s["requireChart"] == true) { json!([{"kind":"flow","title":"待验证的风险传导","caption":"定性假设，资料补齐后需复核传导是否成立。","steps":["资料缺口","判断受限","补证后复核"]}]) } else { json!([]) };
+                json!({"key":key,"title":key,"body":body,"charts":charts})
+            }).collect::<Vec<_>>()
         })
     }
 
     #[test]
     fn report_contract_is_enforced_by_the_server() {
         let (state, identity) = setup();
+        freeze_legacy_delivery(&state, &identity);
+        let material = materials::upload(&state.db, &state.blobs, &identity.task_id, "user_test",
+            "年度报告", Some("text/plain"), "资产总计 1000，负债合计 100，资产负债率10%".as_bytes(),
+            None, Some("https://example.org/annual-report.pdf"), None).unwrap();
+        state.db.write(|tx| {
+            tx.tx.execute("UPDATE evidence SET material_version_id=? WHERE id='ev_gate'", params![material["materialVersionId"].as_str().unwrap()])?;
+            tx.tx.execute("UPDATE artifact_versions SET meta=json_set(meta,'$.url','  ','$.sourceUrl','') WHERE id=?", params![material["materialVersionId"].as_str().unwrap()])?;
+            Ok(())
+        }).unwrap();
         let _ = commit_finding(
             &state,
             &identity,
@@ -5118,7 +6069,7 @@ mod finding_gate_tests {
         let response = tool_report_render(
             &state,
             &identity,
-            &render_args(&["subject", "industry", "operations", "financial", "risk"]),
+            &render_args(&["subject", "industry", "operations", "financial", "risk", "recommendation", "sensitivity", "missing"]),
         )
         .unwrap();
         let version_id = response["artifactVersionId"].as_str().unwrap().to_string();
@@ -5134,11 +6085,24 @@ mod finding_gate_tests {
             .unwrap();
         let markdown = String::from_utf8(state.blobs.read(&digest).unwrap()).unwrap();
         assert!(
-            markdown.contains("服务端核算数字"),
-            "report must include server-rendered claims"
+            !markdown.contains("服务端核算数字"),
+            "reader report must not dump machine metric lists"
         );
-        assert!(markdown.contains("financials.asset_liability_ratio.latest"));
-        assert!(markdown.contains("依据附录"));
+        assert!(markdown.contains("参考文献与取证说明"));
+        assert!(markdown.contains("第 12 行"));
+        assert!(markdown.contains("[年度报告](https://example.org/annual-report.pdf)"), "uploaded provenance must survive empty legacy URL fields");
+
+        // A repeated metric must identify every affected chapter, without
+        // rewriting either the findings or the persisted report/drafts.
+        let mut unbound = render_args(&["subject", "industry", "operations", "financial", "risk", "recommendation", "sensitivity", "missing"]);
+        for index in [2, 3] {
+            unbound["sections"][index]["findingIds"] = json!([]);
+            let body = unbound["sections"][index]["body"].as_str().unwrap().to_string();
+            unbound["sections"][index]["body"] = json!(format!("{}\n资产负债率 {{{{claim:financials.asset_liability_ratio.latest}}}}", body));
+        }
+        let error = tool_report_render(&state, &identity, &unbound).unwrap_err().to_string();
+        assert!(error.contains("2项") && error.contains("章节 operations") && error.contains("章节 financial"), "{error}");
+        assert_eq!(state.db.read(|c| c.query_row("SELECT COUNT(*) FROM report_section_drafts WHERE task_id=?", params![identity.task_id], |r| r.get::<_, i64>(0))).unwrap(), 0);
 
         // A verified policy hit is appended by the server and cannot be omitted.
         let rework = ExecIdentity {
@@ -5167,7 +6131,7 @@ mod finding_gate_tests {
         let response = tool_report_render(
             &state,
             &identity,
-            &render_args(&["subject", "industry", "operations", "financial", "risk"]),
+            &render_args(&["subject", "industry", "operations", "financial", "risk", "recommendation", "sensitivity", "missing"]),
         )
         .unwrap();
         let version_id = response["artifactVersionId"].as_str().unwrap().to_string();
@@ -5183,14 +6147,260 @@ mod finding_gate_tests {
             .unwrap();
         let markdown = String::from_utf8(state.blobs.read(&digest).unwrap()).unwrap();
         assert!(
-            markdown.contains("授信政策命中"),
+            markdown.contains("领域政策约束"),
             "policy hits must be appended by the server"
         );
+    }
+
+    /// Reproducible presentation acceptance using an explicitly prepared temporary
+    /// SQLite/blob copy. Never opens the live workspace and never invokes a model.
+    #[test]
+    #[ignore = "requires AF_REPORT_REVIEW_DATA, AF_REPORT_REVIEW_INPUT and AF_REPORT_REVIEW_OUT"]
+    fn export_readable_report_from_isolated_copy() {
+        let data = std::path::PathBuf::from(std::env::var("AF_REPORT_REVIEW_DATA").unwrap()).canonicalize().unwrap();
+        assert!(data.starts_with(std::env::temp_dir().canonicalize().unwrap()) || data.starts_with(std::path::Path::new("/tmp").canonicalize().unwrap()), "validation requires a temporary data copy");
+        assert!(data.join("ISOLATED_REPORT_VALIDATION").is_file());
+        let input: Value = serde_json::from_str(&std::fs::read_to_string(std::env::var("AF_REPORT_REVIEW_INPUT").unwrap()).unwrap()).unwrap();
+        let output = std::path::PathBuf::from(std::env::var("AF_REPORT_REVIEW_OUT").unwrap());
+        std::fs::create_dir_all(&output).unwrap();
+        let config = crate::config::load_config(None, Some(data.to_str().unwrap())).unwrap();
+        let state = AppState::new(config).unwrap();
+        state.scenarios.sync_packages(&["photovoltaic-credit".into()]).unwrap();
+        let task_id = input["taskId"].as_str().unwrap();
+        let effective: String = state.db.read(|c| c.query_row("SELECT effective FROM scenario_revisions WHERE id=(SELECT active_revision_id FROM scenario_workspace)",[],|r|r.get(0))).unwrap();
+        state.db.write(|tx| {tx.tx.execute("UPDATE tasks SET effective_config=? WHERE id=?",params![effective,task_id])?;Ok(())}).unwrap();
+        let execution_id = latest_main(&state,task_id).unwrap();
+        let id = ExecIdentity { task_id: task_id.into(), execution_id, role: "main".into(), generation: 1 };
+        for section in input["sections"].as_array().unwrap() {
+            let saved=tool_report_render(&state,&id,&json!({"title":input["title"],"draft":true,"sections":[section],"allowedLiterals":input["allowedLiterals"]})).unwrap();
+            assert_eq!(saved["status"],"DRAFT_SAVED");
+        }
+        let result=tool_report_render(&state,&id,&json!({"title":input["title"],"useDraft":true,"sections":[]})).unwrap();
+        let bytes=state.blobs.read(result["digest"].as_str().unwrap()).unwrap();
+        let markdown=String::from_utf8(bytes).unwrap();
+        std::fs::write(output.join("longi-credit-readable.md"),&markdown).unwrap();
+        std::fs::write(output.join("longi-credit-readable.html"),crate::pdf::render_html(&markdown)).unwrap();
+        std::fs::write(output.join("longi-credit-readable.pdf"),crate::pdf::markdown_to_pdf(&markdown).unwrap()).unwrap();
+        std::fs::write(output.join("render-result.json"),serde_json::to_vec_pretty(&result).unwrap()).unwrap();
+        assert!(markdown.contains("参考文献"));
+        assert!(markdown.matches("data:image/svg+xml,").count()>=3);
+        println!("Rendered isolated report with {} bytes",markdown.len());
+    }
+
+    #[tokio::test]
+    async fn calculation_tool_checks_sources_and_references_and_report_recomputes() {
+        let (state, id) = setup();
+        freeze_legacy_delivery(&state, &id);
+        let effective=state.scenarios.for_task(&id.task_id).unwrap().unwrap();
+        assert!(effective.roles["main"].tools.contains(&"af.calculate".to_string()));
+        state.db.write(|tx| {tx.tx.execute("INSERT INTO executions (id,task_id,session_id,role,status,run_state,cleanup_state,generation,allowed_tools,created_at,updated_at) VALUES (?,?,'sess_calc','main','ACTIVE','RUNNING','PRESENT',1,?,?,?)",params![id.execution_id,id.task_id,serde_json::to_string(&effective.roles["main"].tools)?,now(),now()])?;Ok(())}).unwrap();
+        let formula=handle_tool(&state,id.clone(),"af.knowledge_read",json!({"id":"K-CALC-FIN-FCF"}),"read-formula").await.unwrap();
+        assert_eq!(formula["rule"]["params"]["inputUnits"]["CFO"],"cny");
+        let input = |name: &str, text: &str, metric: &str, value: f64| {
+            let material = materials::upload(&state.db,&state.blobs,&id.task_id,"user_test",name,Some("text/plain"),text.as_bytes(),None,Some("https://pdf.dfcfw.com/test.pdf"),Some("annual-report")).unwrap();
+            let eid = materials::ensure_evidence(&state.db,&state.blobs,&id.task_id,material["materialVersionId"].as_str().unwrap(),text).unwrap();
+            json!({"metric":metric,"value":value,"unit":"cny","entity":"测试企业","period":"2025","scope":"合并","evidenceId":eid,"quote":text})
+        };
+        let a=input("合并资产页.txt","合并资产总计 1000.00 元","financials.balance.total_assets",1000.0);
+        let l=input("合并负债页.txt","合并负债合计 100.00 元","financials.balance.total_liabilities",100.0);
+        let args=json!({"key":"fin-calculated-debt","title":"跨页负债率","statement":"按不同原文页的合并资产和负债计算","ruleId":"K-RULE-MET-DEBT","inputs":{"TA":a,"TL":l}});
+        let result=handle_tool(&state,id.clone(),"af.calculate",args.clone(),"calculate-debt").await.unwrap();
+        assert_eq!(result["state"],"CONFIRMED");assert_eq!(result["claim"]["value"],0.1);
+        assert_eq!(result["claim"]["derivation"]["evidenceIds"].as_array().unwrap().len(),2);
+        assert!(result["claim"]["derivation"]["inputs"].is_null(),"tool summaries do not repeat full provenance");
+        assert!(result["verdicts"].as_array().unwrap().iter().all(|v|v["verdict"]!="not_applicable"));
+        let detail=tool_context_read(&state,&id,&json!({"findingId":result["findingId"],"claimSelector":"financials.asset_liability_ratio.latest@2025"})).unwrap();
+        assert_eq!(detail["inputs"]["TL"]["value"],100.0);
+        assert_eq!(detail["inputs"]["TA"]["value"],1000.0);
+        let raw=tool_context_read(&state,&id,&json!({"findingId":result["findingId"],"claimSelector":"financials.asset_liability_ratio.latest@2025","inputPath":["TL"]})).unwrap();
+        assert_eq!(raw["claim"]["quote"],"合并负债合计 100.00 元");
+        let stored:String=state.db.read(|c|c.query_row("SELECT claims FROM findings WHERE id=?",params![result["findingId"].as_str().unwrap()],|r|r.get(0))).unwrap();
+        let original:Vec<Value>=serde_json::from_str(&stored).unwrap();
+        assert_eq!(crate::calculation::evidence_ids(&original[2]).len(),2);
+        let mut bad=args.clone();bad["key"]=json!("bad-number");bad["inputs"]["TL"]["value"]=json!(999.0);
+        assert!(tool_calculate(&state,&id,&bad).unwrap_err().to_string().contains("数值与原文"));
+        bad["inputs"]["TL"]["value"]=json!(100.0);bad["inputs"]["TL"]["scope"]=json!("母公司");
+        assert!(tool_calculate(&state,&id,&bad).unwrap_err().to_string().contains("scope"));
+        bad["inputs"]["TL"]=json!({"findingId":"other-task-finding","metric":"financials.balance.total_liabilities"});
+        assert!(tool_calculate(&state,&id,&bad).unwrap_err().to_string().contains("不是本任务"));
+        bad["inputs"]["TL"]=l.clone();bad["inputs"]["TL"]["derivation"]=json!({"ruleId":"fake"});
+        assert!(tool_calculate(&state,&id,&bad).unwrap_err().to_string().contains("不能自填"));
+        let mut referenced=args.clone();referenced["key"]=json!("fin-referenced-debt");
+        referenced["inputs"]["TL"]=json!({"findingId":result["findingId"],"metric":"financials.balance.total_liabilities","period":"2025"});
+        assert_eq!(tool_calculate(&state,&id,&referenced).unwrap()["state"],"CONFIRMED");
+        let revenue=input("分部收入.txt","测试产品分部收入 1000.00 元","operations.segment.revenue",1000.0);
+        let scenario=json!({"key":"scenario-price", "title":"售价压力假设", "statement":"销量及成本固定的税前压力，不是预测", "ruleId":"K-CALC-SENS-PRICE-PROFIT",
+            "inputs":{"R":revenue,"S":{"metric":"sensitivity.assumptions.price_change","value":-0.1,"unit":"ratio","entity":"测试企业","period":"2025","scope":"合并",
+                "assumption":{"rationale":"检验售价下降一成的资金承压方向","limitations":"仅为Agent提出的独立压力假设，销量和成本固定，未经用户批准"}}}});
+        let simulated=handle_tool(&state,id.clone(),"af.calculate",scenario.clone(),"scenario-assumption").await.unwrap();
+        assert_eq!(simulated["state"],"CONFIRMED");assert_eq!(simulated["claim"]["value"],-100.0);
+        let chain=tool_context_read(&state,&id,&json!({"findingId":simulated["findingId"],"claimSelector":simulated["claim"]["metric"],"inputPath":["S"]})).unwrap();
+        let eid=chain["claim"]["evidenceId"].as_str().unwrap();
+        let source=state.db.read(|c|get_json(c,"SELECT e.authority,av.meta FROM evidence e JOIN artifact_versions av ON av.id=e.material_version_id WHERE e.id=?",params![eid])).unwrap().unwrap();
+        assert_eq!(source["authority"],"C");
+        let meta:Value=serde_json::from_str(source["meta"].as_str().unwrap()).unwrap();
+        assert_eq!(meta["scenarioAssumption"]["approvedByUser"],false);
+        assert_eq!(meta["uploadedByActor"]["type"],"agent");
+        let mut permissive=crate::source::AuthorityPolicy::default();permissive.material_default="A".into();
+        let mut registered=meta.clone();registered["authority"]=json!("A");
+        assert_eq!(crate::source::authority_with(&permissive,"material",&registered,"情景假设"),"C", "proposed assumptions cannot be promoted by the material policy or registration");
+        let mut invented=chain["claim"].clone();invented["metric"]=json!("financials.balance.total_assets");
+        assert!(verify_claim_sources(&state,&id.task_id,&invented,&effective.rules,&mut std::collections::HashMap::new(),0).unwrap_err().to_string().contains("不能改作历史事实"));
+        let mut invalid=scenario.clone();invalid["inputs"]["R"]=invalid["inputs"]["S"].clone();
+        invalid["inputs"]["R"]["metric"]=json!("operations.segment.revenue");
+        assert!(tool_calculate(&state,&id,&invalid).unwrap_err().to_string().contains("财务原值必须取证"));
+        let mut invalid=scenario.clone();invalid["inputs"]["S"]["evidenceId"]=revenue["evidenceId"].clone();
+        assert!(tool_calculate(&state,&id,&invalid).unwrap_err().to_string().contains("不能借用年报"));
+        let mut report=render_args(&["subject","industry","operations","financial","risk","recommendation","sensitivity","missing"]);
+        report["sections"][3]["findingIds"]=json!([result["findingId"]]);
+        report["sections"][3]["body"]=json!(format!("{}\n资产负债率 {{{{claim:financials.asset_liability_ratio.latest@2025}}}}。",report["sections"][3]["body"].as_str().unwrap()));
+        let rendered=tool_report_render(&state,&id,&report).unwrap();
+        let markdown=String::from_utf8(state.blobs.read(rendered["digest"].as_str().unwrap()).unwrap()).unwrap();
+        assert!(markdown.contains("合并资产页"));assert!(markdown.contains("合并负债页"));
+        // Even a storage-level alteration must be caught at report time.
+        state.db.write(|tx| { tx.tx.execute("UPDATE findings SET claims=json_set(claims,'$[2].value',0.9) WHERE id=?",params![result["findingId"].as_str().unwrap()])?;Ok(()) }).unwrap();
+        assert!(tool_report_render(&state,&id,&report).unwrap_err().to_string().contains("复算不一致"));
+    }
+
+    /// External annual-report acceptance. Uses a fresh temporary database, the
+    /// production upload/calculation/finding/report paths, and no live task.
+    #[test]
+    #[ignore = "requires AF_CREDIT_CALC_INPUT and AF_CREDIT_CALC_OUT"]
+    fn export_credit_calculation_validation() {
+        let input: Value=serde_json::from_str(&std::fs::read_to_string(std::env::var("AF_CREDIT_CALC_INPUT").unwrap()).unwrap()).unwrap();
+        let out=std::path::PathBuf::from(std::env::var("AF_CREDIT_CALC_OUT").unwrap());std::fs::create_dir_all(&out).unwrap();
+        let (state,id)=setup();
+        let effective=state.scenarios.for_task(&id.task_id).unwrap().unwrap();
+        let mut sources=std::collections::BTreeMap::new();
+        for source in input["sources"].as_array().unwrap() {
+            let bytes=std::fs::read(source["path"].as_str().unwrap()).unwrap();
+            let result=materials::upload(&state.db,&state.blobs,&id.task_id,"user_test",source["name"].as_str().unwrap(),Some("text/plain"),&bytes,None,source["url"].as_str(),Some("annual-report-extracted-text")).unwrap();
+            sources.insert(source["id"].as_str().unwrap().to_string(),result);
+        }
+        let mut results=std::collections::BTreeMap::<String,Value>::new();
+        let mut cache=std::collections::HashMap::new();
+        for operation in input["operations"].as_array().unwrap() {
+            let key=operation["key"].as_str().unwrap();
+            let mut args=operation.clone();
+            let raw_claims=if operation["ruleId"].is_string() {args["inputs"].as_object_mut().unwrap().values_mut().collect::<Vec<_>>()} else {args["claims"].as_array_mut().unwrap().iter_mut().collect::<Vec<_>>()};
+            let mut refs=Vec::new();
+            for claim in raw_claims {
+                if let Some(key)=claim["findingKey"].as_str().map(str::to_string) {
+                    claim["findingId"]=results[&key]["findingId"].clone();claim.as_object_mut().unwrap().remove("findingKey");continue;
+                }
+                let source=&sources[claim["source"].as_str().unwrap()];
+                let version=source["materialVersionId"].as_str().unwrap();
+                let quote=claim["quote"].as_str().unwrap().to_string();
+                let needle=quote.lines().find(|l|!l.trim().is_empty()).unwrap();
+                let eid=materials::ensure_evidence(&state.db,&state.blobs,&id.task_id,version,needle).unwrap();
+                claim["evidenceId"]=json!(eid);claim.as_object_mut().unwrap().remove("source");
+                if let Some(page)=claim["page"].as_u64() {
+                    state.db.write(|tx|{tx.tx.execute("UPDATE evidence SET locator=json_set(locator,'$.page',?) WHERE id=?",params![page as i64,eid])?;Ok(())}).unwrap();
+                }
+                verify_claim_sources(&state,&id.task_id,claim,&effective.rules,&mut cache,0).unwrap_or_else(|e|panic!("input {key}: {e}"));
+                refs.push(eid);
+            }
+            for source_ref in operation["evidenceSources"].as_array().into_iter().flatten() {
+                let source=&sources[source_ref["source"].as_str().unwrap()];
+                let version=source["materialVersionId"].as_str().unwrap();
+                let quote=source_ref["quote"].as_str().unwrap();
+                let eid=materials::ensure_evidence(&state.db,&state.blobs,&id.task_id,version,quote).unwrap();
+                refs.push(eid);
+            }
+            let result=if operation["ruleId"].is_string() {tool_calculate(&state,&id,&args)} else {args["evidenceRefs"]=json!(refs);tool_finding_commit(&state,&id,&args)}.unwrap_or_else(|e|panic!("operation {key}: {e}"));
+            assert_eq!(result["state"],"CONFIRMED","{key}: {result}");
+            results.insert(key.into(),result);
+        }
+        let compact_results: std::collections::BTreeMap<_,_>=results.iter().map(|(key,result)| {
+            let mut result=result.clone();
+            if let Some(verdicts)=result["verdicts"].as_array_mut() {verdicts.retain(|v|v["verdict"]!="not_applicable");}
+            (key.clone(),result)
+        }).collect();
+        std::fs::write(out.join("calculation-results.json"),serde_json::to_vec_pretty(&compact_results).unwrap()).unwrap();
+        let mut report=input["report"].clone();
+        let title=report["title"].clone();
+        for section in report["sections"].as_array_mut().unwrap() {
+            let keys=section["findingKeys"].as_array().unwrap();
+            section["findingIds"]=json!(keys.iter().map(|key|results[key.as_str().unwrap()]["findingId"].clone()).collect::<Vec<_>>());
+            section.as_object_mut().unwrap().remove("findingKeys");
+            for a in section["assessments"].as_array_mut().into_iter().flatten() {
+                if let Some(keys)=a["findingKeys"].as_array() { a["findingIds"]=json!(keys.iter().map(|key|results[key.as_str().unwrap()]["findingId"].clone()).collect::<Vec<_>>()); }
+                a.as_object_mut().unwrap().remove("findingKeys");
+            }
+            let saved=tool_report_render(&state,&id,&json!({"title":title,"draft":true,"sections":[section]})).unwrap();
+            assert_eq!(saved["status"],"DRAFT_SAVED");
+        }
+        let result=tool_report_render(&state,&id,&json!({"title":report["title"],"useDraft":true,"sections":[]})).unwrap();
+        let md=String::from_utf8(state.blobs.read(result["digest"].as_str().unwrap()).unwrap()).unwrap();
+        for source in input["sources"].as_array().unwrap() {
+            if let Some(url)=source["url"].as_str().filter(|url| url.starts_with("https://") || url.starts_with("http://")) {
+                assert!(md.contains(&url.replace(')', "%29").replace(' ', "%20")), "bibliography lost original source URL: {url}");
+            }
+        }
+        std::fs::write(out.join("longi-credit-recalculated.md"),&md).unwrap();
+        std::fs::write(out.join("longi-credit-recalculated.html"),crate::pdf::render_html(&md)).unwrap();
+        std::fs::write(out.join("longi-credit-recalculated.pdf"),crate::pdf::markdown_to_pdf(&md).unwrap()).unwrap();
+        std::fs::write(out.join("render-result.json"),serde_json::to_vec_pretty(&result).unwrap()).unwrap();
+        let meta:String=state.db.read(|c|c.query_row("SELECT meta FROM artifact_versions WHERE id=?",params![result["artifactVersionId"].as_str().unwrap()],|r|r.get(0))).unwrap();
+        let meta:Value=serde_json::from_str(&meta).unwrap();
+        std::fs::write(out.join("assurance.json"),serde_json::to_vec_pretty(&meta["assurance"]).unwrap()).unwrap();
+        assert_eq!(crate::scenario::digest_text(&meta["assurance"].to_string()),meta["assuranceDigest"]);
+        std::fs::write(out.join("render-input.json"),serde_json::to_vec_pretty(&report).unwrap()).unwrap();
+        println!("{} verified operations, report {} bytes",results.len(),md.len());
+    }
+
+    #[test]
+    fn partial_report_fragments_preserve_depth_without_bypassing_publication() {
+        let (state,id)=setup();
+        let first=json!({"title":"分批报告","stage":true,"sections":[{"key":"subject","body":"### 客户概要\n已写第一段。","assessments":[{"obligationId":"OB-SUBJECT","status":"gap","reason":"第一批待补证"}]}]});
+        assert_eq!(tool_report_render(&state,&id,&first).unwrap()["status"],"FRAGMENTS_STAGED");
+        let config=(*state.config).clone();drop(state);let state=AppState::new(config).unwrap();
+        let second=json!({"title":"分批报告","stage":true,"sections":[{"key":"subject","appendBody":"### 股权治理\n第二段保留，不重写第一段。","assessments":[{"obligationId":"OB-SUBJECT","status":"gap","reason":"第二批具体补证要求"}]}]});
+        assert_eq!(tool_report_render(&state,&id,&second).unwrap()["sections"][0]["assessments"],1);
+        let saved=tool_context_read(&state,&id,&json!({"section":"report_drafts","reportSection":"subject"})).unwrap();
+        let content:Value=serde_json::from_str(saved["content"].as_str().unwrap()).unwrap();
+        assert!(content["body"].as_str().unwrap().contains("第一段"));
+        assert!(content["body"].as_str().unwrap().contains("第二段"));
+        assert_eq!(content["assessments"][0]["reason"],"第二批具体补证要求");
+        assert!(tool_report_render(&state,&id,&json!({"title":"不可发布","useDraft":true,"sections":[]})).is_err());
+        let count:i64=state.db.read(|c|c.query_row("SELECT count(*) FROM artifacts WHERE kind='report'",[],|r|r.get(0))).unwrap();assert_eq!(count,0);
+        assert!(tool_report_render(&state,&id,&json!({"stage":true,"sections":[{"key":"subject","assessments":[{"obligationId":"OB-NOT-DEFINED"}]}]})).is_err());
+        state.db.write(|tx|{tx.tx.execute("UPDATE tasks SET requirement_version=2 WHERE id=?",params![id.task_id])?;Ok(())}).unwrap();
+        assert_eq!(tool_context_read(&state,&id,&json!({"section":"report_drafts"})).unwrap()["sections"].as_array().unwrap().len(),0);
+    }
+
+    #[test]
+    fn report_drafts_survive_restart_and_publish_only_complete_current_requirements() {
+        let (state, identity) = setup();
+        freeze_legacy_delivery(&state, &identity);
+        let mut first = render_args(&["subject"]);
+        first["draft"] = json!(true);
+        let saved = tool_report_render(&state, &identity, &first).unwrap();
+        assert_eq!(saved["status"], "DRAFT_SAVED");
+        let count: i64 = state.db.read(|c| c.query_row("SELECT count(*) FROM artifacts WHERE kind='report'",[],|r| r.get(0))).unwrap();
+        assert_eq!(count,0,"saving a chapter must not publish a report");
+        let config = (*state.config).clone();
+        drop(state);
+        let state = AppState::new(config).unwrap();
+        let final_args = json!({"title":"完整报告", "useDraft":true, "sections":[]});
+        assert!(tool_report_render(&state,&identity,&final_args).unwrap_err().to_string().contains("必答章节"));
+        let mut rest = render_args(&["industry","operations","financial","risk","recommendation","sensitivity","missing"]);
+        rest["draft"] = json!(true);
+        tool_report_render(&state,&identity,&rest).unwrap();
+        // A requirement change cannot silently pick up chapters from the old request.
+        state.db.write(|tx| { tx.tx.execute("UPDATE tasks SET requirement_version=2 WHERE id=?",params![identity.task_id])?; Ok(()) }).unwrap();
+        assert!(tool_report_render(&state,&identity,&final_args).unwrap_err().to_string().contains("sections required"));
+        state.db.write(|tx| { tx.tx.execute("UPDATE tasks SET requirement_version=1 WHERE id=?",params![identity.task_id])?; Ok(()) }).unwrap();
+        let result = tool_report_render(&state,&identity,&final_args).unwrap();
+        assert_eq!(result["version"],1);
+        let remaining: i64 = state.db.read(|c| c.query_row("SELECT count(*) FROM report_section_drafts WHERE task_id=? AND requirement_version=1",params![identity.task_id],|r|r.get(0))).unwrap();
+        assert_eq!(remaining,0,"published drafts must not leak into the next report");
     }
 
     #[test]
     fn report_body_numbers_must_come_from_claims() {
         let (state, identity) = setup();
+        freeze_legacy_delivery(&state, &identity);
         commit_finding(
             &state,
             &identity,
@@ -5201,21 +6411,21 @@ mod finding_gate_tests {
         .unwrap();
 
         // A bare number in the narrative is rejected.
-        let mut args = render_args(&["subject", "industry", "operations", "financial", "risk"]);
-        args["sections"][3]["body"] = json!("资产负债率达到 90%，风险很大。");
+        let mut args = render_args(&["subject", "industry", "operations", "financial", "risk", "recommendation", "sensitivity", "missing"]);
+        args["sections"][3]["body"] = json!(format!("{}\n资产负债率达到 90%，风险很大。", args["sections"][3]["body"].as_str().unwrap()));
         let error = tool_report_render(&state, &identity, &args).unwrap_err();
         assert!(error.to_string().contains("未经核实的数字"), "{error}");
 
         // Punctuation right after a number must not be read as a literal.
-        let mut args = render_args(&["subject", "industry", "operations", "financial", "risk"]);
-        args["sections"][3]["body"] = json!("详见附件第 3 节.\n第二句话。");
+        let mut args = render_args(&["subject", "industry", "operations", "financial", "risk", "recommendation", "sensitivity", "missing"]);
+        args["sections"][3]["body"] = json!(format!("{}\n详见附件第 3 节.\n第二句话。", args["sections"][3]["body"].as_str().unwrap()));
         args["allowedLiterals"] = json!(["3"]);
         tool_report_render(&state, &identity, &args).expect("a trailing dot is not a number");
 
         // A placeholder is substituted with the server-held value.
-        let mut args = render_args(&["subject", "industry", "operations", "financial", "risk"]);
+        let mut args = render_args(&["subject", "industry", "operations", "financial", "risk", "recommendation", "sensitivity", "missing"]);
         args["sections"][3]["body"] =
-            json!("资产负债率 {{claim:financials.asset_liability_ratio.latest}}，低于底线。");
+            json!(format!("{}\n资产负债率 {{{{claim:financials.asset_liability_ratio.latest}}}}，低于底线。", args["sections"][3]["body"].as_str().unwrap()));
         args["allowedLiterals"] = json!(["70"]);
         let response = tool_report_render(&state, &identity, &args).unwrap();
         let digest: String = state
@@ -5229,10 +6439,10 @@ mod finding_gate_tests {
             })
             .unwrap();
         let markdown = String::from_utf8(state.blobs.read(&digest).unwrap()).unwrap();
-        assert!(markdown.contains("0.1 ratio（证据 ev_gate）"), "{markdown}");
+        assert!(markdown.contains("10% [1]"), "{markdown}");
 
         // A placeholder for a metric that is not verified in this section fails.
-        let mut args = render_args(&["subject", "industry", "operations", "financial", "risk"]);
+        let mut args = render_args(&["subject", "industry", "operations", "financial", "risk", "recommendation", "sensitivity", "missing"]);
         args["sections"][3]["body"] = json!("额度 {{claim:credit_limit_calculation.amount}}");
         let error = tool_report_render(&state, &identity, &args).unwrap_err();
         assert!(error.to_string().contains("未核实"), "{error}");
@@ -5503,6 +6713,27 @@ mod finding_gate_tests {
         assert_eq!(page["returned"], 10, "overview shows a first page");
         assert_eq!(page["nextOffset"], 10);
         assert!(serde_json::to_string(&overview).unwrap().len() < 24_000);
+
+        let selected=tool_context_read(&state,&identity,&json!({"claimSelector":"m.199@2025"})).unwrap();
+        assert_eq!(selected["total"],1);
+        assert_eq!(selected["matches"][0]["findingId"],"find_page_199");
+        assert!(selected.get("findings").is_none(),"targeted lookup must not return the full index");
+        assert_eq!(tool_context_read(&state,&identity,&json!({"claimSelector":"m.199@2024"})).unwrap()["total"],0);
+        assert!(tool_context_read(&state,&identity,&json!({"claimSelector":"m.199","inputPath":["X"]})).is_err());
+        state.db.write(|tx|{tx.tx.execute("UPDATE findings SET claims=json_set(claims,'$[0].metric','m.199') WHERE id='find_page_198'",[])?;Ok(())}).unwrap();
+        let candidates=tool_context_read(&state,&identity,&json!({"claimSelector":"m.199@2025","limit":1})).unwrap();
+        assert_eq!(candidates["total"],2);assert_eq!(candidates["nextOffset"],1);
+        let next=tool_context_read(&state,&identity,&json!({"claimSelector":"m.199@2025","offset":1})).unwrap();
+        assert_eq!(next["matches"][0]["findingId"],"find_page_199");
+        let stage=|ids:Value,replace:bool|json!({"title":"修订绑定","stage":true,"sections":[{"key":"subject","findingIds":ids,"replaceFindingIds":replace}]});
+        tool_report_render(&state,&identity,&stage(json!(["find_page_198"]),false)).unwrap();
+        tool_report_render(&state,&identity,&stage(json!(["find_page_199"]),false)).unwrap();
+        tool_report_render(&state,&identity,&stage(json!(["find_page_199"]),true)).unwrap();
+        assert!(tool_report_render(&state,&identity,&stage(json!(["other-task-finding"]),true)).is_err());
+        let draft=tool_context_read(&state,&identity,&json!({"section":"report_drafts","reportSection":"subject"})).unwrap();
+        let content:Value=serde_json::from_str(draft["content"].as_str().unwrap()).unwrap();
+        assert_eq!(content["findingIds"],json!(["find_page_199"]));
+        assert_eq!(state.db.read(|c|c.query_row("SELECT count(*) FROM findings WHERE task_id=?",params![identity.task_id],|r|r.get::<_,i64>(0))).unwrap(),200,"replacing bindings must not alter historical findings");
 
         // Walk every page: nothing may be lost and no page may exceed the budget.
         let mut offset = 0usize;

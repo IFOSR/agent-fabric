@@ -43,12 +43,14 @@
   sourceRef: 光伏滤网规则更新-0413.xlsx / 风险评估-客户
 
 # 授信额度测算：T=[(Dm/(1-Dm)-L0/EQU)*NA+L0]*Di*C*M
-# 该公式来自银行额度计算表；C/M 调节系数缺失时按 1 输出基础测算额度。
+# 该公式来自银行额度计算表；C/M 调节系数缺失时登记缺口，不得默认 1。
 - id: K-CALC-PV-LIMIT
   authority: B
   status: pending
   check: formula
   expr: "((Dm/(1-Dm) - L0/EQU) * NA + L0) * Di * C * M"
+  params:
+    inputUnits: { L0: cny, EQU: cny, NA: cny, Dm: ratio, Di: ratio, C: factor, M: factor }
   inputs:
     L0:
       metric: credit_limit_calculation.L0_total_liabilities
@@ -72,9 +74,14 @@
       metric: credit_limit_calculation.M_adjustment_factor
       required: true
   constraints:
-    - "EQU != 0"
+    - "EQU > 0"
     - "Dm < 1"
     - "Dm >= 0"
+    - "L0 >= 0"
+    - "Di >= 0"
+    - "Di <= 1"
+    - "C >= 0"
+    - "M >= 0"
   tolerance:
     absolute: 1
     relative: 0

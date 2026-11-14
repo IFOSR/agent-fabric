@@ -1,0 +1,20 @@
+{
+  "case": "synthetic-industry-low",
+  "note": "合成边界测试，不是企业事实。原件未定义的边界必须不可判定。",
+  "facts": {
+    "industry.metrics.new_installed_capacity_pv_yoy": 10,
+    "score.deductions.ind_1": 0.5
+  },
+  "expect": {
+    "allowUncovered": true,
+    "verdicts": {
+      "K-SCORE-PV-IND-1": "pass"
+    },
+    "notes": [
+      "仅覆盖本分段规则边界；通用公式由独立计算工具验收覆盖。"
+    ],
+    "computed": {
+      "K-SCORE-PV-IND-1": 0.5
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "user": "adam",
+  "environment": "isolated SQLite copy; controlled Pi RPC; real AF persistence/SSE/HTTP/UI",
+  "midstreamRefresh": "PASS",
+  "multiBlockIdentity": "PASS",
+  "completionRefresh": "PASS",
+  "stopRefresh": "PASS",
+  "pageErrors": []
+}

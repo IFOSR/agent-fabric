@@ -1,0 +1,251 @@
+   Compiling af-server v0.1.0 (/Users/yuanjubian/program/agent-fabric/rust)
+warning: unused import: `SkillAsset`
+  --> src/domain/mod.rs:19:87
+   |
+19 |     LintOptions, LoadedFixture, LoadedPackage, PackageRef, PackageSkill, SectionBind, SkillAsset,
+   |                                                                                       ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `DeliveryDef` and `DeliverySectionDef`
+    --> src/real.rs:5072:35
+     |
+5072 |     use crate::scenario::schema::{DeliveryDef, DeliverySectionDef};
+     |                                   ^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+    --> src/real.rs:4261:9
+     |
+4261 |     let mut flush = |digits: &mut String, protected: bool, offending: &mut Vec<String>| {
+     |         ----^^^^^
+     |         |
+     |         help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `ComposeSummary` is never constructed
+   --> src/domain/mod.rs:247:12
+    |
+247 | pub struct ComposeSummary {
+    |            ^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `is_policy` is never used
+   --> src/domain/checker.rs:119:12
+    |
+103 | impl RuleDef {
+    | ------------ method in this implementation
+...
+119 |     pub fn is_policy(&self) -> bool {
+    |            ^^^^^^^^^
+
+warning: method `is_applicable` is never used
+   --> src/domain/checker.rs:186:12
+    |
+149 | impl RuleVerdict {
+    | ---------------- method in this implementation
+...
+186 |     pub fn is_applicable(&self) -> bool {
+    |            ^^^^^^^^^^^^^
+
+warning: method `is_empty` is never used
+   --> src/domain/checker.rs:213:12
+    |
+198 | impl FactSet {
+    | ------------ method in this implementation
+...
+213 |     pub fn is_empty(&self) -> bool {
+    |            ^^^^^^^^
+
+warning: field `dir` is never read
+   --> src/domain/manifest.rs:252:9
+    |
+251 | pub struct LoadedPackage {
+    |            ------------- field in this struct
+252 |     pub dir: PathBuf,
+    |         ^^^
+    |
+    = note: `LoadedPackage` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: struct `ComposedKnowledge` is never constructed
+   --> src/domain/manifest.rs:286:12
+    |
+286 | pub struct ComposedKnowledge {
+    |            ^^^^^^^^^^^^^^^^^
+
+warning: function `material_by_name` is never used
+   --> src/materials.rs:178:8
+    |
+178 | pub fn material_by_name(db: &Db, task_id: &str, pattern: &str) -> Result<Option<Value>> {
+    |        ^^^^^^^^^^^^^^^^
+
+warning: function `evidence_by_name` is never used
+   --> src/materials.rs:294:8
+    |
+294 | pub fn evidence_by_name(
+    |        ^^^^^^^^^^^^^^^^
+
+warning: function `read_table_value` is never used
+   --> src/materials.rs:374:8
+    |
+374 | pub fn read_table_value(rows: &[Value], label: &str) -> Option<(f64, String)> {
+    |        ^^^^^^^^^^^^^^^^
+
+warning: function `repair_evidence_authority` is never used
+   --> src/materials.rs:391:8
+    |
+391 | pub fn repair_evidence_authority(db: &Db) -> Result<usize> {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `on_checkpoint_answer` is never used
+    --> src/real.rs:1644:8
+     |
+1644 | pub fn on_checkpoint_answer(state: &AppState, task_id: &str) -> Result<()> {
+     |        ^^^^^^^^^^^^^^^^^^^^
+
+warning: field `approval_required` is never read
+  --> src/scenario/mod.rs:70:9
+   |
+62 | pub struct Scenario {
+   |            -------- field in this struct
+...
+70 |     pub approval_required: Vec<String>,
+   |         ^^^^^^^^^^^^^^^^^
+   |
+   = note: `Scenario` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: methods `delivery_summary` and `role_tools` are never used
+   --> src/scenario/mod.rs:204:12
+    |
+202 | impl Scenario {
+    | ------------- methods in this implementation
+203 |     /// Report disclaimer / delivery note declared by the scenario or its domain package.
+204 |     pub fn delivery_summary(&self) -> String {
+    |            ^^^^^^^^^^^^^^^^
+...
+221 |     pub fn role_tools(
+    |            ^^^^^^^^^^
+
+warning: constant `ROLE_HINTS` is never used
+  --> src/scenario/builder.rs:17:7
+   |
+17 | const ROLE_HINTS: &[(&str, &str, &str, &str)] = &[
+   |       ^^^^^^^^^^
+
+warning: function `hint_keywords` is never used
+  --> src/scenario/builder.rs:62:4
+   |
+62 | fn hint_keywords(text: &str) -> Vec<usize> {
+   |    ^^^^^^^^^^^^^
+
+warning: function `is_preview_intent` is never used
+   --> src/scenario/builder.rs:101:8
+    |
+101 | pub fn is_preview_intent(text: &str) -> bool {
+    |        ^^^^^^^^^^^^^^^^^
+
+warning: function `latest_user_texts` is never used
+   --> src/scenario/builder.rs:108:4
+    |
+108 | fn latest_user_texts(state: &AppState, task_id: &str) -> Vec<String> {
+    |    ^^^^^^^^^^^^^^^^^
+
+warning: function `assistant_message` is never used
+   --> src/scenario/builder.rs:124:8
+    |
+124 | pub fn assistant_message(state: &AppState, task_id: &str, content: &str) -> ApiResult<()> {
+    |        ^^^^^^^^^^^^^^^^^
+
+warning: function `bullet` is never used
+   --> src/scenario/builder.rs:168:4
+    |
+168 | fn bullet(items: &[String]) -> String {
+    |    ^^^^^^
+
+warning: function `summarize_name` is never used
+   --> src/scenario/builder.rs:180:4
+    |
+180 | fn summarize_name(goal: &str, fallback: &str) -> String {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `domain` is never used
+   --> src/scenario/builder.rs:213:4
+    |
+213 | fn domain(text: &str) -> &'static str {
+    |    ^^^^^^
+
+warning: function `delivery_for` is never used
+   --> src/scenario/builder.rs:224:4
+    |
+224 | fn delivery_for(domain: &str) -> DeliveryDef {
+    |    ^^^^^^^^^^^^
+
+warning: function `role_prompt` is never used
+   --> src/scenario/builder.rs:284:4
+    |
+284 | fn role_prompt(role_id: &str, name: &str, description: &str, business_goal: &str) -> String {
+    |    ^^^^^^^^^^^
+
+warning: function `ensure_role` is never used
+   --> src/scenario/builder.rs:296:4
+    |
+296 | fn ensure_role(editable: &mut EditableScenario, index: usize, goal: &str) -> String {
+    |    ^^^^^^^^^^^
+
+warning: function `derive_definition` is never used
+   --> src/scenario/builder.rs:331:8
+    |
+331 | pub fn derive_definition(editable: &mut EditableScenario, texts: &[String]) -> Vec<String> {
+    |        ^^^^^^^^^^^^^^^^^
+
+warning: function `understanding_reply` is never used
+   --> src/scenario/builder.rs:436:4
+    |
+436 | fn understanding_reply(editable: &EditableScenario, draft_seq: i64, applied: bool) -> String {
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: method `runtime_scenario` is never used
+    --> src/scenario/service.rs:2816:12
+     |
+  58 | impl ScenarioService {
+     | -------------------- method in this implementation
+...
+2816 |     pub fn runtime_scenario(&self, task_id: &str) -> ApiResult<Option<Scenario>> {
+     |            ^^^^^^^^^^^^^^^^
+
+warning: function `sync_knowledge` is never used
+   --> src/scenario/sources.rs:175:8
+    |
+175 | pub fn sync_knowledge(service: &ScenarioService, editable: &mut EditableScenario) -> ApiResult<()> {
+    |        ^^^^^^^^^^^^^^
+
+warning: method `enabled_roles` is never used
+   --> src/settings.rs:588:12
+    |
+ 13 | impl SettingsService {
+    | -------------------- method in this implementation
+...
+588 |     pub fn enabled_roles(&self) -> Vec<String> {
+    |            ^^^^^^^^^^^^^
+
+warning: function `excerpt` is never used
+   --> src/web.rs:465:8
+    |
+465 | pub fn excerpt(text: &str, query: &str, max_chars: usize) -> String {
+    |        ^^^^^^^
+
+warning: function `query_from_brief` is never used
+   --> src/web.rs:488:8
+    |
+488 | pub fn query_from_brief(brief: &str) -> String {
+    |        ^^^^^^^^^^^^^^^^
+
+warning: `af-server` (bin "af-server" test) generated 34 warnings (run `cargo fix --bin "af-server" -p af-server --tests` to apply 3 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.40s
+     Running unittests src/main.rs (rust/target/debug/deps/af_server-1b3444af881a8c57)
+
+running 1 test
+test real::finding_gate_tests::business_assurance_gates_publication_and_freezes_versioned_evidence ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 103 filtered out; finished in 4.12s

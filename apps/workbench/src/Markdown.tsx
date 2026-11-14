@@ -1,5 +1,17 @@
 import React, { type ReactNode } from 'react';
 
+// Match the server's deliberately small, offline report-chart vocabulary.
+// Do not allow arbitrary SVG markup or remotely fetched images in previews.
+function safeChartUri(uri: string): boolean {
+  if (!uri.startsWith('data:image/svg+xml,')) return false;
+  try {
+    const svg = decodeURIComponent(uri.slice('data:image/svg+xml,'.length));
+    if (!svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" ') || svg.length > 100_000) return false;
+    const allowed = /^<\/?(?:svg|rect|line|polyline|circle|text)(?:\s+(?:xmlns|viewBox|width|height|x|y|x1|y1|x2|y2|cx|cy|r|rx|fill|stroke|stroke-width|font-size|font-family|text-anchor|points)="[^"<>]*")*\s*\/?>$/;
+    return Array.from(svg.matchAll(/<[^>]*>/g)).every(([tag]) => allowed.test(tag));
+  } catch { return false; }
+}
+
 function inline(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|\*[^*]+\*)/g;
@@ -66,6 +78,14 @@ export function Markdown({ text, className = '' }: { text: string; className?: s
     const line = lines[i];
     if (line.trim() === '') {
       flushParagraph();
+      continue;
+    }
+    const chart = /^!\[([^\]]*)\]\((data:image\/svg\+xml,[^)]+)\)$/.exec(line.trim());
+    if (chart) {
+      flushParagraph();
+      blocks.push(safeChartUri(chart[2])
+        ? <div className="md-chart" key={`chart-${key++}`}><p className="md-chart-hint">可横向滑动查看完整图表</p><div className="md-chart-wrap" tabIndex={0} role="region" aria-label={`${chart[1] || '报告图表'}，可横向滚动`}><img className="md-report-chart" src={chart[2]} alt={chart[1] || '报告图表'} /></div></div>
+        : <p key={`chart-${key++}`}>图表格式无效，请核对原始资料。</p>);
       continue;
     }
     if (line.trim().startsWith('```')) {

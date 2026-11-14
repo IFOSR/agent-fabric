@@ -1,6 +1,6 @@
 apiVersion: af.domain/v1
 id: common-credit
-version: 1.0.0
+version: 1.3.3
 title: 通用信贷（所有行业共用）
 layers: [common-credit]
 requires:
@@ -19,48 +19,186 @@ assets:
       roles: []
   authority: authority/authority.yaml
   metrics:
+    - { id: financials.metrics.receivable_current_assets_share.latest, unit: ratio, kind: ratio }
     - { id: financials.balance.total_liabilities, unit: cny, kind: amount }
     - { id: financials.balance.total_assets, unit: cny, kind: amount }
     - { id: financials.asset_liability_ratio.latest, unit: ratio, kind: ratio }
     - { id: financials.metrics.ebitda_margin.latest, unit: ratio, kind: ratio }
     - { id: financials.metrics.interest_coverage.latest, unit: times, kind: ratio }
+    - {"id": "financials.metrics.interest_bearing_debt_ratio.latest", "unit": "ratio", "kind": "ratio"}
+    - {"id": "credit_limit_calculation.NA_effective_net_assets", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.balance.accounts_payable", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.balance.accounts_receivable", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.balance.current_assets", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.balance.current_liabilities", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.balance.deferred_expenses", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.balance.deferred_tax_assets", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.balance.intangible_assets", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.balance.interest_bearing_debt", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.balance.inventory", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.balance.opening_accounts_payable", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.balance.opening_accounts_receivable", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.balance.opening_inventory", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.balance.opening_parent_equity", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.balance.parent_equity", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.balance.total_equity", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.cashflow.capital_expenditure", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.cashflow.deferred_expense_amortization", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.cashflow.fixed_asset_depreciation", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.cashflow.intangible_amortization", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.cashflow.interest_paid", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.cashflow.operating_net", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.cashflow.right_of_use_depreciation", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.income.cost", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.income.interest_expense", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.income.net_profit", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.income.parent_net_profit", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.income.prior_revenue", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.income.profit_before_tax", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.income.revenue", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.metrics.cash_interest_expense_coverage.latest", "unit": "times", "kind": "ratio"}
+    - {"id": "financials.metrics.cash_interest_paid_coverage.latest", "unit": "times", "kind": "ratio"}
+    - {"id": "financials.metrics.current_ratio.latest", "unit": "times", "kind": "ratio"}
+    - {"id": "financials.metrics.depreciation_amortization.latest", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.metrics.ebit.latest", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.metrics.ebitda.latest", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.metrics.free_cash_flow.latest", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.metrics.gross_margin.latest", "unit": "ratio", "kind": "ratio"}
+    - {"id": "financials.metrics.inventory_turnover_days.latest", "unit": "days", "kind": "point"}
+    - {"id": "financials.metrics.net_margin.latest", "unit": "ratio", "kind": "ratio"}
+    - {"id": "financials.metrics.parent_net_margin.latest", "unit": "ratio", "kind": "ratio"}
+    - {"id": "financials.metrics.quick_ratio.latest", "unit": "times", "kind": "ratio"}
+    - {"id": "financials.metrics.receivable_turnover_days.latest", "unit": "days", "kind": "point"}
+    - {"id": "financials.metrics.revenue_growth.latest", "unit": "percent", "kind": "point"}
+    - {"id": "financials.metrics.roe_average.latest", "unit": "ratio", "kind": "ratio"}
+    - {"id": "financials.metrics.roe_weighted.latest", "unit": "ratio", "kind": "ratio"}
+    - {"id": "financials.weighted_average_parent_equity", "unit": "cny", "kind": "amount"}
+    - {"id": "operations.segment.capacity", "unit": "gw", "kind": "point"}
+    - {"id": "operations.segment.capacity_utilization", "unit": "ratio", "kind": "ratio"}
+    - {"id": "operations.segment.cost", "unit": "cny", "kind": "amount"}
+    - {"id": "operations.segment.gross_margin", "unit": "ratio", "kind": "ratio"}
+    - {"id": "operations.segment.output", "unit": "gw", "kind": "point"}
+    - {"id": "operations.segment.revenue", "unit": "cny", "kind": "amount"}
+    - {"id": "operations.segment.revenue_share", "unit": "ratio", "kind": "ratio"}
+    - {"id": "operations.supply_chain.accounts_payable_turnover_days", "unit": "days", "kind": "point"}
+    - {"id": "operations.supply_chain.fulfilment_cost", "unit": "cny", "kind": "amount"}
+    - {"id": "operations.supply_chain.logistics_cost_ratio", "unit": "ratio", "kind": "ratio"}
+    - {"id": "operations.supply_chain.top5_purchase", "unit": "cny", "kind": "amount"}
+    - {"id": "operations.supply_chain.top5_sales", "unit": "cny", "kind": "amount"}
+    - {"id": "operations.supply_chain.top_customer_concentration", "unit": "ratio", "kind": "ratio"}
+    - {"id": "operations.supply_chain.top_supplier_concentration", "unit": "ratio", "kind": "ratio"}
+    - {"id": "operations.supply_chain.total_purchase", "unit": "cny", "kind": "amount"}
+    - {"id": "sensitivity.assumptions.cfo_growth", "unit": "ratio", "kind": "ratio"}
+    - {"id": "sensitivity.assumptions.logistics_cost_ratio_change", "unit": "ratio", "kind": "ratio"}
+    - {"id": "sensitivity.assumptions.margin_change", "unit": "ratio", "kind": "ratio"}
+    - {"id": "sensitivity.assumptions.marginal_tax_rate", "unit": "ratio", "kind": "ratio"}
+    - {"id": "sensitivity.assumptions.payables_days_reduction", "unit": "days", "kind": "point"}
+    - {"id": "sensitivity.assumptions.price_change", "unit": "ratio", "kind": "ratio"}
+    - {"id": "sensitivity.cashflow.capital_expenditure", "unit": "cny", "kind": "amount"}
+    - {"id": "sensitivity.cashflow.free_cash_flow", "unit": "cny", "kind": "amount"}
+    - {"id": "sensitivity.cashflow.net_change", "unit": "cny", "kind": "amount"}
+    - {"id": "sensitivity.cashflow.operating_change", "unit": "cny", "kind": "amount"}
+    - {"id": "sensitivity.cashflow.operating_net", "unit": "cny", "kind": "amount"}
+    - {"id": "sensitivity.logistics.additional_cost", "unit": "cny", "kind": "amount"}
+    - {"id": "sensitivity.margin.gross_profit_change", "unit": "cny", "kind": "amount"}
+    - {"id": "sensitivity.payables.cash_outflow", "unit": "cny", "kind": "amount"}
+    - {"id": "sensitivity.price.gross_profit_change", "unit": "cny", "kind": "amount"}
+    - {"id": "sensitivity.price.revenue_change", "unit": "cny", "kind": "amount"}
+    - {"id": "sensitivity.profit.net_profit", "unit": "cny", "kind": "amount"}
+    - {"id": "sensitivity.profit.pretax_change", "unit": "cny", "kind": "amount"}
+    - { id: financials.cashflow.other_depreciation_amortization, unit: cny, kind: amount }
+    - { id: financials.metrics.depreciation_amortization.disclosed_four, unit: cny, kind: amount }
+    - { id: financials.metrics.roe_weighted.disclosed, unit: percent, kind: point }
+    - { id: financials.metrics.cash_current_liabilities_ratio.latest, unit: ratio, kind: ratio }
+    - { id: financials.metrics.inventory_turnover.latest, unit: times, kind: ratio }
+    - { id: financials.metrics.cash_interest_coverage.disclosed, unit: times, kind: ratio }
+    - {"id": "financials.balance.prior_total_assets", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.metrics.asset_growth.latest", "unit": "percent", "kind": "point"}
+    - {"id": "financials.income.prior_net_profit", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.metrics.net_profit_growth.latest", "unit": "percent", "kind": "point"}
+    - {"id": "financials.balance.prior_total_liabilities", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.metrics.leverage_growth.latest", "unit": "percent", "kind": "point"}
+    - {"id": "financials.income.prior_cost", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.metrics.gross_margin_growth.latest", "unit": "percent", "kind": "point"}
+    - {"id": "financials.balance.prior_interest_bearing_debt", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.metrics.interest_bearing_debt_ratio_growth.latest", "unit": "percent", "kind": "point"}
+    - {"id": "financials.balance.opening_fixed_assets", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.balance.fixed_assets", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.metrics.fixed_asset_turnover.latest", "unit": "times", "kind": "ratio"}
+    - {"id": "financials.metrics.receivable_turnover.latest", "unit": "times", "kind": "ratio"}
+    - {"id": "financials.balance.opening_total_assets", "unit": "cny", "kind": "amount"}
+    - {"id": "financials.metrics.asset_cash_return.latest", "unit": "ratio", "kind": "ratio"}
   knowledge:
     - knowledge/evidence-rules.md
     - knowledge/metric-financial.md
     - knowledge/metric-supply-chain.md
     - knowledge/scorecard-admission.md
     - knowledge/report-contract.md
+    - knowledge/calculation-contract.md
+    - knowledge/benchmark-contract.md
   rules:
     - rules/common.yaml
+    - rules/calculations.yaml
   delivery:
+    obligationsFile: delivery/obligations.yaml
     template: delivery/report.md
     sections:
       - key: subject
-        title: 一、标的主体与股权治理
+        title: 一、客户概要与评价摘要
         findings: ["main-company", "company-", "company-profile"]
         required: true
+        requiredHeadings: ["客户概要", "股权治理", "风险评价与授信建议摘要", "研究范围与资料口径"]
+        requireTable: true
       - key: industry
-        title: 二、行业与竞争格局
+        title: 二、行业风险与竞争地位
         findings: ["industry-", "main-industry"]
         required: true
+        requiredHeadings: ["行业整体评价", "行业地位及排名", "风险评估与传导路径"]
+        requireTable: true
+        requireChart: true
       - key: operations
-        title: 三、经营与商业模式
+        title: 三、企业经营与供应链
         findings: ["main-business", "operations-", "risk-concentration"]
         required: true
+        requiredHeadings: ["主营业务结构及同业对比", "分业务毛利率及同业对比", "供应链稳定性"]
+        requireTable: true
       - key: financial
-        title: 四、财务质量与偿债能力
+        title: 四、财务健康度
         findings: ["main-trend", "main-solvency", "main-conflict", "fin-"]
         required: true
+        requiredHeadings: ["偿债能力分析", "盈利能力分析", "现金流能力分析"]
+        requiredTables:
+          偿债能力分析: [指标, 同业或基准, 变化与原因, 信用影响]
+          盈利能力分析: [指标, 同业或基准, 变化与原因, 信用影响]
+          现金流能力分析: [指标, 同业或基准, 变化与原因, 信用影响]
+        requireTable: true
+        requireChart: true
       - key: risk
-        title: 五、风险、舆情与合规
+        title: 五、信用行为与风险评价
         findings: ["risk-", "main-risk"]
         required: true
+        requiredHeadings: ["信用行为", "诉讼舆情与合规", "主要风险与缓释条件"]
+        requireTable: true
       - key: recommendation
-        title: 六、授信建议与风险缓释
+        title: 六、授信方案与管理建议
         findings: ["main-recommendation", "recommend-"]
+        required: true
+        requiredHeadings: ["授信要素建议", "贷前贷中贷后管理", "风险缓释与审批条件", "贷后监控重点", "决策边界与前置条件"]
+        requiredTables:
+          授信要素建议: [授信要素, 建议方案, 依据与前置条件]
+          风险缓释与审批条件: [条件, 风险依据, 审批要求, 触发动作]
+          贷后监控重点: [频率, 监控重点, 监控依据, 责任与管理动作]
+        requireTable: true
       - key: sensitivity
-        title: 七、敏感性分析
+        title: 七、敏感性分析与机会情景
         findings: ["main-sensitivity", "sens-"]
+        required: true
+        requiredHeadings: ["负面情景压力测试", "正向情景与机会点", "假设依据与测算边界"]
+        requireTable: true
+        requireChart: true
       - key: missing
         title: 八、待核实事项与材料缺口
         gapSection: true
+        required: true
+        requiredHeadings: ["缺口及其决策影响", "补证责任与优先级"]
+        requireTable: true

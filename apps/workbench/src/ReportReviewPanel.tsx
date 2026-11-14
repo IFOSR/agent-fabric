@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { ReportDownload } from './ReportDownload';
 import { currentReport, reviewSections } from './report-review';
 import { roleLabel } from './components';
 import type { Snapshot } from './types';
@@ -7,7 +7,6 @@ export function ReportReviewPanel({ snap, reviewer, busy, canOperate, onConfirm,
   snap: Snapshot; reviewer: string; busy: boolean; canOperate: boolean;
   onConfirm: () => void; onRequestChange: () => void; onEvidence: () => void;
 }) {
-  const [downloadOpen, setDownloadOpen] = useState(false);
   const current = currentReport(snap);
   if (!current) return null;
   const { version, state } = current;
@@ -24,21 +23,7 @@ export function ReportReviewPanel({ snap, reviewer, busy, canOperate, onConfirm,
         <h3>{version.name}</h3>
         <p className="hint">报告 v{version.version} · {new Date(version.createdAt).toLocaleString('zh-CN')}</p></div>
       <div className="option-row">
-        <div className="download-control">
-          <button className="btn" type="button" onClick={() => setDownloadOpen((open) => !open)} aria-haspopup="menu" aria-expanded={downloadOpen}>
-            {state === 'superseded' ? '查看旧版报告' : '打开报告全文'}
-          </button>
-          {downloadOpen && (
-            <div className="download-menu" role="menu">
-              <a role="menuitem" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`} target="_blank" rel="noreferrer" onClick={() => setDownloadOpen(false)}>
-                <span>Markdown</span><small>.md</small>
-              </a>
-              <a role="menuitem" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}?format=pdf`} target="_blank" rel="noreferrer" onClick={() => setDownloadOpen(false)}>
-                <span>PDF</span><small>.pdf</small>
-              </a>
-            </div>
-          )}
-        </div>
+        <ReportDownload taskId={snap.task.id} versionId={version.id} label={state === 'superseded' ? '下载旧版报告' : '下载报告'} />
       </div>
     </div>
     <div className="review-responsibility"><strong>复核责任：{reviewer}</strong><span>有任务操作权限的协作者也可确认；专业 Agent 的分项结果由主 Agent 验收。</span></div>

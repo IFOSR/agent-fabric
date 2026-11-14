@@ -322,6 +322,15 @@ fn eval_formula(rule: &RuleDef, facts: &FactSet) -> RuleVerdict {
         verdict.reason = Some(format!("缺少测算输入：{}", missing.join("、")));
         return verdict;
     }
+    // Registering source facts is not a claim that every formula using them
+    // has been calculated. In particular, a genuine negative base must remain
+    // admissible evidence even when a growth method requires a positive base.
+    // Explicit computations clear `claim`; they still enforce all constraints.
+    if !rule.claim.is_empty() && !facts.values.contains_key(&rule.claim) {
+        verdict.metric = Some(rule.claim.clone());
+        verdict.reason = Some(format!("结论未提供测算字段 {}，无法比对", rule.claim));
+        return verdict;
+    }
     for constraint in &rule.constraints {
         match eval_condition(constraint, &scope) {
             Ok(true) => {}
@@ -336,7 +345,7 @@ fn eval_formula(rule: &RuleDef, facts: &FactSet) -> RuleVerdict {
             }
         }
     }
-    let computed = match eval_expression(&rule.expr, &scope) {
+    let computed = match eval_rule_expression(rule, &scope) {
         Ok(value) => value,
         Err(err) => {
             verdict.reason = Some(format!("公式无法求值：{}", err));
@@ -377,6 +386,34 @@ fn eval_formula(rule: &RuleDef, facts: &FactSet) -> RuleVerdict {
         ));
     }
     verdict
+}
+
+/// Optional piecewise expressions are data in a frozen package. No implicit
+/// default, first-match priority, or guessed boundary is permitted.
+fn eval_rule_expression(rule: &RuleDef, scope: &BTreeMap<String, f64>) -> Result<f64, String> {
+    let Some(cases) = rule.params.get("cases") else { return eval_expression(&rule.expr, scope); };
+    let cases=cases.as_array().ok_or("分段规则 cases 必须为数组")?;
+    let mut matched=Vec::new();
+    for case in cases {
+        let conditions=case["when"].as_array().filter(|c|!c.is_empty()).ok_or("每个分段必须提供非空 when")?;
+        let mut hit=true;
+        for condition in conditions { hit &= eval_condition(condition.as_str().ok_or("分段条件必须为字符串")?,scope)?; }
+        if hit { matched.push(case["expr"].as_str().ok_or("分段缺 expr")?); }
+    }
+    if matched.len()!=1 { return Err(format!("分段规则命中 {} 项，边界缺失或区间重叠，需补齐领域规则；不能默认零扣分",matched.len())); }
+    eval_expression(matched[0],scope)
+}
+
+pub fn validate_formula_cases(rule: &RuleDef, vars: &BTreeMap<String, f64>) -> Result<(), String> {
+    if let Some(cases)=rule.params.get("cases") {
+        let cases=cases.as_array().filter(|c|!c.is_empty()).ok_or("cases 必须为非空数组")?;
+        for case in cases {
+            let conditions=case["when"].as_array().filter(|c|!c.is_empty()).ok_or("分段条件不可为空")?;
+            for condition in conditions {validate_condition(condition.as_str().ok_or("条件必须为字符串")?,vars)?;}
+            validate_expression(case["expr"].as_str().ok_or("分段缺 expr")?,vars)?;
+        }
+    }
+    Ok(())
 }
 
 fn eval_assert(rule: &RuleDef, evidence: &EvidenceContext) -> RuleVerdict {
@@ -851,6 +888,40 @@ mod tests {
         let verdict = evaluate_one(&rule, &facts(&[("a", 1.0)]), &EvidenceContext::default());
         assert_eq!(verdict.verdict, "not_evaluable");
         assert!(verdict.reason.unwrap().contains("B"));
+    }
+
+    #[test]
+    fn raw_negative_base_is_evidence_but_invalid_growth_claim_still_fails() {
+        let mut rule = RuleDef {
+            check: "formula".into(),
+            expr: "(N / P - 1) * 100".into(),
+            claim: "growth".into(),
+            constraints: vec!["P > 0".into()],
+            authority: "B".into(),
+            status: "confirmed".into(),
+            severity: "error".into(),
+            inputs: [("N", "current"), ("P", "prior")].iter().map(|(k, m)| {
+                (k.to_string(), RuleInput { metric: m.to_string(), required: true })
+            }).collect(),
+            ..Default::default()
+        };
+        let evidence = EvidenceContext::default();
+        for base in [-10.0, 0.0] {
+            let raw = facts(&[("current", -20.0), ("prior", base)]);
+            let verdict = evaluate_one(&rule, &raw, &evidence);
+            assert_eq!(verdict.verdict, "not_evaluable");
+            assert!(!verdict.blocks());
+            let mut claimed = raw.clone();
+            claimed.values.insert("growth".into(), 100.0);
+            assert!(evaluate_one(&rule, &claimed, &evidence).blocks());
+            let mut computation = rule.clone();
+            computation.claim.clear();
+            assert!(evaluate_one(&computation, &raw, &evidence).blocks());
+        }
+        rule.claim.clear();
+        let loss = evaluate_one(&rule, &facts(&[("current", -20.0), ("prior", 10.0)]), &evidence);
+        assert_eq!(loss.verdict, "pass");
+        assert_eq!(loss.actual, Some(-300.0));
     }
 
     #[test]

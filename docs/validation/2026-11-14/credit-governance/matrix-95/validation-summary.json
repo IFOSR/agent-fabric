@@ -1,0 +1,60 @@
+{
+  "obligationCount": 95,
+  "supported": 25,
+  "gaps": 37,
+  "policyPending": 33,
+  "canPublish": true,
+  "decisionBoundary": "research_only",
+  "revisionId": "rev_1f459d6be5a91e6a",
+  "configDigest": "1f459d6be5a91e6a7fba703ef737ea2284294271d309b327cae2ea84d9263f3f",
+  "packages": [
+    {
+      "digest": "6af5d5cd6a717b2bf6e070b74e511d1f9cf7934e2fb38cff3f6f7e04df5abad4",
+      "id": "common-credit",
+      "layers": [
+        "common-credit"
+      ],
+      "version": "1.3.3"
+    },
+    {
+      "digest": "3c6c77590b09a344ca1e2f55a016bc7376f119e6941a2e15cc67981376ce0f08",
+      "id": "new-energy",
+      "layers": [
+        "common-credit",
+        "new-energy"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "digest": "02b31d8837162df957f9ddcf1c05807d1238927491bbc90ad57a4d68aa2212a2",
+      "id": "photovoltaic-credit",
+      "layers": [
+        "common-credit",
+        "new-energy",
+        "photovoltaic"
+      ],
+      "version": "1.3.1"
+    }
+  ],
+  "verifiedOperations": 186,
+  "calculations": 172,
+  "reportPages": 25,
+  "charts": 6,
+  "tables": 26,
+  "bibliographyUrls": 5,
+  "pdfClickableUrls": 5,
+  "reportOrigin": "manually organised independent evidence in isolated database through production tools; not autonomous model output",
+  "sampleDataUsed": false,
+  "files": {
+    "assurance.json": "9f1a8ce6153236501e6056754e7c46d0d65e83370459671a14b873ad1fd91c58",
+    "calculation-results.json": "4f2d9c5a784ace4d359203d61693765c8dacccea661b5554f66b7765dc26fa08",
+    "input.json": "2fa93b29087c4134fdfc58176d60d74bf06d6e96da35b9bee6e97ee86d767b75",
+    "longi-credit-recalculated.md": "ce8963abcf1e76aa7619d56cc8fbfc919389a58751a1421706fd2405fcc81d01",
+    "longi-credit-recalculated.pdf": "89a8733708c850cd25fbede9e4236f870d66c222e643fb244fc0b4cae2bfff10",
+    "longi-credit-recalculated.html": "538cde9e3beb9c4db224e055d5b6995b007639b70a8e6082d497f446dc082e87",
+    "render-input.json": "ebf574cf9bec91927937e41fe3c96b9f1d8d6f161a73e7d16a25501659c27b9c",
+    "render-result.json": "f2473258b7dd81d2696229803cc995f813d846d5cd8301d1a5c57145bde8a045",
+    "scenario-assumptions.txt": "dd2b0695ab890fd738253cd940dc16b9795808efb298c61f6b38104a340c24f2",
+    "source-inventory.json": "71e3422e4f2307db6ebd151f391b4ba116fd35629bc56444b0dab5a7e97bb30c"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "user": "adam",
+  "taskId": "task_8ede50ae494c",
+  "messages": 399,
+  "agentGroups": 6,
+  "sourceVersions": 250,
+  "mappedSources": 82,
+  "auditExportFiles": 262,
+  "desktop": "1440x1000",
+  "mobile": "390x844",
+  "pageErrors": [],
+  "result": "PASS"
+}

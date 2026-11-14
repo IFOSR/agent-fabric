@@ -1,6 +1,7 @@
 mod api;
 mod audit;
 mod auth;
+mod calculation;
 mod config;
 mod db;
 mod domain;
@@ -9,6 +10,8 @@ mod materials;
 mod models;
 mod pdf;
 mod real;
+mod report;
+mod assurance;
 mod scaffold;
 mod scenario;
 mod settings;
@@ -174,6 +177,7 @@ mod clap_lite {
                         out.port = other["--port=".len()..].parse().ok()
                     }
                     "--sync-packages" => out.sync_packages = true,
+                    "--packages" => out.packages = args.next(),
                     other if other.starts_with("--packages=") => {
                         out.packages = Some(other["--packages=".len()..].to_string())
                     }

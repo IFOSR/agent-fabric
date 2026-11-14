@@ -1,6 +1,6 @@
 {
   "case": "longi-2025",
-  "note": "隆基绿能 2025 年年度报告合并口径（来源：巨潮资讯 cninfo 年报原文）。企业数字属案例，不是行业知识；仅用于包回放与闸门演示。",
+  "note": "回归测试用固定案例值，仅验证公式和闸门行为，不作为已核验企业事实、行业知识或政策参数。禁止将这些数值用于真实报告；用户样例数字视为假例。真实年报验证另见 docs/validation/2026-11-14/credit-calculations。",
   "facts": {
     "financials.balance.total_liabilities": 99092656484.29,
     "financials.balance.total_assets": 153803608808.29,
@@ -42,7 +42,9 @@
     },
     "notes": [
       "K-RULE-MET-DEBT 的 computed 是复算出的资产负债率，用于验证结论数字与报表一致",
-      "K-ASSERT-EVD-LOCATOR 在回放中无证据上下文，落 not_evaluable 是正确行为"
-    ]
+      "K-ASSERT-EVD-LOCATOR 在回放中无证据上下文，落 not_evaluable 是正确行为",
+      "本fixture仅覆盖所列规则；新增计算工具另经三年原文137项计算与公式测试覆盖。"
+    ],
+    "allowUncovered": true
   }
 }

@@ -37,6 +37,15 @@ pub fn upload(
     origin_url: Option<&str>,
     doc_type: Option<&str>,
 ) -> Result<Value> {
+    upload_by_actor(db, blobs, task_id, Actor::user(user_id), filename, mime, bytes, client_material_id, origin_url, doc_type)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn upload_by_actor(
+    db: &Db, blobs: &BlobStore, task_id: &str, actor: Actor,
+    filename: &str, mime: Option<&str>, bytes: &[u8], client_material_id: Option<&str>,
+    origin_url: Option<&str>, doc_type: Option<&str>,
+) -> Result<Value> {
     let safe_name = if filename.trim().is_empty() {
         "material.bin".to_string()
     } else {
@@ -94,7 +103,8 @@ pub fn upload(
         // classify the document without a human (see source::authority_with).
         let meta = json!({
             "clientMaterialId": client_material_id,
-            "uploadedBy": user_id,
+            "uploadedBy": actor.id,
+            "uploadedByActor": actor,
             "mime": mime,
             "originUrl": origin_url,
             "docType": doc_type,
@@ -118,8 +128,8 @@ pub fn upload(
         )?;
         tx.audit(
             task_id,
-            None,
-            Actor::user(user_id),
+            if actor.actor_type == "agent" { Some(actor.id.as_str()) } else { None },
+            actor.clone(),
             "material.uploaded",
             json!({
                 "materialVersionId": id,

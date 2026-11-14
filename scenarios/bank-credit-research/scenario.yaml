@@ -15,6 +15,7 @@ roles:
       - af.update_assignment
       - af.recover_execution
       - af.review_result
+      - af.calculate
       - af.context_read
       - af.context_commit
       - af.ask_user
@@ -34,6 +35,7 @@ roles:
     description: 调查主体资格、股权结构、实际控制人、治理和关联方。
     prompt: prompts/company.md
     tools:
+      - af.calculate
       - af.context_read
       - af.material_list
       - af.material_read
@@ -48,6 +50,7 @@ roles:
     description: 分析行业景气度、竞争格局、政策、供需和标的竞争位置。
     prompt: prompts/industry.md
     tools:
+      - af.calculate
       - af.context_read
       - af.material_list
       - af.material_read
@@ -62,6 +65,7 @@ roles:
     description: 核验财务数据、盈利质量、现金流、杠杆与偿债能力。
     prompt: prompts/financial.md
     tools:
+      - af.calculate
       - af.context_read
       - af.material_list
       - af.material_read
@@ -77,6 +81,7 @@ roles:
     description: 整理诉讼、处罚、负面舆情、客户/供应链集中和合规缺口。
     prompt: prompts/risk.md
     tools:
+      - af.calculate
       - af.context_read
       - af.material_list
       - af.material_read

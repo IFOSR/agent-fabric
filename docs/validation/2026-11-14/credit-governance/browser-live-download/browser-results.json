@@ -1,0 +1,34 @@
+[
+  {
+    "width": 1440,
+    "fixedAgentSelector": true,
+    "markdownDigest": true,
+    "refreshPreservesDigests": true,
+    "actualDownloads": [
+      "md",
+      "pdf"
+    ],
+    "reportPreview": {
+      "mode": "actual task report",
+      "charts": 0,
+      "tables": 1
+    },
+    "pageErrors": []
+  },
+  {
+    "width": 390,
+    "fixedAgentSelector": true,
+    "markdownDigest": true,
+    "refreshPreservesDigests": true,
+    "actualDownloads": [
+      "md",
+      "pdf"
+    ],
+    "reportPreview": {
+      "mode": "actual task report",
+      "charts": 0,
+      "tables": 1
+    },
+    "pageErrors": []
+  }
+]

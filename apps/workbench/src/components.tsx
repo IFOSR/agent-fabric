@@ -1,3 +1,5 @@
+import { ReportDownload } from './ReportDownload';
+import { AgentGovernance } from './Governance';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { currentReport, reviewGraphNodes, REPORT_REVIEW_NODE } from './report-review';
@@ -70,6 +72,7 @@ const TOOL_LABEL: Record<string, string> = {
   'af.web_search': '公网检索',
   'af.web_fetch': '抓取网页/年报',
   'af.finding_commit': '记录结论',
+  'af.calculate': '按领域公式计算',
   'af.report_render': '渲染报告',
   'af.archive_report': '申请归档',
 };
@@ -166,6 +169,8 @@ const STAGE_LABEL: Record<string, string> = {
   MAIN_IDLE: '主 Agent 空闲',
   MAIN_BUSY: '主 Agent 处理中',
   MAIN_PENDING: '等待主 Agent 处理',
+  MAIN_PAUSED: '自动续执行已暂停',
+  MAIN_INTERRUPTED: '模型输出被截断',
   MAIN_UNAVAILABLE: '主 Agent 不可用',
 };
 
@@ -185,6 +190,8 @@ const STAGE_TONE: Record<string, string> = {
   MAIN_IDLE: 'ok',
   MAIN_BUSY: 'warn',
   MAIN_PENDING: 'warn',
+  MAIN_PAUSED: 'bad',
+  MAIN_INTERRUPTED: 'warn',
   MAIN_UNAVAILABLE: 'bad',
 };
 
@@ -262,16 +269,18 @@ function executionDisplay(execution: Snapshot['executions'][number] | undefined)
     BLOCKED: '模型/服务调用失败，任务已暂停',
     MAIN_IDLE: '可继续对话',
     MAIN_BUSY: '正在处理任务或子结果',
-    MAIN_PENDING: '主 Agent 当前空闲，AF 已提醒；尚未开始处理',
+    MAIN_PENDING: '主 Agent 当前空闲，计划尚有未完成工作',
+    MAIN_PAUSED: '自动恢复已暂停，需新的继续指令',
+    MAIN_INTERRUPTED: '模型输出达到长度上限，AF 将有限重试',
     MAIN_UNAVAILABLE: 'AF 正在后台恢复主执行',
   }[stage] ?? '';
-  if ((stage === 'FAILED' || stage === 'BLOCKED') && execution.error) detail = humanizeError(execution.error);
+  if (['FAILED', 'BLOCKED', 'MAIN_PAUSED', 'MAIN_INTERRUPTED'].includes(stage) && execution.error) detail = humanizeError(execution.error);
   return { label: stageLabel(stage), tone: stageTone(stage), detail };
 }
 
 function executionForNode(snap: Snapshot, node: Snapshot['plan'] extends null ? never : any) {
   if (!snap.plan) return undefined;
-  return snap.executions.find((e) => e.id === node.executionId) ?? (node.assignee === 'main' && ['RUNNING', 'WAITING'].includes(node.status) ? latestMainExecution(snap) : undefined);
+  return snap.executions.find((e) => e.id === node.executionId) ?? (node.assignee === 'main' && ['PENDING', 'READY', 'RUNNING', 'WAITING', 'FAILED'].includes(node.status) ? latestMainExecution(snap) : undefined);
 }
 
 function reportSections(snap: Snapshot): Array<{ key: string; title: string; findingIds: string[]; status: string }> {
@@ -290,6 +299,7 @@ function nodeDisplay(snap: Snapshot, node: NonNullable<Snapshot['plan']>['nodes'
   if (node.status === 'CANCELLED' || node.status === 'STALE') return { label: '已跳过', tone: 'neutral', detail: '' };
   if (node.assignee === 'main') {
     const mainExecution = latestMainExecution(snap);
+    if (mainExecution && ['MAIN_PAUSED', 'MAIN_INTERRUPTED'].includes(mainExecution.stage)) return executionDisplay(mainExecution);
     if (mainExecution?.stage === 'BLOCKED') {
       return { label: '模型调用失败', tone: 'bad', detail: '主 Agent 模型调用失败，任务已暂停' };
     }
@@ -409,7 +419,10 @@ export function PlanGraph({
     return () => el.removeEventListener('wheel', onWheel);
   }, [fitScale]);
 
-  if (!nodes.length) return <div className="empty">主 Agent 尚未提交任务图。</div>;
+  if (!nodes.length) return <>
+    <details className="main-governance"><summary>主 Agent 的领域约束与履约记录</summary><AgentGovernance snap={snap} role="main" executionId={latestMain?.id} /></details>
+    <div className="empty">主 Agent 尚未提交任务图。</div>
+  </>;
 
   return (
     <div className="dag-section">
@@ -434,6 +447,7 @@ export function PlanGraph({
           {latestStep && <span className="hint">{time(latestStep.at)}</span>}
         </div>
       )}
+      <details className="main-governance"><summary>主 Agent 的领域约束与履约记录</summary><AgentGovernance snap={snap} role="main" executionId={latestMain?.id} /></details>
       <div className="dag-legend">
         <span><i className="dot dot-main" /> 主 Agent</span>
         <span><i className="dot dot-sub" /> 专业 Agent</span>
@@ -590,6 +604,7 @@ function NodeDetail({
         </div>
         <button className="link" onClick={onClose}>收起</button>
       </div>
+      <AgentGovernance snap={snap} role={node.assignee} executionId={execution?.id} />
       {execution ? (
         <>
           <div className="detail-meta">
@@ -681,7 +696,7 @@ export function ExecutionList({ snap }: { snap: Snapshot }) {
     <div className="exec-list">
       {visibleExecutions.map((execution) => {
         const display = executionDisplay(execution);
-        const terminal = ['COMPLETED', 'REWORKED', 'SKIPPED', 'SUPERSEDED', 'BLOCKED'].includes(execution.stage);
+        const terminal = ['COMPLETED', 'REWORKED', 'SKIPPED', 'SUPERSEDED', 'BLOCKED', 'MAIN_PAUSED'].includes(execution.stage);
         return (
           <div className="exec-card" key={execution.id}>
             <div className="exec-head">
@@ -894,20 +909,7 @@ function PendingCard({
 /* ------------------------------------------------------------------ */
 
 export function ArtifactList({ snap }: { snap: Snapshot }) {
-  const artifacts = snap.artifacts.filter((a) => a.kind !== 'web_source');
-  const webSources = Array.from(
-    snap.artifacts
-      .filter((a) => a.kind === 'web_source')
-      .reduce((map, artifact) => {
-        const version = artifact.versions[artifact.versions.length - 1];
-        const url = version?.meta?.url ?? artifact.id;
-        const existing = map.get(url);
-        if (existing) existing.count += 1;
-        else map.set(url, { url, title: artifact.name, count: 1, version });
-        return map;
-      }, new Map<string, { url: string; title: string; count: number; version: any }>())
-      .values(),
-  );
+  const artifacts = snap.artifacts.filter((a) => !['web_source', 'material'].includes(a.kind));
   const results = snap.results;
   return (
     <div className="artifacts">
@@ -935,9 +937,7 @@ export function ArtifactList({ snap }: { snap: Snapshot }) {
                 <span className="mono hint">{version.digest.slice(0, 12)}…</span>
                 <span className="hint">{new Date(version.createdAt).toLocaleString('zh-CN')}</span>
                 {version.kind === 'report' && (
-                  <a className="link" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`} target="_blank" rel="noreferrer">
-                    下载
-                  </a>
+                  <ReportDownload taskId={snap.task.id} versionId={version.id} label="下载" />
                 )}
                 {version.kind === 'web_source' && version.meta?.url && (
                   <a className="link" href={version.meta.url} target="_blank" rel="noreferrer">
@@ -949,28 +949,6 @@ export function ArtifactList({ snap }: { snap: Snapshot }) {
           </div>
         </div>
       ))}
-      {webSources.length > 0 && (
-        <>
-          <div className="panel-head" style={{ marginTop: 18 }}>
-            <h3>公开来源</h3>
-            <span className="hint">{webSources.length} 个页面</span>
-          </div>
-          <div className="web-sources">
-            {webSources.map((source) => (
-              <div className="web-source" key={source.url}>
-                <div className="web-source-title">{source.title}</div>
-                <div className="web-source-meta">
-                  <a className="link mono" href={source.url} target="_blank" rel="noreferrer">
-                    {hostOf(source.url)}
-                  </a>
-                  {source.count > 1 && <span className="hint">抓取 {source.count} 次（复用正文）</span>}
-                  <span className="hint mono">{(source.version?.digest ?? '').slice(0, 10)}…</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
       <div className="panel-head" style={{ marginTop: 18 }}>
         <h3>分项交付</h3>
         <span className="hint">每个专业 Agent 提交了什么、是否验收</span>
@@ -1164,6 +1142,10 @@ export function auditSummary(event: Snapshot['audit'][number], roleOverride?: st
   const p: any = event.payload ?? {};
   const role = roleLabel(roleOverride ?? p.role);
   switch (event.type) {
+    case 'execution.truncated':
+      return { title: '模型输出达到长度上限', detail: `输出 ${p.outputTokens ?? '未知'} token，思考 ${p.thinkingChars ?? 0} 字；本轮未完成，不能视为审核或交付成功`, tone: 'warn' };
+    case 'main.supervision_paused':
+      return { title: '自动续执行已暂停', detail: `${p.reason ?? '本轮自动恢复达到上限'}；新的用户继续指令会开启下一轮有限重试`, tone: 'bad' };
     case 'task.created':
       return { title: '创建任务', detail: `${p.title ?? ''} · 场景 ${p.scenarioId ?? ''}@${p.scenarioVersion ?? ''}`, tone: 'neutral' };
     case 'main.nudged':

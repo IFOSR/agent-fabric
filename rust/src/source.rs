@@ -188,6 +188,7 @@ pub fn authority_with(
     meta: &Value,
     name: &str,
 ) -> &'static str {
+    if meta["docType"] == "scenario-assumption" { return "C"; }
     // Institution registration wins (admin sets this, never an agent request).
     if let Some(level) = meta.get("authority").and_then(Value::as_str).and_then(level_of) {
         return level;

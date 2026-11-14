@@ -128,6 +128,11 @@ pub struct PackageSkill {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeliveryAsset {
+    /// Additive business obligations; an industry package may contribute these without replacing the template.
+    #[serde(default)]
+    pub obligations_file: String,
+    #[serde(default)]
+    pub obligations: Vec<crate::assurance::Obligation>,
     #[serde(default)]
     pub template: String,
     #[serde(default)]
@@ -138,6 +143,15 @@ pub struct DeliveryAsset {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SectionBind {
+    #[serde(default)]
+    pub required_tables: std::collections::BTreeMap<String, Vec<String>>,
+    /// Reader-facing subsections and presentation requirements, frozen with the domain package.
+    #[serde(default)]
+    pub required_headings: Vec<String>,
+    #[serde(default)]
+    pub require_table: bool,
+    #[serde(default)]
+    pub require_chart: bool,
     pub key: String,
     #[serde(default)]
     pub title: String,
@@ -188,6 +202,8 @@ pub struct KnowledgeEntry {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PolicyClause {
+    #[serde(default)]
+    pub package_id: String,
     pub id: String,
     #[serde(default)]
     pub category: String,
@@ -273,6 +289,7 @@ pub struct ComposedKnowledge {
 
 #[derive(Debug, Clone, Default)]
 pub struct ComposedDelivery {
+    pub obligations: Vec<crate::assurance::Obligation>,
     pub template_text: String,
     pub sections: Vec<SectionBind>,
     pub package_id: String,
@@ -425,6 +442,7 @@ pub fn load_package(dir: &Path) -> Result<LoadedPackage> {
                 }
                 package.rules.push(rule.clone());
             }
+            clause.package_id = manifest.id.clone();
             package.policy.push(clause);
         }
     }
@@ -445,7 +463,13 @@ pub fn load_package(dir: &Path) -> Result<LoadedPackage> {
             serde_yaml::from_str(&text).with_context(|| format!("parse {}", path.display()))?;
         package.authority = Some(policy);
     }
-    if let Some(delivery) = manifest.assets.delivery.clone() {
+    if let Some(mut delivery) = manifest.assets.delivery.clone() {
+        if !delivery.obligations_file.is_empty() {
+            let path = dir.join(&delivery.obligations_file);
+            delivery.obligations.extend(serde_yaml::from_str::<Vec<crate::assurance::Obligation>>(&fs::read_to_string(&path)?)
+                .with_context(|| format!("parse {}", path.display()))?);
+        }
+        for obligation in &mut delivery.obligations { obligation.package_id = manifest.id.clone(); }
         let template_text = if delivery.template.is_empty() {
             String::new()
         } else {
@@ -704,11 +728,11 @@ pub fn compose(packages: &[LoadedPackage]) -> ComposedPackage {
             out.authority = Some(policy.clone());
         }
         if let Some(delivery) = &package.delivery {
-            out.delivery = Some(ComposedDelivery {
-                template_text: package.template_text.clone(),
-                sections: delivery.sections.clone(),
-                package_id: package.manifest.id.clone(),
-            });
+            let composed = out.delivery.get_or_insert_with(ComposedDelivery::default);
+            if !package.template_text.is_empty() { composed.template_text = package.template_text.clone(); }
+            if !delivery.sections.is_empty() { composed.sections = delivery.sections.clone(); }
+            composed.package_id = package.manifest.id.clone();
+            composed.obligations.extend(delivery.obligations.clone());
         }
         for fixture in &package.fixtures {
             out.fixtures.push(FixtureRef {
@@ -973,6 +997,9 @@ pub fn lint_with(
                         );
                     }
                 }
+                if let Err(err)=crate::domain::checker::validate_formula_cases(rule,&vars) {
+                    push("FORMULA_CASES_INVALID","error",format!("/rules/{}/params/cases",rule.id),err);
+                }
                 if rule.tolerance.is_none() && !rule.claim.is_empty() {
                     push(
                         "FORMULA_MISSING_TOLERANCE",
@@ -1075,6 +1102,12 @@ pub fn lint_with(
             .into_iter()
             .map(|(k, _)| k)
             .collect();
+        let mut obligation_ids = BTreeSet::new();
+        for obligation in &delivery.obligations {
+            let errors = crate::assurance::lint(obligation, &delivery.sections.iter().map(|s| s.key.clone()).collect(), &composed.metrics.keys().cloned().collect(), &composed.knowledge.iter().map(|k| k.id.clone()).chain(composed.policy.iter().map(|p|p.id.clone())).collect(), known_roles);
+            for error in errors { push("INVALID_DELIVERY_OBLIGATION", "error", format!("/delivery/obligations/{}", obligation.id), error); }
+            if !obligation_ids.insert(&obligation.id) { push("DUPLICATE_DELIVERY_OBLIGATION", "error", format!("/delivery/obligations/{}", obligation.id), "履约事项 ID 必须唯一".into()); }
+        }
         let mut seen = BTreeSet::new();
         for section in &delivery.sections {
             if !seen.insert(section.key.clone()) {

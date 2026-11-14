@@ -1,0 +1,74 @@
+{
+  "confirmedFindings": 142,
+  "calculations": 137,
+  "chapters": 8,
+  "charts": 5,
+  "tables": 18,
+  "pdfPages": 12,
+  "rawRecords": 96,
+  "rustTests": 84,
+  "isolatedAcceptance": "pass",
+  "domainLint": "pass, 33 advisory warnings for pending policy",
+  "photovoltaicReplay": "pass, 10 focused fixtures",
+  "crossIndustryReplay": "pass, 6 fixtures",
+  "existingE2E": "pass, 14 prompt/SSE + 5 model checks",
+  "typecheck": "pass",
+  "build": "pass",
+  "historyPreserved": {
+    "taskConfigs": 5,
+    "reportVersions": 3
+  },
+  "deployedPort": 8901,
+  "revision": "rev_a7df94b0df3a9175",
+  "longi-credit-recalculated.mdSha256": "f3bb401a7ad2b5bb1475608b0fab2d19aa40733d48909ebbe87774dc0711ba9b",
+  "longi-credit-recalculated.pdfSha256": "b14af5ffe5533063294b0f329a873511166ad7ac1e661377d650e968f1a58ba7",
+  "appendices": [
+    "领域政策约束与处置要求",
+    "参考文献与取证说明"
+  ],
+  "browser": [
+    {
+      "width": 1440,
+      "fixedAgentSelector": true,
+      "markdownDigest": true,
+      "actualDownloads": [
+        "md",
+        "pdf"
+      ],
+      "reportPreviewFixture": {
+        "charts": 5,
+        "tables": 18
+      },
+      "pageErrors": []
+    },
+    {
+      "width": 390,
+      "fixedAgentSelector": true,
+      "markdownDigest": true,
+      "actualDownloads": [
+        "md",
+        "pdf"
+      ],
+      "reportPreviewFixture": {
+        "charts": 5,
+        "tables": 18
+      },
+      "pageErrors": []
+    }
+  ],
+  "validationScope": {
+    "calculationReport": "isolated database, actual source/finding/calculation/report tool path",
+    "browserLogin": "existing adam account, fresh login",
+    "browserDownloads": "actual saved historical report MD/PDF",
+    "browserNewReportPreview": "controlled response fixture; no historical artifact replacement",
+    "newAutonomousModelTask": "not run in this acceptance"
+  },
+  "pdfVisualInspection": {
+    "pages": [
+      6,
+      8,
+      12
+    ],
+    "result": "no visible text overflow on inspected pages"
+  }
+}

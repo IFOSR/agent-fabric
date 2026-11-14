@@ -1,0 +1,10 @@
+{
+  "case": "food-cold-chain-missing",
+  "note": "合成测试；待确认政策仅警告，不得作为正式放行依据",
+  "facts": {},
+  "expect": {
+    "verdicts": {
+      "R-FOOD-COLD-CHAIN": "not_evaluable"
+    }
+  }
+}

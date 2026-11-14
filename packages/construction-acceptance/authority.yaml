@@ -1,0 +1,12 @@
+{
+  "primaryHosts": [
+    "gov.cn"
+  ],
+  "primaryDocTypes": [],
+  "nonEvidenceHosts": [
+    "baidu.com",
+    "bing.com",
+    "google.com"
+  ],
+  "materialDefault": "C"
+}

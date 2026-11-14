@@ -1,0 +1,2217 @@
+[
+  {
+    "id": "K-CALC-FIN-CURRENT",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "CA / CL",
+    "inputs": {
+      "CA": {
+        "metric": "financials.balance.current_assets",
+        "required": true
+      },
+      "CL": {
+        "metric": "financials.balance.current_liabilities",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "CA": "cny",
+        "CL": "cny"
+      }
+    },
+    "constraints": [
+      "CL > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.current_ratio.latest",
+    "unit": "times",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "流动比率",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-QUICK",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "(CA - INV) / CL",
+    "inputs": {
+      "CA": {
+        "metric": "financials.balance.current_assets",
+        "required": true
+      },
+      "INV": {
+        "metric": "financials.balance.inventory",
+        "required": true
+      },
+      "CL": {
+        "metric": "financials.balance.current_liabilities",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "CA": "cny",
+        "INV": "cny",
+        "CL": "cny"
+      }
+    },
+    "constraints": [
+      "CL > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.quick_ratio.latest",
+    "unit": "times",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "速动比率（流动资产减存货口径）",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-GROSS",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "(R - C) / R",
+    "inputs": {
+      "R": {
+        "metric": "financials.income.revenue",
+        "required": true
+      },
+      "C": {
+        "metric": "financials.income.cost",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "R": "cny",
+        "C": "cny"
+      }
+    },
+    "constraints": [
+      "R > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.gross_margin.latest",
+    "unit": "ratio",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "合并毛利率",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-NET",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "P / R",
+    "inputs": {
+      "P": {
+        "metric": "financials.income.net_profit",
+        "required": true
+      },
+      "R": {
+        "metric": "financials.income.revenue",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "P": "cny",
+        "R": "cny"
+      }
+    },
+    "constraints": [
+      "R > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.net_margin.latest",
+    "unit": "ratio",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "合并净利率（不是归母净利率）",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-PARENT-NET",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "P / R",
+    "inputs": {
+      "P": {
+        "metric": "financials.income.parent_net_profit",
+        "required": true
+      },
+      "R": {
+        "metric": "financials.income.revenue",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "P": "cny",
+        "R": "cny"
+      }
+    },
+    "constraints": [
+      "R > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.parent_net_margin.latest",
+    "unit": "ratio",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "归母净利率",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-EBIT",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "P + I",
+    "inputs": {
+      "P": {
+        "metric": "financials.income.profit_before_tax",
+        "required": true
+      },
+      "I": {
+        "metric": "financials.income.interest_expense",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "P": "cny",
+        "I": "cny"
+      }
+    },
+    "constraints": [
+      "I >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.ebit.latest",
+    "unit": "cny",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "息税前利润（利润总额加费用化利息）",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-INTEREST",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "(P + I) / I",
+    "inputs": {
+      "P": {
+        "metric": "financials.income.profit_before_tax",
+        "required": true
+      },
+      "I": {
+        "metric": "financials.income.interest_expense",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "P": "cny",
+        "I": "cny"
+      }
+    },
+    "constraints": [
+      "I > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.interest_coverage.latest",
+    "unit": "times",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "利润口径利息保障倍数；负值保留，不换成现金口径",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-DA",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "D + U + A + L + O",
+    "inputs": {
+      "D": {
+        "metric": "financials.cashflow.fixed_asset_depreciation",
+        "required": true
+      },
+      "U": {
+        "metric": "financials.cashflow.right_of_use_depreciation",
+        "required": true
+      },
+      "A": {
+        "metric": "financials.cashflow.intangible_amortization",
+        "required": true
+      },
+      "L": {
+        "metric": "financials.cashflow.deferred_expense_amortization",
+        "required": true
+      },
+      "O": {
+        "metric": "financials.cashflow.other_depreciation_amortization",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "D": "cny",
+        "U": "cny",
+        "A": "cny",
+        "L": "cny",
+        "O": "cny"
+      }
+    },
+    "constraints": [
+      "D >= 0",
+      "U >= 0",
+      "A >= 0",
+      "L >= 0",
+      "O >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.depreciation_amortization.latest",
+    "unit": "cny",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "全部折旧摊销合计，含投资性房地产等其他项；无该项须取证确认",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-DA-FOUR",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "D + U + A + L",
+    "inputs": {
+      "D": {
+        "metric": "financials.cashflow.fixed_asset_depreciation",
+        "required": true
+      },
+      "U": {
+        "metric": "financials.cashflow.right_of_use_depreciation",
+        "required": true
+      },
+      "A": {
+        "metric": "financials.cashflow.intangible_amortization",
+        "required": true
+      },
+      "L": {
+        "metric": "financials.cashflow.deferred_expense_amortization",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "D": "cny",
+        "U": "cny",
+        "A": "cny",
+        "L": "cny"
+      }
+    },
+    "constraints": [
+      "D >= 0",
+      "U >= 0",
+      "A >= 0",
+      "L >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.depreciation_amortization.disclosed_four",
+    "unit": "cny",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "四项折旧摊销披露合计；仅确认无额外项目时用于EBITDA，并在报告标明范围",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-EBITDA",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "P + I + DA",
+    "inputs": {
+      "P": {
+        "metric": "financials.income.profit_before_tax",
+        "required": true
+      },
+      "I": {
+        "metric": "financials.income.interest_expense",
+        "required": true
+      },
+      "DA": {
+        "metric": "financials.metrics.depreciation_amortization.latest",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "P": "cny",
+        "I": "cny",
+        "DA": "cny"
+      }
+    },
+    "constraints": [
+      "I >= 0",
+      "DA >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.ebitda.latest",
+    "unit": "cny",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "EBITDA（不以财务费用替代利息费用）",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-EBITDA-MARGIN",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "E / R",
+    "inputs": {
+      "E": {
+        "metric": "financials.metrics.ebitda.latest",
+        "required": true
+      },
+      "R": {
+        "metric": "financials.income.revenue",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "E": "cny",
+        "R": "cny"
+      }
+    },
+    "constraints": [
+      "R > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.ebitda_margin.latest",
+    "unit": "ratio",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "EBITDA利润率",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-EBITDA-FOUR",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "P + I + DA",
+    "inputs": {
+      "P": {
+        "metric": "financials.income.profit_before_tax",
+        "required": true
+      },
+      "I": {
+        "metric": "financials.income.interest_expense",
+        "required": true
+      },
+      "DA": {
+        "metric": "financials.metrics.depreciation_amortization.disclosed_four",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "P": "cny",
+        "I": "cny",
+        "DA": "cny"
+      }
+    },
+    "constraints": [
+      "I >= 0",
+      "DA >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.ebitda.latest",
+    "unit": "cny",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "四项完整披露口径EBITDA；有额外摊销时须用完整公式",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-FCF",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "CFO - CAPEX",
+    "inputs": {
+      "CFO": {
+        "metric": "financials.cashflow.operating_net",
+        "required": true
+      },
+      "CAPEX": {
+        "metric": "financials.cashflow.capital_expenditure",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "CFO": "cny",
+        "CAPEX": "cny"
+      }
+    },
+    "constraints": [
+      "CAPEX >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.free_cash_flow.latest",
+    "unit": "cny",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "自由现金流（CFO减购建长期资产现金支出）",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-CASH-INTEREST",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "CFO / I",
+    "inputs": {
+      "CFO": {
+        "metric": "financials.cashflow.operating_net",
+        "required": true
+      },
+      "I": {
+        "metric": "financials.income.interest_expense",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "CFO": "cny",
+        "I": "cny"
+      }
+    },
+    "constraints": [
+      "I > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.cash_interest_expense_coverage.latest",
+    "unit": "times",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "经营现金流/费用化利息（与现金支付利息口径区分）",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-CASH-PAID-INTEREST",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "CFO / I",
+    "inputs": {
+      "CFO": {
+        "metric": "financials.cashflow.operating_net",
+        "required": true
+      },
+      "I": {
+        "metric": "financials.cashflow.interest_paid",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "CFO": "cny",
+        "I": "cny"
+      }
+    },
+    "constraints": [
+      "I > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.cash_interest_paid_coverage.latest",
+    "unit": "times",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "经营现金流/现金支付利息；不得用含分红的整行代替",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-ROE-AVERAGE",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "P / ((E0 + E1) / 2)",
+    "inputs": {
+      "P": {
+        "metric": "financials.income.parent_net_profit",
+        "required": true
+      },
+      "E0": {
+        "metric": "financials.balance.opening_parent_equity",
+        "required": true
+      },
+      "E1": {
+        "metric": "financials.balance.parent_equity",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "P": "cny",
+        "E0": "cny",
+        "E1": "cny"
+      }
+    },
+    "constraints": [
+      "E0 + E1 > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.roe_average.latest",
+    "unit": "ratio",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "平均净资产收益率（不得冒充加权ROE）",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-ROE-WEIGHTED",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "P / E",
+    "inputs": {
+      "P": {
+        "metric": "financials.income.parent_net_profit",
+        "required": true
+      },
+      "E": {
+        "metric": "financials.weighted_average_parent_equity",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "P": "cny",
+        "E": "cny"
+      }
+    },
+    "constraints": [
+      "E > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.roe_weighted.latest",
+    "unit": "ratio",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "加权ROE：需独立取证加权平均归母权益分母",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-DPO",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "(A0 + A1) / 2 / C * 365",
+    "inputs": {
+      "A0": {
+        "metric": "financials.balance.opening_accounts_payable",
+        "required": true
+      },
+      "A1": {
+        "metric": "financials.balance.accounts_payable",
+        "required": true
+      },
+      "C": {
+        "metric": "financials.income.cost",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "A0": "cny",
+        "A1": "cny",
+        "C": "cny"
+      }
+    },
+    "constraints": [
+      "C > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "operations.supply_chain.accounts_payable_turnover_days",
+    "unit": "days",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "应付账款周转天数：平均应付/营业成本×365",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-DIO",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "(A0 + A1) / 2 / C * 365",
+    "inputs": {
+      "A0": {
+        "metric": "financials.balance.opening_inventory",
+        "required": true
+      },
+      "A1": {
+        "metric": "financials.balance.inventory",
+        "required": true
+      },
+      "C": {
+        "metric": "financials.income.cost",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "A0": "cny",
+        "A1": "cny",
+        "C": "cny"
+      }
+    },
+    "constraints": [
+      "C > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.inventory_turnover_days.latest",
+    "unit": "days",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "存货周转天数（平均账面存货）",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-DSO",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "(A0 + A1) / 2 / R * 365",
+    "inputs": {
+      "A0": {
+        "metric": "financials.balance.opening_accounts_receivable",
+        "required": true
+      },
+      "A1": {
+        "metric": "financials.balance.accounts_receivable",
+        "required": true
+      },
+      "R": {
+        "metric": "financials.income.revenue",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "A0": "cny",
+        "A1": "cny",
+        "R": "cny"
+      }
+    },
+    "constraints": [
+      "R > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.receivable_turnover_days.latest",
+    "unit": "days",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "应收账款周转天数（平均账面应收）",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-SC-LOGISTICS",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "L / C",
+    "inputs": {
+      "L": {
+        "metric": "operations.supply_chain.fulfilment_cost",
+        "required": true
+      },
+      "C": {
+        "metric": "financials.income.cost",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "L": "cny",
+        "C": "cny"
+      }
+    },
+    "constraints": [
+      "C > 0",
+      "L >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "operations.supply_chain.logistics_cost_ratio",
+    "unit": "ratio",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "物流相关履约成本代理占比；分母为营业成本",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-SC-SUPPLIERS",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "P5 / P",
+    "inputs": {
+      "P5": {
+        "metric": "operations.supply_chain.top5_purchase",
+        "required": true
+      },
+      "P": {
+        "metric": "operations.supply_chain.total_purchase",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "P5": "cny",
+        "P": "cny"
+      }
+    },
+    "constraints": [
+      "P > 0",
+      "P5 >= 0",
+      "P5 <= P"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "operations.supply_chain.top_supplier_concentration",
+    "unit": "ratio",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "前五大供应商集中度",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-SC-CUSTOMERS",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "R5 / R",
+    "inputs": {
+      "R5": {
+        "metric": "operations.supply_chain.top5_sales",
+        "required": true
+      },
+      "R": {
+        "metric": "financials.income.revenue",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "R5": "cny",
+        "R": "cny"
+      }
+    },
+    "constraints": [
+      "R > 0",
+      "R5 >= 0",
+      "R5 <= R"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "operations.supply_chain.top_customer_concentration",
+    "unit": "ratio",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "前五大客户集中度",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-NA",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "E - L - IA - DTA",
+    "inputs": {
+      "E": {
+        "metric": "financials.balance.total_equity",
+        "required": true
+      },
+      "L": {
+        "metric": "financials.balance.deferred_expenses",
+        "required": true
+      },
+      "IA": {
+        "metric": "financials.balance.intangible_assets",
+        "required": true
+      },
+      "DTA": {
+        "metric": "financials.balance.deferred_tax_assets",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "E": "cny",
+        "L": "cny",
+        "IA": "cny",
+        "DTA": "cny"
+      }
+    },
+    "constraints": [
+      "E > 0",
+      "L >= 0",
+      "IA >= 0",
+      "DTA >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "credit_limit_calculation.NA_effective_net_assets",
+    "unit": "cny",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "有效净资产；缺失扣减项不能默认为零",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-DI",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "IBD / TL",
+    "inputs": {
+      "IBD": {
+        "metric": "financials.balance.interest_bearing_debt",
+        "required": true
+      },
+      "TL": {
+        "metric": "financials.balance.total_liabilities",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "IBD": "cny",
+        "TL": "cny"
+      }
+    },
+    "constraints": [
+      "TL > 0",
+      "IBD >= 0",
+      "IBD <= TL"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.interest_bearing_debt_ratio.latest",
+    "unit": "ratio",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "企业自身有息负债占总负债比，不是额度公式行业Di；不得替代行业标准",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-REVENUE-GROWTH",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "(R / P - 1) * 100",
+    "inputs": {
+      "R": {
+        "metric": "financials.income.revenue",
+        "required": true
+      },
+      "P": {
+        "metric": "financials.income.prior_revenue",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "R": "cny",
+        "P": "cny"
+      }
+    },
+    "constraints": [
+      "P > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.revenue_growth.latest",
+    "unit": "percent",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "营业收入同比",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-SEGMENT-SHARE",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "S / R",
+    "inputs": {
+      "S": {
+        "metric": "operations.segment.revenue",
+        "required": true
+      },
+      "R": {
+        "metric": "financials.income.revenue",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "S": "cny",
+        "R": "cny"
+      }
+    },
+    "constraints": [
+      "R > 0",
+      "S >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "operations.segment.revenue_share",
+    "unit": "ratio",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "业务板块收入占比",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-SEGMENT-MARGIN",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "(R - C) / R",
+    "inputs": {
+      "R": {
+        "metric": "operations.segment.revenue",
+        "required": true
+      },
+      "C": {
+        "metric": "operations.segment.cost",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "R": "cny",
+        "C": "cny"
+      }
+    },
+    "constraints": [
+      "R > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "operations.segment.gross_margin",
+    "unit": "ratio",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "业务板块毛利率",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-SEGMENT-UTIL",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "Q / CAP",
+    "inputs": {
+      "Q": {
+        "metric": "operations.segment.output",
+        "required": true
+      },
+      "CAP": {
+        "metric": "operations.segment.capacity",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "Q": "gw",
+        "CAP": "gw"
+      }
+    },
+    "constraints": [
+      "CAP > 0",
+      "Q >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "operations.segment.capacity_utilization",
+    "unit": "ratio",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "同产品同期间产能利用率",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-SENS-PRICE-REVENUE",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "R * S",
+    "inputs": {
+      "R": {
+        "metric": "operations.segment.revenue",
+        "required": true
+      },
+      "S": {
+        "metric": "sensitivity.assumptions.price_change",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "R": "cny",
+        "S": "ratio"
+      }
+    },
+    "constraints": [
+      "S > -1"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "sensitivity.price.revenue_change",
+    "unit": "cny",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "售价变化的收入影响（销量和成本不变）",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-SENS-PRICE-PROFIT",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "R * S",
+    "inputs": {
+      "R": {
+        "metric": "operations.segment.revenue",
+        "required": true
+      },
+      "S": {
+        "metric": "sensitivity.assumptions.price_change",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "R": "cny",
+        "S": "ratio"
+      }
+    },
+    "constraints": [
+      "S > -1"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "sensitivity.price.gross_profit_change",
+    "unit": "cny",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "固定销量与成本：毛利影响等于收入影响",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-SENS-LOGISTICS",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "C * S",
+    "inputs": {
+      "C": {
+        "metric": "financials.income.cost",
+        "required": true
+      },
+      "S": {
+        "metric": "sensitivity.assumptions.logistics_cost_ratio_change",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "C": "cny",
+        "S": "ratio"
+      }
+    },
+    "constraints": [
+      "C > 0",
+      "S >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "sensitivity.logistics.additional_cost",
+    "unit": "cny",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "履约成本占营业成本的比例变化，固定基础成本",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-SENS-DPO",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "C / 365 * D",
+    "inputs": {
+      "C": {
+        "metric": "financials.income.cost",
+        "required": true
+      },
+      "D": {
+        "metric": "sensitivity.assumptions.payables_days_reduction",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "C": "cny",
+        "D": "days"
+      }
+    },
+    "constraints": [
+      "C > 0",
+      "D >= 0",
+      "D <= 365"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "sensitivity.payables.cash_outflow",
+    "unit": "cny",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "账期压缩释放的付款需求：成本/365×缩短天数",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-SENS-MARGIN",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "R * S",
+    "inputs": {
+      "R": {
+        "metric": "operations.segment.revenue",
+        "required": true
+      },
+      "S": {
+        "metric": "sensitivity.assumptions.margin_change",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "R": "cny",
+        "S": "ratio"
+      }
+    },
+    "constraints": [
+      "R > 0",
+      "S >= 0",
+      "S <= 1"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "sensitivity.margin.gross_profit_change",
+    "unit": "cny",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "业务毛利率修复影响：收入×百分点变化",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-SENS-CFO",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "CFO * S",
+    "inputs": {
+      "CFO": {
+        "metric": "financials.cashflow.operating_net",
+        "required": true
+      },
+      "S": {
+        "metric": "sensitivity.assumptions.cfo_growth",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "CFO": "cny",
+        "S": "ratio"
+      }
+    },
+    "constraints": [
+      "CFO > 0",
+      "S >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "sensitivity.cashflow.operating_change",
+    "unit": "cny",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "经营现金流改善额：增长比例乘基值（负基值不适用）",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-SENS-NET",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "P + DP * (1 - T)",
+    "inputs": {
+      "P": {
+        "metric": "financials.income.net_profit",
+        "required": true
+      },
+      "DP": {
+        "metric": "sensitivity.profit.pretax_change",
+        "required": true
+      },
+      "T": {
+        "metric": "sensitivity.assumptions.marginal_tax_rate",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "P": "cny",
+        "DP": "cny",
+        "T": "ratio"
+      }
+    },
+    "constraints": [
+      "T >= 0",
+      "T <= 1"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "sensitivity.profit.net_profit",
+    "unit": "cny",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "情景净利润：基准净利润加税后利润影响",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-SENS-CASH",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "CFO + D",
+    "inputs": {
+      "CFO": {
+        "metric": "financials.cashflow.operating_net",
+        "required": true
+      },
+      "D": {
+        "metric": "sensitivity.cashflow.net_change",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "CFO": "cny",
+        "D": "cny"
+      }
+    },
+    "constraints": [
+      "CFO == CFO"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "sensitivity.cashflow.operating_net",
+    "unit": "cny",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "情景经营现金流：基值加独立净变动",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-SENS-FCF",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "CFO - CAPEX",
+    "inputs": {
+      "CFO": {
+        "metric": "sensitivity.cashflow.operating_net",
+        "required": true
+      },
+      "CAPEX": {
+        "metric": "sensitivity.cashflow.capital_expenditure",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "CFO": "cny",
+        "CAPEX": "cny"
+      }
+    },
+    "constraints": [
+      "CAPEX >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "sensitivity.cashflow.free_cash_flow",
+    "unit": "cny",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "情景自由现金流：情景CFO减情景资本开支",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-CASH-CURRENT",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "CFO / CL",
+    "inputs": {
+      "CFO": {
+        "metric": "financials.cashflow.operating_net",
+        "required": true
+      },
+      "CL": {
+        "metric": "financials.balance.current_liabilities",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "CFO": "cny",
+        "CL": "cny"
+      }
+    },
+    "constraints": [
+      "CL > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.cash_current_liabilities_ratio.latest",
+    "unit": "ratio",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "经营现金流/流动负债",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-INVENTORY-TURNOVER",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "C / ((A0 + A1) / 2)",
+    "inputs": {
+      "C": {
+        "metric": "financials.income.cost",
+        "required": true
+      },
+      "A0": {
+        "metric": "financials.balance.opening_inventory",
+        "required": true
+      },
+      "A1": {
+        "metric": "financials.balance.inventory",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "C": "cny",
+        "A0": "cny",
+        "A1": "cny"
+      }
+    },
+    "constraints": [
+      "A0 + A1 > 0",
+      "C >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.inventory_turnover.latest",
+    "unit": "times",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "存货周转次数，成本/平均存货",
+    "affects": [
+      "financial",
+      "operations",
+      "sensitivity",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-ASSET-GROWTH",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "(A / P - 1) * 100",
+    "inputs": {
+      "A": {
+        "metric": "financials.balance.total_assets",
+        "required": true
+      },
+      "P": {
+        "metric": "financials.balance.prior_total_assets",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "A": "cny",
+        "P": "cny"
+      }
+    },
+    "constraints": [
+      "P > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.asset_growth.latest",
+    "unit": "percent",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "同口径总资产同比增长率；计算方法不等于银行评分授权",
+    "affects": [
+      "financial",
+      "risk",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-PROFIT-GROWTH",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "(N / P - 1) * 100",
+    "inputs": {
+      "N": {
+        "metric": "financials.income.net_profit",
+        "required": true
+      },
+      "P": {
+        "metric": "financials.income.prior_net_profit",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "N": "cny",
+        "P": "cny"
+      }
+    },
+    "constraints": [
+      "P > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.net_profit_growth.latest",
+    "unit": "percent",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "正基期合并净利润增长率（零负基期不适用）；计算方法不等于银行评分授权",
+    "affects": [
+      "financial",
+      "risk",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-LEVERAGE-GROWTH",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "((L / A) / (PL / PA) - 1) * 100",
+    "inputs": {
+      "L": {
+        "metric": "financials.balance.total_liabilities",
+        "required": true
+      },
+      "A": {
+        "metric": "financials.balance.total_assets",
+        "required": true
+      },
+      "PL": {
+        "metric": "financials.balance.prior_total_liabilities",
+        "required": true
+      },
+      "PA": {
+        "metric": "financials.balance.prior_total_assets",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "L": "cny",
+        "A": "cny",
+        "PL": "cny",
+        "PA": "cny"
+      }
+    },
+    "constraints": [
+      "A > 0",
+      "PA > 0",
+      "PL > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.leverage_growth.latest",
+    "unit": "percent",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "资产负债率相对增长率（非百分点）；计算方法不等于银行评分授权",
+    "affects": [
+      "financial",
+      "risk",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-MARGIN-GROWTH",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "(((R - C) / R) / ((PR - PC) / PR) - 1) * 100",
+    "inputs": {
+      "R": {
+        "metric": "financials.income.revenue",
+        "required": true
+      },
+      "C": {
+        "metric": "financials.income.cost",
+        "required": true
+      },
+      "PR": {
+        "metric": "financials.income.prior_revenue",
+        "required": true
+      },
+      "PC": {
+        "metric": "financials.income.prior_cost",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "R": "cny",
+        "C": "cny",
+        "PR": "cny",
+        "PC": "cny"
+      }
+    },
+    "constraints": [
+      "R > 0",
+      "PR > 0",
+      "PR > PC"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.gross_margin_growth.latest",
+    "unit": "percent",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "正基期毛利率相对增长率（非百分点）；计算方法不等于银行评分授权",
+    "affects": [
+      "financial",
+      "risk",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-DEBT-SHARE-GROWTH",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "((D / L) / (PD / PL) - 1) * 100",
+    "inputs": {
+      "D": {
+        "metric": "financials.balance.interest_bearing_debt",
+        "required": true
+      },
+      "L": {
+        "metric": "financials.balance.total_liabilities",
+        "required": true
+      },
+      "PD": {
+        "metric": "financials.balance.prior_interest_bearing_debt",
+        "required": true
+      },
+      "PL": {
+        "metric": "financials.balance.prior_total_liabilities",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "D": "cny",
+        "L": "cny",
+        "PD": "cny",
+        "PL": "cny"
+      }
+    },
+    "constraints": [
+      "L > 0",
+      "PL > 0",
+      "PD > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.interest_bearing_debt_ratio_growth.latest",
+    "unit": "percent",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "同债务范围有息负债占比相对增长率；计算方法不等于银行评分授权",
+    "affects": [
+      "financial",
+      "risk",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-FIXED-TURNOVER",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "R / ((A0 + A1) / 2)",
+    "inputs": {
+      "R": {
+        "metric": "financials.income.revenue",
+        "required": true
+      },
+      "A0": {
+        "metric": "financials.balance.opening_fixed_assets",
+        "required": true
+      },
+      "A1": {
+        "metric": "financials.balance.fixed_assets",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "R": "cny",
+        "A0": "cny",
+        "A1": "cny"
+      }
+    },
+    "constraints": [
+      "A0 >= 0",
+      "A1 >= 0",
+      "A0 + A1 > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.fixed_asset_turnover.latest",
+    "unit": "times",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "全年营业收入对平均固定资产净额周转次数；计算方法不等于银行评分授权",
+    "affects": [
+      "financial",
+      "risk",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-RECEIVABLE-TURNOVER",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "R / ((A0 + A1) / 2)",
+    "inputs": {
+      "R": {
+        "metric": "financials.income.revenue",
+        "required": true
+      },
+      "A0": {
+        "metric": "financials.balance.opening_accounts_receivable",
+        "required": true
+      },
+      "A1": {
+        "metric": "financials.balance.accounts_receivable",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "R": "cny",
+        "A0": "cny",
+        "A1": "cny"
+      }
+    },
+    "constraints": [
+      "A0 >= 0",
+      "A1 >= 0",
+      "A0 + A1 > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.receivable_turnover.latest",
+    "unit": "times",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "营业收入代理口径平均应收净额周转次数；计算方法不等于银行评分授权",
+    "affects": [
+      "financial",
+      "risk",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-ASSET-CASH-RETURN",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "CFO / ((A0 + A1) / 2)",
+    "inputs": {
+      "CFO": {
+        "metric": "financials.cashflow.operating_net",
+        "required": true
+      },
+      "A0": {
+        "metric": "financials.balance.opening_total_assets",
+        "required": true
+      },
+      "A1": {
+        "metric": "financials.balance.total_assets",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "CFO": "cny",
+        "A0": "cny",
+        "A1": "cny"
+      }
+    },
+    "constraints": [
+      "A0 > 0",
+      "A1 > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.asset_cash_return.latest",
+    "unit": "ratio",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "经营现金流对平均总资产回收率；计算方法不等于银行评分授权",
+    "affects": [
+      "financial",
+      "risk",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  },
+  {
+    "id": "K-CALC-FIN-RECEIVABLE-ASSET-SHARE",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "AR / CA",
+    "inputs": {
+      "AR": {
+        "metric": "financials.balance.accounts_receivable",
+        "required": true
+      },
+      "CA": {
+        "metric": "financials.balance.current_assets",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "AR": "cny",
+        "CA": "cny"
+      }
+    },
+    "constraints": [
+      "AR >= 0",
+      "CA > 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "financials.metrics.receivable_current_assets_share.latest",
+    "unit": "ratio",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "应收账款净额占期末流动资产；票据、其他应收与账款余额口径不可混用；方法值不等于银行政策授权",
+    "affects": [
+      "financial",
+      "risk",
+      "recommendation"
+    ],
+    "sourceRef": "K-CALC-CONTRACT-01"
+  }
+]

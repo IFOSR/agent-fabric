@@ -1,0 +1,237 @@
+[
+  {
+    "id": "K-CALC-PV-IND-PV-YOY",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "(CURRENT / PRIOR - 1) * 100",
+    "inputs": {
+      "CURRENT": {
+        "metric": "industry.raw.new_installed_capacity_pv",
+        "required": true
+      },
+      "PRIOR": {
+        "metric": "industry.raw.prior_new_installed_capacity_pv",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "CURRENT": "GW",
+        "PRIOR": "GW"
+      }
+    },
+    "constraints": [
+      "PRIOR > 0",
+      "CURRENT >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "industry.metrics.new_installed_capacity_pv_yoy",
+    "unit": "percent",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "全国光伏新增装机同比：同发布机构、同区域、同累计区间；两期原值齐全时计算，不以未直接披露同比为缺口",
+    "affects": [
+      "industry"
+    ],
+    "sourceRef": "K-PV-IND-CALC；指标映射 to-殷总补充得分2.xlsx / Sheet1 行3—7、9；同比为标准数学方法，非银行评分授权"
+  },
+  {
+    "id": "K-CALC-PV-IND-STATION-YOY",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "(CURRENT / PRIOR - 1) * 100",
+    "inputs": {
+      "CURRENT": {
+        "metric": "industry.raw.new_installed_capacity_power_station",
+        "required": true
+      },
+      "PRIOR": {
+        "metric": "industry.raw.prior_new_installed_capacity_power_station",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "CURRENT": "GW",
+        "PRIOR": "GW"
+      }
+    },
+    "constraints": [
+      "PRIOR > 0",
+      "CURRENT >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "industry.metrics.new_installed_capacity_power_station_yoy",
+    "unit": "percent",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "集中式光伏电站新增装机同比：同发布机构、同区域、同累计区间；两期原值齐全时计算，不以未直接披露同比为缺口",
+    "affects": [
+      "industry"
+    ],
+    "sourceRef": "K-PV-IND-CALC；指标映射 to-殷总补充得分2.xlsx / Sheet1 行3—7、9；同比为标准数学方法，非银行评分授权"
+  },
+  {
+    "id": "K-CALC-PV-IND-DISTRIBUTED-YOY",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "(CURRENT / PRIOR - 1) * 100",
+    "inputs": {
+      "CURRENT": {
+        "metric": "industry.raw.new_installed_capacity_distributed_pv",
+        "required": true
+      },
+      "PRIOR": {
+        "metric": "industry.raw.prior_new_installed_capacity_distributed_pv",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "CURRENT": "GW",
+        "PRIOR": "GW"
+      }
+    },
+    "constraints": [
+      "PRIOR > 0",
+      "CURRENT >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "industry.metrics.new_installed_capacity_distributed_pv_yoy",
+    "unit": "percent",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "分布式光伏新增装机同比：同发布机构、同区域、同累计区间；两期原值齐全时计算，不以未直接披露同比为缺口",
+    "affects": [
+      "industry"
+    ],
+    "sourceRef": "K-PV-IND-CALC；指标映射 to-殷总补充得分2.xlsx / Sheet1 行3—7、9；同比为标准数学方法，非银行评分授权"
+  },
+  {
+    "id": "K-CALC-PV-IND-GENERATION-YOY",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "(CURRENT / PRIOR - 1) * 100",
+    "inputs": {
+      "CURRENT": {
+        "metric": "industry.raw.solar_power_generation",
+        "required": true
+      },
+      "PRIOR": {
+        "metric": "industry.raw.prior_solar_power_generation",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "CURRENT": "亿千瓦时",
+        "PRIOR": "亿千瓦时"
+      }
+    },
+    "constraints": [
+      "PRIOR > 0",
+      "CURRENT >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "industry.metrics.solar_power_generation_yoy",
+    "unit": "percent",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "太阳能发电量同比：同发布机构、同区域、同累计区间；两期原值齐全时计算，不以未直接披露同比为缺口",
+    "affects": [
+      "industry"
+    ],
+    "sourceRef": "K-PV-IND-CALC；指标映射 to-殷总补充得分2.xlsx / Sheet1 行3—7、9；同比为标准数学方法，非银行评分授权"
+  },
+  {
+    "id": "K-CALC-PV-IND-INVESTMENT-YOY",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "(CURRENT / PRIOR - 1) * 100",
+    "inputs": {
+      "CURRENT": {
+        "metric": "industry.raw.solar_power_investment_completed",
+        "required": true
+      },
+      "PRIOR": {
+        "metric": "industry.raw.prior_solar_power_investment_completed",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "CURRENT": "cny",
+        "PRIOR": "cny"
+      }
+    },
+    "constraints": [
+      "PRIOR > 0",
+      "CURRENT >= 0"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "industry.metrics.solar_power_investment_completed_yoy",
+    "unit": "percent",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "太阳能电源投资完成额同比：同发布机构、同区域、同累计区间；两期原值齐全时计算，不以未直接披露同比为缺口",
+    "affects": [
+      "industry"
+    ],
+    "sourceRef": "K-PV-IND-CALC；指标映射 to-殷总补充得分2.xlsx / Sheet1 行3—7、9；同比为标准数学方法，非银行评分授权"
+  },
+  {
+    "id": "K-CALC-PV-IND-CURTAILMENT",
+    "authority": "B",
+    "status": "confirmed",
+    "check": "formula",
+    "expr": "100 - UTIL",
+    "inputs": {
+      "UTIL": {
+        "metric": "industry.raw.national_pv_utilization_rate",
+        "required": true
+      }
+    },
+    "params": {
+      "inputUnits": {
+        "UTIL": "percent"
+      }
+    },
+    "constraints": [
+      "UTIL >= 0",
+      "UTIL <= 100"
+    ],
+    "tolerance": {
+      "absolute": 1e-08,
+      "relative": 1e-08
+    },
+    "claim": "industry.metrics.national_pv_curtailment_rate",
+    "unit": "percent",
+    "category": "calculation",
+    "severity": "error",
+    "businessMeaning": "同定义弃光率=100%−光伏发电利用率；设备利用小时/产能利用率不得代入",
+    "affects": [
+      "industry"
+    ],
+    "sourceRef": "K-PV-IND-CALC；指标映射 to-殷总补充得分2.xlsx / Sheet1 行8"
+  }
+]

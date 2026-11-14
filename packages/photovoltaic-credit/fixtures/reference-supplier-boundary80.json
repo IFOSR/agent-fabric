@@ -1,0 +1,20 @@
+{
+  "case": "synthetic-supplier-boundary80",
+  "note": "合成边界测试，不是企业事实。原件未定义的边界必须不可判定。",
+  "facts": {
+    "operations.supply_chain.top_supplier_concentration": 0.8,
+    "score.deductions.suppliers": 0.5
+  },
+  "expect": {
+    "allowUncovered": true,
+    "verdicts": {
+      "K-SCORE-PV-SUPPLIERS": "pass"
+    },
+    "notes": [
+      "仅覆盖本分段规则边界；通用公式由独立计算工具验收覆盖。"
+    ],
+    "computed": {
+      "K-SCORE-PV-SUPPLIERS": 0.5
+    }
+  }
+}

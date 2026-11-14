@@ -1,0 +1,41 @@
+{
+  "specVersion": "1.1",
+  "id": "food-cold-chain",
+  "packageVersion": "0.2.0",
+  "intakeDigest": "db82c6d4f1b4e5757bd5936a1a94bfd664f0dce2278f0f7ae176194f0b976fac",
+  "previousIntakeDigest": "ef2be3fe29200c7572c2da42248dfce99487eff768845044acd5731c9e969730",
+  "knowledge": [
+    {
+      "id": "K-COLD-METHOD",
+      "sourceRef": "合成演示委托书 §2 / 2026-11-13",
+      "contentDigest": "04820bc0b666d68786a6a309d486e69aa3298f61f8f867fbab3837f67a3491cb",
+      "reviewedBy": null,
+      "status": "pending"
+    }
+  ],
+  "rules": [
+    {
+      "id": "R-FOOD-COLD-CHAIN",
+      "sourceRef": "K-COLD-METHOD",
+      "contentDigest": "a11417a0cf308062490025c31a56678d893ee1d18dfb33389ce62cc131687b17",
+      "reviewedBy": null,
+      "status": "pending"
+    }
+  ],
+  "files": {
+    "packages/food-cold-chain/knowledge/handbook.md": "f170c0d66c9828317b71b1ec2168410b8c34239c40018895ef0ed07b57ad694e",
+    "packages/food-cold-chain/rules/checks.yaml": "1325bf4f3355f582b78992920614a77f4f3686650b587f08e63c47e5a3ea609c",
+    "packages/food-cold-chain/delivery/report.md": "634e2e252acd51542403f032c0ef9dadc9415d1058cee8079e3da77824b6565b",
+    "packages/food-cold-chain/delivery/obligations.yaml": "9a26cde0fad287cc91ed179404625444f594223b9c635e9f8929b9603db2eb38",
+    "packages/food-cold-chain/fixtures/case-1.json": "dd0af5eb1296e2a59a922f6fb9a65e2543190eef5e90bdb95dc94375d7fc5456",
+    "packages/food-cold-chain/fixtures/case-2.json": "aa5726318ef6addfc9a4fd3f6f67cfaae127b0615b568fb55b86109b7e279566",
+    "packages/food-cold-chain/fixtures/case-3.json": "d85e65ca55528e2381a6f2ef0813a004669a17a7dc3070cdf280799e10229c25",
+    "packages/food-cold-chain/authority.yaml": "0687ea127e992a3fd4361deda24fe686061262004ba6a4afb45340d2f2290294",
+    "packages/food-cold-chain/package.yaml": "0321a478e68766b44a34373a6d549eafcbb59e21775e8d34b4c1cfe65299ced5",
+    "scenarios/food-cold-chain/prompts/reviewer.md": "d653947b3aae78703f1d8b2f91e52715057dd35044f1cedf6598fd435f378969",
+    "scenarios/food-cold-chain/prompts/main.md": "990e26f87e0d4480667861a1ef3767b605641f1fadcbac37df15395f3fd79c4c",
+    "scenarios/food-cold-chain/templates/report.md": "634e2e252acd51542403f032c0ef9dadc9415d1058cee8079e3da77824b6565b",
+    "scenarios/food-cold-chain/scenario.yaml": "3a4a89b5a6c0764d8114084369bb88ee59a98619a5de710e37dc4d4c7f0641d4",
+    "packages/food-cold-chain/intake.json": "dce50eacabaa4691e5af96a4d607990635486311faa38270ddfb1cb690cdc606"
+  }
+}

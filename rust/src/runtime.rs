@@ -52,11 +52,12 @@ impl AppState {
 
     pub fn new(config: Config) -> Result<Self> {
         let db = Db::open(&config.data_dir.join("db").join("af.sqlite"))?;
-        match crate::materials::repair_evidence_authority(&db) {
-            Ok(0) => {}
-            Ok(n) => tracing::info!(count = n, "recomputed evidence authority from source metadata"),
-            Err(err) => tracing::warn!(error = %err, "evidence authority repair skipped"),
-        }
+        // Recovery preserves every displayed token; an orphaned stream is not a
+        // completed answer. Do this only at runtime startup, never on DB reads.
+        db.write(|tx| {
+            tx.tx.execute("UPDATE messages SET stream_state='interrupted', stream_revision=stream_revision+1 WHERE stream_state='streaming'", [])?;
+            Ok(())
+        })?;
         let blobs = Arc::new(BlobStore::new(&config.data_dir));
         let task_fs = Arc::new(TaskFs::new(&config.data_dir));
         let config_arc = Arc::new(config.clone());
@@ -744,5 +745,7 @@ pub fn recover_main(state: &AppState, task_id: &str, user_id: &str) -> Result<()
         )?;
         Ok(())
     })?;
-    crate::real::start_main(state, task_id, None)
+    crate::real::start_main(state, task_id, Some(
+        "【AF 人工恢复】用户要求继续完成未完成的工作。复用已验收的子结果，保留领域规则和证据门禁。先完成下一项必要工具调用，不重新规划已完成部分。若仅剩报告渲染，按冻结交付契约逐章调用 af_report_render(draft=true) 保存完整分析、比较表及图示，最后 useDraft=true、sections=[] 合成。每章充分解释事实、趋势、信用影响与缺口；复用已有 findings 和已核实 claims，不重做已验收研究，也不能为避免输出上限牺牲报告深度。正文用双花括号 {{claim:<metric>}}，不足以支撑的定量分析明确列为待核实，不编造，不略过必答章节。调用失败则仅按具体错误修正。只有报告工具实际成功才说明已交付。",
+    ))
 }

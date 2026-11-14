@@ -1,109 +1,107 @@
-# 光伏行业银行政策（整理稿，待银行确认）
-# 来源：光伏行业2025—2026年趋势.docx 与 补充规则-to殷总20260427.xlsx
-# 全部为 B 级、pending：可用作提示与分析框架，银行签字确认后才可阻断。
-
+# 原文逐条核对；全部为 B / pending，政策授权另行确认。
 clauses:
-  - id: K-POL-PV-P01
-    category: positive
-    text: 央企/省属能源平台、行业 TOP10 龙头制造与运营企业
-    authority: B
-    status: pending
-    sourceRef: 光伏行业2025—2026年趋势 / 正负面清单
-
-  - id: K-POL-PV-P02
-    category: positive
-    text: 已取得并网批复、消纳意见、土地、环评合规齐全的项目
-    authority: B
-    status: pending
-    sourceRef: 光伏行业2025—2026年趋势 / 正负面清单
-
-  - id: K-POL-PV-P03
-    category: positive
-    text: 经营性现金流稳定、利用小时数达标、无限电风险的已投产项目
-    authority: B
-    status: pending
-    sourceRef: 光伏行业2025—2026年趋势 / 正负面清单
-
-  - id: K-POL-PV-P04
-    category: positive
-    text: N 型高效电池、光储融合、智能运维、绿色技改与回收项目
-    authority: B
-    status: pending
-    sourceRef: 光伏行业2025—2026年趋势 / 正负面清单
-
-  - id: K-POL-PV-N01
-    category: negative
-    text: 中小产能、无技术优势、持续亏损、高负债制造企业
-    authority: B
-    status: pending
-    sourceRef: 光伏行业2025—2026年趋势 / 正负面清单
-
-  - id: K-POL-PV-N02
-    category: negative
-    text: 无并网/无消纳、纯依赖补贴、消纳红色区域新建项目
-    authority: B
-    status: pending
-    sourceRef: 光伏行业2025—2026年趋势 / 正负面清单
-
-  - id: K-POL-PV-N03
-    category: negative
-    text: 盲目扩产、跨界进入、无实际运营能力的主体
-    authority: B
-    status: pending
-    sourceRef: 光伏行业2025—2026年趋势 / 正负面清单
-
-  - id: K-POL-PV-N04
-    category: negative
-    text: 财务造假、环保处罚、涉诉风险较高的企业
-    authority: B
-    status: pending
-    sourceRef: 光伏行业2025—2026年趋势 / 正负面清单
-
-  - id: K-POL-PV-B01
-    category: bottom_line
-    text: 资产负债率原则上不高于 70%
-    authority: B
-    status: pending
-    sourceRef: 补充规则-to殷总20260427.xlsx / 准入底线
-
-  - id: K-POL-PV-B02
-    category: bottom_line
-    text: 利息保障倍数 ≥ 1.5，经营现金流持续为正
-    authority: B
-    status: pending
-    sourceRef: 补充规则-to殷总20260427.xlsx / 准入底线
-
-  - id: K-POL-PV-B03
-    category: bottom_line
-    text: 项目必须四证齐全、并网消纳落实
-    authority: B
-    status: pending
-    sourceRef: 补充规则-to殷总20260427.xlsx / 准入底线
-
-  - id: K-POL-PV-B04
-    category: bottom_line
-    text: 资金封闭管理，严禁用于低端产能扩张
-    authority: B
-    status: pending
-    sourceRef: 补充规则-to殷总20260427.xlsx / 准入底线
-
-  - id: K-POL-PV-B05
-    category: bottom_line
-    text: 强化抵质押、担保或绿色金融风险缓释
-    authority: B
-    status: pending
-    sourceRef: 补充规则-to殷总20260427.xlsx / 准入底线
-
-  - id: K-POL-PV-D01
-    category: credit_direction
-    text: 优先：分布式光伏、大型光伏基地配储、存量优质运营资产、绿色技术升级
-    authority: B
-    status: pending
-    sourceRef: 补充规则-to殷总20260427.xlsx / 投向
-
-  - id: K-POL-PV-D02
-    category: credit_direction
-    text: 严控：通用硅料/电池/组件扩产、无消纳保障的新建电站、高风险中小制造
-    authority: B
-    status: pending
-    sourceRef: 补充规则-to殷总20260427.xlsx / 投向
+- id: K-POL-PV-P01
+  category: positive
+  text: 央企/省属能源平台、行业TOP10龙头制造与运营企业
+  authority: B
+  status: pending
+  sourceRef: IFOSR/credit-agent@24f13cea44b12216e359092ed28420886bae7cc5 / docs/光伏行业2025—2026年趋.docx / word/document.xml 段落
+    29
+- id: K-POL-PV-P02
+  category: positive
+  text: 已取得并网批复、消纳意见、土地、环评合规齐全项目
+  authority: B
+  status: pending
+  sourceRef: IFOSR/credit-agent@24f13cea44b12216e359092ed28420886bae7cc5 / docs/光伏行业2025—2026年趋.docx / word/document.xml 段落
+    31
+- id: K-POL-PV-P03
+  category: positive
+  text: 经营性现金流稳定、利用小时数达标、无限电风险的已投产项目
+  authority: B
+  status: pending
+  sourceRef: IFOSR/credit-agent@24f13cea44b12216e359092ed28420886bae7cc5 / docs/光伏行业2025—2026年趋.docx / word/document.xml 段落
+    33
+- id: K-POL-PV-P04
+  category: positive
+  text: N型高效电池、光储融合、智能运维、绿色技改与回收项目
+  authority: B
+  status: pending
+  sourceRef: IFOSR/credit-agent@24f13cea44b12216e359092ed28420886bae7cc5 / docs/光伏行业2025—2026年趋.docx / word/document.xml 段落
+    35
+- id: K-POL-PV-N01
+  category: negative
+  text: 中小产能、无技术优势、持续亏损、高负债制造企业
+  authority: B
+  status: pending
+  sourceRef: IFOSR/credit-agent@24f13cea44b12216e359092ed28420886bae7cc5 / docs/光伏行业2025—2026年趋.docx / word/document.xml 段落
+    39
+- id: K-POL-PV-N02
+  category: negative
+  text: 无并网/无消纳、纯依赖补贴、消纳红色区域新建项目
+  authority: B
+  status: pending
+  sourceRef: IFOSR/credit-agent@24f13cea44b12216e359092ed28420886bae7cc5 / docs/光伏行业2025—2026年趋.docx / word/document.xml 段落
+    41
+- id: K-POL-PV-N03
+  category: negative
+  text: 盲目扩产、跨界进入、无实际运营能力的主体
+  authority: B
+  status: pending
+  sourceRef: IFOSR/credit-agent@24f13cea44b12216e359092ed28420886bae7cc5 / docs/光伏行业2025—2026年趋.docx / word/document.xml 段落
+    43
+- id: K-POL-PV-N04
+  category: negative
+  text: 财务造假、环保处罚、涉诉风险较高企业
+  authority: B
+  status: pending
+  sourceRef: IFOSR/credit-agent@24f13cea44b12216e359092ed28420886bae7cc5 / docs/光伏行业2025—2026年趋.docx / word/document.xml 段落
+    45
+- id: K-POL-PV-B01
+  category: bottom_line
+  text: 资产负债率原则上不高于70%
+  authority: B
+  status: pending
+  sourceRef: IFOSR/credit-agent@24f13cea44b12216e359092ed28420886bae7cc5 / docs/光伏行业2025—2026年趋.docx / word/document.xml 段落
+    49
+- id: K-POL-PV-B02
+  category: bottom_line
+  text: 利息保障倍数≥1.5，经营现金流持续为正
+  authority: B
+  status: pending
+  sourceRef: IFOSR/credit-agent@24f13cea44b12216e359092ed28420886bae7cc5 / docs/光伏行业2025—2026年趋.docx / word/document.xml 段落
+    51
+- id: K-POL-PV-B03
+  category: bottom_line
+  text: 项目必须四证齐全、并网消纳落实
+  authority: B
+  status: pending
+  sourceRef: IFOSR/credit-agent@24f13cea44b12216e359092ed28420886bae7cc5 / docs/光伏行业2025—2026年趋.docx / word/document.xml 段落
+    53
+- id: K-POL-PV-B04
+  category: bottom_line
+  text: 资金封闭管理，严禁用于低端产能扩张
+  authority: B
+  status: pending
+  sourceRef: IFOSR/credit-agent@24f13cea44b12216e359092ed28420886bae7cc5 / docs/光伏行业2025—2026年趋.docx / word/document.xml 段落
+    55
+- id: K-POL-PV-B05
+  category: bottom_line
+  text: 强化抵质押、担保或绿色金融风险缓释
+  authority: B
+  status: pending
+  sourceRef: IFOSR/credit-agent@24f13cea44b12216e359092ed28420886bae7cc5 / docs/光伏行业2025—2026年趋.docx / word/document.xml 段落
+    57
+- id: K-POL-PV-D01
+  category: credit_direction
+  text: 优先：分布式光伏、大型风光基地配储、存量优质运营资产、绿色技术升级
+  authority: B
+  status: pending
+  sourceRef: IFOSR/credit-agent@24f13cea44b12216e359092ed28420886bae7cc5 / docs/光伏行业2025—2026年趋.docx / word/document.xml 段落
+    61
+- id: K-POL-PV-D02
+  category: credit_direction
+  text: 严控：通用硅料/电池/组件扩产、无消纳保障的新建电站、高风险中小制造
+  authority: B
+  status: pending
+  sourceRef: IFOSR/credit-agent@24f13cea44b12216e359092ed28420886bae7cc5 / docs/光伏行业2025—2026年趋.docx / word/document.xml 段落
+    63

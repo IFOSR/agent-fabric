@@ -1,0 +1,58 @@
+{
+  "projectId": "food-cold-chain",
+  "dataDir": "var-food-cold-chain",
+  "http": {
+    "host": "127.0.0.1",
+    "port": 8901
+  },
+  "scenario": {
+    "dir": "scenarios/food-cold-chain"
+  },
+  "auth": {
+    "allowDevLogin": true
+  },
+  "policies": {
+    "roleTools": {
+      "main": [
+        "af.plan",
+        "af.plan_update",
+        "af.delegate",
+        "af.review_result",
+        "af.report_render",
+        "af.context_commit",
+        "af.progress_snapshot",
+        "af.apply_requirement",
+        "af.context_read",
+        "af.material_list",
+        "af.material_read",
+        "af.knowledge_read",
+        "af.skill_read",
+        "af.calculate",
+        "af.finding_commit",
+        "af.ask_user",
+        "af.progress",
+        "af.submit_result"
+      ],
+      "domain-reviewer": [
+        "af.context_read",
+        "af.material_list",
+        "af.material_read",
+        "af.knowledge_read",
+        "af.skill_read",
+        "af.calculate",
+        "af.finding_commit",
+        "af.ask_user",
+        "af.progress",
+        "af.submit_result"
+      ]
+    }
+  },
+  "model": {
+    "profiles": {
+      "bank-default": {
+        "provider": "configure-me",
+        "name": "configure-me"
+      }
+    }
+  }
+}

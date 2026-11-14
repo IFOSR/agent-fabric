@@ -33,7 +33,9 @@
     },
     "notes": [
       "缺 Dm（行业资产负债率控制值）→ 额度公式必须 not_evaluable，不能猜一个数",
-      "缺利息保障倍数 → 该规则 not_evaluable，不能判 fail"
-    ]
+      "缺利息保障倍数 → 该规则 not_evaluable，不能判 fail",
+      "本fixture仅覆盖所列规则；新增计算工具另经三年原文137项计算与公式测试覆盖。"
+    ],
+    "allowUncovered": true
   }
 }

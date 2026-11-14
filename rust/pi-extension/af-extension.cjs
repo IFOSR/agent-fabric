@@ -4439,12 +4439,15 @@ function afExtension(pi) {
     decision: typebox_exports.String(),
     note: typebox_exports.Optional(typebox_exports.String())
   }));
-  define("af_context_read", "\u8BFB\u53D6\u4EFB\u52A1\u4E0A\u4E0B\u6587\u3002\u9ED8\u8BA4\u8FD4\u56DE\u7D22\u5F15\uFF08\u4E8B\u5B9E\u3001\u8BA1\u5212\u3001\u6750\u6599\u3001\u5B50\u7ED3\u679C\u3001\u7ED3\u8BBA+\u6307\u6807\u53D6\u503C+\u5224\u5B9A\u8BA1\u6570\uFF09\uFF0C\u7D22\u5F15\u6309\u9700\u5206\u9875\u3002section=findings|results|materials|facts|plan \u5355\u72EC\u7FFB\u9875\uFF08offset/limit\uFF0C\u53EF\u6309 role \u8FC7\u6EE4\uFF09\uFF1BfindingId/key \u8BFB\u5355\u6761\u7ED3\u8BBA\u8BE6\u60C5\uFF1BresultId \u8BFB\u5B50\u7ED3\u679C\u8BE6\u60C5\u3002", typebox_exports.Object({
+  define("af_context_read", "\u8BFB\u53D6\u4EFB\u52A1\u4E0A\u4E0B\u6587\u3002\u9ED8\u8BA4\u8FD4\u56DE\u7D22\u5F15\uFF08\u4E8B\u5B9E\u3001\u8BA1\u5212\u3001\u6750\u6599\u3001\u5B50\u7ED3\u679C\u3001\u7ED3\u8BBA+\u6307\u6807\u53D6\u503C+\u5224\u5B9A\u8BA1\u6570\uFF09\uFF0C\u7D22\u5F15\u6309\u9700\u5206\u9875\u3002section=report_drafts \u8BFB\u53D6\u8349\u7A3F\u7D22\u5F15\uFF0CreportSection \u6307\u5B9A\u7AE0\u8282\u3001offset/limit \u6309\u5B57\u7B26\u5206\u9875\uFF1Bsection=obligations \u8BFB\u53D6\u4EFB\u52A1\u51BB\u7ED3\u7684\u4E1A\u52A1\u5C65\u7EA6\u6E05\u5355\uFF1Bsection=findings|results|materials|facts|plan \u5355\u72EC\u7FFB\u9875\uFF08offset/limit\uFF0C\u53EF\u6309 role \u8FC7\u6EE4\uFF09\uFF1BfindingId/key \u8BFB\u5355\u6761\u7ED3\u8BBA\u8BE6\u60C5\uFF1BclaimSelector=metric@period#scope!findingId \u53EF\u6309\u5DF2\u7ED1\u5B9A finding \u7CBE\u786E\u9009\u62E9\uFF0C\u7701\u7565 findingId \u65F6\u4FDD\u7559\u4E3B\u4F53/\u53E3\u5F84\u51B2\u7A81\uFF1BinputPath=[\u516C\u5F0F\u53D8\u91CF,...] \u6309\u5C42\u5C55\u5F00\u539F\u59CB\u8BA1\u7B97\u94FE\uFF1BresultId \u8BFB\u5B50\u7ED3\u679C\u8BE6\u60C5\u3002", typebox_exports.Object({
     section: typebox_exports.Optional(typebox_exports.String()),
+    reportSection: typebox_exports.Optional(typebox_exports.String()),
     role: typebox_exports.Optional(typebox_exports.String()),
     offset: typebox_exports.Optional(typebox_exports.Number()),
     limit: typebox_exports.Optional(typebox_exports.Number()),
     findingId: typebox_exports.Optional(typebox_exports.String()),
+    claimSelector: typebox_exports.Optional(typebox_exports.String({ description: "metric@period#scope \u6216 metric@period#scope!findingId\uFF1B\u5355\u72EC\u4F7F\u7528\u5217\u51FA\u5339\u914D\u5019\u9009\u4E0EfindingId\uFF0C\u4FDD\u7559\u4E3B\u4F53/\u53E3\u5F84\u51B2\u7A81\uFF0C\u4E0D\u81EA\u52A8\u9009\u6700\u65B0\uFF1B!findingId \u53EA\u80FD\u9009\u62E9\u672C\u4EFB\u52A1\u5DF2\u7ED1\u5B9A finding\uFF0C\u7ED3\u5408 findingId \u8BFB\u53D6\u8BA1\u7B97\u94FE" })),
+    inputPath: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
     key: typebox_exports.Optional(typebox_exports.String()),
     resultId: typebox_exports.Optional(typebox_exports.String())
   }));
@@ -4472,8 +4475,9 @@ function afExtension(pi) {
     kind: typebox_exports.Optional(typebox_exports.String()),
     title: typebox_exports.Optional(typebox_exports.String())
   }));
-  define("af_submit_result", "\u63D0\u4EA4\u5B50\u6267\u884C\u7ED3\u679C\u5E76\u7B49\u5F85\u4E3B Agent \u9A8C\u6536\u3002findings \u5FC5\u987B\u662F\u7ED3\u6784\u5316 claim\uFF1A\u6570\u5B57\u653E claims\uFF0C\u670D\u52A1\u7AEF\u4F1A\u91CD\u65B0\u6838\u7B97\u3002", typebox_exports.Object({
+  define("af_submit_result", "\u63D0\u4EA4\u5B50\u6267\u884C\u7ED3\u679C\u5E76\u7B49\u5F85\u4E3B Agent \u9A8C\u6536\u3002\u5DF2\u6709 af_calculate/af_finding_commit \u7ED3\u8BBA\u901A\u8FC7 findingRefs \u5F15\u7528\u672C\u6267\u884C CONFIRMED findingId\uFF0C\u4E0D\u91CD\u5199 claims/derivation\u3002findings \u4EC5\u63D0\u4EA4\u65B0\u589E\u7ED3\u8BBA\uFF1A\u6570\u5B57\u653E claims\uFF0C\u670D\u52A1\u7AEF\u91CD\u65B0\u6838\u7B97\u3002summary \u7B80\u660E\uFF0C\u672A\u5B8C\u6210\u9879\u653E unresolved\u3002", typebox_exports.Object({
     summary: typebox_exports.String(),
+    findingRefs: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String(), { description: "\u672C\u4EFB\u52A1\u3001\u672C\u6267\u884C\u5DF2\u4FDD\u5B58\u4E14 CONFIRMED \u7684 findingId\uFF1B\u5B8C\u6574\u8BA1\u7B97\u94FE\u7531\u670D\u52A1\u7AEF\u5173\u8054" })),
     findings: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
       key: typebox_exports.String(),
       title: typebox_exports.String(),
@@ -4513,6 +4517,21 @@ function afExtension(pi) {
     focus: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String()))
   }));
   define("af_table_parse", "\u89E3\u6790 CSV \u8868\u683C\u5E76\u8FD4\u56DE\u884C\u4E0E evidenceId\u3002materialVersionId", typebox_exports.Object({ materialVersionId: typebox_exports.String() }));
+  define("af_calculate", "\u7531\u4EFB\u52A1\u51BB\u7ED3\u9886\u57DF\u5305\u516C\u5F0F\u8BA1\u7B97\uFF0C\u7981\u6B62\u81EA\u586B\u7ED3\u679C\u3002inputs \u6309\u516C\u5F0F\u53D8\u91CF\u63D0\u4F9B\u539F\u59CB Claim \u6216 findingId/metric/period \u5F15\u7528\uFF0C\u540C\u4E3B\u4F53\u3001\u671F\u95F4\u3001\u53E3\u5F84\u53CA\u5355\u4F4D\u3002\u60C5\u666F\u5047\u8BBE\u8F93\u5165\u4EC5\u9650\u51BB\u7ED3\u516C\u5F0F\u7684 sensitivity.assumptions.*\uFF1A\u63D0\u4F9B metric/value/unit/entity/period/scope/assumption:{rationale,limitations}\uFF0C\u4E0D\u4F20 evidenceId/quote\u3002\u670D\u52A1\u5668\u72EC\u7ACB\u767B\u8BB0C\u7EA7Agent\u63D0\u51FA\u7684\u5047\u8BBE\u3001\u539F\u503C\u4E0E\u5BA1\u8BA1\u8BB0\u5F55\uFF0C\u4E0D\u89C6\u4F5C\u7528\u6237\u786E\u8BA4\u3001\u5386\u53F2\u4E8B\u5B9E\u6216\u9884\u6D4B\u3002\u8D22\u52A1\u539F\u503C\u4E0D\u80FD\u58F0\u660E\u4E3A\u5047\u8BBE\u3002\u89C4\u5219\u6216\u8F93\u5165\u7F3A\u5931\u987B\u8865\u9F50\uFF0C\u4E0D\u586B\u96F6\u3002", typebox_exports.Object({
+    key: typebox_exports.String(),
+    title: typebox_exports.String(),
+    statement: typebox_exports.String(),
+    ruleId: typebox_exports.String(),
+    inputs: typebox_exports.Record(typebox_exports.String(), typebox_exports.Union([ClaimSchema, typebox_exports.Object({ findingId: typebox_exports.String(), metric: typebox_exports.String(), period: typebox_exports.Optional(typebox_exports.String()) }), typebox_exports.Object({
+      metric: typebox_exports.String(),
+      value: typebox_exports.Number(),
+      unit: typebox_exports.String(),
+      entity: typebox_exports.String(),
+      period: typebox_exports.String(),
+      scope: typebox_exports.String(),
+      assumption: typebox_exports.Object({ rationale: typebox_exports.String(), limitations: typebox_exports.String() })
+    })]))
+  }));
   define("af_finding_commit", "\u8BB0\u5F55\u5E26\u8BC1\u636E\u4E0E\u7ED3\u6784\u5316 claim \u7684\u7ED3\u8BBA\u3002\u6570\u5B57\u5FC5\u987B\u653E claims \u5E76\u7ED1\u5B9A evidenceId\uFF1Bcitations \u53EA\u4F5C\u6EAF\u6E90\uFF0C\u670D\u52A1\u7AEF\u81EA\u884C\u51B3\u5B9A\u5FC5\u67E5\u89C4\u5219\u3002", typebox_exports.Object({
     key: typebox_exports.String(),
     title: typebox_exports.String(),
@@ -4522,17 +4541,42 @@ function afExtension(pi) {
     citations: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
     confidence: typebox_exports.Optional(typebox_exports.String())
   }));
-  define("af_report_render", "\u6309\u6A21\u677F\u6E32\u67D3\u62A5\u544A\u7248\u672C\u3002title, sections:[{key,title,body,findingIds,status?}]", typebox_exports.Object({
+  define("af_report_render", "\u6309\u4EFB\u52A1\u51BB\u7ED3\u4EA4\u4ED8\u5951\u7EA6\u6E32\u67D3\u62A5\u544A\uFF0C\u5FC5\u987B\u8986\u76D6\u5FC5\u7B54\u7AE0\u8282\u3002\u6B63\u6587\u6570\u5B57\u4F7F\u7528\u53CC\u82B1\u62EC\u53F7 {{claim:<metric>}} \u5F15\u7528\u672C\u7AE0 findings \u7684\u5DF2\u6838\u5B9E\u6307\u6807\uFF1B\u540C\u6307\u6807\u591A\u671F\u95F4\u7528 {{claim:metric@period}} \u6D88\u6B67\uFF0C\u540C\u671F\u4E0D\u540C\u5206\u90E8\u7528 {{claim:metric@period#scope}}\uFF1B\u591A\u4E2A\u786E\u8BA4 finding \u540C\u65F6\u63D0\u4F9B\u540C\u4E00\u6307\u6807\u4E14\u4E3B\u4F53\u4E0D\u540C\uFF0C\u7528 {{claim:metric@period#scope!findingId}} \u7CBE\u786E\u9009\u62E9\u672C\u7AE0\u5DF2\u7ED1\u5B9A\u7684 finding\uFF0C\u670D\u52A1\u7AEF\u4F1A\u628A\u8BE5\u9009\u62E9\u51BB\u7ED3\u8FDB\u5BA1\u8BA1\u5FEB\u7167\u3002findingIds \u53EF\u5173\u8054\u5DF2\u9A8C\u6536\u7ED3\u8BBA\u3002\u957F\u62A5\u544A\u4F18\u5148 stage=true \u6309\u5C0F\u8282 appendBody \u548C\u9010\u6279 assessments \u4FDD\u5B58\u672A\u6821\u9A8C\u7247\u6BB5\uFF08\u540C obligationId \u66FF\u6362\uFF0CfindingIds \u5408\u5E76\uFF0Cbody/charts \u66FF\u6362\uFF09\uFF0C\u4E0D\u8981\u4E00\u6B21\u8F93\u51FA\u6574\u7AE0\u5168\u90E8\u8BC4\u4F30\uFF1B\u4E5F\u53EF\u9010\u7AE0 draft=true \u6821\u9A8C\u4FDD\u5B58\uFF0C\u6700\u540E useDraft=true\u3001sections=[] \u5408\u6210\uFF1B\u8349\u7A3F\u4E0D\u7B97\u4EA4\u4ED8\u3002\u6BCF\u7AE0\u5FC5\u987B\u6709\u5206\u6790\u3001\u6A21\u677F\u5FC5\u7B54\u5C0F\u8282\u3001\u6BD4\u8F83\u8868\uFF1B\u56FE\u8868\u53EA\u7528\u6838\u5B9E metrics \u6216\u5B9A\u6027 flow\uFF0C\u9644\u89E3\u91CA caption\u3002\u7F3A\u6750\u6599\u5199\u660E\u7F3A\u53E3\uFF0C\u4E0D\u7F16\u9020\u6307\u6807\u3002\u7528 af_context_read(section=obligations) \u8BFB\u53D6\u5C65\u7EA6\u6E05\u5355\uFF0C\u6BCF\u7AE0 assessments \u9010\u9879\u8BF4\u660E\u5206\u6790\u3001\u4FE1\u7528\u5F71\u54CD\u4E0E\u540E\u7EED\u52A8\u4F5C\uFF1B\u5DF2\u6709\u8F93\u5165\u4E0D\u5F97\u5199\u65E0\u6CD5\u8BA1\u7B97\u3002", typebox_exports.Object({
     title: typebox_exports.String(),
     sections: typebox_exports.Array(typebox_exports.Object({
       key: typebox_exports.String(),
-      title: typebox_exports.String(),
-      body: typebox_exports.String(),
+      title: typebox_exports.Optional(typebox_exports.String()),
+      body: typebox_exports.Optional(typebox_exports.String()),
+      appendBody: typebox_exports.Optional(typebox_exports.String({ description: "\u4EC5 stage=true\uFF0C\u5411\u8BE5\u7AE0\u6B63\u6587\u8FFD\u52A0\u4E00\u4E2A\u5C0F\u8282\uFF0C\u4E0E body \u4E0D\u80FD\u540C\u65F6\u4F7F\u7528" })),
       findingIds: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
-      status: typebox_exports.Optional(typebox_exports.String())
+      status: typebox_exports.Optional(typebox_exports.String()),
+      replaceFindingIds: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u4EC5 stage=true\uFF1B\u9ED8\u8BA4 findingIds \u8FFD\u52A0\u3002\u663E\u5F0F true \u65F6\u7528\u672C\u6B21\u6570\u7EC4\u66FF\u6362\u7ED1\u5B9A\uFF0C\u7528\u4E8E\u6838\u67E5\u540E\u6392\u9664\u51B2\u7A81\u7ED3\u8BBA\uFF1B\u4E0D\u66F4\u6539\u5386\u53F2\u7ED3\u8BBA\u6216\u5DF2\u53D1\u5E03\u62A5\u544A" })),
+      assessments: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
+        obligationId: typebox_exports.String(),
+        status: typebox_exports.Union([typebox_exports.Literal("supported"), typebox_exports.Literal("gap"), typebox_exports.Literal("not_applicable")]),
+        conclusion: typebox_exports.Optional(typebox_exports.Union([typebox_exports.Literal("meets"), typebox_exports.Literal("violates"), typebox_exports.Literal("unknown"), typebox_exports.Literal("not_applicable")])),
+        analysis: typebox_exports.String(),
+        creditImpact: typebox_exports.String(),
+        nextAction: typebox_exports.String(),
+        reason: typebox_exports.Optional(typebox_exports.String()),
+        findingIds: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
+        review: typebox_exports.Optional(typebox_exports.Record(typebox_exports.String(), typebox_exports.String(), { description: "\u6309\u4E49\u52A1 assessmentFields \u586B\u5199\u9010\u9879\u5BA1\u67E5\u5B57\u6BB5\u53CA\u5141\u8BB8\u503C\uFF0C\u5305\u542B\u6570\u503C/\u8BC4\u5206\u72B6\u6001\u6216\u4E8B\u4EF6\u89C2\u5BDF\u7A97\u53E3\uFF1B\u4E0D\u53EF\u7701\u7565\u6216\u628A\u672A\u6838\u5B9E\u586B\u4E3A\u672A\u89E6\u53D1" }))
+      }))),
+      charts: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
+        kind: typebox_exports.Union([typebox_exports.Literal("line"), typebox_exports.Literal("bar"), typebox_exports.Literal("flow")]),
+        title: typebox_exports.String(),
+        caption: typebox_exports.String({ description: "\u8BFB\u56FE\u7ED3\u8BBA\u3001\u4FE1\u7528\u5F71\u54CD\u4E0E\u5C40\u9650\uFF1B\u6570\u5B57\u7528 claim \u5360\u4F4D\u7B26" }),
+        metrics: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String(), { description: "\u540C\u6307\u6807\u4E0D\u540C\u671F\u95F4\u7684\u5DF2\u6838\u5B9E metric ID\uFF1B\u4E3B\u4F53\u3001\u5355\u4F4D\u3001\u53E3\u5F84\u5FC5\u987B\u4E00\u81F4" })),
+        steps: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String(), { description: "flow \u7684\u4E8C\u81F3\u516D\u6B65\u5B9A\u6027\u8DEF\u5F84\uFF0C\u6BCF\u6B65\u4E0D\u8D85\u8FC7\u56DB\u5341\u5B57" }))
+      })))
     })),
     note: typebox_exports.Optional(typebox_exports.String()),
-    allowUnreviewedResults: typebox_exports.Optional(typebox_exports.Boolean())
+    allowUnreviewedResults: typebox_exports.Optional(typebox_exports.Boolean()),
+    assessOnly: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u4EC5\u68C0\u67E5\u9886\u57DF\u5305\u4E1A\u52A1\u5C65\u7EA6\u6E05\u5355\uFF0C\u8FD4\u56DE\u53EF\u8BA1\u7B97\u9879\u3001\u9057\u6F0F\u548C\u51B3\u7B56\u8FB9\u754C\uFF1B\u53EF\u5728\u59D4\u6D3E\u524D\u8C03\u7528\uFF0C\u4E0D\u751F\u6210\u62A5\u544A" })),
+    stage: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u4FDD\u5B58\u672A\u6821\u9A8C\u7684\u5C0F\u7247\u6BB5\uFF0C\u6309\u7AE0\u8282\u5408\u5E76\u6B63\u6587\u4E0E\u5C65\u7EA6\u8BC4\u4F30\uFF0C\u4E0D\u751F\u6210\u62A5\u544A\u3002\u6700\u7EC8 useDraft=true \u4ECD\u5168\u91CF\u6821\u9A8C" })),
+    draft: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u9010\u7AE0\u6821\u9A8C\u5E76\u6301\u4E45\u4FDD\u5B58\uFF0C\u4E0D\u53D1\u5E03\u62A5\u544A\u3001\u4E0D\u5B8C\u6210\u8BA1\u5212" })),
+    useDraft: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u5408\u5E76\u672C\u9700\u6C42\u7248\u672C\u5DF2\u4FDD\u5B58\u7AE0\u8282\uFF1Bsections \u53EF\u4E3A\u7A7A\uFF0C\u6700\u7EC8\u5408\u6210\u4ECD\u5B8C\u6574\u6821\u9A8C" })),
+    allowedLiterals: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String(), { description: "\u786E\u9700\u51FA\u73B0\u7684\u5B8C\u6574\u65E5\u671F\u3001\u8BC1\u5238/\u653F\u7B56\u7F16\u53F7\u6216\u653F\u7B56\u539F\u6587\u5B57\u9762\u91CF\uFF0C\u5728 note \u8BF4\u660E\u51FA\u5904\u3002\u4E1A\u52A1\u62A5\u544A\u7981\u6B62\u7EAF\u6570\u503C\u767D\u540D\u5355\uFF1B\u4E8B\u5B9E\u548C\u60C5\u666F\u53C2\u6570\u5FC5\u987B\u7528 claim\u3002" }))
   }));
   define("af_archive_report", "\u7533\u8BF7\u5F52\u6863\u62A5\u544A\uFF1B\u670D\u52A1\u7AEF\u7B49\u5F85\u7528\u6237\u5BA1\u6279\u540E\u6267\u884C\u3002", typebox_exports.Object({
     reportVersionId: typebox_exports.String(),

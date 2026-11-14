@@ -56,6 +56,7 @@ export interface Snapshot {
     planNodeId: string | null;
     generation: number;
     progress: null | { label: string; percent?: number; detail?: string; at: string; source: string };
+    allowedTools?: string[];
     toolCalls: number;
     findings: number;
     error: string | null;
@@ -65,7 +66,7 @@ export interface Snapshot {
     updatedAt: string;
     deadline: string | null;
   }>;
-  messages: Array<{ id: string; sender: string; role: string; content: string; thinking?: string | null; createdAt: string; executionId: string | null }>;
+  messages: Array<{ ordinal?: number; revision?: number; streamState?: 'streaming' | 'complete' | 'interrupted'; id: string; sender: string; role: string; content: string; thinking?: string | null; createdAt: string; executionId: string | null }>;
   requests: Array<{
     id: string;
     executionId: string;
@@ -91,6 +92,9 @@ export interface Snapshot {
     rules: Array<{
       id: string;
       category: string;
+      check: string;
+      metric: string;
+      affects: string[];
       severity: string;
       effectiveSeverity: string;
       authority: string;
@@ -102,9 +106,13 @@ export interface Snapshot {
       pass: number;
       fail: number;
       notEvaluable: number;
+      notApplicable?: number;
     }>;
     authority: { primaryHosts?: string[]; nonEvidenceHosts?: string[]; primaryDocTypes?: string[]; materialDefault?: string } | null;
-    roleBindings: Record<string, { knowledge: string[]; skills: string[] }>;
+    knowledge: DomainKnowledgeEntry[];
+    delivery: { obligations?: Array<{ id: string; title: string; section: string; owner: string; sourceRef: string; packageId: string; instruction: string; knowledgeRefs: string[] }>; sections: Array<{ key: string; title: string; required: boolean; bindRoles: string[]; bindFindings: string[]; gapSection: boolean }> };
+    reads: Array<{ id: string; executionId: string; toolId: string; state: string; args: { id?: string; skillId?: string; extensionId?: string; offset?: number }; at: string }>;
+    roleBindings: Record<string, { name?: string; description?: string; prompt?: string; promptDigest?: string; tools: string[]; knowledge: string[]; skills: string[]; skillDetails: Array<{ extensionId: string; name: string; content: string; digest: string }> }>;
     untouched: string[];
   };
   artifacts: Array<{
@@ -114,7 +122,7 @@ export interface Snapshot {
     authority?: string;
     sourceUrl?: string;
     currentVersion: number;
-    versions: Array<{ id: string; version: number; kind: string; name: string; digest: string; mime: string; size: number; createdAt: string; createdByRole: string | null; meta: any }>;
+    versions: Array<{ authority?: string; createdByExecutionId?: string; id: string; version: number; kind: string; name: string; digest: string; mime: string; size: number; createdAt: string; createdByRole: string | null; meta: any }>;
   }>;
   findings: Array<{
     id: string;
@@ -131,6 +139,7 @@ export interface Snapshot {
       verdict: string;
       severity: string;
       detail: string;
+      reason?: string;
       businessMeaning: string;
       affects?: string[];
       sourceRef?: string;
@@ -138,7 +147,7 @@ export interface Snapshot {
     claims: Array<{ metric: string; value: number; unit?: string; entity?: string; period?: string; scope?: string; evidenceId: string }>;
     citations: string[];
     evaluationId: string | null;
-    evidence: Array<{ id: string; materialName: string; locator: any; quote: string; digest: string; authority: string; sourceUrl: string }>;
+    evidence: Array<{ id: string; materialVersionId?: string; materialName: string; locator: any; quote: string; digest: string; authority: string; sourceUrl: string }>;
   }>;
   results: Array<{
     id: string;
@@ -353,6 +362,7 @@ export interface DomainKnowledgeEntry {
   roles: string[];
   asOf?: string;
   sourceRef?: string;
+  sourceVersionIds?: string[];
   packageId?: string;
   chars: number;
   text: string;

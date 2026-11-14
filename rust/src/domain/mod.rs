@@ -335,6 +335,7 @@ pub fn lint_resolved(
             .collect(),
         rules: rules.to_vec(),
         delivery: Some(ComposedDelivery {
+            obligations: Vec::new(),
             template_text: template.to_string(),
             sections: sections
                 .iter()
@@ -344,6 +345,10 @@ pub fn lint_resolved(
                     findings: section.bind_findings.clone(),
                     roles: section.bind_roles.clone(),
                     required: false,
+                    required_headings: section.required_headings.clone(),
+                    required_tables: section.required_tables.clone(),
+                    require_table: section.require_table,
+                    require_chart: section.require_chart,
                     gap_section: section.gap_section,
                 })
                 .collect(),

@@ -1,0 +1,20 @@
+{
+  "case": "synthetic-ebitda-low",
+  "note": "合成边界测试，不是企业事实。原件未定义的边界必须不可判定。",
+  "facts": {
+    "financials.metrics.ebitda_margin.latest": 0.026,
+    "score.deductions.fin_5": 2.5
+  },
+  "expect": {
+    "allowUncovered": true,
+    "verdicts": {
+      "K-SCORE-PV-FIN-5": "pass"
+    },
+    "notes": [
+      "仅覆盖本分段规则边界；通用公式由独立计算工具验收覆盖。"
+    ],
+    "computed": {
+      "K-SCORE-PV-FIN-5": 2.5
+    }
+  }
+}

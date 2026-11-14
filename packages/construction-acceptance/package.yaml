@@ -1,0 +1,83 @@
+{
+  "apiVersion": "af.domain/v1",
+  "id": "construction-acceptance",
+  "version": "0.2.0",
+  "title": "工程质量验收（演示）",
+  "layers": [
+    "construction-acceptance"
+  ],
+  "requires": {
+    "af": ">=1.5"
+  },
+  "assets": {
+    "metrics": [
+      {
+        "id": "construction.defects.critical",
+        "unit": "count",
+        "kind": "point",
+        "description": "演示委托约定关键缺陷数应为零"
+      }
+    ],
+    "knowledge": [
+      "knowledge/handbook.md"
+    ],
+    "rules": [
+      "rules/checks.yaml"
+    ],
+    "authority": "authority.yaml",
+    "delivery": {
+      "template": "delivery/report.md",
+      "sections": [
+        {
+          "key": "assessment",
+          "title": "验收检查与证据",
+          "required": true,
+          "findings": [
+            "assessment-"
+          ],
+          "roles": [
+            "domain-reviewer"
+          ],
+          "requiredHeadings": [
+            "指标、证据与履约评价"
+          ],
+          "requiredTables": {
+            "指标、证据与履约评价": [
+              "指标",
+              "主体",
+              "期间",
+              "范围",
+              "数值",
+              "单位",
+              "证据",
+              "规则判定",
+              "判断影响"
+            ]
+          },
+          "requireTable": true
+        },
+        {
+          "key": "missing",
+          "title": "缺口、例外及用户确认",
+          "gapSection": true,
+          "required": true,
+          "findings": [
+            "missing-"
+          ],
+          "roles": [
+            "domain-reviewer"
+          ],
+          "requiredHeadings": [],
+          "requiredTables": {},
+          "requireTable": false
+        }
+      ],
+      "obligationsFile": "delivery/obligations.yaml"
+    },
+    "fixtures": [
+      "fixtures/case-1.json",
+      "fixtures/case-2.json",
+      "fixtures/case-3.json"
+    ]
+  }
+}

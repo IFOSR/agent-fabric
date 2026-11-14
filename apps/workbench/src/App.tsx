@@ -1,3 +1,4 @@
+import { ReportDownload } from './ReportDownload';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   createTask,
@@ -21,7 +22,8 @@ import { currentReport } from './report-review';
 import { ReportReviewPanel } from './ReportReviewPanel';
 import { AuthorityTag, ClaimContractCard, DomainBand } from './DomainBand';
 import { Markdown } from './Markdown';
-import { groupThinkingMessages } from './thinking';
+import { mergeMessages } from './conversation';
+import { GovernanceAudit, SourceRelations, materialTitle, sourceHost } from './Governance';
 import { Icon } from './settings/Icon';
 import {
   ArtifactList,
@@ -61,16 +63,12 @@ export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [booting, setBooting] = useState(true);
-  const [taskId, setTaskId] = useState<string | null>(null);
+  const [taskId, setTaskId] = useState<string | null>(() => new URLSearchParams(location.search).get('task'));
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [tab, setTab] = useState<Tab>('chat');
   const [showAllTasks, setShowAllTasks] = useState(false);
-  // Several executions stream at the same time (main + delegated analysts), so
-  // each message keeps its own buffer; a single shared slot made the panel
-  // flicker between agents and lose whatever it was showing.
-  const [streams, setStreams] = useState<
-    Record<string, { messageId: string; text: string; thinking: string; executionId: string; at: number }>
-  >({});
+  const [chatView, setChatView] = useState<'timeline' | 'agents'>('timeline');
+  const [focusAgent, setFocusAgent] = useState('all');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [composer, setComposer] = useState('');
@@ -103,76 +101,13 @@ export default function App() {
   // do not yank the viewport back to the bottom right after it.
   const userHoldRef = useRef(0);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
-  const textBufRef = useRef<Record<string, { executionId: string; text: string }>>({});
-  const thinkBufRef = useRef<Record<string, { executionId: string; thinking: string }>>({});
-  const streamTimerRef = useRef<number | null>(null);
-
-  // Reasoning and answer deltas are merged and flushed ~5 times per second.
-  // Rendering every token is what made the panel flicker.
-  const flushStream = useCallback(() => {
-    streamTimerRef.current = null;
-    const textBuf = textBufRef.current;
-    const thinkBuf = thinkBufRef.current;
-    textBufRef.current = {};
-    thinkBufRef.current = {};
-    const ids = new Set([...Object.keys(textBuf), ...Object.keys(thinkBuf)]);
-    if (ids.size === 0) return;
-    const now = Date.now();
-    setStreams((prev) => {
-      const next = { ...prev };
-      for (const messageId of ids) {
-        const base = next[messageId] ?? {
-          messageId,
-          text: '',
-          thinking: '',
-          executionId: textBuf[messageId]?.executionId ?? thinkBuf[messageId]?.executionId ?? '',
-          at: now,
-        };
-        next[messageId] = {
-          ...base,
-          text: base.text + (textBuf[messageId]?.text ?? ''),
-          thinking: base.thinking + (thinkBuf[messageId]?.thinking ?? ''),
-          at: now,
-        };
-      }
-      // Drop streams that stopped producing output long ago.
-      for (const [id, entry] of Object.entries(next)) {
-        if (now - entry.at > 15 * 60_000) delete next[id];
-      }
-      return next;
-    });
-  }, []);
-
-  const scheduleStreamFlush = useCallback(() => {
-    if (streamTimerRef.current != null) return;
-    streamTimerRef.current = window.setTimeout(flushStream, 200);
-  }, [flushStream]);
-
-  /**
-   * The persisted message has landed in the snapshot: retire the streams that
-   * existed when it finished. Anything newer belongs to the next message of the
-   * same execution, so it must survive the drop.
-   */
-  const dropStream = useCallback((executionId?: string | null, cutoff?: number) => {
-    if (!executionId) return;
-    const limit = cutoff ?? Number.POSITIVE_INFINITY;
-    setStreams((prev) => {
-      const next = { ...prev };
-      for (const [id, entry] of Object.entries(next)) {
-        if (entry.executionId === executionId && entry.at <= limit) {
-          delete next[id];
-          delete thinkBufRef.current[id];
-          delete textBufRef.current[id];
-        }
-      }
-      return next;
-    });
-  }, []);
-
+  const activeTaskRef = useRef(taskId);
+  activeTaskRef.current = taskId;
   const refresh = useCallback(async (id: string) => {
     try {
       const next = await getTask(id);
-      setSnap(next);
+      if (activeTaskRef.current !== id) return;
+      setSnap(prev => ({ ...next, messages: mergeMessages(prev?.task.id === id ? prev.messages : [], next.messages) }));
       setError(null);
       getArchives(id).then((res) => setArchives(res.archives ?? [])).catch(() => undefined);
     } catch (err: any) {
@@ -203,9 +138,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!taskId) return;
+    const url = new URL(location.href);
+    if (taskId) url.searchParams.set('task', taskId); else url.searchParams.delete('task');
+    history.replaceState(null, '', url);
+    if (!taskId || !session) return;
     setSnap(null);
-    setStreams({});
+    setFocusAgent('all');
     chatStickRef.current = true;
     setShowChatJump(false);
     setNewWhileAway(false);
@@ -215,88 +153,25 @@ export default function App() {
     setMention(null);
     void refresh(taskId);
     const source = new EventSource(`/api/tasks/${taskId}/events`);
-    source.addEventListener('af.event', (event) => {
-      let finished: string | null = null;
-      try {
-        const parsed = JSON.parse((event as MessageEvent).data);
-        if (parsed.type === 'message.assistant') finished = parsed.executionId ?? null;
-      } catch {
-        /* ignore */
-      }
-      // Refresh first, then retire the live bubble: otherwise the stream is
-      // removed before the persisted message is in the snapshot and the text
-      // visibly disappears.
-      if (finished) {
-        const cutoff = Date.now();
-        void refresh(taskId).then(() => dropStream(finished, cutoff));
-      } else {
-        scheduleRefresh(taskId);
-      }
-    });
+    source.addEventListener('af.event', () => scheduleRefresh(taskId));
     source.addEventListener('message.delta', (event) => {
       try {
         const delta = JSON.parse((event as MessageEvent).data);
-        const isThinking = delta.channel === 'thinking';
-        const value = delta.replace ? delta.content : delta.delta;
-        if (!value) return;
-        if (delta.replace) {
-          // `*_end` carries the full text: apply it directly and drop buffers.
-          if (isThinking) delete thinkBufRef.current[delta.messageId];
-          else delete textBufRef.current[delta.messageId];
-          setStreams((prev) => {
-            const base = prev[delta.messageId] ?? {
-              messageId: delta.messageId,
-              text: '',
-              thinking: '',
-              executionId: delta.executionId,
-              at: Date.now(),
-            };
-            return {
-              ...prev,
-              [delta.messageId]: isThinking
-                ? { ...base, thinking: value, at: Date.now() }
-                : { ...base, text: value, at: Date.now() },
-            };
-          });
-          return;
-        }
-        if (isThinking) {
-          const buffered = thinkBufRef.current[delta.messageId];
-          if (buffered) buffered.thinking += value;
-          else
-            thinkBufRef.current[delta.messageId] = {
-              executionId: delta.executionId,
-              thinking: value,
-            };
-        } else {
-          const buffered = textBufRef.current[delta.messageId];
-          if (buffered) buffered.text += value;
-          else
-            textBufRef.current[delta.messageId] = {
-              executionId: delta.executionId,
-              text: value,
-            };
-        }
-        scheduleStreamFlush();
-      } catch {
-        /* ignore */
-      }
+        if (!delta.message || activeTaskRef.current !== taskId) return;
+        setSnap(prev => prev?.task.id === taskId ? { ...prev, messages: mergeMessages(prev.messages, [delta.message]) } : prev);
+      } catch { /* reconnect refresh recovers persisted tokens */ }
     });
-    return () => {
-      source.close();
-      if (streamTimerRef.current != null) {
-        window.clearTimeout(streamTimerRef.current);
-        streamTimerRef.current = null;
-      }
-    };
-  }, [taskId, refresh, scheduleRefresh, dropStream, scheduleStreamFlush]);
+    source.addEventListener('ready', () => void refresh(taskId));
+    source.onerror = () => scheduleRefresh(taskId);
+    return () => source.close();
+  }, [taskId, session?.user.id, refresh, scheduleRefresh]);
 
   const chatSignal =
     (snap?.messages.length ?? 0) +
     (snap?.requests.length ?? 0) +
     (snap?.executions.length ?? 0) +
     (snap?.artifacts.length ?? 0) +
-    Object.values(streams).reduce((sum, s) => sum + s.text.length + s.thinking.length, 0) +
+    (snap?.messages.reduce((sum, message) => sum + message.content.length + (message.thinking?.length ?? 0), 0) ?? 0) +
     (sendingMessage ? 1 : 0);
 
   /** Scroll to the newest content unless the reader deliberately scrolled away. */
@@ -357,51 +232,6 @@ export default function App() {
       setNewWhileAway(true);
     }
   }, [chatSignal, tab, scrollToLatest]);
-
-  // A stream is only "live" while its execution is. Once the execution finishes
-  // (or is superseded), the bubble must disappear even if its last delta landed
-  // after the completion event — otherwise chat says "正在输出" while the graph
-  // already says 已完成.
-  const snapRef = useRef<Snapshot | null>(null);
-  snapRef.current = snap;
-
-  const pruneStreams = useCallback(() => {
-    const current = snapRef.current;
-    if (!current) return;
-    const live = new Set(
-      current.executions
-        .filter(
-          (execution) =>
-            execution.runState === 'RUNNING' || RUNNING_STAGES.has(execution.stage),
-        )
-        .map((execution) => execution.id),
-    );
-    setStreams((prev) => {
-      const now = Date.now();
-      let changed = false;
-      const next: typeof prev = {};
-      for (const [id, entry] of Object.entries(prev)) {
-        // Three silent minutes means the process stopped talking to us.
-        if (live.has(entry.executionId) && now - entry.at < 180_000) {
-          next[id] = entry;
-        } else {
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
-    });
-  }, []);
-
-  useEffect(() => {
-    pruneStreams();
-  }, [snap, pruneStreams]);
-
-  // The execution state can change without an event we listen to; converge on a
-  // timer so a finished agent never keeps showing "正在输出".
-  useEffect(() => {
-    const timer = window.setInterval(pruneStreams, 4000);
-    return () => window.clearInterval(timer);
-  }, [pruneStreams]);
 
   const jumpChatToLatest = () => {
     scrollToLatest(true);
@@ -607,11 +437,11 @@ export default function App() {
   const chatItems = useMemo(() => {
     if (!snap) return [] as Array<{ type: 'message' | 'request'; at: string; id: string; data: any }>;
     const historyRequests = snap.requests.filter((r) => r.status !== 'PENDING');
-    const messages = groupThinkingMessages(snap.messages);
+    const messages = snap.messages;
     return [
       ...messages.map((m) => ({ type: 'message' as const, at: m.createdAt, id: m.id, data: m })),
       ...historyRequests.map((r) => ({ type: 'request' as const, at: r.createdAt, id: r.id, data: r })),
-    ].sort((a, b) => a.at.localeCompare(b.at));
+    ].sort((a, b) => a.at.localeCompare(b.at) || ((('ordinal' in a.data ? a.data.ordinal : 0) ?? 0) - (('ordinal' in b.data ? b.data.ordinal : 0) ?? 0)));
   }, [snap]);
 
   if (booting) return <div className="boot">正在连接 AF…</div>;
@@ -791,7 +621,7 @@ export default function App() {
           <>
             <header className="task-header">
               <div className="task-heading">
-                <button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} title="打开任务列表">☰</button>
+                <button className="icon-button mobile-menu" onClick={() => { setSidebarCollapsed(false); setMobileNav(true); }} title="打开任务列表" aria-expanded={mobileNav}>☰</button>
                 <div>
                   <div className="task-title-row">
                     <h1>{snap.task.title}</h1>
@@ -815,6 +645,23 @@ export default function App() {
 
             {tab === 'chat' && (
               <div className="chat-layout">
+                <div className="chat-view-switch" role="group" aria-label="协作视图">
+                  <span className="hint">协作记录</span>
+                  <button className={`btn ${chatView === 'timeline' ? 'primary' : ''}`} aria-pressed={chatView === 'timeline'} onClick={() => setChatView('timeline')}>时序瀑布</button>
+                  <button className={`btn ${chatView === 'agents' ? 'primary' : ''}`} aria-pressed={chatView === 'agents'} onClick={() => {
+                    chatStickRef.current = false;
+                    userHoldRef.current = Date.now();
+                    setChatView('agents');
+                    requestAnimationFrame(() => { if (chatRef.current) chatRef.current.scrollTop = 0; });
+                  }}>按 Agent 分块</button>
+                </div>
+                {chatView === 'agents' && (
+                  <div className="agent-focus" role="group" aria-label="聚焦 Agent">
+                    <button className={`chip ${focusAgent === 'all' ? 'ok' : ''}`} aria-pressed={focusAgent === 'all'} onClick={() => setFocusAgent('all')}>全部 Agent</button>
+                    {Array.from(new Set([...snap.executions.map(e => e.role), ...snap.messages.filter(m => m.sender === 'assistant').map(m => m.role)])).map(role =>
+                      <button key={role} className={`chip ${focusAgent === role ? 'ok' : ''}`} aria-pressed={focusAgent === role} onClick={() => setFocusAgent(role)}>{roleLabel(role)}</button>)}
+                  </div>
+                )}
                 <div
                   className="chat-scroll"
                   ref={chatRef}
@@ -833,54 +680,27 @@ export default function App() {
                   }}
                 >
                   <div className="chat-stream">
-                    {chatItems.map((item) =>
-                      item.type === 'message' ? (
-                        <MessageItem key={item.id} message={item.data} />
-                      ) : (
-                        <RequestCard
-                          key={item.id}
-                          request={item.data}
-                          taskId={snap.task.id}
-                          onChanged={() => scheduleRefresh(snap.task.id)}
-                          canAnswer={canAnswer}
-                        />
-                      ),
+                    {chatView === 'timeline' ? chatItems.map((item) =>
+                      item.type === 'message' ? <MessageItem key={item.id} message={item.data} /> :
+                        <RequestCard key={item.id} request={item.data} taskId={snap.task.id} onChanged={() => scheduleRefresh(snap.task.id)} canAnswer={canAnswer} />,
+                    ) : (
+                      <div className="agent-conversations">
+                        {Array.from(new Set([...snap.executions.map(e => e.role), ...snap.messages.filter(m => m.sender === 'assistant').map(m => m.role)])).filter(role => focusAgent === 'all' || focusAgent === role).map(role => (
+                          <section className={`agent-conversation agent-${role}`} key={role}>
+                            <header><h3>{roleLabel(role)}</h3><span className="hint">{snap.messages.filter(m => m.role === role && m.sender === 'assistant').length} 条记录 · 按执行代次保留</span></header>
+                            {snap.executions.filter(e => e.role === role).map(execution => (
+                              <details className="agent-execution" key={execution.id} open>
+                                <summary>第 {execution.generation} 代 · {label(execution.status)} · {execution.id}</summary>
+                                {snap.messages.filter(m => m.executionId === execution.id && m.sender === 'assistant').map(message => <MessageItem key={message.id} message={message} />)}
+                                {snap.requests.filter(r => r.executionId === execution.id && r.status !== 'PENDING').map(request => <RequestCard key={request.id} request={request} taskId={snap.task.id} onChanged={() => scheduleRefresh(snap.task.id)} canAnswer={canAnswer} />)}
+                              </details>
+                            ))}
+                            {snap.messages.filter(m => m.sender === 'assistant' && m.role === role && !snap.executions.some(e => e.id === m.executionId)).map(message => <MessageItem key={message.id} message={message} />)}
+                          </section>
+                        ))}
+                        <details className="agent-shared"><summary>用户输入与系统记录</summary>{snap.messages.filter(m => m.sender !== 'assistant').map(message => <MessageItem key={message.id} message={message} />)}</details>
+                      </div>
                     )}
-                    {Object.values(streams)
-                      .sort((a, b) => a.at - b.at)
-                      .map((stream) => (
-                        <div
-                          key={stream.messageId}
-                          className={`msg assistant streaming agent-${
-                            snap?.executions.find((execution) => execution.id === stream.executionId)?.role ??
-                            'unknown'
-                          }`}
-                        >
-                          <div className="msg-head">
-                            <span className="msg-role">
-                              {roleLabel(
-                                snap?.executions.find((execution) => execution.id === stream.executionId)?.role,
-                              )}
-                            </span>
-                            <span className="hint">正在输出</span>
-                          </div>
-                          <div className="msg-body">
-                            <ThinkingPanel text={stream.thinking} live defaultOpen />
-                            {stream.text ? (
-                              <>
-                                <Markdown text={stream.text} />
-                                <span className="caret" />
-                              </>
-                            ) : (
-                              <span className="stream-wait" aria-label="正在生成回答">
-                                <i />
-                                <i />
-                                <i />
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      ))}
 
                     {showReportReview && latestReport && latestReportVersion && (
                       <ReportReviewCard
@@ -909,7 +729,7 @@ export default function App() {
                       />
                     ))}
 
-                    {chatItems.length === 0 && pendingRequests.length === 0 && Object.keys(streams).length === 0 && !latestReport && internalAttention.length === 0 && (
+                    {chatItems.length === 0 && pendingRequests.length === 0 && !latestReport && internalAttention.length === 0 && (
                       <div className="empty chat-empty">
                         {blockingCheckpoint ? '请先完成范围确认。' : '描述你的需求，或上传材料后让主 Agent 开始。'}
                       </div>
@@ -1048,6 +868,7 @@ export default function App() {
                         </div>
                       </div>
                       <DomainBand snap={snap} variant="evidence" />
+                      <SourceRelations snap={snap} />
                       <ArtifactList snap={snap} />
                       {archives.length > 0 && (
                         <div className="archive-box">
@@ -1075,11 +896,13 @@ export default function App() {
                       <div className="tab-section-head">
                         <div>
                           <h2>审计</h2>
-                          <p>谁在什么时候做了什么、结果和意见是什么。</p>
+                          <p>核验适用版本、执行边界、规则判定、例外处理与交付责任。</p>
                         </div>
                       </div>
                       <DomainBand snap={snap} variant="audit" />
+                      <GovernanceAudit snap={snap} />
                       <AuditTimeline snap={snap} onExport={doExport} />
+                      {exportFiles && <div className="export-list">{exportFiles.map(file => <a className="link" key={file.path} href={file.url} download>{file.path}</a>)}</div>}
                     </>
                   )}
                   {tab === 'materials' && (
@@ -1127,24 +950,23 @@ export default function App() {
 function MessageItem({
   message,
 }: {
-  message: Snapshot['messages'][number] & { thinkingCount?: number };
+  message: Snapshot['messages'][number];
 }) {
   const sender = message.sender === 'user' ? '您' : message.sender === 'system' ? 'AF' : message.role === 'main' ? '主 Agent' : roleLabel(message.role);
   return (
-    <div className={`msg ${message.sender} agent-${message.role ?? 'unknown'}`}>
+    <div data-message-id={message.id} data-execution-id={message.executionId ?? ''} className={`msg ${message.sender} agent-${message.role ?? 'unknown'}`}>
       <div className="msg-head">
         <span className="msg-role">{sender}</span>
         <span className="hint">{time(message.createdAt)}</span>
+        {message.streamState === 'streaming' && <span className="hint">正在输出</span>}
+        {message.streamState === 'interrupted' && <span className="pill tone-warn">输出中断 · 已保存</span>}
       </div>
       <div className="msg-body">
         {message.sender !== 'user' && (
           <ThinkingPanel
             text={message.thinking}
             label="思考过程"
-            count={message.thinkingCount}
-            // A turn that produced no answer is *only* reasoning: keep it open,
-            // otherwise the bubble looks empty and the work seems to vanish.
-            defaultOpen={!message.content.trim()}
+            defaultOpen={false}
           />
         )}
         {message.sender === 'user' ? message.content : <Markdown text={message.content} />}
@@ -1176,7 +998,6 @@ function ReportReviewCard({
   onConfirm: () => void;
   onRequestChange: () => void;
 }) {
-  const [downloadOpen, setDownloadOpen] = useState(false);
   return (
     <div className="card report-review-panel">
       <div className="card-head">
@@ -1192,21 +1013,7 @@ function ReportReviewCard({
         {version.meta?.missingSections?.length ? ` · ${version.meta.missingSections.length} 个章节待补充` : ''}
       </div>
       <div className="option-row">
-        <div className="download-control">
-          <button className="btn" type="button" onClick={() => setDownloadOpen((open) => !open)} aria-haspopup="menu" aria-expanded={downloadOpen}>
-            下载报告
-          </button>
-          {downloadOpen && (
-            <div className="download-menu" role="menu">
-              <a role="menuitem" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`} target="_blank" rel="noreferrer" onClick={() => setDownloadOpen(false)}>
-                <span>Markdown</span><small>.md</small>
-              </a>
-              <a role="menuitem" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}?format=pdf`} target="_blank" rel="noreferrer" onClick={() => setDownloadOpen(false)}>
-                <span>PDF</span><small>.pdf</small>
-              </a>
-            </div>
-          )}
-        </div>
+        <ReportDownload taskId={snap.task.id} versionId={version.id} />
         <button className="btn" onClick={onReview}>逐项复核</button>
         <button className="btn" onClick={onEvidence}>查看依据</button>
         {snap.task.status !== 'DELIVERED' && (
@@ -1240,7 +1047,8 @@ function InternalAttentionStrip({
   const blocked = snap.executions.filter((e) => e.stage === 'BLOCKED');
   const mainPending = main?.stage === 'MAIN_PENDING' && openMainNodes.length > 0;
   const mainUnavailable = main?.stage === 'MAIN_UNAVAILABLE';
-  if (attention.length === 0 && !mainPending && !mainUnavailable && blocked.length === 0) return null;
+  const mainInterrupted = main && ['MAIN_PAUSED', 'MAIN_INTERRUPTED'].includes(main.stage);
+  if (attention.length === 0 && !mainPending && !mainUnavailable && !mainInterrupted && blocked.length === 0) return null;
   const awaiting = attention.filter((e) => e.stage === 'AWAITING_REVIEW');
   const failed = attention.filter((e) => e.stage === 'FAILED');
   const stalled = attention.filter((e) => e.stage === 'STALLED');
@@ -1250,6 +1058,7 @@ function InternalAttentionStrip({
   if (stalled.length > 0) parts.push(`${stalled.length} 个子执行 AF 正在自动唤醒`);
   if (mainPending) parts.push(`${openMainNodes.length} 个计划节点等待主 Agent 完成`);
   if (mainUnavailable) parts.push('主 Agent 不可用，AF 正在后台恢复');
+  if (mainInterrupted) parts.push(main.error || (main.stage === 'MAIN_PAUSED' ? '自动续执行已暂停，请发送新的继续指令' : '主 Agent 输出被截断，AF 将有限重试'));
   if (blocked.length > 0) parts.push(blocked.some((e) => e.role === 'main') ? '主 Agent 模型调用失败，任务已暂停' : `${blocked.length} 个执行模型调用失败，已暂停`);
   const oldest = [
     ...attention.map((e) => e.stageSince),
@@ -1369,20 +1178,21 @@ function MaterialsPanel({ snap }: { snap: Snapshot }) {
                 return (
                   <div className="material clickable" key={artifact.id} role="button" tabIndex={0}
                     onClick={() => setPreview({ artifact, version })}
-                    onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setPreview({ artifact, version }); } }}>
+                    onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); setPreview({ artifact, version }); } }}>
                     <div className="material-topline">
                       <span className={`pill tone-${group.id === 'final' ? 'ok' : group.id === 'user' ? 'neutral' : 'info'}`}>{group.title}</span>
                       <AuthorityTag level={artifact.authority} />
                       <span className="hint">v{version.version}</span>
                     </div>
-                    <div className="material-name">{artifact.name}</div>
+                    <div className="material-name" title={materialTitle(artifact)}>{materialTitle(artifact)}</div>
+                    {artifact.sourceUrl && <div className="material-origin">{sourceHost(artifact.sourceUrl)}</div>}
                     <div className="hint material-meta">
                       {formatBytes(version.size)} · {new Date(version.createdAt).toLocaleString('zh-CN')}
                       {version.createdByRole ? ` · ${version.createdByRole === 'main' ? '主 Agent' : roleLabel(version.createdByRole)}` : ''}
                     </div>
                     <div className="material-actions">
                       <span className="hint mono">{version.digest.slice(0, 12)}…</span>
-                      <a className="link" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`} onClick={(event) => event.stopPropagation()}>下载</a>
+                      {artifact.kind === 'report' ? <ReportDownload taskId={snap.task.id} versionId={version.id} label="下载" /> : <a className="link" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`} onClick={(event) => event.stopPropagation()}>下载</a>}
                     </div>
                   </div>
                 );
@@ -1417,6 +1227,25 @@ function MaterialPreview({ snap, artifact, version, onClose }: {
 }) {
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const focusable = () => Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('a[href],button,[tabindex="0"]') ?? []).filter(element => element.getClientRects().length > 0);
+    focusable().at(-1)?.focus();
+    const handleKey = (event: KeyboardEvent) => {
+      if (dialogRef.current?.querySelector('dialog[open]')) return;
+      if (event.key === 'Escape') { event.preventDefault(); closeRef.current(); }
+      if (event.key !== 'Tab') return;
+      const items = focusable();
+      const first = items[0], last = items.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => { document.removeEventListener('keydown', handleKey); if (previous?.isConnected) previous.focus(); };
+  }, []);
   const url = `/api/tasks/${snap.task.id}/artifacts/${version.id}?inline=1`;
   const mime = version.mime || '';
   const isText = mime.startsWith('text/') || /json|xml|javascript|csv|markdown/.test(mime) || /\.(md|txt|csv|json|html?|xml|log)$/i.test(artifact.name);
@@ -1435,15 +1264,15 @@ function MaterialPreview({ snap, artifact, version, onClose }: {
     return () => { cancelled = true; };
   }, [url, isText]);
   return (
-    <div className="preview-backdrop" role="dialog" aria-modal="true" aria-label={`预览 ${artifact.name}`} onClick={onClose}>
+    <div ref={dialogRef} className="preview-backdrop" role="dialog" aria-modal="true" aria-label={`预览 ${materialTitle(artifact)}`} onClick={onClose}>
       <div className="preview-modal" onClick={(event) => event.stopPropagation()}>
         <div className="preview-head">
           <div>
-            <div className="preview-title">{artifact.name}</div>
+            <div className="preview-title">{materialTitle({ ...artifact, versions: [version] })}</div>
             <div className="hint">v{version.version} · {formatBytes(version.size)} · {version.digest.slice(0, 16)}…</div>
           </div>
           <div className="preview-actions">
-            <a className="btn" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`}>下载原文件</a>
+            {artifact.kind === 'report' ? <ReportDownload taskId={snap.task.id} versionId={version.id} /> : <a className="btn" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`}>下载原文件</a>}
             <button className="btn" onClick={onClose}>关闭</button>
           </div>
         </div>

@@ -37,6 +37,15 @@ CREATE TABLE IF NOT EXISTS tasks (
   updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS report_section_drafts (
+  task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  requirement_version INTEGER NOT NULL,
+  section_key TEXT NOT NULL,
+  content TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY(task_id, requirement_version, section_key)
+);
+
 CREATE TABLE IF NOT EXISTS task_access (
   task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
   subject_id TEXT NOT NULL,
@@ -675,6 +684,16 @@ impl Db {
                 "messages",
                 "thinking",
                 "ALTER TABLE messages ADD COLUMN thinking TEXT",
+            ),
+            (
+                "messages",
+                "stream_state",
+                "ALTER TABLE messages ADD COLUMN stream_state TEXT NOT NULL DEFAULT 'complete'",
+            ),
+            (
+                "messages",
+                "stream_revision",
+                "ALTER TABLE messages ADD COLUMN stream_revision INTEGER NOT NULL DEFAULT 0",
             ),
             (
                 "findings",

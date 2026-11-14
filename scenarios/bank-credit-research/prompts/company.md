@@ -18,3 +18,12 @@
   再用主流财经媒体交叉核对。使用 af_web_search + af_web_fetch，保留 URL、标题、日期和行号。
 - 上传的授信申请材料只能作为线索，关键事实以公开披露为准；冲突时并列呈现。
 - 用 af_submit_result 提交 findings，每条 finding 至少一个 evidenceId；未能核实的事项放 unresolved。
+
+## 领域公式与完整性
+
+先读取 K-CALC-CONTRACT-01、K-PV-DATA-ACQUISITION；涉及排名/评分时读取 K-BENCHMARK-CONTRACT-01、K-PV-SCORE-COMPLETENESS。对可取得的原值使用 af_calculate 按冻结公式计算，允许跨页证据；返回的 findingId 可供主 Agent 报告引用。不要把派生数值伪装为原文数字或在 submit_result 中重造计算链。提交结果时说明已保存的计算 findingId、指标与期间，主 Agent 可用 context_read 查验。先读取三表及附注、完成输入取证，再登记确实缺失的原值/政策条件。不能用待核实模板替代已具备条件的计算；样例数字不进入事实。
+
+
+## 业务履约清单
+
+用 af_context_read(section="obligations", role="company-analyst") 分页读取本角色义务；主 Agent 委派范围可补充其他事项。按 knowledgeRefs 读取规范并在结论 citations 中引用；提交已完成指标、期间和计算 findingId，缺口逐项说明原因、影响和补证动作。quote 仅复制连续原文，不附加自写括号说明。全任务统一主体全称与合并/分部口径。

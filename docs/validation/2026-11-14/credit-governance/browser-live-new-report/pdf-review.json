@@ -1,0 +1,23 @@
+{
+  "pages": 30,
+  "charts": 4,
+  "tables": 23,
+  "mainChapters": 8,
+  "pdfLinkAnnotations": 8,
+  "visuallyReviewedPages": [
+    1,
+    8,
+    13,
+    30
+  ],
+  "layout": "Desktop/mobile preview and sampled PDF pages fit; wide mobile charts/tables scroll within their own containers.",
+  "limitations": [
+    "Historical report uses frozen 57-obligation package, not latest 95-obligation package.",
+    "Published before the new runtime: no reportReferences snapshot; do not reconstruct using current findings.",
+    "Research draft requires business review. Historical gap appendix contains superseded statements (for example interest coverage not registered) despite later calculations in the body; repeated units and base/display unit wording also need editorial reconciliation. These are not certified as passed by layout tests."
+  ],
+  "files": {
+    "actual-report.pdf": "887bee6432808dea48d92068ca60de144680a5ba53ee8b5fefba3264f6dc60da",
+    "actual-report.md": "d2609f0415a16ada6e5f97d30564ed8d229a4c357f0a7ed335ab72612005f638"
+  }
+}

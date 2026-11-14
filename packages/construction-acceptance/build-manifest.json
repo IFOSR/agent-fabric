@@ -1,0 +1,41 @@
+{
+  "specVersion": "1.1",
+  "id": "construction-acceptance",
+  "packageVersion": "0.2.0",
+  "intakeDigest": "c3f362115e065c7d3f2f1f23c3140a413c407de02e1a1772e05fc7f89c3f5bb0",
+  "previousIntakeDigest": "797c47f61a8769abc3ab2fdbb5bb5d1a7337913801dc4615b3db73ad6d628fd0",
+  "knowledge": [
+    {
+      "id": "K-BUILD-METHOD",
+      "sourceRef": "合成演示委托书 §2 / 2026-11-13",
+      "contentDigest": "9f339c6965a23ef17e854390accfbc3dd4bfac87e0fbee2e140cafeac40d755e",
+      "reviewedBy": null,
+      "status": "pending"
+    }
+  ],
+  "rules": [
+    {
+      "id": "R-CONSTRUCTION-ACCEPTANCE",
+      "sourceRef": "K-BUILD-METHOD",
+      "contentDigest": "a49e035cb295e35be0fa86cb0769aa03118205bbd17a1d3876f59f7468cd6365",
+      "reviewedBy": null,
+      "status": "pending"
+    }
+  ],
+  "files": {
+    "packages/construction-acceptance/knowledge/handbook.md": "1e996e335fd32312508d7349e68b08335fc275ce75ca30eadac5be2bcb91d86a",
+    "packages/construction-acceptance/rules/checks.yaml": "bfe7cafd27d806a58e3c14325012a5bcad77056b08016f2978689355b646abfe",
+    "packages/construction-acceptance/delivery/report.md": "243726c7b3acf4c40127313d9292588163e82ba7f4b212c60451a024cf0e78d6",
+    "packages/construction-acceptance/delivery/obligations.yaml": "9e23215509e4dd56e73e940d4c4fa90024b00f29380f325b5a934e80d946c1c2",
+    "packages/construction-acceptance/fixtures/case-1.json": "be0187e46fa644ecec08aa636612ffe641d35da74daf006d1ed55cfd2dd60114",
+    "packages/construction-acceptance/fixtures/case-2.json": "e964d24ff60e13194dfd6008e85ddc0b36ed04f6f844f447eb6805d753d71ead",
+    "packages/construction-acceptance/fixtures/case-3.json": "b3570c92a42cc72d55bcf307a213e9f3dd60776d44a8816de284b79ed718fa5e",
+    "packages/construction-acceptance/authority.yaml": "0687ea127e992a3fd4361deda24fe686061262004ba6a4afb45340d2f2290294",
+    "packages/construction-acceptance/package.yaml": "e6a89e583bae83736239a20aac9c419ad87b698c4a51d7e916ed91ab723881e5",
+    "scenarios/construction-acceptance/prompts/reviewer.md": "f1ea3648228c2d88780dd633d2f936623fb8d00c2566c516bddc522e8246f9f0",
+    "scenarios/construction-acceptance/prompts/main.md": "0055d3188bcc2b6d5d49c667bb0c7f2403275576cb26da9e75f6e3fb0e4766b3",
+    "scenarios/construction-acceptance/templates/report.md": "243726c7b3acf4c40127313d9292588163e82ba7f4b212c60451a024cf0e78d6",
+    "scenarios/construction-acceptance/scenario.yaml": "a4197a809948bcd563e671abfebd6cf709997c4c7ce84de1e719cc0fe09c392b",
+    "packages/construction-acceptance/intake.json": "f17c47b5c1a9670d7e63f5a6f4170a94444cd743376791da97df55651b9e35df"
+  }
+}

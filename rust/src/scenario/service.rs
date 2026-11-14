@@ -271,6 +271,17 @@ impl ScenarioService {
         }
         let root = self.config.scenario_dir.clone();
         self.apply_domain_packages(&mut editable, &root)?;
+        // Calculations use only the package's frozen formulas and the task's
+        // evidence. Grant the tool to research roles when syncing formula assets.
+        if editable.rules.iter().any(|r| r.check == "formula")
+            && self.platform_tools().iter().any(|t| t == "af.calculate") {
+            for role in editable.roles.values_mut() {
+                if role.tools.iter().any(|t| matches!(t.as_str(), "af.finding_commit" | "af.submit_result" | "af.report_render"))
+                    && !role.tools.iter().any(|t| t == "af.calculate") {
+                    role.tools.push("af.calculate".into());
+                }
+            }
+        }
         let effective = self.resolve(&scenario_id, "", &editable)?;
         let revision = self.insert_revision(
             &scenario_id,
@@ -388,11 +399,7 @@ impl ScenarioService {
                 authority: clause.authority.clone(),
                 as_of: String::new(),
                 source_ref: clause.source_ref.clone(),
-                package_id: composed
-                    .packages
-                    .first()
-                    .map(|p| p.id.clone())
-                    .unwrap_or_default(),
+                package_id: clause.package_id.clone(),
             });
         }
         editable.rules = composed.rules.clone();
@@ -426,6 +433,7 @@ impl ScenarioService {
             }
         }
         if let Some(delivery) = &composed.delivery {
+            editable.delivery.obligations = delivery.obligations.clone();
             if !delivery.template_text.trim().is_empty() {
                 editable.delivery.template = delivery.template_text.clone();
             }
@@ -451,6 +459,10 @@ impl ScenarioService {
                             bind_roles: bind.map(|b| b.roles.clone()).unwrap_or_default(),
                             gap_section: bind.map(|b| b.gap_section).unwrap_or(false),
                             required: bind.map(|b| b.required).unwrap_or(false),
+                            required_headings: bind.map(|b| b.required_headings.clone()).unwrap_or_default(),
+                            require_table: bind.map(|b| b.require_table).unwrap_or(false),
+                            require_chart: bind.map(|b| b.require_chart).unwrap_or(false),
+                            required_tables: bind.map(|b| b.required_tables.clone()).unwrap_or_default(),
                         }
                     })
                     .collect();
@@ -3695,6 +3707,10 @@ fn apply_patch(
                         .unwrap_or_default(),
                     gap_section: s["gapSection"].as_bool().unwrap_or(false),
                     required: s["required"].as_bool().unwrap_or(false),
+                    required_headings: s["requiredHeadings"].as_array().map(|a| a.iter().filter_map(Value::as_str).map(ToString::to_string).collect()).unwrap_or_default(),
+                    require_table: s["requireTable"].as_bool().unwrap_or(false),
+                    require_chart: s["requireChart"].as_bool().unwrap_or(false),
+                    required_tables: serde_json::from_value(s["requiredTables"].clone()).unwrap_or_default(),
                 })
                 .collect();
         }

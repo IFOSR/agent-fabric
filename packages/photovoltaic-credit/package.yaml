@@ -1,33 +1,87 @@
 apiVersion: af.domain/v1
 id: photovoltaic-credit
-version: 1.0.0
+version: 1.3.1
 title: 光伏制造与电站（信贷插件）
 layers: [common-credit, new-energy, photovoltaic]
 requires:
   af: ">=1.5"
-  packages: [common-credit@^1.0, new-energy@^1.0]
+  packages: [common-credit@^1.3, new-energy@^1.0]
 assets:
   metrics:
     - { id: industry.metrics.national_pv_curtailment_rate, unit: percent, kind: point }
     - { id: industry.metrics.new_installed_capacity_pv_yoy, unit: percent, kind: growth }
-    - { id: financials.metrics.gross_margin.latest, unit: ratio, kind: ratio }
     - { id: credit_limit_calculation.L0_total_liabilities, unit: cny, kind: amount }
     - { id: credit_limit_calculation.EQU_owner_equity, unit: cny, kind: amount }
-    - { id: credit_limit_calculation.NA_effective_net_assets, unit: cny, kind: amount }
     - { id: credit_limit_calculation.Dm_asset_liability_ratio, unit: ratio, kind: ratio }
-    - { id: credit_limit_calculation.Di_interest_bearing_debt_ratio, unit: ratio, kind: ratio }
     - { id: credit_limit_calculation.C_adjustment_factor, unit: factor, kind: ratio }
     - { id: credit_limit_calculation.M_adjustment_factor, unit: factor, kind: ratio }
     - { id: credit_limit_calculation.amount, unit: cny, kind: amount }
+    - { id: credit_limit_calculation.Di_interest_bearing_debt_ratio, unit: ratio, kind: ratio }
+    - {"id": "score.deductions.ind_1", "unit": "point", "kind": "point"}
+    - {"id": "industry.metrics.new_installed_capacity_power_station_yoy", "unit": "percent", "kind": "point"}
+    - {"id": "score.deductions.ind_2", "unit": "point", "kind": "point"}
+    - {"id": "industry.metrics.new_installed_capacity_distributed_pv_yoy", "unit": "percent", "kind": "point"}
+    - {"id": "score.deductions.ind_3", "unit": "point", "kind": "point"}
+    - {"id": "industry.metrics.spi_monthly_average", "unit": "point", "kind": "point"}
+    - {"id": "score.deductions.ind_4", "unit": "point", "kind": "point"}
+    - {"id": "industry.metrics.solar_power_generation_yoy", "unit": "percent", "kind": "point"}
+    - {"id": "score.deductions.ind_5", "unit": "point", "kind": "point"}
+    - {"id": "score.deductions.ind_6", "unit": "point", "kind": "point"}
+    - {"id": "industry.metrics.solar_power_investment_completed_yoy", "unit": "percent", "kind": "point"}
+    - {"id": "score.deductions.ind_7", "unit": "point", "kind": "point"}
+    - {"id": "score.deductions.suppliers", "unit": "point", "kind": "point"}
+    - {"id": "operations.ranking.percentile", "unit": "ratio", "kind": "ratio"}
+    - {"id": "score.deductions.ranking", "unit": "point", "kind": "point"}
+    - {"id": "score.deductions.fin_5", "unit": "point", "kind": "point"}
+    - {"id": "score.deductions.fin_8", "unit": "point", "kind": "point"}
+    - {"id": "score.deductions.fin_17", "unit": "point", "kind": "point"}
+    - {"id": "score.deductions.fin_35", "unit": "point", "kind": "point"}
+    - {"id": "score.deductions.fin_38", "unit": "point", "kind": "point"}
+    - {"id": "score.deductions.fin_41", "unit": "point", "kind": "point"}
+    - {"id": "score.deductions.fin_47", "unit": "point", "kind": "point"}
+    - {"id": "score.deductions.fin_50", "unit": "point", "kind": "point"}
+    - {"id": "score.deductions.fin_53", "unit": "point", "kind": "point"}
+    - {"id": "score.deductions.fin_59", "unit": "point", "kind": "point"}
+    - {"id": "score.deductions.fin_62", "unit": "point", "kind": "point"}
+    - {"id": "score.deductions.fin_74", "unit": "point", "kind": "point"}
+    - {"id": "score.deductions.loss_current", "unit": "point", "kind": "point"}
+    - {"id": "industry.raw.new_installed_capacity_pv", "unit": "GW", "kind": "point"}
+    - {"id": "industry.raw.prior_new_installed_capacity_pv", "unit": "GW", "kind": "point"}
+    - {"id": "industry.raw.new_installed_capacity_power_station", "unit": "GW", "kind": "point"}
+    - {"id": "industry.raw.prior_new_installed_capacity_power_station", "unit": "GW", "kind": "point"}
+    - {"id": "industry.raw.new_installed_capacity_distributed_pv", "unit": "GW", "kind": "point"}
+    - {"id": "industry.raw.prior_new_installed_capacity_distributed_pv", "unit": "GW", "kind": "point"}
+    - {"id": "industry.raw.solar_power_generation", "unit": "亿千瓦时", "kind": "point"}
+    - {"id": "industry.raw.prior_solar_power_generation", "unit": "亿千瓦时", "kind": "point"}
+    - {"id": "industry.raw.solar_power_investment_completed", "unit": "cny", "kind": "point"}
+    - {"id": "industry.raw.prior_solar_power_investment_completed", "unit": "cny", "kind": "point"}
+    - {"id": "industry.raw.national_pv_utilization_rate", "unit": "percent", "kind": "point"}
   knowledge:
     - knowledge/industry-pv.md
     - knowledge/metric-pv.md
+    - knowledge/scorecard-completeness.md
+    - knowledge/financial-coverage.md
+    - knowledge/data-acquisition.md
+    - knowledge/industry-calculation.md
+    - knowledge/reference-rulebook.md
   snapshot:
     - knowledge/snapshot-pv-2025.md
   policy:
     - policy/pv-policy.yaml
   rules:
     - rules/pv-limit.yaml
+    - rules/reference-score.yaml
+    - rules/industry-calculations.yaml
+  delivery:
+    obligationsFile: delivery/obligations.yaml
   fixtures:
     - fixtures/longi-2025.json
     - fixtures/tongwei-2025.json
+    - fixtures/reference-supplier-boundary50.json
+    - fixtures/reference-supplier-boundary80.json
+    - fixtures/reference-supplier-high.json
+    - fixtures/reference-ebitda-low.json
+    - fixtures/reference-ebitda-boundary.json
+    - fixtures/reference-industry-boundary.json
+    - fixtures/reference-industry-low.json
+    - fixtures/reference-ranking-top.json

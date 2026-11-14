@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import ts from 'typescript';
+const source=fs.readFileSync(new URL('../../apps/workbench/src/conversation.ts',import.meta.url),'utf8');
+const code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText;
+const {mergeMessages}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const original={id:'m1',content:'第一段',thinking:'思考',createdAt:'2026-11-13T01:00:00Z',ordinal:1,revision:2,streamState:'streaming'};
+const newer={...original,content:'第一段第二段',revision:3};
+assert.deepEqual(mergeMessages([newer],[original]),[newer]);
+assert.deepEqual(mergeMessages([newer],[]),[newer]);
+const completed={...newer,revision:4,streamState:'complete'};
+assert.deepEqual(mergeMessages([newer],[completed,original]),[completed]);
+const other={...original,id:'m2',ordinal:2};
+assert.deepEqual(mergeMessages([other,newer],[completed]).map(m=>m.id),['m1','m2']);
+const stopped={...newer,revision:5,streamState:'interrupted'};
+assert.deepEqual(mergeMessages([stopped],[newer]),[stopped]);
+console.log('PASS: stale snapshots, omitted records, completion, stable ordering, interruption');
