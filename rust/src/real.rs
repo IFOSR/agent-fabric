@@ -3439,7 +3439,7 @@ pub fn resume_validation_decision(
     }
     let checkpoint = checkpoint_snapshot(state, task_id, &main)?;
     let prompt = format!(
-        "【业务决定已答复】requestId: {}\n问题：{}\n用户决定：{}\n影响章节：{}\n问题明细：{}\n\n只修复本请求对应的问题和下游，复用已确认结论、已验收结果与章节草稿，不重新委派整项任务。其他尚未答复的请求继续保留；可以推进不依赖它们的工作。用户答复不是证据，不得据此捏造数值或跳过正式授信门禁。选择接受限制时只能保存受限研究结果，正式发布仍须满足原有要求。\n\n{}",
+        "【业务决定已答复】requestId: {}\n问题：{}\n用户决定：{}\n影响章节：{}\n问题明细：{}\n\n只修复本请求对应的问题和下游，复用已确认结论、已验收结果与章节草稿，不重新委派整项任务。其他尚未答复的请求继续保留；可以推进不依赖它们的工作。用户答复不是证据，不得据此捏造数值或跳过冻结的业务门禁。选择接受限制时只能保存受限研究结果，正式发布仍须满足原有要求。\n\n{}",
         request_id,
         request["body"].as_str().unwrap_or(""),
         answer,
@@ -7498,6 +7498,62 @@ fn adopted_result(
     Ok((snapshot, claims, content))
 }
 
+/// Enforce the frozen template's required headings/tables for module sections.
+/// This is intentionally scoped to sections bound to an adopted module; legacy
+/// packages without a build contract keep their existing report path.
+fn verify_document_template(
+    state: &AppState,
+    task_id: &str,
+    effective: &crate::scenario::schema::EffectiveScenario,
+    adopted: &[Value],
+    contents: &[Value],
+    markdown: &str,
+) -> Result<()> {
+    let conn = state.db.read_conn();
+    for section in effective.delivery.sections.iter().filter(|section| section.required) {
+        let mut matched = false;
+        for (snapshot, content) in adopted.iter().zip(contents) {
+            let node = snapshot["nodeId"].as_str().unwrap_or("");
+            let spec = current_spec(&conn, task_id, node)?;
+            if spec.as_ref().and_then(|spec| spec.module_id.as_deref()) != Some(section.key.as_str()) {
+                continue;
+            }
+            matched = true;
+            let text = crate::delivery::content_text(content);
+            for heading in &section.required_headings {
+                if !text.contains(heading) && !markdown.contains(heading) {
+                    bail!(
+                        "文档采用的模块 {} 缺少冻结模板小节“{}”",
+                        section.key,
+                        heading
+                    );
+                }
+            }
+            for (heading, columns) in &section.required_tables {
+                if !text.contains(heading) && !markdown.contains(heading) {
+                    bail!("文档缺少冻结模板表格“{}”", heading);
+                }
+                let has_columns = markdown.lines().any(|line| {
+                    let line = line.trim();
+                    line.starts_with('|')
+                        && columns.iter().all(|column| line.contains(column))
+                });
+                if !has_columns {
+                    bail!(
+                        "冻结模板表格“{}”缺少必需列：{}",
+                        heading,
+                        columns.join("、")
+                    );
+                }
+            }
+        }
+        if !matched && !section.bind_findings.is_empty() {
+            bail!("文档未提供冻结模板要求的模块章节“{}”", section.key);
+        }
+    }
+    Ok(())
+}
+
 /// A document that adopts a module must publish the module's required metric
 /// values, not just a claim reference. This is a content-completeness check;
 /// it does not decide whether the interpretation is professionally correct.
@@ -8138,6 +8194,9 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
         .for_task(&id.task_id)
         .map_err(|e| anyhow!(e.message))?
         .ok_or_else(|| anyhow!("task scenario missing"))?;
+    if is_document {
+        verify_document_template(state, &id.task_id, &effective, &adopted, &contents, &markdown)?;
+    }
     let requirement_version = state.db.requirement_version(&id.task_id)?;
     let plan_version = task_row(&state.db, &id.task_id)?["plan_version"].clone();
     let snapshot = json!({
@@ -10563,7 +10622,7 @@ fn render_report_candidate(state: &AppState, id: &ExecIdentity, args: &Value) ->
     };
 
     let mut markdown = format!(
-        "# {}\n\n> 研究初稿 · 生成日期 {} · 供人工复核\n\n## 阅读说明\n\n本文区分已核实事实、分析判断与适用边界。数值引文对应文末参考文献；来源等级反映取证层级，不等同于授信评级。缺失数据不按零处理，情景假设不视为预测。\n\n## 目录\n\n{}\n\n",
+        "# {}\n\n> 研究初稿 · 生成日期 {} · 供人工复核\n\n## 阅读说明\n\n本文区分已核实事实、分析判断与适用边界。数值引文对应文末参考文献；来源等级反映取证层级，不等同于业务评级。缺失数据不按零处理，情景假设不视为预测。\n\n## 目录\n\n{}\n\n",
         title,
         &chrono::Utc::now().with_timezone(&chrono::FixedOffset::east_opt(8 * 3600).unwrap()).format("%Y-%m-%d 北京时间").to_string(),
         provided.iter().map(|s| format!("- {}", contract.iter().find(|c| Some(c.key.as_str()) == s["key"].as_str()).map(|c| c.title.as_str()).unwrap_or(s["title"].as_str().unwrap_or("章节")))).collect::<Vec<_>>().join("\n")
@@ -11015,11 +11074,11 @@ fn render_report_candidate(state: &AppState, id: &ExecIdentity, args: &Value) ->
             .collect::<Vec<_>>());
         assurance["requirementVersion"] = task["requirement_version"].clone();
         let boundary = if decision_complete {
-            "已按领域偿债底线形成拒绝新增授信结论；新增建议额度为零。"
+            "已按领域硬门槛形成未通过结论；新增建议额度为零。"
         } else if assurance["decisionBoundary"] == "research_only" {
             "关键取证或政策条件未闭环：本报告仅供研究复核，不形成完整评分、正式准入或审批额度。"
         } else {
-            "履约取证与交付清单已核对；业务判断及授信决定仍须人工复核。"
+            "履约取证与交付清单已核对；业务判断及审批仍须人工复核。"
         };
         markdown = markdown.replacen(
             "## 阅读说明",
@@ -11084,7 +11143,7 @@ fn render_report_candidate(state: &AppState, id: &ExecIdentity, args: &Value) ->
         });
     }
 
-    markdown.push_str("## 参考文献与取证说明\n\n文献编号对应原始材料或公开网页，同一来源的多个取证定位合并列示；逐条证据原文仍保留在任务依据记录中。A/B/C 为领域包来源分级，不是企业信用评级。\n\n| 编号 | 来源材料 | 等级与取证日期 | 定位 |\n|---|---|---|---|\n");
+    markdown.push_str("## 参考文献与取证说明\n\n文献编号对应原始材料或公开网页，同一来源的多个取证定位合并列示；逐条证据原文仍保留在任务依据记录中。A/B/C 为领域包来源分级，不是企业业务评级。\n\n| 编号 | 来源材料 | 等级与取证日期 | 定位 |\n|---|---|---|---|\n");
     let mut bibliography: std::collections::BTreeMap<usize, Vec<&Value>> =
         std::collections::BTreeMap::new();
     for ev in &evidence_rows {
@@ -12014,9 +12073,10 @@ mod finding_gate_tests {
             for stale in ["无须手写95项assessments", "无需手写95项assessments"] {
                 assert!(!instructions.contains(stale) && !instructions.contains(&escaped(stale)));
             }
+            let generic = "不在工具描述里写死行业或信贷要求";
             assert!(
-                instructions.contains("不能豁免完整报告")
-                    || instructions.contains(&escaped("不能豁免完整报告"))
+                instructions.contains(generic) || instructions.contains(&escaped(generic)),
+                "report tool description must stay domain-neutral"
             );
         }
     }
@@ -13732,7 +13792,7 @@ mod finding_gate_tests {
                 let spec = package["assets"]["delivery"]["sections"].as_array().unwrap().iter().find(|s| s["key"] == *key);
                 let headings = spec.and_then(|s| s["requiredHeadings"].as_array()).cloned().unwrap_or_default();
                 let body = headings.iter().filter_map(Value::as_str).map(|h| {
-                    let columns=spec.and_then(|s|s["requiredTables"][h].as_array()).map(|a|a.iter().filter_map(Value::as_str).collect::<Vec<_>>()).unwrap_or(vec!["指标","事实","信用影响"]);
+                    let columns=spec.and_then(|s|s["requiredTables"][h].as_array()).map(|a|a.iter().filter_map(Value::as_str).collect::<Vec<_>>()).unwrap_or(vec!["指标","事实","业务影响"]);
                     format!("### {}\n\n资料尚未取得；这限制了信用判断，需取得原文后核实。\n\n| {} |\n|{}|\n| {} |\n",h,columns.join(" | "),vec!["---";columns.len()].join("|"),vec!["待核实";columns.len()].join(" | "))
                 }).collect::<Vec<_>>().join("\n");
                 let charts = if spec.is_some_and(|s| s["requireChart"] == true) { json!([{"kind":"flow","title":"待验证的风险传导","caption":"定性假设，资料补齐后需复核传导是否成立。","steps":["资料缺口","判断受限","补证后复核"]}]) } else { json!([]) };
@@ -18127,6 +18187,41 @@ mod phase_two_tests {
             assert_eq!(task_row(&state.db, &id.task_id).unwrap()["status"], "REVIEWING");
             let snap = crate::snapshot::build_snapshot(&state.db, &id.task_id, "user_test", vec![]).unwrap();
             assert_eq!(snap["completion"]["state"], "AWAITING_USER_REVIEW");
+        }
+
+        #[test]
+        fn review_document_must_satisfy_frozen_template() {
+            let (state, id) = setup("food-cold-chain", "sr_fix_template");
+            main_execution(&state, &id);
+            tool_plan(
+                &state,
+                &id,
+                &json!({"nodes":[{"nodeId":"assessment","title":"冷链验收","moduleId":"assessment","assignee":"main","deps":[]}]}),
+            )
+            .unwrap();
+            let fid = confirmed_metric(
+                &state,
+                &id.task_id,
+                &id.execution_id,
+                "f_template",
+                "e_template",
+                "coldchain.temperature.max",
+            );
+            let result = tool_deliver_self(
+                &state,
+                &id,
+                &json!({"nodeId":"assessment","summary":"温度验收完成",
+                    "content":{"body":"最高温度 {{claim:coldchain.temperature.max}}，规则判定 fail。"},
+                    "standardResponses":[{"standardId":"OB-FOOD-COLD-CHAIN","status":"met","findingRefs":[fid]}]}),
+            )
+            .unwrap();
+            let error = tool_deliver(
+                &state,
+                &id,
+                &json!({"form":"document","resultIds":[result["resultId"]]}),
+            )
+            .unwrap_err();
+            assert!(error.to_string().contains("冻结模板") || error.to_string().contains("模板表格"), "{error}");
         }
 
         #[test]

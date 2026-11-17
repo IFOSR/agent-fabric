@@ -558,7 +558,7 @@ export default function afExtension(pi: PiLike) {
     }), { description: '仅文档：按章节分组模块结果，不提供则每个模块一章' })),
     note: Type.Optional(Type.String()),
   }));
-  define('af_report_render', '按任务冻结交付契约渲染报告，必须覆盖必答章节。正文数字使用双花括号 {{claim:<metric>}} 引用本章 findings 的已核实指标；同指标多期间用 {{claim:metric@period}} 消歧，同期不同分部用 {{claim:metric@period#scope}}；多个确认 finding 同时提供同一指标且主体不同，用 {{claim:metric@period#scope!findingId}} 精确选择本章已绑定的 finding，服务端会把该选择冻结进审计快照。每章的 findingIds、assessments、body、charts 必须放在对应 sections[i] 内；保存反馈的 findingIds/findingCount 是实际绑定结果。findingIds 可关联已验收结论。长报告优先 stage=true 按小节 appendBody 和逐批 assessments 保存未校验片段（同 obligationId 替换，findingIds 合并，body/charts 替换），不要一次输出整章全部评估；局部修错用 bodyEdits=[{oldText,newText,expectedCount:1}] 精确替换，保留其余正文与绑定，先处理保存反馈 bindingFeedback，再按最新 contentFeedback 核对已保存正文的数字与语义，不按旧诊断猜词修改；兼容 draft=true：校验通过保存草稿，失败则保留为 validated=false 的未验收片段并返回逐项问题；最后 useDraft=true、sections=[] 合成；草稿不算交付。每章必须有分析、模板必答小节、比较表；图表只用核实 metrics 或定性 flow，附解释 caption。按任务交付目标处理真实未解决事项，不编造指标。正式结论任务先计算偿债门槛；已证实拒绝只确定准入和新增额度，不能豁免完整报告。所有任务均按冻结obligations逐项提交定性assessments及规定review；必需定量事项满足连续年度、同主体同口径，已有输入必须执行公式。三年财务、行业量化、同业比较、五项定量敏感性及精确理论额度不得省略，缺失事实先取证或询问用户。claim已自带显示单位，不再追加单位。预检完成且autoCompose允许时自动发布；不要重复研究。', Type.Object({
+  define('af_report_render', '按任务冻结的交付契约渲染文档：严格使用冻结模板、标准、证据和已确认 claim；正文数字用双花括号 {{claim:<metric>}} 引用，不能自造数值。必答章节、表格、图表和评估项由当前领域契约决定，不在工具描述里写死行业或信贷要求。支持 stage/appendBody/bodyEdits 分段保存，最终 useDraft=true 合成；草稿不作交付。缺失事实先取证或集中询问用户，不把未闭环占位写入正式文档。', Type.Object({
     title: Type.String(), sections: Type.Array(Type.Object({
       key: Type.String(), title: Type.Optional(Type.String()), body: Type.Optional(Type.String()),
       decisionContext: Type.Optional(Type.Object({entity:Type.String(),period:Type.String(),scope:Type.String()},{description:'正式报告在 subject 章填写评价主体、最近完整年度和合并口径；服务端据核实事实裁决偿债门槛'})),
@@ -587,7 +587,7 @@ export default function afExtension(pi: PiLike) {
       }))),
       charts: Type.Optional(Type.Array(Type.Object({
         kind: Type.Union([Type.Literal('line'), Type.Literal('bar'), Type.Literal('flow')]),
-        title: Type.String(), caption: Type.String({ description: '读图结论、信用影响与局限；数字用 claim 占位符' }),
+        title: Type.String(), caption: Type.String({ description: '读图结论、业务影响与局限；数字用 claim 占位符' }),
         metrics: Type.Optional(Type.Array(Type.String(), { description: '同指标不同期间的已核实 metric ID；主体、单位、口径必须一致' })),
         steps: Type.Optional(Type.Array(Type.String(), { description: 'flow 的二至六步定性路径，每步不超过四十字' })),
       }))),

@@ -6,7 +6,7 @@
 
 **第四阶段限定案例通过；整体升级尚未完成。**
 
-> 2026-11-17 系统复核见 [system-review/resolution.md](../system-review/resolution.md)：R01—R13 已修复并加入常规回归（293 passed），原始 17 个反例均不再复现；但 A01—A06 架构收尾和第四阶段证据缺口仍未关闭。**本页的真实案例证据采集于系统复核修复前**；R05/R07 收紧了结构化数据和数值检查，冻结前必须在修复后的候选版本上重跑案例，不能把本页当作当前代码的最终认证。
+> 2026-11-17 系统复核见 [system-review/resolution.md](../system-review/resolution.md)：R01—R13 已修复并加入常规回归（294 passed），原始 17 个反例均不再复现；新模块化入口、A02 通用文案和 A03 模板执行已收口；A04/A05/A06 仍有部分项，第四阶段证据缺口也未关闭。**本页的真实案例证据采集于系统复核修复前**；R05/R07 收紧了结构化数据和数值检查，冻结前必须在修复后的候选版本上重跑案例，不能把本页当作当前代码的最终认证。
 
 同一套通用框架分别在两个隔离环境运行：
 
@@ -22,7 +22,7 @@
 - 候选代码 HEAD：`f3594a9b6140e0c6fd6f195eef63300f7da5aafc`
 - 工作区有 119 个未提交文件；**代码尚未冻结**。
 - 关键文件哈希、领域 revision/摘要、模型和配置：[baseline.md](baseline.md)、[SHA256SUMS.txt](SHA256SUMS.txt)。
-- 常规 Rust：**293 passed / 0 failed / 8 ignored**（[rust-tests.txt](rust-tests.txt)）。
+- 常规 Rust：**294 passed / 0 failed / 8 ignored**（[rust-tests.txt](rust-tests.txt)）。
 - 第三阶段复核反例 **10/10**，启动前核对 **3/3**：见 [edge/](edge/)。
 - 定向边界测试 **20/20**：[edge/targeted-tests.txt](edge/targeted-tests.txt)。
 - 第二阶段、第三阶段浏览器验收在本次代码上重跑通过：见 [env/phase-two-server.log](env/phase-two-server.log)、[env/phase-three-server.log](env/phase-three-server.log)。
@@ -149,7 +149,7 @@
 - 真实案例中审核偏宽（P4-7）。
 - 基线未提交（P4-8）。
 
-修复后：293 项常规测试、第三阶段 10/10、启动核对 3/3、20 项定向测试、两个浏览器验收全部通过。
+修复后：294 项常规测试、第三阶段 10/10、启动核对 3/3、20 项定向测试、两个浏览器验收全部通过。
 
 ## 十一、耗时与成本
 

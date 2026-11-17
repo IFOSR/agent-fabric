@@ -355,7 +355,7 @@ pub(super) fn semantic_issues(section: &Value, findings: &[&Value], body: &str) 
             let rising = ["扩张", "增长", "增加"].contains(&&cap[1]);
             if (rising && value <= 0.) || (!rising && value >= 0.) {
                 let mut item = issue("GROWTH_DIRECTION_CONFLICT", section,
-                    "同一行增长率与文字方向相反；请按已核实增长率重核变化及信用影响，不要将指标评分方向当成实际增减方向");
+                    "同一行增长率与文字方向相反；请按已核实增长率重核变化及业务影响，不要将指标评分方向当成实际增减方向");
                 item["line"] = json!(line + 1);
                 item["excerpt"] = json!(text);
                 item["selector"] = json!(refs[0][1].trim());
@@ -1050,7 +1050,7 @@ pub(super) fn validation_decision_request(
         .collect::<Vec<_>>()
         .join("\n");
     let body = format!(
-        "{}\n\n涉及章节：{}。影响：{}。\n{}\n建议补充或修正证据；若现有证据口径已明确，可确认该口径后继续修订。确认口径不等于确认缺失数值，正式报告仍须完成核验。接受限制只可形成研究结果，不能代替正式授信审批。\n\n其他独立工作继续保留并推进；答复后复用已有成果，恢复本问题及下游。",
+        "{}\n\n涉及章节：{}。影响：{}。\n{}\n建议补充或修正证据；若现有证据口径已明确，可确认该口径后继续修订。确认口径不等于确认缺失数值，正式报告仍须完成核验。接受限制只可形成研究结果，不能代替正式审批。\n\n其他独立工作继续保留并推进；答复后复用已有成果，恢复本问题及下游。",
         issue_summary, section, impact_label, missing_items
     );
     let meta = json!({

@@ -568,7 +568,7 @@ pub fn assess(
         }
         if status == "unaddressed" {
             if assessment.is_null() {
-                issues.push("必须逐项提交 assessments：supported/gap/not_applicable，说明分析、信用影响、下一步；缺口另需具体 reason".into());
+                issues.push("必须逐项提交 assessments：supported/gap/not_applicable，说明分析、业务影响、下一步；缺口另需具体 reason".into());
             } else if !explained {
                 let missing: Vec<_> = ["analysis", "creditImpact", "nextAction"]
                     .into_iter()
@@ -668,7 +668,7 @@ pub fn assess(
             }
         }
     }
-    json!({"decision":decision,"decisionResolved":counts("decision_resolved"),"schemaVersion":1,"revisionId":effective.revision_id,"configDigest":effective.digest,"packages":effective.domain_packages,"obligationCount":rows.len(),"supported":counts("supported"),"gaps":counts("gap"),"policyPending":counts("policy_pending"),"unaddressed":counts("unaddressed"),"decisionBoundary":if declined{"decision_complete"}else if critical.is_empty(){"human_review_required"}else{"research_only"},"criticalOpenItems":critical,"rows":rows,"errors":errors,"canPublish":errors.is_empty(),"meaning":"履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或授信审批"})
+    json!({"decision":decision,"decisionResolved":counts("decision_resolved"),"schemaVersion":1,"revisionId":effective.revision_id,"configDigest":effective.digest,"packages":effective.domain_packages,"obligationCount":rows.len(),"supported":counts("supported"),"gaps":counts("gap"),"policyPending":counts("policy_pending"),"unaddressed":counts("unaddressed"),"decisionBoundary":if declined{"decision_complete"}else if critical.is_empty(){"human_review_required"}else{"research_only"},"criticalOpenItems":critical,"rows":rows,"errors":errors,"canPublish":errors.is_empty(),"meaning":"履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或业务审批"})
 }
 
 pub fn markdown(assurance: &Value) -> String {
@@ -676,7 +676,7 @@ pub fn markdown(assurance: &Value) -> String {
         return String::new();
     }
     let mut out = String::from("## 业务履约与决策边界\n\n");
-    out.push_str(if assurance["decisionBoundary"]=="research_only" {"**当前仅可作为研究意见。关键取证或政策条件尚未闭环，不形成完整评分、正式准入或审批额度。**\n\n"} else {"**取证与交付清单已完成，仍须人工复核业务判断和授信审批。**\n\n"});
+    out.push_str(if assurance["decisionBoundary"]=="research_only" {"**当前仅可作为研究意见。关键取证或政策条件尚未闭环，不形成完整评分、正式准入或审批额度。**\n\n"} else {"**取证与交付清单已完成，仍须人工复核业务判断和审批。**\n\n"});
     out.push_str("| 必查事项 | 覆盖状态 | 责任方 | 结论影响与下一步 |\n|---|---|---|---|\n");
     for row in array(assurance, "rows") {
         let label = match text(&row, "status") {
@@ -714,7 +714,7 @@ pub fn markdown(assurance: &Value) -> String {
             crate::report::cell(&detail)
         ));
     }
-    out.push_str("\n清单按本报告生成时冻结；完整规范出处、知识引用、结论和证据定位见该报告版本的审计记录。覆盖状态不等于信用评级。\n\n");
+    out.push_str("\n清单按本报告生成时冻结；完整规范出处、知识引用、结论和证据定位见该报告版本的审计记录。覆盖状态不等于业务评级。\n\n");
     out
 }
 
@@ -762,7 +762,7 @@ pub fn overview(assurance: &Value) -> String {
             if assurance["decisionBoundary"] == "research_only" {
                 "仅列已核实指标与局部试算，不形成完整维度分数"
             } else {
-                "已核对交付覆盖，评级与授信仍待人工复核"
+                "已核对交付覆盖，评级与业务审批仍待人工复核"
             }
         ));
     }

@@ -7,7 +7,7 @@
 - 原始复核：17 passed（17 个缺陷均复现）
 - 修复后：[probe-results-fixed.txt](probe-results-fixed.txt) **0 passed / 17 failed**
 - 这里的 `failed` 表示原断言不再成立，即缺陷不再复现，不是测试失败未处理。
-- 常规回归：**293 passed / 0 failed / 8 ignored**
+- 常规回归：**294 passed / 0 failed / 8 ignored**
 
 ## P1 修复
 
@@ -32,8 +32,8 @@
 | 编号 | 状态 | 说明 |
 |---|---|---|
 | A01 | 模块化任务已收口 | 模块化任务的旧报告确认路径已停用；`af_report_render` 对带模块契约的任务直接拒绝，必须走 `af_deliver` 与“依据与交付”。纯旧任务保留读取/兼容写入，不能宣称历史路径已迁移。 |
-| A02 | 部分修复 | 通用决策引擎由 `credit_decision` 更名为 `decision`，核心不再引用信贷命名的模块；`assurance.rs`、旧恢复提示、Pi 旧报告工具描述仍有信贷语义，完整迁移未完成。 |
-| A03 | 未完成 | 新文档组装记录 templateDigest，但未逐项执行 required_headings/requiredTables；当前主要依赖模块内容和标准检查。 |
+| A02 | 基本完成 | 决策引擎更名为 `decision`；核心恢复提示、assurance 文案、旧报告说明和 Pi 报告工具描述改为通用领域/业务语义，不再写死三年财务、五项敏感性、授信额度等要求。`creditImpact` 等历史 API 字段保留兼容，旧报告/历史数据仍可能含信贷文案。 |
+| A03 | 已修复 | 新文档组装按冻结交付章节检查 `required_headings` 和 `requiredTables`（含必需列）；缺少模板小节/表格时拒绝交付。回归：`review_document_must_satisfy_frozen_template`。旧案例需按新模板重跑。 |
 | A04 | 部分修复 | `adopted_result` 优先使用 `frozen.findings` 的 claims 和 `frozen.evidence`，live findings 只用于判断是否仍适用；提交内联且确认的 findings 已补入 frozen 引用集合。 |
 | A05 | 部分修复 | Pi `af_deliver` 删除未使用的 `data`，补 `allowedLiterals`、回执 `effect`，描述改为“有模块时不得省略 resultIds”；结果展示仍以 JSON 为主。 |
 | A06 | 部分修复 | `af_deliver_self`/`af_submit_result` 的写事务内已重查当前契约、依赖、需求版本和 finding 有效性；尚未做可控屏障并发测试，不宣称并发安全。 |

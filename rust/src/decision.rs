@@ -150,7 +150,7 @@ pub fn resolve(e: &EffectiveScenario, findings: &[Value], sections: &[Value]) ->
     let rejected = !conflict && tests.iter().any(|t| t["status"] == "failed");
     json!({"status":if conflict{"conflicting_evidence"}else if rejected{"declined"}else{"needs_full_assessment"},"policyRef":policy.knowledge_ref,
         "entity":entity,"period":period,"scope":scope,"tests":tests,
-        "conclusion":if rejected{"拒绝新增授信"}else{""},"incrementalLimitCny":if rejected{json!(0)}else{Value::Null},
+        "conclusion":if rejected{"本次申请未通过"}else{""},"incrementalLimitCny":if rejected{json!(0)}else{Value::Null},
         "meaning":"授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查"})
 }
 
@@ -158,7 +158,7 @@ pub fn markdown(d: &Value) -> String {
     if d["status"] != "declined" {
         return String::new();
     }
-    let mut out=String::from("## 授信决策结论\n\n**拒绝新增授信；本次新增建议额度为 0 元。**\n\n采用领域包的偿债硬门槛优先方法。以下已核验事实触发否决，评分和理论额度不能覆盖该结果。该结论是授信分析建议。\n\n| 偿债底线 | 年度 | 实际值 | 最低条件 | 判定 |\n|---|---|---|---|---|\n");
+    let mut out=String::from("## 决策结论\n\n**本次申请未通过；新增建议额度为 0 元。**\n\n采用领域包的硬门槛优先方法。以下已核验事实触发否决，评分和理论额度不能覆盖该结果。该结论是业务分析建议。\n\n| 决策门槛 | 年度 | 实际值 | 最低条件 | 判定 |\n|---|---|---|---|---|\n");
     for t in d["tests"]
         .as_array()
         .into_iter()
