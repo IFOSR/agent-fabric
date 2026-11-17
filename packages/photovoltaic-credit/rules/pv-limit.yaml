@@ -43,7 +43,8 @@
   sourceRef: 光伏滤网规则更新-0413.xlsx / 风险评估-客户
 
 # 授信额度测算：T=[(Dm/(1-Dm)-L0/EQU)*NA+L0]*Di*C*M
-# 该公式来自银行额度计算表；C/M 调节系数缺失时登记缺口，不得默认 1。
+# 该公式来自银行额度计算表。规则参数须显式选择分类；C/M=1 只允许
+# 明示为理论情景假设，绝不作为银行审批参数的默认值。
 - id: K-CALC-PV-LIMIT
   authority: B
   status: pending
@@ -51,6 +52,45 @@
   expr: "((Dm/(1-Dm) - L0/EQU) * NA + L0) * Di * C * M"
   params:
     inputUnits: { L0: cny, EQU: cny, NA: cny, Dm: ratio, Di: ratio, C: factor, M: factor }
+    inputSources:
+      Dm:
+        kind: knowledge_parameter
+        selectionGroup: credit_limit_industry
+        knowledgeId: K-PV-REF-LIMIT
+        purpose: theoretical
+        choices:
+          manufacturing_large_medium:
+            label: 大中制造业
+            value: 0.18591813011230299
+            quote: "| 9 | 大中制造业 | 0.18591813011230299 | 0.28868986744047098 |"
+          manufacturing_small_micro:
+            label: 小微制造业
+            value: 0.188609651011058
+            quote: "| 15 | 小微制造业 | 0.188609651011058 | 0.49070773790375299 |"
+      Di:
+        kind: knowledge_parameter
+        selectionGroup: credit_limit_industry
+        knowledgeId: K-PV-REF-LIMIT
+        purpose: theoretical
+        choices:
+          manufacturing_large_medium:
+            label: 大中制造业
+            value: 0.28868986744047098
+            quote: "| 9 | 大中制造业 | 0.18591813011230299 | 0.28868986744047098 |"
+          manufacturing_small_micro:
+            label: 小微制造业
+            value: 0.49070773790375299
+            quote: "| 15 | 小微制造业 | 0.188609651011058 | 0.49070773790375299 |"
+      C:
+        kind: scenario_assumption
+        knowledgeId: K-PV-DECISION-RESOLUTION
+        purpose: theoretical
+        allowedValues: [1]
+      M:
+        kind: scenario_assumption
+        knowledgeId: K-PV-DECISION-RESOLUTION
+        purpose: theoretical
+        allowedValues: [1]
   inputs:
     L0:
       metric: credit_limit_calculation.L0_total_liabilities

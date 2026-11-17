@@ -20,6 +20,9 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PackageManifest {
+    /// Optional build contract, owned by this package.
+    #[serde(default)]
+    pub build: Option<String>,
     #[serde(default)]
     pub api_version: String,
     #[serde(default)]
@@ -128,6 +131,16 @@ pub struct PackageSkill {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeliveryAsset {
+    #[serde(default)]
+    pub instructions_file: String,
+    #[serde(default)]
+    pub instructions: String,
+    #[serde(default)]
+    pub decision_policy: Option<crate::credit_decision::DecisionPolicy>,
+    #[serde(default)]
+    pub auto_compose: Option<bool>,
+    #[serde(default)]
+    pub completion_target: String,
     /// Additive business obligations; an industry package may contribute these without replacing the template.
     #[serde(default)]
     pub obligations_file: String,
@@ -249,6 +262,7 @@ pub struct FixtureRef {
 
 #[derive(Debug, Clone, Default)]
 pub struct LoadedPackage {
+    pub build: Option<super::build::BuildPlan>,
     pub dir: PathBuf,
     pub digest: String,
     pub manifest: PackageManifest,
@@ -289,6 +303,10 @@ pub struct ComposedKnowledge {
 
 #[derive(Debug, Clone, Default)]
 pub struct ComposedDelivery {
+    pub instructions: String,
+    pub decision_policy: Option<crate::credit_decision::DecisionPolicy>,
+    pub auto_compose: Option<bool>,
+    pub completion_target: String,
     pub obligations: Vec<crate::assurance::Obligation>,
     pub template_text: String,
     pub sections: Vec<SectionBind>,
@@ -297,6 +315,8 @@ pub struct ComposedDelivery {
 
 #[derive(Debug, Clone, Default)]
 pub struct ComposedPackage {
+    pub build: Option<super::build::BuildPlan>,
+    pub build_report: Option<super::build::BuildReport>,
     pub packages: Vec<PackageRef>,
     pub metrics: BTreeMap<String, MetricDef>,
     pub knowledge: Vec<KnowledgeEntry>,
@@ -336,16 +356,23 @@ pub fn load_package(dir: &Path) -> Result<LoadedPackage> {
     let manifest_path = dir.join("package.yaml");
     let text = fs::read_to_string(&manifest_path)
         .with_context(|| format!("read {}", manifest_path.display()))?;
-    let manifest: PackageManifest =
-        serde_yaml::from_str(&text).with_context(|| format!("parse {}", manifest_path.display()))?;
+    let manifest: PackageManifest = serde_yaml::from_str(&text)
+        .with_context(|| format!("parse {}", manifest_path.display()))?;
     if manifest.id.trim().is_empty() {
         bail!("package.yaml 缺少 id：{}", manifest_path.display());
     }
+    let build = manifest.build.as_ref().map(|file| -> Result<super::build::BuildPlan> {
+        let mut plan: super::build::BuildPlan = serde_yaml::from_str(&fs::read_to_string(dir.join(file))?)?;
+        plan.package_id = manifest.id.clone();
+        plan.source_file = file.clone();
+        Ok(plan)
+    }).transpose()?;
     let digest = digest_dir(dir)?;
     let mut package = LoadedPackage {
         dir: dir.to_path_buf(),
         digest,
         manifest: manifest.clone(),
+        build,
         ..Default::default()
     };
     {
@@ -381,21 +408,30 @@ pub fn load_package(dir: &Path) -> Result<LoadedPackage> {
     }
 
     for file in &manifest.assets.knowledge {
-        package.knowledge.extend(read_knowledge_file(dir, file, None, &manifest.id)?);
-    }
-    for file in &manifest.assets.snapshot {
         package
             .knowledge
-            .extend(read_knowledge_file(dir, file, Some("snapshot"), &manifest.id)?);
+            .extend(read_knowledge_file(dir, file, None, &manifest.id)?);
+    }
+    for file in &manifest.assets.snapshot {
+        package.knowledge.extend(read_knowledge_file(
+            dir,
+            file,
+            Some("snapshot"),
+            &manifest.id,
+        )?);
     }
     for skill in &manifest.assets.skills {
         let path = dir.join(&skill.file);
-        let content = fs::read_to_string(&path)
-            .with_context(|| format!("read skill {}", path.display()))?;
+        let content =
+            fs::read_to_string(&path).with_context(|| format!("read skill {}", path.display()))?;
         let id = if skill.id.trim().is_empty() {
             format!(
                 "SKILL-{}",
-                skill.file.replace(['/', '\\'], "-").trim_end_matches(".md").to_uppercase()
+                skill
+                    .file
+                    .replace(['/', '\\'], "-")
+                    .trim_end_matches(".md")
+                    .to_uppercase()
             )
         } else {
             skill.id.clone()
@@ -464,12 +500,21 @@ pub fn load_package(dir: &Path) -> Result<LoadedPackage> {
         package.authority = Some(policy);
     }
     if let Some(mut delivery) = manifest.assets.delivery.clone() {
+        if !delivery.instructions_file.is_empty() {
+            delivery.instructions = fs::read_to_string(dir.join(&delivery.instructions_file))?;
+        }
         if !delivery.obligations_file.is_empty() {
             let path = dir.join(&delivery.obligations_file);
-            delivery.obligations.extend(serde_yaml::from_str::<Vec<crate::assurance::Obligation>>(&fs::read_to_string(&path)?)
-                .with_context(|| format!("parse {}", path.display()))?);
+            delivery.obligations.extend(
+                serde_yaml::from_str::<Vec<crate::assurance::Obligation>>(&fs::read_to_string(
+                    &path,
+                )?)
+                .with_context(|| format!("parse {}", path.display()))?,
+            );
         }
-        for obligation in &mut delivery.obligations { obligation.package_id = manifest.id.clone(); }
+        for obligation in &mut delivery.obligations {
+            obligation.package_id = manifest.id.clone();
+        }
         let template_text = if delivery.template.is_empty() {
             String::new()
         } else {
@@ -654,6 +699,12 @@ pub fn compose(packages: &[LoadedPackage]) -> ComposedPackage {
     let mut policy: BTreeMap<String, PolicyClause> = BTreeMap::new();
 
     for package in packages {
+        if let Some(build) = &package.build {
+            if out.build.is_some() {
+                out.issues.push(LintIssue {code: "MULTIPLE_BUILD_CONTRACTS".into(), severity:"error".into(), pointer:"/build".into(), message:"一次构建只能选择一份范围契约".into()});
+            }
+            out.build = Some(build.clone());
+        }
         out.packages.push(PackageRef {
             id: package.manifest.id.clone(),
             version: package.manifest.version.clone(),
@@ -663,7 +714,9 @@ pub fn compose(packages: &[LoadedPackage]) -> ComposedPackage {
         out.issues.extend(package.issues.clone());
         for metric in package.metrics.values() {
             if let Some(existing) = out.metrics.get(&metric.id) {
-                if existing.unit != metric.unit && !package.manifest.overrides.iter().any(|o| o == &metric.id) {
+                if existing.unit != metric.unit
+                    && !package.manifest.overrides.iter().any(|o| o == &metric.id)
+                {
                     out.issues.push(LintIssue {
                         code: "METRIC_UNIT_CONFLICT".into(),
                         severity: "error".into(),
@@ -729,8 +782,24 @@ pub fn compose(packages: &[LoadedPackage]) -> ComposedPackage {
         }
         if let Some(delivery) = &package.delivery {
             let composed = out.delivery.get_or_insert_with(ComposedDelivery::default);
-            if !package.template_text.is_empty() { composed.template_text = package.template_text.clone(); }
-            if !delivery.sections.is_empty() { composed.sections = delivery.sections.clone(); }
+            if !delivery.instructions.is_empty() {
+                composed.instructions = delivery.instructions.clone();
+            }
+            if !package.template_text.is_empty() {
+                composed.template_text = package.template_text.clone();
+            }
+            if !delivery.sections.is_empty() {
+                composed.sections = delivery.sections.clone();
+            }
+            if delivery.auto_compose.is_some() {
+                composed.auto_compose = delivery.auto_compose;
+            }
+            if !delivery.completion_target.is_empty() {
+                composed.completion_target = delivery.completion_target.clone();
+            }
+            if let Some(policy) = &delivery.decision_policy {
+                composed.decision_policy = Some(policy.clone());
+            }
             composed.package_id = package.manifest.id.clone();
             composed.obligations.extend(delivery.obligations.clone());
         }
@@ -745,6 +814,7 @@ pub fn compose(packages: &[LoadedPackage]) -> ComposedPackage {
     out.knowledge = knowledge.into_values().collect();
     out.rules = rules.into_values().collect();
     out.policy = policy.into_values().collect();
+    super::build::compile(&mut out);
     out
 }
 
@@ -910,7 +980,9 @@ pub fn lint_with(
                         format!("/rules/{}", rule.id),
                         format!("threshold 缺 metric：{}", rule.id),
                     );
-                } else if options.check_metric_contract && !composed.metrics.contains_key(&rule.metric) {
+                } else if options.check_metric_contract
+                    && !composed.metrics.contains_key(&rule.metric)
+                {
                     push(
                         "METRIC_NOT_DECLARED",
                         "error",
@@ -953,7 +1025,9 @@ pub fn lint_with(
                     );
                 }
                 for (var, input) in &rule.inputs {
-                    if options.check_metric_contract && !composed.metrics.contains_key(&input.metric) {
+                    if options.check_metric_contract
+                        && !composed.metrics.contains_key(&input.metric)
+                    {
                         push(
                             "METRIC_NOT_DECLARED",
                             "error",
@@ -988,7 +1062,8 @@ pub fn lint_with(
                     );
                 }
                 for constraint in &rule.constraints {
-                    if let Err(err) = crate::domain::checker::validate_condition(constraint, &vars) {
+                    if let Err(err) = crate::domain::checker::validate_condition(constraint, &vars)
+                    {
                         push(
                             "FORMULA_CONSTRAINT_INVALID",
                             "error",
@@ -997,8 +1072,13 @@ pub fn lint_with(
                         );
                     }
                 }
-                if let Err(err)=crate::domain::checker::validate_formula_cases(rule,&vars) {
-                    push("FORMULA_CASES_INVALID","error",format!("/rules/{}/params/cases",rule.id),err);
+                if let Err(err) = crate::domain::checker::validate_formula_cases(rule, &vars) {
+                    push(
+                        "FORMULA_CASES_INVALID",
+                        "error",
+                        format!("/rules/{}/params/cases", rule.id),
+                        err,
+                    );
                 }
                 if rule.tolerance.is_none() && !rule.claim.is_empty() {
                     push(
@@ -1098,15 +1178,104 @@ pub fn lint_with(
 
     // delivery binds must match template keys and must not reference unknown roles
     if let Some(delivery) = &composed.delivery {
-        let keys: BTreeSet<String> = crate::scenario::template_sections(&delivery.template_text)
-            .into_iter()
-            .map(|(k, _)| k)
-            .collect();
+        if !matches!(
+            delivery.completion_target.as_str(),
+            "" | "research" | "formal_decision"
+        ) {
+            push(
+                "COMPLETION_TARGET_INVALID",
+                "error",
+                "/delivery/completionTarget".into(),
+                "完成目标须为 research 或 formal_decision".into(),
+            );
+        }
+        let keys: BTreeSet<String> = if delivery.template_text.trim().is_empty() {
+            BTreeSet::new()
+        } else {
+            crate::scenario::template_sections(&delivery.template_text)
+                .into_iter().map(|(k, _)| k).collect()
+        };
+        if let Some(policy) = &delivery.decision_policy {
+            if !composed
+                .knowledge
+                .iter()
+                .any(|k| k.id == policy.knowledge_ref)
+                || policy.gates.is_empty()
+            {
+                push(
+                    "DECISION_POLICY_INVALID",
+                    "error",
+                    "/delivery/decisionPolicy".into(),
+                    "决策必须绑定已存在的方法与至少一个底线".into(),
+                );
+            }
+            for gate in &policy.gates {
+                if gate.years == 0
+                    || gate.years > 10
+                    || !gate.minimum.is_finite()
+                    || composed
+                        .metrics
+                        .get(&gate.metric)
+                        .is_none_or(|m| m.unit != gate.unit)
+                {
+                    push(
+                        "DECISION_GATE_INVALID",
+                        "error",
+                        "/delivery/decisionPolicy/gates".into(),
+                        format!("无效决策门槛 {}", gate.id),
+                    );
+                }
+            }
+            let grouped: Vec<_> = policy
+                .report_groups
+                .iter()
+                .flat_map(|g| g.sections.iter())
+                .collect();
+            if !grouped.is_empty()
+                && (grouped.len() != keys.len()
+                    || grouped.iter().copied().collect::<BTreeSet<_>>().len() != keys.len()
+                    || grouped.iter().any(|k| !keys.contains(*k)))
+            {
+                push(
+                    "DECISION_REPORT_GROUPS_INVALID",
+                    "error",
+                    "/delivery/decisionPolicy/reportGroups".into(),
+                    "标准章节分组必须恰好包含全部内部章节且不重复".into(),
+                );
+            }
+        }
         let mut obligation_ids = BTreeSet::new();
         for obligation in &delivery.obligations {
-            let errors = crate::assurance::lint(obligation, &delivery.sections.iter().map(|s| s.key.clone()).collect(), &composed.metrics.keys().cloned().collect(), &composed.knowledge.iter().map(|k| k.id.clone()).chain(composed.policy.iter().map(|p|p.id.clone())).collect(), known_roles);
-            for error in errors { push("INVALID_DELIVERY_OBLIGATION", "error", format!("/delivery/obligations/{}", obligation.id), error); }
-            if !obligation_ids.insert(&obligation.id) { push("DUPLICATE_DELIVERY_OBLIGATION", "error", format!("/delivery/obligations/{}", obligation.id), "履约事项 ID 必须唯一".into()); }
+            let errors = crate::assurance::lint(
+                obligation,
+                &delivery.sections.iter().map(|s| s.key.clone())
+                    .chain(composed.build_report.iter().flat_map(|b| b.retained_modules.iter().map(|m| m.id.clone())))
+                    .collect(),
+                &composed.metrics.keys().cloned().collect(),
+                &composed
+                    .knowledge
+                    .iter()
+                    .map(|k| k.id.clone())
+                    .chain(composed.policy.iter().map(|p| p.id.clone()))
+                    .collect(),
+                known_roles,
+            );
+            for error in errors {
+                push(
+                    "INVALID_DELIVERY_OBLIGATION",
+                    "error",
+                    format!("/delivery/obligations/{}", obligation.id),
+                    error,
+                );
+            }
+            if !obligation_ids.insert(&obligation.id) {
+                push(
+                    "DUPLICATE_DELIVERY_OBLIGATION",
+                    "error",
+                    format!("/delivery/obligations/{}", obligation.id),
+                    "履约事项 ID 必须唯一".into(),
+                );
+            }
         }
         let mut seen = BTreeSet::new();
         for section in &delivery.sections {
@@ -1183,6 +1352,10 @@ pub fn lint_with(
         }
     }
 
+    issues.extend(super::contracts::lint(
+        composed,
+        options.check_metric_contract,
+    ));
     issues
 }
 
@@ -1243,10 +1416,7 @@ mod tests {
                 "<!--@\nid: K-RULE-X\nkind: rule\nauthority: B\nstatus: confirmed\ntitle: industry\n-->\nindustry\n",
             )],
         );
-        let composed = compose(&[
-            load_package(&base).unwrap(),
-            load_package(&over).unwrap(),
-        ]);
+        let composed = compose(&[load_package(&base).unwrap(), load_package(&over).unwrap()]);
         assert_eq!(composed.knowledge.len(), 1);
         assert_eq!(composed.knowledge[0].title, "industry");
         fs::remove_dir_all(&base).ok();
@@ -1287,11 +1457,7 @@ mod contract_tests {
     use std::path::PathBuf;
 
     fn pkg(tag: &str, manifest: &str, files: &[(&str, &str)]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "af-manifest-{}-{}",
-            tag,
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("af-manifest-{}-{}", tag, std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let mut f = fs::File::create(dir.join("package.yaml")).unwrap();
@@ -1315,6 +1481,22 @@ mod contract_tests {
             .filter(|issue| issue.is_error())
             .map(|issue| issue.code)
             .collect()
+    }
+
+    #[test]
+    fn photovoltaic_package_overrides_common_research_completion_target() {
+        let packages = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("packages");
+        let common = load_package(&packages.join("common-credit")).unwrap();
+        let new_energy = load_package(&packages.join("new-energy")).unwrap();
+        let photovoltaic = load_package(&packages.join("photovoltaic-credit")).unwrap();
+        let composed = compose(&[common, new_energy, photovoltaic]);
+        let delivery = composed.delivery.expect("photovoltaic delivery contract");
+        assert_eq!(delivery.completion_target, "formal_decision");
+        assert_eq!(delivery.auto_compose, Some(true));
+        assert_eq!(delivery.obligations.len(), 95);
     }
 
     #[test]
@@ -1390,9 +1572,21 @@ mod contract_tests {
             )],
         );
         let errors = lint_errors(&dir);
-        assert!(errors.contains(&"METRIC_NOT_DECLARED".to_string()), "{:?}", errors);
-        assert!(errors.contains(&"THRESHOLD_OP_INVALID".to_string()), "{:?}", errors);
-        assert!(errors.contains(&"FORMULA_EXPR_INVALID".to_string()), "{:?}", errors);
+        assert!(
+            errors.contains(&"METRIC_NOT_DECLARED".to_string()),
+            "{:?}",
+            errors
+        );
+        assert!(
+            errors.contains(&"THRESHOLD_OP_INVALID".to_string()),
+            "{:?}",
+            errors
+        );
+        assert!(
+            errors.contains(&"FORMULA_EXPR_INVALID".to_string()),
+            "{:?}",
+            errors
+        );
         fs::remove_dir_all(&dir).ok();
     }
 }

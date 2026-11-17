@@ -1,0 +1,120 @@
+118 |     pub fn is_running(&self, execution_id: &str) -> bool {
+    |            ^^^^^^^^^^
+
+warning: function `on_checkpoint_answer` is never used
+    --> src/real.rs:3340:8
+     |
+3340 | pub fn on_checkpoint_answer(state: &AppState, task_id: &str) -> Result<()> {
+     |        ^^^^^^^^^^^^^^^^^^^^
+
+warning: field `approval_required` is never read
+  --> src/scenario/mod.rs:70:9
+   |
+62 | pub struct Scenario {
+   |            -------- field in this struct
+...
+70 |     pub approval_required: Vec<String>,
+   |         ^^^^^^^^^^^^^^^^^
+   |
+   = note: `Scenario` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: methods `delivery_summary` and `role_tools` are never used
+   --> src/scenario/mod.rs:204:12
+    |
+202 | impl Scenario {
+    | ------------- methods in this implementation
+203 |     /// Report disclaimer / delivery note declared by the scenario or its domain package.
+204 |     pub fn delivery_summary(&self) -> String {
+    |            ^^^^^^^^^^^^^^^^
+...
+221 |     pub fn role_tools(
+    |            ^^^^^^^^^^
+
+warning: function `is_preview_intent` is never used
+   --> src/scenario/builder.rs:102:8
+    |
+102 | pub fn is_preview_intent(text: &str) -> bool {
+    |        ^^^^^^^^^^^^^^^^^
+
+warning: function `latest_user_texts` is never used
+   --> src/scenario/builder.rs:116:4
+    |
+116 | fn latest_user_texts(state: &AppState, task_id: &str) -> Vec<String> {
+    |    ^^^^^^^^^^^^^^^^^
+
+warning: function `assistant_message` is never used
+   --> src/scenario/builder.rs:132:8
+    |
+132 | pub fn assistant_message(state: &AppState, task_id: &str, content: &str) -> ApiResult<()> {
+    |        ^^^^^^^^^^^^^^^^^
+
+warning: function `bullet` is never used
+   --> src/scenario/builder.rs:176:4
+    |
+176 | fn bullet(items: &[String]) -> String {
+    |    ^^^^^^
+
+warning: function `understanding_reply` is never used
+   --> src/scenario/builder.rs:476:4
+    |
+476 | fn understanding_reply(editable: &EditableScenario, draft_seq: i64, applied: bool) -> String {
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: method `runtime_scenario` is never used
+    --> src/scenario/service.rs:2943:12
+     |
+  58 | impl ScenarioService {
+     | -------------------- method in this implementation
+...
+2943 |     pub fn runtime_scenario(&self, task_id: &str) -> ApiResult<Option<Scenario>> {
+     |            ^^^^^^^^^^^^^^^^
+
+warning: function `sync_knowledge` is never used
+   --> src/scenario/sources.rs:176:8
+    |
+176 | pub fn sync_knowledge(service: &ScenarioService, editable: &mut EditableScenario) -> ApiResult<()> {
+    |        ^^^^^^^^^^^^^^
+
+warning: method `enabled_roles` is never used
+   --> src/settings.rs:668:12
+    |
+ 13 | impl SettingsService {
+    | -------------------- method in this implementation
+...
+668 |     pub fn enabled_roles(&self) -> Vec<String> {
+    |            ^^^^^^^^^^^^^
+
+warning: field `max_fetch_chars` is never read
+   --> src/web.rs:120:9
+    |
+116 | pub struct WebOptions {
+    |            ---------- field in this struct
+...
+120 |     pub max_fetch_chars: usize,
+    |         ^^^^^^^^^^^^^^^
+    |
+    = note: `WebOptions` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: function `excerpt` is never used
+    --> src/web.rs:1057:8
+     |
+1057 | pub fn excerpt(text: &str, query: &str, max_chars: usize) -> String {
+     |        ^^^^^^^
+
+warning: function `query_from_brief` is never used
+    --> src/web.rs:1080:8
+     |
+1080 | pub fn query_from_brief(brief: &str) -> String {
+     |        ^^^^^^^^^^^^^^^^
+
+warning: `af-server` (bin "af-server" test) generated 30 warnings (run `cargo fix --bin "af-server" -p af-server --tests` to apply 4 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.77s
+     Running unittests src/main.rs (rust/target/debug/deps/af_server-1b3444af881a8c57)
+
+running 3 tests
+test real::phase_two_tests::phase_three_delivery::entry_check::business_sentence_is_not_a_valid_literal_exemption ... ok
+test real::phase_two_tests::phase_three_delivery::entry_check::pure_numeric_allowlist_is_rejected ... ok
+test real::phase_two_tests::phase_three_delivery::entry_check::required_dependency_content_is_not_omitted ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 301 filtered out; finished in 0.64s
+

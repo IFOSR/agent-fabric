@@ -116,6 +116,81 @@ impl SettingsService {
         }
     }
 
+    /// Output budget AF expects to be usable after a compaction. This mirrors
+    /// the runtime's own clamp rule (`max(4096, 15% of input)` held back from
+    /// the window) so the reserve below is derived, not guessed.
+    pub fn target_output_tokens(&self, profile: Option<&Value>) -> u32 {
+        let configured = profile
+            .and_then(|p| p["maxTokens"].as_u64())
+            .map(|v| v as u32)
+            .unwrap_or(self.config.recovery.target_output_tokens);
+        configured
+            .max(self.config.recovery.min_output_tokens)
+            .max(1)
+    }
+
+    /// Compaction reserve for one model: keep enough context free that after
+    /// Pi's own safety clamp the request still has the target output budget.
+    /// Solves `window - input - max(4096, 0.15*input) >= target` for input and
+    /// turns it into the reserve Pi compares against.
+    pub fn compaction_reserve_tokens(&self, context_window: u32, target_output: u32) -> u32 {
+        if context_window == 0 {
+            return 0;
+        }
+        let window = f64::from(context_window);
+        let target = f64::from(target_output.min(context_window));
+        let ratio_safe_input = ((window - target) / 1.15).max(0.0);
+        // Address the fixed 4k clamp margin as well: input may not exceed
+        // window - target - 4096 even when the ratio margin is smaller.
+        let fixed_safe_input = (window - target - 4096.0).max(0.0);
+        let safe_input = ratio_safe_input.min(fixed_safe_input).max(0.0);
+        let reserve = (window - safe_input).ceil() as u64 + 1024;
+        // Never starve a small window: compaction cannot keep more than half of
+        // it verbatim, so a larger reserve would only thrash.
+        reserve.min(u64::from(context_window / 2)).max(1) as u32
+    }
+
+    /// Pi settings for AF's dedicated agent directory. Pi decides when to
+    /// compact before a request; AF therefore has to publish a reserve that
+    /// accounts for the output budget instead of Pi's 16k default.
+    pub fn pi_settings_config(&self) -> Value {
+        let profiles = self.profiles();
+        let mut overrides = Map::new();
+        let mut ordinary: Option<u32> = None;
+        for profile in profiles.as_array().into_iter().flatten() {
+            let Some(provider_id) = profile["provider"].as_str().filter(|id| !id.is_empty()) else {
+                continue;
+            };
+            let Some(name) = profile["name"].as_str().filter(|name| !name.is_empty()) else {
+                continue;
+            };
+            let window = profile["contextWindow"].as_u64().unwrap_or(128_000) as u32;
+            let target = self.target_output_tokens(Some(profile));
+            let reserve = self.compaction_reserve_tokens(window, target);
+            overrides.insert(
+                format!("{provider_id}/{name}"),
+                json!({ "reserveTokens": reserve }),
+            );
+            ordinary = Some(ordinary.map_or(reserve, |current| current.min(reserve)));
+        }
+        let mut compaction = Map::new();
+        compaction.insert("enabled".into(), json!(true));
+        compaction.insert(
+            "reserveTokens".into(),
+            json!(ordinary.unwrap_or_else(|| {
+                self.compaction_reserve_tokens(128_000, self.config.recovery.target_output_tokens)
+            })),
+        );
+        compaction.insert(
+            "keepRecentTokens".into(),
+            json!(self.config.recovery.keep_recent_tokens),
+        );
+        if !overrides.is_empty() {
+            compaction.insert("modelOverrides".into(), Value::Object(overrides));
+        }
+        json!({ "compaction": Value::Object(compaction) })
+    }
+
     pub fn profiles(&self) -> Value {
         let from_config: Vec<Value> = {
             let mut items: Vec<_> = self.config.model.profiles.iter().collect();
@@ -242,12 +317,14 @@ impl SettingsService {
             .unwrap_or_default()
             .into_iter()
             .filter(|e| e["kind"].as_str() == Some("skill"))
-            .map(|e| json!({
-                "id": e["id"],
-                "name": e["name"],
-                "description": e["description"],
-                "status": e["status"],
-            }))
+            .map(|e| {
+                json!({
+                    "id": e["id"],
+                    "name": e["name"],
+                    "description": e["description"],
+                    "status": e["status"],
+                })
+            })
             .collect();
         let disabled: Vec<String> = roles
             .iter()
@@ -385,7 +462,13 @@ impl SettingsService {
                 first_profile = Some(profile_id.clone());
             }
             if self.profile(&profile_id).is_none() {
-                self.add_profile(profile_id.clone(), id.clone(), model.to_string(), None, None)?;
+                self.add_profile(
+                    profile_id.clone(),
+                    id.clone(),
+                    model.to_string(),
+                    None,
+                    None,
+                )?;
             }
         }
         if let Some(first) = first_profile {
@@ -395,13 +478,14 @@ impl SettingsService {
             let current_is_configured = current_provider
                 .as_deref()
                 .map(|provider_id| {
-                    let saved_provider = self.providers().as_array().into_iter().flatten().any(|p| {
-                        p["id"].as_str() == Some(provider_id)
-                            && p["baseUrl"]
-                                .as_str()
-                                .map(|v| !v.is_empty())
-                                .unwrap_or(false)
-                    });
+                    let saved_provider =
+                        self.providers().as_array().into_iter().flatten().any(|p| {
+                            p["id"].as_str() == Some(provider_id)
+                                && p["baseUrl"]
+                                    .as_str()
+                                    .map(|v| !v.is_empty())
+                                    .unwrap_or(false)
+                        });
                     let deployment_provider = self
                         .config
                         .model
@@ -558,12 +642,7 @@ impl SettingsService {
         Ok(self.get())
     }
 
-    pub fn save_agent(
-        &self,
-        actor_id: &str,
-        input: AgentInput,
-        create: bool,
-    ) -> ApiResult<Value> {
+    pub fn save_agent(&self, actor_id: &str, input: AgentInput, create: bool) -> ApiResult<Value> {
         let mut body = json!({
             "name": input.name,
             "description": input.description,
@@ -576,7 +655,8 @@ impl SettingsService {
         if let Some(obj) = body.as_object_mut() {
             obj.retain(|_, v| !v.is_null());
         }
-        self.scenarios.update_agent(actor_id, &input.id, &body, create)?;
+        self.scenarios
+            .update_agent(actor_id, &input.id, &body, create)?;
         Ok(self.get())
     }
 
@@ -604,7 +684,6 @@ impl SettingsService {
         self.model_profile()
     }
 }
-
 
 /// A real, minimal model call. Listing models is not verification: the provider
 /// must answer this completion. Only sanitized metadata is persisted.
@@ -676,10 +755,8 @@ pub fn verify_model_profile(
     })?;
     let status = response.status();
     let body = response.text().unwrap_or_default();
-    let fingerprint = crate::scenario::digest_text(&format!(
-        "{}|{}|{}",
-        provider_id, model, base_url
-    ));
+    let fingerprint =
+        crate::scenario::digest_text(&format!("{}|{}|{}", provider_id, model, base_url));
     if !status.is_success() {
         let message = format!(
             "模型调用返回 HTTP {}：{}",

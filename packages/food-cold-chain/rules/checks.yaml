@@ -1,7 +1,7 @@
 [
   {
     "authority": "B",
-    "status": "pending",
+    "status": "confirmed",
     "id": "R-FOOD-COLD-CHAIN",
     "check": "threshold",
     "metric": "coldchain.temperature.max",

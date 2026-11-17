@@ -1,0 +1,149 @@
+{
+  "previousRevision": "rev_1bfa6f915c9d1220",
+  "effectiveRevision": "rev_65aa340b6467d193",
+  "previewApplicable": true,
+  "validation": {
+    "errorCount": 0,
+    "issues": [
+      {
+        "code": "SECTION_WITHOUT_BINDING",
+        "message": "章节 liquidity 未绑定任何 finding 前缀",
+        "pointer": "/delivery/liquidity",
+        "severity": "warning"
+      }
+    ],
+    "ok": true,
+    "warningCount": 1
+  },
+  "failedBuildIssues": [
+    {
+      "code": "BUILD_ISSUE_OPEN",
+      "message": "准入原件70/85/86与源码75/90存在未裁决版本差异，不能由执行智能体临时选择。",
+      "pointer": "/build/EXP-ADMISSION-VERSION",
+      "severity": "error"
+    },
+    {
+      "code": "SECTION_WITHOUT_BINDING",
+      "message": "章节 liquidity 未绑定任何 finding 前缀",
+      "pointer": "/delivery/liquidity",
+      "severity": "warning"
+    }
+  ],
+  "nonDocumentPreviewApplicable": true,
+  "nonDocumentValidation": {
+    "errorCount": 0,
+    "issues": [],
+    "ok": true,
+    "warningCount": 0
+  },
+  "packages": [
+    {
+      "digest": "15f3c13b57a8962e85a3ad3e2bb3e8948ba73a1973f145f50ffd54ba16872e6c",
+      "id": "common-credit",
+      "layers": [
+        "common-credit"
+      ],
+      "version": "1.4.1"
+    },
+    {
+      "digest": "3c6c77590b09a344ca1e2f55a016bc7376f119e6941a2e15cc67981376ce0f08",
+      "id": "new-energy",
+      "layers": [
+        "common-credit",
+        "new-energy"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "digest": "95c3c9fc79ca7cbbcca0ef1e96cbc29ff34c202432f0b852cee7dde56515fd70",
+      "id": "photovoltaic-credit",
+      "layers": [
+        "common-credit",
+        "new-energy",
+        "photovoltaic"
+      ],
+      "version": "1.6.2"
+    },
+    {
+      "digest": "df8501d472bd20467692cd2f0407317d88d72b17ef72d8c61d8bf6ec08bef2e2",
+      "id": "credit-build-validation",
+      "layers": [],
+      "version": "1.0.0"
+    }
+  ],
+  "activeRules": [
+    {
+      "affects": [
+        "financial",
+        "operations",
+        "sensitivity",
+        "recommendation"
+      ],
+      "assert": "",
+      "authority": "B",
+      "businessMeaning": "流动比率",
+      "category": "calculation",
+      "check": "formula",
+      "claim": "financials.metrics.current_ratio.latest",
+      "constraints": [
+        "CL > 0"
+      ],
+      "expr": "CA / CL",
+      "id": "K-CALC-FIN-CURRENT",
+      "inputs": {
+        "CA": {
+          "metric": "financials.balance.current_assets",
+          "required": true
+        },
+        "CL": {
+          "metric": "financials.balance.current_liabilities",
+          "required": true
+        }
+      },
+      "metric": "",
+      "op": "",
+      "packageId": "common-credit",
+      "params": {
+        "inputUnits": {
+          "CA": "cny",
+          "CL": "cny"
+        }
+      },
+      "required": false,
+      "severity": "error",
+      "sourceRef": "K-CALC-CONTRACT-01",
+      "status": "confirmed",
+      "tolerance": {
+        "absolute": 1e-08,
+        "relative": 1e-08
+      },
+      "unit": "times",
+      "value": 0.0
+    }
+  ],
+  "activeStandards": [
+    {
+      "assessmentFields": {},
+      "decisionCritical": false,
+      "dimension": "",
+      "id": "STD-LIQUIDITY",
+      "instruction": "核对主体、期间、口径、货币单位和材料定位；引用 K-CALC-FIN-CURRENT 的输入及结果；解释与数值一致；方法不适用时说明输入依据，不生成虚假数值。",
+      "knowledgeRefs": [
+        "K-VALIDATION-LIQUIDITY"
+      ],
+      "metrics": [
+        "financials.metrics.current_ratio.latest"
+      ],
+      "minPeriods": 1,
+      "owner": "financial-analyst",
+      "packageId": "credit-build-validation",
+      "policyRequired": false,
+      "requireAllScopes": false,
+      "section": "liquidity",
+      "sourceRef": "common-credit/rules/calculations.yaml / K-CALC-FIN-CURRENT",
+      "supportedReview": {},
+      "title": "同口径流动比率核验"
+    }
+  ],
+  "activeTemplate": "## 流动性指标 {#liquidity}\n按 STD-LIQUIDITY 展示核验结果、输入与来源。\n"
+}

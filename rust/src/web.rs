@@ -1,16 +1,77 @@
-use anyhow::{bail, Result};
+//! Public web research for the agents.
+//!
+//! Two search backends behind one tool call:
+//!
+//! * `deepseek` — the official DeepSeek Search API (`POST /v1/tools/search`).
+//!   It returns rerank scores, publish dates and site authority, which the
+//!   scraped engines cannot. This is the default whenever a key is present.
+//! * `scrape` — Sogou → 360 → Bing HTML fallback, kept for hosts without an
+//!   API key and for degraded operation when the API is unavailable.
+//!
+//! `af.web_fetch` stays the only way to turn a page into evidence; a search
+//! result is a lead, never a quote.
+
+use anyhow::{bail, Context, Result};
 use regex::Regex;
 use reqwest::blocking::Client;
 use reqwest::header::ACCEPT_LANGUAGE;
 use reqwest::Url;
+use serde_json::{json, Value};
 use std::net::IpAddr;
 use std::time::Duration;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct SearchResult {
     pub title: String,
     pub url: String,
     pub snippet: String,
+    /// Long (600–800 char) summary from the DeepSeek reranker; empty for
+    /// scraped engines.
+    pub summary: String,
+    pub site_name: Option<String>,
+    /// Publication time, RFC 3339 UTC, when the engine knows it.
+    pub date: Option<String>,
+    /// 0–4 site authority (-1 unknown), as reported by DeepSeek.
+    pub authority: Option<i64>,
+    /// 0–3 relevance/authority/freshness score; >= 1.5 is a good result.
+    pub rerank_score: Option<f64>,
+}
+
+impl SearchResult {
+    fn new(title: String, url: String, snippet: String) -> Self {
+        Self {
+            title,
+            url,
+            snippet,
+            ..Default::default()
+        }
+    }
+
+    pub fn to_json(&self) -> Value {
+        let mut value = json!({
+            "title": self.title,
+            "url": self.url,
+            "snippet": self.snippet,
+        });
+        if let Some(map) = value.as_object_mut() {
+            if !self.summary.is_empty() {
+                map.insert("summary".into(), json!(self.summary));
+            }
+            if let Some(site) = &self.site_name {
+                map.insert("siteName".into(), json!(site));
+            }
+            if let Some(date) = &self.date {
+                map.insert("date".into(), json!(date));
+            }
+            if let Some(authority) = self.authority {
+                map.insert("authority".into(), json!(authority));
+            }
+            if let Some(score) = self.rerank_score {
+                map.insert("rerankScore".into(), json!(score));
+            }
+        }
+        value
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -18,6 +79,36 @@ pub struct FetchedPage {
     pub url: String,
     pub title: String,
     pub text: String,
+    /// `deepseek` or `http` (AF's own charset-aware scraper).
+    pub engine: String,
+    /// Populated when the configured provider failed and a fallback answered.
+    pub fallbacks: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SearchProvider {
+    Auto,
+    DeepSeek,
+    Scrape,
+}
+
+impl SearchProvider {
+    pub fn parse(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "deepseek" | "deepseek-native" | "api" => Self::DeepSeek,
+            "scrape" | "html" | "sogou" => Self::Scrape,
+            _ => Self::Auto,
+        }
+    }
+}
+
+/// One search call as the agent sees it: which backend answered, the results,
+/// and any degraded-path notes worth surfacing in the transcript.
+#[derive(Debug, Clone, Default)]
+pub struct SearchOutcome {
+    pub engine: String,
+    pub results: Vec<SearchResult>,
+    pub fallbacks: Vec<String>,
 }
 
 /// Web budget, taken from `web:` in the configuration file.
@@ -25,8 +116,16 @@ pub struct FetchedPage {
 pub struct WebOptions {
     pub fetch_timeout_ms: u64,
     pub max_bytes: usize,
+    pub max_pdf_bytes: usize,
     pub max_fetch_chars: usize,
     pub max_results: u32,
+    pub search_provider: SearchProvider,
+    pub fetch_provider: SearchProvider,
+    pub search_timeout_ms: u64,
+    pub deepseek_api_key: String,
+    pub deepseek_base_url: String,
+    pub deepseek_need_content: bool,
+    pub scrape_fallback: bool,
 }
 
 impl WebOptions {
@@ -34,9 +133,94 @@ impl WebOptions {
         Self {
             fetch_timeout_ms: config.web.fetch_timeout_ms,
             max_bytes: config.web.max_bytes,
+            max_pdf_bytes: config.web.max_pdf_bytes,
             max_fetch_chars: config.web.max_fetch_chars,
             max_results: config.web.max_results,
+            search_provider: SearchProvider::parse(&config.web.search_provider),
+            fetch_provider: SearchProvider::parse(&config.web.fetch_provider),
+            search_timeout_ms: config.web.search_timeout_ms,
+            deepseek_api_key: config.web.deepseek_api_key.clone(),
+            deepseek_base_url: config.web.deepseek_base_url.clone(),
+            deepseek_need_content: config.web.deepseek_need_content,
+            scrape_fallback: config.web.scrape_fallback,
         }
+    }
+
+    fn has_deepseek_key(&self) -> bool {
+        !self.deepseek_api_key.trim().is_empty()
+    }
+
+    /// API root used by the DeepSeek tools endpoints, e.g.
+    /// `https://api.deepseek.com/v1` → `https://api.deepseek.com`.
+    pub fn api_base(&self) -> String {
+        normalise_api_base(&self.deepseek_base_url)
+            .unwrap_or_else(|| "https://api.deepseek.com".into())
+    }
+}
+
+/// AF already registers model providers (id/baseUrl/apiKey) in settings, and
+/// the Pi child process gets that same key. The DeepSeek Search/Fetch tools bill
+/// the same account, so there is no second secret to configure.
+///
+/// Returns `(api_key, base_url)` of the best DeepSeek provider: the one backing
+/// the task's model profile first, then any other `deepseek` provider.
+pub fn deepseek_credentials(
+    providers: &[Value],
+    preferred_provider: Option<&str>,
+) -> Option<(String, String)> {
+    let is_deepseek = |provider: &Value| {
+        let id = provider["id"].as_str().unwrap_or("").to_ascii_lowercase();
+        let base = provider["baseUrl"]
+            .as_str()
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        id.contains("deepseek") || base.contains("deepseek.com")
+    };
+    let key_of = |provider: &Value| {
+        provider["apiKey"]
+            .as_str()
+            .map(str::trim)
+            .filter(|key| !key.is_empty())
+            .map(str::to_string)
+    };
+    let mut ordered: Vec<&Value> = Vec::new();
+    if let Some(id) = preferred_provider {
+        if let Some(provider) = providers
+            .iter()
+            .find(|p| p["id"].as_str() == Some(id) && is_deepseek(p) && key_of(p).is_some())
+        {
+            ordered.push(provider);
+        }
+    }
+    for provider in providers {
+        if is_deepseek(provider) && key_of(provider).is_some() {
+            ordered.push(provider);
+        }
+    }
+    ordered.into_iter().find_map(|provider| {
+        let key = key_of(provider)?;
+        let base = provider["baseUrl"].as_str().unwrap_or("").to_string();
+        Some((key, base))
+    })
+}
+
+/// Strip a trailing `/v1` or `/chat/completions` so the tools endpoints are not
+/// built as `/v1/v1/tools/search`.
+pub fn normalise_api_base(raw: &str) -> Option<String> {
+    let mut base = raw.trim().trim_end_matches('/').to_string();
+    if base.is_empty() {
+        return None;
+    }
+    for suffix in ["/chat/completions", "/v1"] {
+        if base.ends_with(suffix) {
+            base.truncate(base.len() - suffix.len());
+        }
+    }
+    let base = base.trim_end_matches('/').to_string();
+    if base.is_empty() {
+        None
+    } else {
+        Some(base)
     }
 }
 
@@ -45,8 +229,16 @@ impl Default for WebOptions {
         Self {
             fetch_timeout_ms: 120_000,
             max_bytes: 32 * 1024 * 1024,
+            max_pdf_bytes: 128 * 1024 * 1024,
             max_fetch_chars: 120_000,
             max_results: 10,
+            search_provider: SearchProvider::Auto,
+            fetch_provider: SearchProvider::Auto,
+            search_timeout_ms: 30_000,
+            deepseek_api_key: String::new(),
+            deepseek_base_url: "https://api.deepseek.com".into(),
+            deepseek_need_content: false,
+            scrape_fallback: true,
         }
     }
 }
@@ -57,6 +249,16 @@ fn client(opts: &WebOptions) -> Result<Client> {
         .timeout(Duration::from_millis(opts.fetch_timeout_ms.max(1_000)))
         .redirect(reqwest::redirect::Policy::limited(5))
         .cookie_store(true)
+        .build()?)
+}
+
+/// API client: no browser fingerprinting, no cookies, short timeout so a slow
+/// provider degrades into the fallback instead of stalling the agent turn.
+fn api_client(timeout_ms: u64) -> Result<Client> {
+    Ok(Client::builder()
+        .user_agent("af-server/0.1")
+        .timeout(Duration::from_millis(timeout_ms.max(1_000)))
+        .redirect(reqwest::redirect::Policy::limited(3))
         .build()?)
 }
 
@@ -143,8 +345,14 @@ pub fn html_to_text(html: &str) -> String {
     let breaks = Regex::new(r"(?i)</?(p|div|br|li|tr|h[1-6]|section|article)[^>]*>").unwrap();
     text = breaks.replace_all(&text, "\n").to_string();
     text = strip_tags(&text);
+    normalise_lines(&text)
+}
+
+/// Collapse whitespace, drop blank lines. Used for extracted HTML and PDF text
+/// so evidence line locators stay stable.
+fn normalise_lines(input: &str) -> String {
     let mut lines = Vec::new();
-    for line in text.lines() {
+    for line in input.lines() {
         let line = line.trim();
         if line.is_empty() {
             continue;
@@ -154,8 +362,35 @@ pub fn html_to_text(html: &str) -> String {
             lines.push(line);
         }
     }
-    let joined = lines.join("\n");
-    joined.chars().take(200_000).collect()
+    lines.join("\n")
+}
+
+/// `/path/report.pdf?x=1` -> `report.pdf`, used as the artifact title when the
+/// response has no HTML `<title>`.
+fn pdf_title(url: &str) -> String {
+    let name = Url::parse(url)
+        .ok()
+        .and_then(|u| {
+            u.path_segments()
+                .and_then(|mut segments| segments.next_back().map(str::to_string))
+        })
+        .filter(|name| !name.is_empty())
+        .map(|name| {
+            urlencoding::decode(&name)
+                .map(|decoded| decoded.to_string())
+                .unwrap_or(name)
+        })
+        .unwrap_or_else(|| "公开来源（PDF）".into());
+    name.chars().take(120).collect()
+}
+
+/// Skip the API call for obvious PDFs: DeepSeek Fetch returns 404 for them and
+/// only AF's local extractor can produce the text.
+fn looks_like_pdf(url: &str) -> bool {
+    Url::parse(url)
+        .ok()
+        .map(|u| u.path().to_ascii_lowercase().ends_with(".pdf"))
+        .unwrap_or(false)
 }
 
 fn search_bing(query: &str, max_results: usize, opts: &WebOptions) -> Result<Vec<SearchResult>> {
@@ -194,11 +429,7 @@ fn search_bing(query: &str, max_results: usize, opts: &WebOptions) -> Result<Vec
         if title.is_empty() {
             continue;
         }
-        results.push(SearchResult {
-            title,
-            url,
-            snippet,
-        });
+        results.push(SearchResult::new(title, url, snippet));
         if results.len() >= max_results {
             break;
         }
@@ -270,11 +501,7 @@ fn search_sogou(query: &str, max_results: usize, opts: &WebOptions) -> Result<Ve
                     .find(|text| text.chars().count() >= 40)
             })
             .unwrap_or_default();
-        results.push(SearchResult {
-            title,
-            url,
-            snippet,
-        });
+        results.push(SearchResult::new(title, url, snippet));
         if results.len() >= max_results {
             break;
         }
@@ -333,11 +560,7 @@ fn search_360(query: &str, max_results: usize, opts: &WebOptions) -> Result<Vec<
             .map(|c| strip_tags(&c[1]).trim().to_string())
             .find(|text| text.chars().count() >= 40)
             .unwrap_or_default();
-        results.push(SearchResult {
-            title,
-            url,
-            snippet,
-        });
+        results.push(SearchResult::new(title, url, snippet));
         if results.len() >= max_results {
             break;
         }
@@ -345,22 +568,278 @@ fn search_360(query: &str, max_results: usize, opts: &WebOptions) -> Result<Vec<
     Ok(results)
 }
 
-pub fn search(query: &str, max_results: usize, opts: &WebOptions) -> Result<Vec<SearchResult>> {
+/// Search through the configured provider chain.
+///
+/// * `auto`     — DeepSeek when a key is configured, scrape otherwise.
+/// * `deepseek` — DeepSeek only (scrape only if `scrapeFallback` is on).
+/// * `scrape`   — Sogou → 360 → Bing HTML only.
+///
+/// `ori_question` is forwarded to DeepSeek so it can infer intent; the
+/// scraped engines ignore it.
+pub fn search(
+    query: &str,
+    max_results: usize,
+    ori_question: Option<&str>,
+    opts: &WebOptions,
+) -> Result<SearchOutcome> {
+    let query = clamp_query(query, 128);
+    if query.is_empty() {
+        bail!("query required");
+    }
+    let mut fallbacks = Vec::new();
+    let wants_api = matches!(
+        opts.search_provider,
+        SearchProvider::Auto | SearchProvider::DeepSeek
+    );
+
+    if wants_api {
+        if opts.has_deepseek_key() {
+            match deepseek_search(&query, max_results, ori_question, opts) {
+                Ok(results) if !results.is_empty() => {
+                    tracing::info!(
+                        engine = "deepseek",
+                        query = %query,
+                        results = results.len(),
+                        "web search"
+                    );
+                    return Ok(SearchOutcome {
+                        engine: "deepseek".into(),
+                        results,
+                        fallbacks,
+                    });
+                }
+                Ok(_) => {
+                    tracing::warn!(query = %query, "deepseek search returned no results");
+                    fallbacks.push("deepseek: no results".into());
+                }
+                Err(err) => {
+                    tracing::warn!(query = %query, error = %err, "deepseek search failed");
+                    fallbacks.push(format!("deepseek: {}", one_line(&err.to_string())));
+                }
+            }
+        } else if opts.search_provider == SearchProvider::DeepSeek {
+            fallbacks.push("deepseek: no api key configured".into());
+            if !opts.scrape_fallback {
+                bail!("deepseek search requires web.deepseekApiKey or DEEPSEEK_API_KEY");
+            }
+        }
+    }
+
+    let may_scrape =
+        opts.search_provider == SearchProvider::Scrape || (wants_api && opts.scrape_fallback);
+    if may_scrape {
+        let (engine, results) = scrape_search(&query, max_results, opts);
+        tracing::info!(engine, query = %query, results = results.len(), "web search");
+        return Ok(SearchOutcome {
+            engine: engine.to_string(),
+            results,
+            fallbacks,
+        });
+    }
+
+    // API-only mode that failed: report the failure instead of an empty list,
+    // so the agent does not silently proceed without sources.
+    if fallbacks.is_empty() {
+        bail!("no search provider configured");
+    }
+    bail!("web search unavailable ({})", fallbacks.join("; "))
+}
+
+fn scrape_search(
+    query: &str,
+    max_results: usize,
+    opts: &WebOptions,
+) -> (&'static str, Vec<SearchResult>) {
     for (engine, result) in [
         ("sogou", search_sogou(query, max_results, opts)),
         ("360", search_360(query, max_results, opts)),
         ("bing", search_bing(query, max_results, opts)),
     ] {
         match result {
-            Ok(results) if !results.is_empty() => {
-                tracing::info!(engine, query, results = results.len(), "web search");
-                return Ok(results);
-            }
+            Ok(results) if !results.is_empty() => return (engine, results),
             Ok(_) => tracing::warn!(engine, query, "search returned no results"),
             Err(err) => tracing::warn!(engine, query, error = %err, "search failed"),
         }
     }
-    Ok(Vec::new())
+    ("none", Vec::new())
+}
+
+/// `POST /v1/tools/search` of the DeepSeek Search API.
+///
+/// Only billed when the request returns 200 *and* results; failures, empty
+/// results and timeouts are free, which makes the fallback cheap.
+fn deepseek_search(
+    query: &str,
+    max_results: usize,
+    ori_question: Option<&str>,
+    opts: &WebOptions,
+) -> Result<Vec<SearchResult>> {
+    let key = opts.deepseek_api_key.trim();
+    if key.is_empty() {
+        bail!("deepseek api key missing");
+    }
+    let endpoint = format!("{}/v1/tools/search", opts.api_base());
+    let count = max_results.clamp(1, 50);
+    let mut body = json!({
+        "query": query,
+        "count": count,
+        "need_content": opts.deepseek_need_content,
+    });
+    if let Some(question) = ori_question {
+        let question = clamp_query(question, 128);
+        if !question.is_empty() {
+            body["ori_question"] = json!(question);
+        }
+    }
+    let parsed = deepseek_post(&endpoint, key, &body, opts.search_timeout_ms, "search")?;
+    let mut results = parse_deepseek_results(&parsed)?;
+    results.truncate(count);
+    Ok(results)
+}
+
+/// `POST /v1/tools/fetch` of the DeepSeek Fetch API.
+///
+/// The API returns Markdown extracted server-side, which handles pages where
+/// local HTML scraping gets a bot wall or a JS shell. It is billed only when a
+/// page body is returned, and 403/404 are free failures that can fall back to
+/// the local fetcher.
+fn deepseek_fetch(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
+    let key = opts.deepseek_api_key.trim();
+    if key.is_empty() {
+        bail!("deepseek api key missing");
+    }
+    let endpoint = format!("{}/v1/tools/fetch", opts.api_base());
+    let parsed = deepseek_post(
+        &endpoint,
+        key,
+        &json!({ "url": url }),
+        opts.fetch_timeout_ms,
+        "fetch",
+    )?;
+    let title = parsed["title"].as_str().unwrap_or("").trim().to_string();
+    let content = parsed["content"].as_str().unwrap_or("").trim().to_string();
+    let text = content.to_string();
+    if text.chars().count() < 200 {
+        bail!("deepseek fetch returned too little text");
+    }
+    Ok(FetchedPage {
+        url: url.to_string(),
+        title,
+        text,
+        engine: "deepseek".into(),
+        fallbacks: Vec::new(),
+    })
+}
+
+/// POST JSON to a DeepSeek tools endpoint, retrying once on 408/429/5xx and
+/// transient transport errors. Returns the parsed JSON body; the caller decides
+/// whether an empty payload is an error.
+fn deepseek_post(
+    endpoint: &str,
+    key: &str,
+    body: &Value,
+    timeout_ms: u64,
+    label: &str,
+) -> Result<Value> {
+    let client = api_client(timeout_ms)?;
+    let mut last_error = String::new();
+    for attempt in 0..2 {
+        if attempt > 0 {
+            std::thread::sleep(Duration::from_millis(800));
+        }
+        let sent = client
+            .post(endpoint)
+            .bearer_auth(key)
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .json(body)
+            .send();
+        let response = match sent {
+            Ok(response) => response,
+            Err(err) => {
+                let retryable = err.is_timeout() || err.is_connect();
+                last_error = format!(
+                    "deepseek {label} request to {endpoint} failed: {}",
+                    one_line(&err.to_string())
+                );
+                if retryable && attempt == 0 {
+                    continue;
+                }
+                bail!(last_error);
+            }
+        };
+        let status = response.status();
+        let text = response.text().unwrap_or_default();
+        if status.is_success() {
+            return serde_json::from_str(&text)
+                .with_context(|| format!("parse deepseek {label} response"));
+        }
+        let code = status.as_u16();
+        last_error = format!("deepseek {label} HTTP {code}: {}", api_error(&text));
+        let retryable = code == 408 || code == 429 || (500..=599).contains(&code);
+        if retryable && attempt == 0 {
+            continue;
+        }
+        bail!(last_error);
+    }
+    bail!(last_error)
+}
+
+/// Parse a Search API response. Kept side-effect free so it can be unit tested
+/// without a key or network access.
+fn parse_deepseek_results(parsed: &Value) -> Result<Vec<SearchResult>> {
+    let items = parsed["results"].as_array().cloned().unwrap_or_default();
+    let mut results = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for item in items {
+        let url = item["url"].as_str().unwrap_or("").trim().to_string();
+        let title = item["title"].as_str().unwrap_or("").trim().to_string();
+        if url.is_empty() || title.is_empty() || !is_public_url(&url) {
+            continue;
+        }
+        if !seen.insert(url.clone()) {
+            continue;
+        }
+        let snippet = item["snippet"].as_str().unwrap_or("").trim().to_string();
+        let summary = item["summary"].as_str().unwrap_or("").trim().to_string();
+        let content = item["content"].as_str().unwrap_or("").trim().to_string();
+        let summary = if !summary.is_empty() {
+            summary
+        } else {
+            content.chars().take(1_000).collect()
+        };
+        results.push(SearchResult {
+            title,
+            url,
+            snippet,
+            summary,
+            site_name: item["site_name"].as_str().map(str::to_string),
+            date: item["date"].as_str().map(str::to_string),
+            authority: item["authority"].as_i64(),
+            rerank_score: item["rerank_score"].as_f64(),
+        });
+    }
+    Ok(results)
+}
+
+fn api_error(text: &str) -> String {
+    let message = serde_json::from_str::<Value>(text)
+        .ok()
+        .and_then(|v| v["error"]["message"].as_str().map(str::to_string))
+        .filter(|m| !m.trim().is_empty());
+    one_line(&message.unwrap_or_else(|| text.chars().take(200).collect()))
+}
+
+fn clamp_query(query: &str, max_chars: usize) -> String {
+    query.trim().chars().take(max_chars).collect()
+}
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(240)
+        .collect()
 }
 
 fn charset_label(content_type: &str, raw: &str) -> Option<String> {
@@ -411,10 +890,94 @@ pub(crate) fn decode_html_bytes(bytes: &[u8], content_type: &str) -> String {
         .unwrap_or_else(|| String::from_utf8_lossy(bytes).to_string())
 }
 
+/// Fetch one page through the configured provider chain.
+///
+/// * `auto`     — DeepSeek Fetch when a key is configured, local scraper otherwise.
+/// * `deepseek` — DeepSeek Fetch only (local only if `scrapeFallback` is on).
+/// * `scrape`   — AF's own charset-aware HTTP scraper only.
+///
+/// SSRF is checked before either provider sees the URL: AF must never ask a
+/// third party to read an internal address.
 pub fn fetch(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
     if !is_public_url(url) {
         bail!("refusing non-public URL: {}", url);
     }
+    let mut fallbacks = Vec::new();
+    let pdf = looks_like_pdf(url);
+    let wants_api = matches!(
+        opts.fetch_provider,
+        SearchProvider::Auto | SearchProvider::DeepSeek
+    );
+
+    if wants_api && !pdf {
+        if opts.has_deepseek_key() {
+            match deepseek_fetch(url, opts) {
+                Ok(mut page) => {
+                    tracing::info!(
+                        engine = "deepseek",
+                        url,
+                        chars = page.text.chars().count(),
+                        "web fetch"
+                    );
+                    page.fallbacks = fallbacks;
+                    return Ok(page);
+                }
+                Err(err) => {
+                    tracing::warn!(url, error = %err, "deepseek fetch failed");
+                    fallbacks.push(format!("deepseek: {}", one_line(&err.to_string())));
+                }
+            }
+        } else if opts.fetch_provider == SearchProvider::DeepSeek {
+            fallbacks.push("deepseek: no api key configured".into());
+            if !opts.scrape_fallback {
+                bail!("deepseek fetch requires web.deepseekApiKey or DEEPSEEK_API_KEY");
+            }
+        }
+    }
+
+    let may_scrape =
+        opts.fetch_provider == SearchProvider::Scrape || (wants_api && opts.scrape_fallback);
+    if may_scrape {
+        let mut page = fetch_http(url, opts)?;
+        tracing::info!(
+            engine = "http",
+            url,
+            chars = page.text.chars().count(),
+            "web fetch"
+        );
+        page.fallbacks = fallbacks;
+        return Ok(page);
+    }
+
+    if pdf {
+        bail!("PDF 只能由 AF 本地抓取，请启用 web.scrapeFallback 或使用 fetchProvider: scrape");
+    }
+    if fallbacks.is_empty() {
+        bail!("no fetch provider configured");
+    }
+    bail!("web fetch unavailable ({})", fallbacks.join("; "))
+}
+
+fn read_bounded(mut response: reqwest::blocking::Response, limit: usize) -> Result<Vec<u8>> {
+    use std::io::Read;
+    let mut buffer = Vec::new();
+    let mut chunk = [0u8; 64 * 1024];
+    loop {
+        let read = response.read(&mut chunk)?;
+        if read == 0 {
+            break;
+        }
+        buffer.extend_from_slice(&chunk[..read]);
+        if buffer.len() > limit {
+            bail!("response too large");
+        }
+    }
+    Ok(buffer)
+}
+
+/// AF's own fetcher: keeps working without a key, respects the size budget and
+/// decodes GBK/Big5 pages that naive clients mangle.
+fn fetch_http(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
     let client = client(opts)?;
     let response = client.get(url).send()?;
     if !response.status().is_success() {
@@ -430,19 +993,46 @@ pub fn fetch(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
         .and_then(|v| v.to_str().ok())
         .unwrap_or("")
         .to_lowercase();
-    if !(content_type.contains("text/html")
+    let is_pdf_type = content_type.contains("pdf");
+    if !(is_pdf_type
+        || content_type.contains("text/html")
         || content_type.contains("text/plain")
         || content_type.contains("application/xhtml"))
     {
         bail!("unsupported content type: {}", content_type);
     }
-    let bytes = response.bytes()?;
-    if bytes.len() > opts.max_bytes {
-        bail!("response too large");
+    // Read with a hard cap so a mislabeled or huge file cannot exhaust memory.
+    let limit = if is_pdf_type {
+        opts.max_pdf_bytes
+    } else {
+        opts.max_bytes
+    };
+    let bytes = read_bounded(response, limit)?;
+    let is_pdf = is_pdf_type || bytes.starts_with(b"%PDF");
+    if is_pdf {
+        // Annual reports and exchange filings are usually PDFs, which the
+        // DeepSeek Fetch API cannot return and the HTML path would mangle.
+        let extracted = std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem(&bytes))
+            .ok()
+            .and_then(Result::ok)
+            .unwrap_or_default();
+        let text = normalise_lines(&extracted);
+        if text.chars().count() < 200 {
+            bail!(
+                "PDF 未提取到可读文本：可能是扫描件、图片型 PDF 或加密文件，请改用公告页或先 OCR"
+            );
+        }
+        return Ok(FetchedPage {
+            url: final_url.clone(),
+            title: pdf_title(&final_url),
+            text,
+            engine: "http".into(),
+            fallbacks: Vec::new(),
+        });
     }
     let raw = decode_html_bytes(&bytes, &content_type);
     let text = if content_type.contains("text/plain") {
-        raw.chars().take(opts.max_fetch_chars).collect()
+        raw.clone()
     } else {
         html_to_text(&raw)
     };
@@ -459,6 +1049,8 @@ pub fn fetch(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
         url: final_url,
         title,
         text,
+        engine: "http".into(),
+        fallbacks: Vec::new(),
     })
 }
 
@@ -520,6 +1112,18 @@ pub fn query_from_brief(brief: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::decode_html_bytes;
+    use super::{clamp_query, parse_deepseek_results, SearchProvider};
+
+    #[test]
+    fn html_source_keeps_tail_beyond_model_page_budget() {
+        let html = format!(
+            "<p>{}</p><p>FINAL CASH FLOW NOTE 123.45</p>",
+            "长材料".repeat(80000)
+        );
+        let text = super::html_to_text(&html);
+        assert!(text.chars().count() > 200_000);
+        assert!(text.ends_with("FINAL CASH FLOW NOTE 123.45"));
+    }
 
     #[test]
     fn decodes_gbk_html_without_header_charset() {
@@ -528,5 +1132,263 @@ mod tests {
         let text = decode_html_bytes(&bytes, "text/html");
         assert!(text.contains("比亚迪股份有限公司"));
         assert!(!text.contains('\u{FFFD}'));
+    }
+
+    #[test]
+    fn parses_deepseek_search_results_with_ranking_metadata() {
+        let body = r#"{
+          "results": [
+            {
+              "rerank_score": 2.4,
+              "title": "隆基绿能 2025 年年度报告",
+              "url": "https://www.sse.com.cn/disclosure/listedinfo/announcement/c/annual.pdf",
+              "snippet": "年度报告摘要",
+              "summary": "公司 2025 年实现营业收入……",
+              "content": "",
+              "site_name": "上交所",
+              "site_icon": null,
+              "date": "2026-03-28T00:00:00+00:00",
+              "authority": 4
+            },
+            {
+              "rerank_score": 1.2,
+              "title": "",
+              "url": "https://example.com/empty-title",
+              "snippet": "",
+              "summary": "",
+              "content": "",
+              "site_name": null,
+              "date": null,
+              "authority": -1
+            }
+          ]
+        }"#;
+        let results =
+            parse_deepseek_results(&serde_json::from_str::<serde_json::Value>(body).unwrap())
+                .unwrap();
+        assert_eq!(results.len(), 1, "titles are required");
+        let first = &results[0];
+        assert_eq!(first.site_name.as_deref(), Some("上交所"));
+        assert_eq!(first.authority, Some(4));
+        assert_eq!(first.rerank_score, Some(2.4));
+        assert_eq!(first.date.as_deref(), Some("2026-03-28T00:00:00+00:00"));
+        assert_eq!(first.summary, "公司 2025 年实现营业收入……");
+        let json = first.to_json();
+        assert_eq!(json["authority"], 4);
+        assert_eq!(json["siteName"], "上交所");
+    }
+
+    #[test]
+    fn drops_duplicate_and_non_public_search_results() {
+        let body = r#"{"results": [
+            {"title": "a", "url": "https://www.sse.com.cn/a", "snippet": "", "summary": "", "content": "", "site_name": null, "date": null, "authority": 3},
+            {"title": "b", "url": "https://www.sse.com.cn/a", "snippet": "", "summary": "", "content": "", "site_name": null, "date": null, "authority": 3},
+            {"title": "c", "url": "http://127.0.0.1/admin", "snippet": "", "summary": "", "content": "", "site_name": null, "date": null, "authority": 3}
+        ]}"#;
+        let results =
+            parse_deepseek_results(&serde_json::from_str::<serde_json::Value>(body).unwrap())
+                .unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].url, "https://www.sse.com.cn/a");
+    }
+
+    #[test]
+    fn search_results_without_summary_fall_back_to_content() {
+        let body = r#"{"results": [{"title": "t", "url": "https://example.com/x", "snippet": "s", "summary": "", "content": "正文片段", "site_name": null, "date": null, "authority": 2}]}"#;
+        let results =
+            parse_deepseek_results(&serde_json::from_str::<serde_json::Value>(body).unwrap())
+                .unwrap();
+        assert_eq!(results[0].summary, "正文片段");
+        assert_eq!(results[0].snippet, "s");
+    }
+
+    #[test]
+    fn provider_names_and_query_limits_are_normalised() {
+        assert_eq!(
+            SearchProvider::parse(" DeepSeek "),
+            SearchProvider::DeepSeek
+        );
+        assert_eq!(SearchProvider::parse("api"), SearchProvider::DeepSeek);
+        assert_eq!(SearchProvider::parse("scrape"), SearchProvider::Scrape);
+        assert_eq!(SearchProvider::parse(""), SearchProvider::Auto);
+        assert_eq!(SearchProvider::parse("whatever"), SearchProvider::Auto);
+        assert_eq!(clamp_query("  abc  ", 2), "ab");
+        assert_eq!(clamp_query("   ", 10), "");
+        assert_eq!(clamp_query(&"字".repeat(200), 128).chars().count(), 128);
+    }
+
+    /// Not part of CI: needs a real key and bills one search request.
+    /// `DEEPSEEK_API_KEY=sk-... cargo test live_deepseek_search -- --ignored`
+    #[test]
+    #[ignore = "hits the real DeepSeek Search API; needs DEEPSEEK_API_KEY"]
+    fn live_deepseek_search_returns_ranked_results() {
+        let Ok(key) = std::env::var("DEEPSEEK_API_KEY") else {
+            return;
+        };
+        let opts = super::WebOptions {
+            deepseek_api_key: key,
+            search_provider: SearchProvider::DeepSeek,
+            ..Default::default()
+        };
+        let outcome = super::search(
+            "隆基绿能 2025 年年度报告 site:sse.com.cn",
+            3,
+            Some("隆基绿能 2025 年经营情况如何？"),
+            &opts,
+        )
+        .unwrap();
+        assert_eq!(outcome.engine, "deepseek");
+        assert!(!outcome.results.is_empty());
+        assert!(outcome.results.iter().any(|r| r.authority.is_some()));
+    }
+
+    #[test]
+    fn provider_registry_credentials_are_reused_for_the_tools_api() {
+        let providers = vec![
+            serde_json::json!({"id": "openai", "baseUrl": "https://api.openai.com/v1", "apiKey": "sk-openai"}),
+            serde_json::json!({"id": "deepseek", "baseUrl": "https://api.deepseek.com/v1", "apiKey": " sk-ds "}),
+            serde_json::json!({"id": "deepseek-proxy", "baseUrl": "https://proxy.example/v1", "apiKey": "sk-proxy"}),
+        ];
+        assert_eq!(
+            super::deepseek_credentials(&providers, Some("deepseek")),
+            Some((
+                "sk-ds".to_string(),
+                "https://api.deepseek.com/v1".to_string()
+            ))
+        );
+        // A non-DeepSeek preferred provider still finds the DeepSeek account.
+        assert_eq!(
+            super::deepseek_credentials(&providers, Some("openai")),
+            Some((
+                "sk-ds".to_string(),
+                "https://api.deepseek.com/v1".to_string()
+            ))
+        );
+        // A proxy registered under a DeepSeek-ish id can supply the key too.
+        let only_proxy = vec![
+            serde_json::json!({"id": "deepseek-proxy", "baseUrl": "https://proxy.example/v1", "apiKey": "sk-proxy"}),
+        ];
+        assert_eq!(
+            super::deepseek_credentials(&only_proxy, None),
+            Some((
+                "sk-proxy".to_string(),
+                "https://proxy.example/v1".to_string()
+            ))
+        );
+        // Keys are required: a DeepSeek entry without one is not usable.
+        let keyless =
+            vec![serde_json::json!({"id": "deepseek", "baseUrl": "https://api.deepseek.com"})];
+        assert_eq!(super::deepseek_credentials(&keyless, None), None);
+        assert_eq!(super::deepseek_credentials(&[], None), None);
+    }
+
+    #[test]
+    fn api_base_strips_version_and_completion_suffixes() {
+        assert_eq!(
+            super::normalise_api_base("https://api.deepseek.com/v1").as_deref(),
+            Some("https://api.deepseek.com")
+        );
+        assert_eq!(
+            super::normalise_api_base(" https://api.deepseek.com/v1/chat/completions/ ").as_deref(),
+            Some("https://api.deepseek.com")
+        );
+        assert_eq!(
+            super::normalise_api_base("https://api.deepseek.com").as_deref(),
+            Some("https://api.deepseek.com")
+        );
+        assert_eq!(super::normalise_api_base("   "), None);
+        let opts = super::WebOptions {
+            deepseek_base_url: "https://api.deepseek.com/v1".into(),
+            ..Default::default()
+        };
+        assert_eq!(opts.api_base(), "https://api.deepseek.com");
+    }
+
+    #[test]
+    fn pdf_urls_are_detected_and_get_a_readable_title() {
+        assert!(super::looks_like_pdf(
+            "https://static.sse.com.cn/a/2026/report.PDF?x=1"
+        ));
+        assert!(!super::looks_like_pdf(
+            "https://static.sse.com.cn/a/report.pdf.html"
+        ));
+        assert!(!super::looks_like_pdf("https://example.com/a/report"));
+        assert_eq!(
+            super::pdf_title("https://static.sse.com.cn/a/%E5%B9%B4%E6%8A%A5.pdf?x=1"),
+            "年报.pdf"
+        );
+        assert_eq!(
+            super::pdf_title("https://static.sse.com.cn/"),
+            "公开来源（PDF）"
+        );
+    }
+
+    #[test]
+    fn deepseek_fetch_without_key_reports_configuration_error() {
+        let opts = super::WebOptions {
+            fetch_provider: SearchProvider::DeepSeek,
+            scrape_fallback: false,
+            ..Default::default()
+        };
+        let err = super::fetch("https://example.com/article", &opts)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("DEEPSEEK_API_KEY"), "{err}");
+    }
+
+    #[test]
+    fn non_public_urls_never_reach_a_provider() {
+        let opts = super::WebOptions {
+            fetch_provider: SearchProvider::DeepSeek,
+            deepseek_api_key: "test-key".into(),
+            ..Default::default()
+        };
+        let err = super::fetch("http://127.0.0.1:8787/api/health", &opts)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("refusing non-public URL"), "{err}");
+    }
+
+    /// Not part of CI: needs network access. Verifies the local PDF path that
+    /// the DeepSeek Fetch API cannot cover.
+    #[test]
+    #[ignore = "hits the public network; checks local PDF text extraction"]
+    fn live_http_pdf_fetch_extracts_text() {
+        let opts = super::WebOptions {
+            fetch_provider: SearchProvider::Scrape,
+            ..Default::default()
+        };
+        let page = super::fetch("https://arxiv.org/pdf/1706.03762", &opts).unwrap();
+        assert_eq!(page.engine, "http");
+        assert!(
+            page.text.contains("Attention"),
+            "{}",
+            page.text.chars().take(120).collect::<String>()
+        );
+        assert!(page.text.chars().count() > 5_000);
+        assert_eq!(page.title, "1706.03762");
+    }
+
+    /// Not part of CI: needs a real key and bills one fetch request.
+    #[test]
+    #[ignore = "hits the real DeepSeek Fetch API; needs DEEPSEEK_API_KEY"]
+    fn live_deepseek_fetch_returns_markdown() {
+        let Ok(key) = std::env::var("DEEPSEEK_API_KEY") else {
+            return;
+        };
+        let opts = super::WebOptions {
+            deepseek_api_key: key,
+            fetch_provider: SearchProvider::DeepSeek,
+            scrape_fallback: false,
+            ..Default::default()
+        };
+        let page =
+            super::fetch("https://api-docs.deepseek.com/zh-cn/guides/search/", &opts).unwrap();
+        assert_eq!(page.engine, "deepseek");
+        assert!(
+            page.text.chars().count() > 500,
+            "{} chars",
+            page.text.chars().count()
+        );
     }
 }

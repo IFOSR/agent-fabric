@@ -1,0 +1,58 @@
+{
+  "error": "AssertionError [ERR_ASSERTION]: document delivery missing\n    at file:///Users/yuanjubian/program/agent-fabric/rust/e2e/phase_four_case.mjs:193:12",
+  "record": {
+    "base": "http://127.0.0.1:18931",
+    "user": "phase4food",
+    "title": "第四阶段冷链文档v2｜温度验收",
+    "form": "document",
+    "material": "/Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/phase-four/cases/food/transport-record-2026-11-10.csv",
+    "requirement": "请直接完成一份只包含本次冷链运输温度验收的短文档，不需要委派：必须写明委托方、收货方、运输日期、范围、最高温度及单位、证据定位、按 8°C 演示条件的规则判定和缺失材料。只做本次运输温度验收，不扩展为食品质量全项或监管放行结论。材料已齐全，请直接执行。",
+    "startedAt": "2026-11-17T09:50:39.462Z",
+    "actions": [
+      "login via UI",
+      "created task via UI",
+      "uploaded material via UI: transport-record-2026-11-10.csv",
+      "sent requirement via UI",
+      "confirmed scope checkpoint via UI"
+    ],
+    "taskId": "task_cebb74c10de9",
+    "observedState": "AWAITING_USER_REVIEW",
+    "lastTaskStatus": "REVIEWING",
+    "deliverables": [
+      {
+        "id": "dlv_5bac8059af72",
+        "form": "report",
+        "status": "READY",
+        "title": "冷链运输温度验收（仅本次运输 CC-2026-1110-01）",
+        "resultRefs": [
+          {
+            "claimCount": 6,
+            "contentDigest": "ed81d95e6f0c725bf5e217ac64e8f2e1d56b4b50c76efa30d28ae163fac9d583",
+            "contractId": "ct_dfd918c56d226c51091c",
+            "deliveryMode": "SELF",
+            "evidenceCount": 7,
+            "evidenceIds": [
+              "ev_0eb30fa41f65",
+              "ev_29e5c6a67b03",
+              "ev_48c81a13a6ed",
+              "ev_5fac04a4ea20",
+              "ev_9774b790e504",
+              "ev_ccd7aae99f88",
+              "ev_e97924232ed1"
+            ],
+            "findingIds": [
+              "find_cb48564bbb4d"
+            ],
+            "nodeId": "coldchain-acceptance",
+            "resultId": "res_b7344727e412",
+            "reviewState": "VERIFIED",
+            "standardDigest": "e39733e40dddc7a26897bab7d470dc2bee287c88d51ef0687cc39454998afc8b",
+            "title": "仅对本趟运输记录做温度验收：写明委托方（华东生鲜配送中心）、收货方（滨江门店）、运输日期 2026-11-10、范围（车厢中部与车厢后部 08:00–16:00 读数）、最高温度及单位、证据定位、按 8°C 演示条件的规则判定与缺失材料；不扩展为食品质量全项或监管放行结论",
+            "version": 2
+          }
+        ]
+      }
+    ]
+  },
+  "errors": []
+}

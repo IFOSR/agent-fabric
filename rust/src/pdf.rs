@@ -14,12 +14,23 @@ fn chrome_binary() -> Option<PathBuf> {
     if let Ok(home) = std::env::var("HOME") {
         let shell_root = PathBuf::from(&home).join("Library/Caches/ms-playwright");
         if let Ok(entries) = std::fs::read_dir(&shell_root) {
-            let mut shells: Vec<PathBuf> = entries.flatten()
-                .filter(|e| e.file_name().to_string_lossy().starts_with("chromium_headless_shell-"))
-                .map(|e| e.path().join("chrome-headless-shell-mac-arm64/chrome-headless-shell"))
-                .filter(|p| p.is_file()).collect();
+            let mut shells: Vec<PathBuf> = entries
+                .flatten()
+                .filter(|e| {
+                    e.file_name()
+                        .to_string_lossy()
+                        .starts_with("chromium_headless_shell-")
+                })
+                .map(|e| {
+                    e.path()
+                        .join("chrome-headless-shell-mac-arm64/chrome-headless-shell")
+                })
+                .filter(|p| p.is_file())
+                .collect();
             shells.sort();
-            if let Some(path) = shells.pop() { return Some(path); }
+            if let Some(path) = shells.pop() {
+                return Some(path);
+            }
         }
         let root = PathBuf::from(&home).join("Library/Caches/ms-playwright");
         if let Ok(entries) = std::fs::read_dir(&root) {
@@ -74,32 +85,48 @@ pub(crate) fn render_html(markdown: &str) -> String {
     let mut images = Vec::new();
     let mut in_image = false;
     let marker = uuid::Uuid::new_v4().simple().to_string();
-    let parser = Parser::new_ext(markdown, options).filter_map(|event| {
-        match event {
-            Event::Start(Tag::Image { dest_url, .. }) => {
-                in_image = true;
-                if crate::report::safe_chart_uri(&dest_url) {
-                    let token = format!("AFCHART{}X{}END", marker, images.len());
-                    images.push((token.clone(), dest_url.to_string()));
-                    Some(Event::Text(token.into()))
-                } else { Some(Event::Text("[外部图片未嵌入；请参阅原始资料]".into())) }
+    let parser = Parser::new_ext(markdown, options).filter_map(|event| match event {
+        Event::Start(Tag::Image { dest_url, .. }) => {
+            in_image = true;
+            if crate::report::safe_chart_uri(&dest_url) {
+                let token = format!("AFCHART{}X{}END", marker, images.len());
+                images.push((token.clone(), dest_url.to_string()));
+                Some(Event::Text(token.into()))
+            } else {
+                Some(Event::Text("[外部图片未嵌入；请参阅原始资料]".into()))
             }
-            Event::End(TagEnd::Image) => { in_image = false; None }
-            _ if in_image => None,
-            other => Some(other),
         }
+        Event::End(TagEnd::Image) => {
+            in_image = false;
+            None
+        }
+        _ if in_image => None,
+        other => Some(other),
     });
     let mut body = String::new();
     html::push_html(&mut body, parser);
     // Only AF's locally generated charts are inserted after sanitization. Never
     // load remote images or executable HTML while exporting a business report.
-    let mut body = ammonia::Builder::default().rm_tags(&["img"]).clean(&body).to_string();
-    body = regex::Regex::new(r"(?s)<table>(\s*<thead>\s*<tr>\s*<th>编号</th>\s*<th>来源材料</th>)").unwrap()
-        .replace_all(&body, "<table class=\"bibliography\">$1").into_owned();
-    body = regex::Regex::new(r"<p><strong>(图：[^<]+)</strong></p>").unwrap()
-        .replace_all(&body, "<p class=\"chart-title\"><strong>$1</strong></p>").into_owned();
+    let mut body = ammonia::Builder::default()
+        .rm_tags(&["img"])
+        .clean(&body)
+        .to_string();
+    body = regex::Regex::new(r"(?s)<table>(\s*<thead>\s*<tr>\s*<th>编号</th>\s*<th>来源材料</th>)")
+        .unwrap()
+        .replace_all(&body, "<table class=\"bibliography\">$1")
+        .into_owned();
+    body = regex::Regex::new(r"<p><strong>(图：[^<]+)</strong></p>")
+        .unwrap()
+        .replace_all(&body, "<p class=\"chart-title\"><strong>$1</strong></p>")
+        .into_owned();
     for (token, uri) in images {
-        body = body.replace(&token, &format!("<img class=\"report-chart\" alt=\"数据图（图下附原始数值表）\" src=\"{}\" />", uri));
+        body = body.replace(
+            &token,
+            &format!(
+                "<img class=\"report-chart\" alt=\"数据图（图下附原始数值表）\" src=\"{}\" />",
+                uri
+            ),
+        );
     }
     format!(
         r#"<!doctype html>
@@ -143,7 +170,8 @@ fn run_chrome(html_path: &Path, pdf_path: &Path) -> Result<()> {
     let html_url = reqwest::Url::from_file_path(html_path)
         .map_err(|_| anyhow::anyhow!("invalid HTML path"))?
         .to_string();
-    let profile = std::env::temp_dir().join(format!("af-pdf-profile-{}", uuid::Uuid::new_v4().simple()));
+    let profile =
+        std::env::temp_dir().join(format!("af-pdf-profile-{}", uuid::Uuid::new_v4().simple()));
     let mut child = Command::new(&chrome)
         .args([
             "--headless=new",

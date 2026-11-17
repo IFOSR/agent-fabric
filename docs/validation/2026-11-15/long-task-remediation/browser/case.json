@@ -1,0 +1,19 @@
+{
+  "base": "http://127.0.0.1:8901",
+  "user": "adam",
+  "taskId": "task_e32f03ccfc6e",
+  "title": "整改网页验收｜三年收入同比与真实缺口｜2026-11-15",
+  "createdAt": "2026-11-15T05:06:56.069Z",
+  "historicalTask": {
+    "id": "task_2bf5f4d3d017",
+    "status": "STOPPED"
+  },
+  "actions": [
+    "browser login",
+    "historical task read",
+    "create task via UI",
+    "upload sample via UI",
+    "send research request via UI",
+    "confirm investigation scope via UI"
+  ]
+}

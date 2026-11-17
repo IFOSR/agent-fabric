@@ -1,0 +1,487 @@
+{
+  "taskId": "task_e32f03ccfc6e",
+  "observedAt": "2026-11-15T05:25:53.940Z",
+  "status": "REVIEWING",
+  "revisionId": "rev_4f34e0ecb8d769f1",
+  "reports": [
+    {
+      "id": "artv_c1ece1a8c1f6",
+      "version": 1,
+      "assuranceDigest": "0cbcf485e37e8fdea62ddb2ec177f97b9e4a8910de9d562bc0d13b18e07645dd",
+      "decisionBoundary": "research_only"
+    }
+  ],
+  "executions": [
+    {
+      "id": "exec_b9894512c4aa",
+      "role": "main",
+      "stage": "MAIN_IDLE",
+      "runState": "IDLE",
+      "error": null
+    }
+  ],
+  "pendingRequests": [],
+  "pageErrors": [],
+  "calculations": [
+    {
+      "year": "2024",
+      "value": 25,
+      "inputs": {
+        "P": {
+          "entity": "验收样本光伏有限公司（虚构）",
+          "evidenceId": "ev_79845bf3d66e",
+          "metric": "financials.income.prior_revenue",
+          "period": "2024",
+          "quote": "2023年 | 8,000.00",
+          "scope": "合并口径",
+          "sourcePeriod": "2023",
+          "unit": "cny",
+          "unitEvidence": {
+            "evidenceId": "ev_9bb5303a665f",
+            "quote": "单位：万元"
+          },
+          "value": 80000000
+        },
+        "R": {
+          "entity": "验收样本光伏有限公司（虚构）",
+          "evidenceId": "ev_a04fd281aae9",
+          "metric": "financials.income.revenue",
+          "period": "2024",
+          "quote": "2024年 | 10,000.00",
+          "scope": "合并口径",
+          "sourcePeriod": "2024",
+          "unit": "cny",
+          "unitEvidence": {
+            "evidenceId": "ev_9bb5303a665f",
+            "quote": "单位：万元"
+          },
+          "value": 100000000
+        }
+      }
+    },
+    {
+      "year": "2025",
+      "value": 19.999999999999996,
+      "inputs": {
+        "P": {
+          "entity": "验收样本光伏有限公司（虚构）",
+          "evidenceId": "ev_a04fd281aae9",
+          "metric": "financials.income.prior_revenue",
+          "period": "2025",
+          "quote": "2024年 | 10,000.00",
+          "scope": "合并口径",
+          "sourcePeriod": "2024",
+          "unit": "cny",
+          "unitEvidence": {
+            "evidenceId": "ev_9bb5303a665f",
+            "quote": "单位：万元"
+          },
+          "value": 100000000
+        },
+        "R": {
+          "entity": "验收样本光伏有限公司（虚构）",
+          "evidenceId": "ev_7d7ee286609d",
+          "metric": "financials.income.revenue",
+          "period": "2025",
+          "quote": "2025年 | 12,000.00",
+          "scope": "合并口径",
+          "sourcePeriod": "2025",
+          "unit": "cny",
+          "unitEvidence": {
+            "evidenceId": "ev_9bb5303a665f",
+            "quote": "单位：万元"
+          },
+          "value": 120000000
+        }
+      }
+    }
+  ],
+  "obligations": [
+    {
+      "id": "OB-SUBJECT",
+      "status": "gap"
+    },
+    {
+      "id": "OB-INDUSTRY",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PEERS",
+      "status": "gap"
+    },
+    {
+      "id": "OB-CREDIT",
+      "status": "gap"
+    },
+    {
+      "id": "OB-RISK",
+      "status": "gap"
+    },
+    {
+      "id": "OB-TERMS",
+      "status": "gap"
+    },
+    {
+      "id": "OB-MONITOR",
+      "status": "gap"
+    },
+    {
+      "id": "OB-FIN-DEBT",
+      "status": "gap"
+    },
+    {
+      "id": "OB-FIN-CURRENT",
+      "status": "gap"
+    },
+    {
+      "id": "OB-FIN-QUICK",
+      "status": "gap"
+    },
+    {
+      "id": "OB-FIN-INTEREST",
+      "status": "gap"
+    },
+    {
+      "id": "OB-FIN-GROSS",
+      "status": "gap"
+    },
+    {
+      "id": "OB-FIN-NET",
+      "status": "gap"
+    },
+    {
+      "id": "OB-FIN-ROE",
+      "status": "gap"
+    },
+    {
+      "id": "OB-FIN-EBITDA",
+      "status": "gap"
+    },
+    {
+      "id": "OB-FIN-PROFIT",
+      "status": "gap"
+    },
+    {
+      "id": "OB-FIN-CFO",
+      "status": "gap"
+    },
+    {
+      "id": "OB-FIN-FCF",
+      "status": "gap"
+    },
+    {
+      "id": "OB-FIN-CASHINTEREST",
+      "status": "gap"
+    },
+    {
+      "id": "OB-OPS-REVENUE",
+      "status": "gap"
+    },
+    {
+      "id": "OB-OPS-MARGIN",
+      "status": "gap"
+    },
+    {
+      "id": "OB-OPS-SUPPLIER",
+      "status": "gap"
+    },
+    {
+      "id": "OB-OPS-PAYABLE",
+      "status": "gap"
+    },
+    {
+      "id": "OB-OPS-LOGISTICS",
+      "status": "gap"
+    },
+    {
+      "id": "OB-SENS-PRICE",
+      "status": "gap"
+    },
+    {
+      "id": "OB-SENS-LOGISTICS",
+      "status": "gap"
+    },
+    {
+      "id": "OB-SENS-PAYABLE",
+      "status": "gap"
+    },
+    {
+      "id": "OB-SENS-MARGIN",
+      "status": "gap"
+    },
+    {
+      "id": "OB-SENS-CFO",
+      "status": "gap"
+    },
+    {
+      "id": "OB-NA",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-IND-1",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-IND-2",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-IND-3",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-IND-4",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-IND-5",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-IND-6",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-IND-7",
+      "status": "gap"
+    },
+    {
+      "id": "OB-K-POL-PV-P01",
+      "status": "gap"
+    },
+    {
+      "id": "OB-K-POL-PV-P02",
+      "status": "gap"
+    },
+    {
+      "id": "OB-K-POL-PV-P03",
+      "status": "gap"
+    },
+    {
+      "id": "OB-K-POL-PV-P04",
+      "status": "gap"
+    },
+    {
+      "id": "OB-K-POL-PV-N01",
+      "status": "gap"
+    },
+    {
+      "id": "OB-K-POL-PV-N02",
+      "status": "gap"
+    },
+    {
+      "id": "OB-K-POL-PV-N03",
+      "status": "gap"
+    },
+    {
+      "id": "OB-K-POL-PV-N04",
+      "status": "gap"
+    },
+    {
+      "id": "OB-K-POL-PV-B01",
+      "status": "gap"
+    },
+    {
+      "id": "OB-K-POL-PV-B02",
+      "status": "gap"
+    },
+    {
+      "id": "OB-K-POL-PV-B03",
+      "status": "gap"
+    },
+    {
+      "id": "OB-K-POL-PV-B04",
+      "status": "gap"
+    },
+    {
+      "id": "OB-K-POL-PV-B05",
+      "status": "gap"
+    },
+    {
+      "id": "OB-K-POL-PV-D01",
+      "status": "gap"
+    },
+    {
+      "id": "OB-K-POL-PV-D02",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-RANK",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-FIN",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-VETO",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-ADMISSION",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-LIMIT",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-01",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-02",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-03",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-04",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-05",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-06",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-07",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-08",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-09",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-10",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-11",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-12",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-13",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-14",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-15",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-16",
+      "status": "policy_pending"
+    },
+    {
+      "id": "OB-PV-METRIC-17",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-18",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-19",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-20",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-21",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-22",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-23",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-24",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-METRIC-25",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-EVENT-01",
+      "status": "policy_pending"
+    },
+    {
+      "id": "OB-PV-EVENT-02",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-EVENT-03",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-EVENT-04",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-EVENT-05",
+      "status": "policy_pending"
+    },
+    {
+      "id": "OB-PV-EVENT-06",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-EVENT-07",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-EVENT-08",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-EVENT-09",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-EVENT-10",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-EVENT-11",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-EVENT-12",
+      "status": "gap"
+    },
+    {
+      "id": "OB-PV-EVENT-13",
+      "status": "gap"
+    }
+  ],
+  "uiObligationCount": 95,
+  "uiSourcePeriodAndUnitChecked": true,
+  "historicalTaskStillStopped": true,
+  "actualMarkdownDownloaded": true,
+  "actualPdfDownloaded": true,
+  "result": "PASS"
+}

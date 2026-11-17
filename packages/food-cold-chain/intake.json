@@ -11,7 +11,7 @@
       "text": "最高记录温度不得超过演示委托条件 8°C。本条件为构建测试用合成材料，并非法律或行业强制标准；不得替代主管部门标准。核对任务适用范围和日期后由用户确认。保留原始记录、检测对象、测量单位与定位，缺失不得默认合格。",
       "sourceRef": "合成演示委托书 §2 / 2026-11-13",
       "authority": "B",
-      "status": "pending"
+      "status": "confirmed"
     }
   ],
   "metrics": [
@@ -46,7 +46,7 @@
       ],
       "sourceRef": "K-COLD-METHOD",
       "authority": "B",
-      "status": "pending"
+      "status": "confirmed"
     }
   ],
   "sections": [

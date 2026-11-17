@@ -1,0 +1,11 @@
+apiVersion: af.domain/v1
+id: credit-build-validation
+version: 1.0.0
+title: 信用机制验证（限定实验范围）
+requires:
+  packages: [photovoltaic-credit@^1.6]
+build: build.yaml
+assets:
+  knowledge: [knowledge.md]
+  delivery:
+    obligationsFile: standards.yaml

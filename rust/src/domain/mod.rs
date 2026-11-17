@@ -9,7 +9,9 @@
 //!   B  institution-compiled source (file + clause/page, original not in repo)
 //!   C  case / demo / AI draft — never allowed to judge
 
+pub mod build;
 pub mod checker;
+pub mod contracts;
 pub mod manifest;
 pub mod replay;
 
@@ -150,11 +152,7 @@ fn load_loaded(
         }
         let dep_dir = repo_root.join("packages").join(&dep_id);
         if !dep_dir.join("package.yaml").is_file() {
-            anyhow::bail!(
-                "领域包 {} 依赖的 {} 不存在或缺少 package.yaml",
-                id,
-                dep_id
-            );
+            anyhow::bail!("领域包 {} 依赖的 {} 不存在或缺少 package.yaml", id, dep_id);
         }
         let before = out.len();
         if !seen.contains(&dep_id) {
@@ -215,23 +213,14 @@ pub fn version_satisfies(actual: &str, range: &str) -> bool {
         return false;
     };
     let range = range.trim();
-    for (prefix, cmp) in [
-        ("^", 0),
-        (">=", 1),
-        ("<=", 2),
-        ("=", 3),
-        ("", 4),
-    ] {
+    for (prefix, cmp) in [("^", 0), (">=", 1), ("<=", 2), ("=", 3), ("", 4)] {
         if let Some(rest) = range.strip_prefix(prefix) {
             let Some((r_major, r_minor, r_patch)) = parse_semver(rest.trim()) else {
                 return false;
             };
             return match cmp {
                 // Caret: same major, and not lower than the requested version.
-                0 => {
-                    a_major == r_major
-                        && (a_minor, a_patch) >= (r_minor, r_patch)
-                }
+                0 => a_major == r_major && (a_minor, a_patch) >= (r_minor, r_patch),
                 1 => (a_major, a_minor, a_patch) >= (r_major, r_minor, r_patch),
                 2 => (a_major, a_minor, a_patch) <= (r_major, r_minor, r_patch),
                 3 => (a_major, a_minor, a_patch) == (r_major, r_minor, r_patch),
@@ -267,7 +256,11 @@ mod tests {
     fn repo_packages_lint_clean_and_replay() {
         for id in ["photovoltaic-credit", "battery-storage"] {
             let packages = load_package_dir(&repo_root(), id).expect("load package");
-            assert!(packages.len() >= 3, "{} must compose common+family+plugin", id);
+            assert!(
+                packages.len() >= 3,
+                "{} must compose common+family+plugin",
+                id
+            );
             let composed = manifest::compose(&packages);
             let known = std::collections::BTreeSet::new();
             let issues = manifest::lint(&composed, &known);
@@ -291,32 +284,56 @@ mod tests {
     #[test]
     fn photovoltaic_rules_do_not_leak_into_battery_package() {
         let pv = manifest::compose(&load_package_dir(&repo_root(), "photovoltaic-credit").unwrap());
-        let battery = manifest::compose(&load_package_dir(&repo_root(), "battery-storage").unwrap());
+        let battery =
+            manifest::compose(&load_package_dir(&repo_root(), "battery-storage").unwrap());
         assert!(pv.rules.iter().any(|r| r.id.contains("PV")));
         assert!(
             !battery.rules.iter().any(|r| r.id.contains("-PV-")),
             "photovoltaic plugin must not leak into the battery plugin"
         );
         // both plugins inherit the common layer
-        for rule in ["K-RULE-FIN-EBITDA", "K-RULE-MET-DEBT", "K-ASSERT-EVD-LOCATOR"] {
+        for rule in [
+            "K-RULE-FIN-EBITDA",
+            "K-RULE-MET-DEBT",
+            "K-ASSERT-EVD-LOCATOR",
+        ] {
             assert!(pv.rules.iter().any(|r| r.id == rule), "pv missing {}", rule);
-            assert!(battery.rules.iter().any(|r| r.id == rule), "battery missing {}", rule);
+            assert!(
+                battery.rules.iter().any(|r| r.id == rule),
+                "battery missing {}",
+                rule
+            );
         }
     }
 }
-
 
 /// Lint an already-resolved scenario definition (import, sync, draft apply).
 /// Uses the same rule checks as package installation, minus the metric contract
 /// (metrics are declared by packages, not by the resolved editable definition).
 pub fn lint_resolved(
-    knowledge: &[crate::scenario::schema::KnowledgeDef],
-    rules: &[RuleDef],
-    sections: &[crate::scenario::schema::DeliverySectionDef],
-    template: &str,
+    editable: &crate::scenario::schema::EditableScenario,
     known_roles: &std::collections::BTreeSet<String>,
 ) -> Vec<LintIssue> {
+    let knowledge = &editable.knowledge;
+    let rules = &editable.rules;
+    let sections = &editable.delivery.sections;
+    let template = &editable.delivery.template;
+    let mut metrics = editable.domain_metrics.clone();
+    if metrics.is_empty() {
+        for obligation in &editable.delivery.obligations {
+            for id in &obligation.metrics {
+                metrics.insert(id.clone(), manifest::MetricDef {id:id.clone(),..Default::default()});
+            }
+        }
+        if let Some(policy) = &editable.delivery.decision_policy {
+            for gate in &policy.gates {
+                metrics.insert(gate.metric.clone(),manifest::MetricDef {id:gate.metric.clone(),unit:gate.unit.clone(),..Default::default()});
+            }
+        }
+    }
     let composed = ComposedPackage {
+        metrics,
+        build_report: editable.build_report.clone(),
         knowledge: knowledge
             .iter()
             .map(|entry| KnowledgeEntry {
@@ -335,7 +352,9 @@ pub fn lint_resolved(
             .collect(),
         rules: rules.to_vec(),
         delivery: Some(ComposedDelivery {
-            obligations: Vec::new(),
+            obligations: editable.delivery.obligations.clone(),
+            decision_policy: editable.delivery.decision_policy.clone(),
+            completion_target: editable.delivery.completion_target.clone(),
             template_text: template.to_string(),
             sections: sections
                 .iter()
@@ -344,7 +363,7 @@ pub fn lint_resolved(
                     title: section.title.clone(),
                     findings: section.bind_findings.clone(),
                     roles: section.bind_roles.clone(),
-                    required: false,
+                    required: section.required,
                     required_headings: section.required_headings.clone(),
                     required_tables: section.required_tables.clone(),
                     require_table: section.require_table,
@@ -353,23 +372,18 @@ pub fn lint_resolved(
                 })
                 .collect(),
             package_id: String::new(),
+            ..Default::default()
         }),
         ..Default::default()
     };
-    let mut issues = lint_with(
+    let issues = lint_with(
         &composed,
         known_roles,
         LintOptions {
-            check_metric_contract: false,
+            check_metric_contract: !editable.domain_metrics.is_empty(),
         },
     );
-    // Section/template consistency is advisory for hand-edited drafts; the hard
-    // enforcement happens at render time against the frozen delivery contract.
-    for issue in issues.iter_mut() {
-        if issue.code.starts_with("SECTION_") || issue.code == "TEMPLATE_SECTION_UNBOUND" {
-            issue.severity = "warning".into();
-        }
-    }
+
     issues
 }
 
@@ -406,11 +420,7 @@ mod dependency_tests {
     }
 
     fn temp_root(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "af-deps-{}-{}",
-            tag,
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("af-deps-{}-{}", tag, std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir

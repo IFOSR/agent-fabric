@@ -28,7 +28,7 @@ def main():
 
     def raw(metric, value, unit, year, quote, period='2025'):
         assert quote in text[year], quote
-        return dict(metric=metric, value=value, unit=unit, entity='全国', period=period,
+        return dict(metric=metric, value=value, unit=unit, entity='全国', period=period, sourcePeriod=year,
                     scope='国家能源局光伏建设运行全年口径', source='nea-' + year, quote=quote)
 
     def operation(key, rule, inputs, title):

@@ -35,6 +35,18 @@
       "name": "2025年可再生能源并网运行情况---国家能源局.txt",
       "path": "/Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-14/credit-governance/sources/nea-2025.txt",
       "url": "https://www.nea.gov.cn/20260212/742b8c6a078347b0b39de676c05c5d58/c.html"
+    },
+    {
+      "id": "nea-2024",
+      "name": "2024年可再生能源并网运行情况---国家能源局.txt",
+      "path": "/Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-14/credit-governance/sources/nea-2024.txt",
+      "url": "https://www.nea.gov.cn/20250221/e10f363cabe3458aaf78ba4558970054/c.html"
+    },
+    {
+      "id": "nea-2025",
+      "name": "2025年可再生能源并网运行情况---国家能源局.txt",
+      "path": "/Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-14/credit-governance/sources/nea-2025.txt",
+      "url": "https://www.nea.gov.cn/20260212/742b8c6a078347b0b39de676c05c5d58/c.html"
     }
   ],
   "operations": [
@@ -5130,6 +5142,242 @@
       },
       "title": "弃光率分段试算",
       "statement": "按国家能源局实际发布的展示原值复算；概数舍入可能与机构直接发布同比不同，不改变银行政策效力。"
+    },
+    {
+      "key": "industry-pv",
+      "ruleId": "K-CALC-PV-IND-PV-YOY",
+      "inputs": {
+        "CURRENT": {
+          "metric": "industry.raw.new_installed_capacity_pv",
+          "value": 317,
+          "unit": "GW",
+          "entity": "全国",
+          "period": "2025",
+          "sourcePeriod": "2025",
+          "scope": "国家能源局光伏建设运行全年口径",
+          "source": "nea-2025",
+          "quote": "全国光伏新增装机3.17亿千瓦"
+        },
+        "PRIOR": {
+          "metric": "industry.raw.prior_new_installed_capacity_pv",
+          "value": 278,
+          "unit": "GW",
+          "entity": "全国",
+          "period": "2025",
+          "sourcePeriod": "2024",
+          "scope": "国家能源局光伏建设运行全年口径",
+          "source": "nea-2024",
+          "quote": "全国光伏新增装机2.78亿千瓦"
+        }
+      },
+      "title": "光伏新增装机同比复算",
+      "statement": "按国家能源局实际发布的展示原值复算；概数舍入可能与机构直接发布同比不同，不改变银行政策效力。"
+    },
+    {
+      "key": "industry-pv-score",
+      "ruleId": "K-SCORE-PV-IND-1",
+      "inputs": {
+        "X": {
+          "findingKey": "industry-pv",
+          "metric": "industry.metrics.new_installed_capacity_pv_yoy",
+          "period": "2025"
+        }
+      },
+      "title": "光伏新增装机分段试算",
+      "statement": "按国家能源局实际发布的展示原值复算；概数舍入可能与机构直接发布同比不同，不改变银行政策效力。"
+    },
+    {
+      "key": "industry-station",
+      "ruleId": "K-CALC-PV-IND-STATION-YOY",
+      "inputs": {
+        "CURRENT": {
+          "metric": "industry.raw.new_installed_capacity_power_station",
+          "value": 164,
+          "unit": "GW",
+          "entity": "全国",
+          "period": "2025",
+          "sourcePeriod": "2025",
+          "scope": "国家能源局光伏建设运行全年口径",
+          "source": "nea-2025",
+          "quote": "集中式光伏新增1.64亿千瓦"
+        },
+        "PRIOR": {
+          "metric": "industry.raw.prior_new_installed_capacity_power_station",
+          "value": 159,
+          "unit": "GW",
+          "entity": "全国",
+          "period": "2025",
+          "sourcePeriod": "2024",
+          "scope": "国家能源局光伏建设运行全年口径",
+          "source": "nea-2024",
+          "quote": "集中式光伏1.59亿千瓦"
+        }
+      },
+      "title": "集中式新增装机同比复算",
+      "statement": "按国家能源局实际发布的展示原值复算；概数舍入可能与机构直接发布同比不同，不改变银行政策效力。"
+    },
+    {
+      "key": "industry-station-score",
+      "ruleId": "K-SCORE-PV-IND-2",
+      "inputs": {
+        "X": {
+          "findingKey": "industry-station",
+          "metric": "industry.metrics.new_installed_capacity_power_station_yoy",
+          "period": "2025"
+        }
+      },
+      "title": "集中式新增装机分段试算",
+      "statement": "按国家能源局实际发布的展示原值复算；概数舍入可能与机构直接发布同比不同，不改变银行政策效力。"
+    },
+    {
+      "key": "industry-distributed",
+      "ruleId": "K-CALC-PV-IND-DISTRIBUTED-YOY",
+      "inputs": {
+        "CURRENT": {
+          "metric": "industry.raw.new_installed_capacity_distributed_pv",
+          "value": 153,
+          "unit": "GW",
+          "entity": "全国",
+          "period": "2025",
+          "sourcePeriod": "2025",
+          "scope": "国家能源局光伏建设运行全年口径",
+          "source": "nea-2025",
+          "quote": "分布式光伏新增1.53亿千瓦"
+        },
+        "PRIOR": {
+          "metric": "industry.raw.prior_new_installed_capacity_distributed_pv",
+          "value": 118,
+          "unit": "GW",
+          "entity": "全国",
+          "period": "2025",
+          "sourcePeriod": "2024",
+          "scope": "国家能源局光伏建设运行全年口径",
+          "source": "nea-2024",
+          "quote": "分布式光伏1.18亿千瓦"
+        }
+      },
+      "title": "分布式新增装机同比复算",
+      "statement": "按国家能源局实际发布的展示原值复算；概数舍入可能与机构直接发布同比不同，不改变银行政策效力。"
+    },
+    {
+      "key": "industry-distributed-score",
+      "ruleId": "K-SCORE-PV-IND-3",
+      "inputs": {
+        "X": {
+          "findingKey": "industry-distributed",
+          "metric": "industry.metrics.new_installed_capacity_distributed_pv_yoy",
+          "period": "2025"
+        }
+      },
+      "title": "分布式新增装机分段试算",
+      "statement": "按国家能源局实际发布的展示原值复算；概数舍入可能与机构直接发布同比不同，不改变银行政策效力。"
+    },
+    {
+      "key": "industry-generation",
+      "ruleId": "K-CALC-PV-IND-GENERATION-YOY",
+      "inputs": {
+        "CURRENT": {
+          "metric": "industry.raw.solar_power_generation",
+          "value": 11700,
+          "unit": "亿千瓦时",
+          "entity": "全国",
+          "period": "2025",
+          "sourcePeriod": "2025",
+          "scope": "国家能源局光伏建设运行全年口径",
+          "source": "nea-2025",
+          "quote": "全国光伏发电量1.17万亿千瓦时"
+        },
+        "PRIOR": {
+          "metric": "industry.raw.prior_solar_power_generation",
+          "value": 8341,
+          "unit": "亿千瓦时",
+          "entity": "全国",
+          "period": "2025",
+          "sourcePeriod": "2024",
+          "scope": "国家能源局光伏建设运行全年口径",
+          "source": "nea-2024",
+          "quote": "全国光伏发电量8341亿千瓦时"
+        }
+      },
+      "title": "光伏发电量同比复算",
+      "statement": "按国家能源局实际发布的展示原值复算；概数舍入可能与机构直接发布同比不同，不改变银行政策效力。"
+    },
+    {
+      "key": "industry-generation-score",
+      "ruleId": "K-SCORE-PV-IND-5",
+      "inputs": {
+        "X": {
+          "findingKey": "industry-generation",
+          "metric": "industry.metrics.solar_power_generation_yoy",
+          "period": "2025"
+        }
+      },
+      "title": "光伏发电量分段试算",
+      "statement": "按国家能源局实际发布的展示原值复算；概数舍入可能与机构直接发布同比不同，不改变银行政策效力。"
+    },
+    {
+      "key": "industry-curtailment-2024",
+      "ruleId": "K-CALC-PV-IND-CURTAILMENT",
+      "inputs": {
+        "UTIL": {
+          "metric": "industry.raw.national_pv_utilization_rate",
+          "value": 96.8,
+          "unit": "percent",
+          "entity": "全国",
+          "period": "2024",
+          "sourcePeriod": "2024",
+          "scope": "国家能源局光伏建设运行全年口径",
+          "source": "nea-2024",
+          "quote": "全国光伏发电利用率96.8%"
+        }
+      },
+      "title": "全国弃光率互补复算",
+      "statement": "按国家能源局实际发布的展示原值复算；概数舍入可能与机构直接发布同比不同，不改变银行政策效力。"
+    },
+    {
+      "key": "industry-curtailment-2024-score",
+      "ruleId": "K-SCORE-PV-IND-6",
+      "inputs": {
+        "X": {
+          "findingKey": "industry-curtailment-2024",
+          "metric": "industry.metrics.national_pv_curtailment_rate",
+          "period": "2024"
+        }
+      },
+      "title": "弃光率分段试算",
+      "statement": "按国家能源局实际发布的展示原值复算；概数舍入可能与机构直接发布同比不同，不改变银行政策效力。"
+    },
+    {
+      "key": "industry-curtailment-2025",
+      "ruleId": "K-CALC-PV-IND-CURTAILMENT",
+      "inputs": {
+        "UTIL": {
+          "metric": "industry.raw.national_pv_utilization_rate",
+          "value": 95,
+          "unit": "percent",
+          "entity": "全国",
+          "period": "2025",
+          "sourcePeriod": "2025",
+          "scope": "国家能源局光伏建设运行全年口径",
+          "source": "nea-2025",
+          "quote": "全国光伏发电利用率95%"
+        }
+      },
+      "title": "全国弃光率互补复算",
+      "statement": "按国家能源局实际发布的展示原值复算；概数舍入可能与机构直接发布同比不同，不改变银行政策效力。"
+    },
+    {
+      "key": "industry-curtailment-2025-score",
+      "ruleId": "K-SCORE-PV-IND-6",
+      "inputs": {
+        "X": {
+          "findingKey": "industry-curtailment-2025",
+          "metric": "industry.metrics.national_pv_curtailment_rate",
+          "period": "2025"
+        }
+      },
+      "title": "弃光率分段试算",
+      "statement": "按国家能源局实际发布的展示原值复算；概数舍入可能与机构直接发布同比不同，不改变银行政策效力。"
     }
   ],
   "report": {
@@ -5266,7 +5514,7 @@
       {
         "key": "industry",
         "title": "二、行业风险与竞争地位",
-        "body": "### 行业整体评价\n\n公司年报将主要产品价格下降列为收入下降原因。制造环节的核心风险是扩产供给、产品价格与技术迭代共同压缩利润，而终端装机增长并不必然改善制造现金流。已补取国家能源局原始统计，并对同比与消纳比例复算；未使用范例数值。\n\n| 行业项目 | 当前证据与缺口 | 信用传导 |\n|---|---|---|\n| 产品价格 | 年报收入变动说明提及组件和硅片价格下降 | 先影响毛利，再影响现金和权益 |\n| 技术迭代 | 新旧产线经济性应结合公司披露与订单验证 | 资产减值与更新开支挤压现金 |\n| 装机与消纳 | 国家能源局全国同期统计已取得，项目所在省份及消纳时段仍待补 | 电站回款和新增项目准入可能受限 |\n| 政策清单 | 已取得原始正负清单与行业阈值；准入版本待确认 | 不能据此认定正式准入等级 |\n\n| 行业指标 | 本期原值 | 上年同期原值 | 同比复算或比例 | 局部扣分试算 | 信用影响 |\n|---|---|---|---|---|---|\n| 光伏新增装机 | {{claim:industry.raw.new_installed_capacity_pv@2025}} | {{claim:industry.raw.prior_new_installed_capacity_pv@2025}} | {{claim:industry.metrics.new_installed_capacity_pv_yoy@2025}} | {{claim:score.deductions.ind_1@2025}} | 规模仍增长；增量不能直接证明制造毛利或电站项目收益改善 |\n| 集中式新增装机 | {{claim:industry.raw.new_installed_capacity_power_station@2025}} | {{claim:industry.raw.prior_new_installed_capacity_power_station@2025}} | {{claim:industry.metrics.new_installed_capacity_power_station_yoy@2025}} | {{claim:score.deductions.ind_2@2025}} | 规模仍增长；增量不能直接证明制造毛利或电站项目收益改善 |\n| 分布式新增装机 | {{claim:industry.raw.new_installed_capacity_distributed_pv@2025}} | {{claim:industry.raw.prior_new_installed_capacity_distributed_pv@2025}} | {{claim:industry.metrics.new_installed_capacity_distributed_pv_yoy@2025}} | {{claim:score.deductions.ind_3@2025}} | 规模仍增长；增量不能直接证明制造毛利或电站项目收益改善 |\n| 光伏发电量 | {{claim:industry.raw.solar_power_generation@2025}} | {{claim:industry.raw.prior_solar_power_generation@2025}} | {{claim:industry.metrics.solar_power_generation_yoy@2025}} | {{claim:score.deductions.ind_5@2025}} | 规模仍增长；增量不能直接证明制造毛利或电站项目收益改善 |\n| 全国弃光率 | {{claim:industry.metrics.national_pv_curtailment_rate@2025}} | {{claim:industry.metrics.national_pv_curtailment_rate@2024}} | 发电利用率的同定义互补比例 | {{claim:score.deductions.ind_6@2025}} | 消纳压力上升，需进一步核验融资项目所在省份及交易收益 |\n\n表中同比是按发布概数复算，不能冒充未经舍入的统计精确值；行业扣分只是原件待确认规则的局部试算，不汇总成行业总分。价格指数与电源投资完成额尚未取得原始序列，需继续补证。\n\n### 行业地位及排名\n\n规模和制造经验构成竞争基础，但排名扣分必须有同年度、同产品的公司样本及完整分档。当前尚未建立可复算的同业样本库，不能把企业自述排名、样例行业均值或参考服务输出作为独立基准。后续应逐家公司取年报，保存名单、原值、排除条件及样本数。\n\n### 风险评估与传导路径\n\n价格压力会同时降低盈利与库存可变现价值，产线转换则可能增加资本开支；这两条路径叠加时，即便出货增长也未必改善偿债。业务审查应把价格、单位成本、库存周转与新增现金投入放在同一周期内观察，不能单独依据收入规模下结论。\n",
+        "body": "### 行业整体评价\n\n公司年报将主要产品价格下降列为收入下降原因。制造环节的核心风险是扩产供给、产品价格与技术迭代共同压缩利润，而终端装机增长并不必然改善制造现金流。已补取国家能源局原始统计，并对同比与消纳比例复算；未使用范例数值。\n\n| 行业项目 | 当前证据与缺口 | 信用传导 |\n|---|---|---|\n| 产品价格 | 年报收入变动说明提及组件和硅片价格下降 | 先影响毛利，再影响现金和权益 |\n| 技术迭代 | 新旧产线经济性应结合公司披露与订单验证 | 资产减值与更新开支挤压现金 |\n| 装机与消纳 | 国家能源局全国同期统计已取得，项目所在省份及消纳时段仍待补 | 电站回款和新增项目准入可能受限 |\n| 政策清单 | 已取得原始正负清单与行业阈值；准入版本待确认 | 不能据此认定正式准入等级 |\n\n| 行业指标 | 本期原值 | 上年同期原值 | 同比复算或比例 | 局部扣分试算 | 信用影响 |\n|---|---|---|---|---|---|\n| 光伏新增装机 | {{claim:industry.raw.new_installed_capacity_pv@2025}} | {{claim:industry.raw.prior_new_installed_capacity_pv@2025}} | {{claim:industry.metrics.new_installed_capacity_pv_yoy@2025}} | {{claim:score.deductions.ind_1@2025}} | 规模仍增长；增量不能直接证明制造毛利或电站项目收益改善 |\n| 集中式新增装机 | {{claim:industry.raw.new_installed_capacity_power_station@2025}} | {{claim:industry.raw.prior_new_installed_capacity_power_station@2025}} | {{claim:industry.metrics.new_installed_capacity_power_station_yoy@2025}} | {{claim:score.deductions.ind_2@2025}} | 规模仍增长；增量不能直接证明制造毛利或电站项目收益改善 |\n| 分布式新增装机 | {{claim:industry.raw.new_installed_capacity_distributed_pv@2025}} | {{claim:industry.raw.prior_new_installed_capacity_distributed_pv@2025}} | {{claim:industry.metrics.new_installed_capacity_distributed_pv_yoy@2025}} | {{claim:score.deductions.ind_3@2025}} | 规模仍增长；增量不能直接证明制造毛利或电站项目收益改善 |\n| 光伏发电量 | {{claim:industry.raw.solar_power_generation@2025}} | {{claim:industry.raw.prior_solar_power_generation@2025}} | {{claim:industry.metrics.solar_power_generation_yoy@2025}} | {{claim:score.deductions.ind_5@2025}} | 规模仍增长；增量不能直接证明制造毛利或电站项目收益改善 |\n| 全国弃光率 | {{claim:industry.metrics.national_pv_curtailment_rate@2025}} | {{claim:industry.metrics.national_pv_curtailment_rate@2024}} | 发电利用率的同定义互补比例 | {{claim:score.deductions.ind_6@2025}} | 消纳压力上升，需进一步核验融资项目所在省份及交易收益 |\n\n表中同比是按发布概数复算，不能冒充未经舍入的统计精确值；行业扣分只是原件待确认规则的局部试算，不汇总成行业总分。价格指数与电源投资完成额尚未取得原始序列，需继续补证。\n\n| 行业指标 | 本期原值 | 上年同期原值 | 同比复算或比例 | 局部扣分试算 | 信用影响 |\n|---|---|---|---|---|---|\n| 光伏新增装机 | {{claim:industry.raw.new_installed_capacity_pv@2025}} | {{claim:industry.raw.prior_new_installed_capacity_pv@2025}} | {{claim:industry.metrics.new_installed_capacity_pv_yoy@2025}} | {{claim:score.deductions.ind_1@2025}} | 规模仍增长；增量不能直接证明制造毛利或电站项目收益改善 |\n| 集中式新增装机 | {{claim:industry.raw.new_installed_capacity_power_station@2025}} | {{claim:industry.raw.prior_new_installed_capacity_power_station@2025}} | {{claim:industry.metrics.new_installed_capacity_power_station_yoy@2025}} | {{claim:score.deductions.ind_2@2025}} | 规模仍增长；增量不能直接证明制造毛利或电站项目收益改善 |\n| 分布式新增装机 | {{claim:industry.raw.new_installed_capacity_distributed_pv@2025}} | {{claim:industry.raw.prior_new_installed_capacity_distributed_pv@2025}} | {{claim:industry.metrics.new_installed_capacity_distributed_pv_yoy@2025}} | {{claim:score.deductions.ind_3@2025}} | 规模仍增长；增量不能直接证明制造毛利或电站项目收益改善 |\n| 光伏发电量 | {{claim:industry.raw.solar_power_generation@2025}} | {{claim:industry.raw.prior_solar_power_generation@2025}} | {{claim:industry.metrics.solar_power_generation_yoy@2025}} | {{claim:score.deductions.ind_5@2025}} | 规模仍增长；增量不能直接证明制造毛利或电站项目收益改善 |\n| 全国弃光率 | {{claim:industry.metrics.national_pv_curtailment_rate@2025}} | {{claim:industry.metrics.national_pv_curtailment_rate@2024}} | 发电利用率的同定义互补比例 | {{claim:score.deductions.ind_6@2025}} | 消纳压力上升，需进一步核验融资项目所在省份及交易收益 |\n\n表中同比是按发布概数复算，不能冒充未经舍入的统计精确值；行业扣分只是原件待确认规则的局部试算，不汇总成行业总分。价格指数与电源投资完成额尚未取得原始序列，需继续补证。\n\n### 行业地位及排名\n\n规模和制造经验构成竞争基础，但排名扣分必须有同年度、同产品的公司样本及完整分档。当前尚未建立可复算的同业样本库，不能把企业自述排名、样例行业均值或参考服务输出作为独立基准。后续应逐家公司取年报，保存名单、原值、排除条件及样本数。\n\n### 风险评估与传导路径\n\n价格压力会同时降低盈利与库存可变现价值，产线转换则可能增加资本开支；这两条路径叠加时，即便出货增长也未必改善偿债。业务审查应把价格、单位成本、库存周转与新增现金投入放在同一周期内观察，不能单独依据收入规模下结论。\n",
         "findingKeys": [
           "fin-raw-2023",
           "fin-debt-2023",
@@ -5392,6 +5640,18 @@
           "industry-curtailment-2024",
           "industry-curtailment-2024-score",
           "industry-curtailment-2025",
+          "industry-curtailment-2025-score",
+          "industry-pv",
+          "industry-pv-score",
+          "industry-station",
+          "industry-station-score",
+          "industry-distributed",
+          "industry-distributed-score",
+          "industry-generation",
+          "industry-generation-score",
+          "industry-curtailment-2024",
+          "industry-curtailment-2024-score",
+          "industry-curtailment-2025",
           "industry-curtailment-2025-score"
         ],
         "charts": [
@@ -5405,6 +5665,15 @@
               "偿债与授信条件"
             ],
             "caption": "定性机制图，不代表已计算行业评分或预测发生概率。"
+          },
+          {
+            "kind": "line",
+            "title": "全国弃光率变化",
+            "metrics": [
+              "industry.metrics.national_pv_curtailment_rate@2024",
+              "industry.metrics.national_pv_curtailment_rate@2025"
+            ],
+            "caption": "按国家能源局同定义发电利用率折算，消纳压力上升；全国年值不能替代具体省份、月份及融资项目评估。"
           },
           {
             "kind": "line",

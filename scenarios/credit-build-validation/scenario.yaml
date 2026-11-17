@@ -1,0 +1,17 @@
+id: credit-build-validation
+version: 1.0.0
+runtime: pi
+business:
+  name: 信用构建机制验证
+  goal: 按限定范围验证领域知识、计算规则、模块标准及构建排除机制
+domainPackages: [credit-build-validation]
+roles:
+  main:
+    name: 主智能体
+    description: 按用户目标自行完成或委派适合的工作
+    tools: [af.plan, af.plan_update, af.delegate, af.review_result, af.deliver_self, af.deliver, af.context_read, af.material_list, af.material_read, af.knowledge_read, af.calculate, af.finding_commit, af.report_render, af.ask_user, af.progress]
+  financial-analyst:
+    name: 财务核验智能体
+    description: 承担构建契约允许的流动性核验模块
+    tools: [af.context_read, af.material_list, af.material_read, af.knowledge_read, af.calculate, af.finding_commit, af.submit_result, af.ask_user, af.progress]
+# 角色执行说明、规则和模板只由领域包构建契约提供，不在场景装配层复制。

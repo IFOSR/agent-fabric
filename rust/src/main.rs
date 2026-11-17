@@ -1,9 +1,12 @@
 mod api;
+mod assurance;
 mod audit;
 mod auth;
 mod calculation;
 mod config;
+mod credit_decision;
 mod db;
+mod delivery;
 mod domain;
 mod error;
 mod materials;
@@ -11,14 +14,14 @@ mod models;
 mod pdf;
 mod real;
 mod report;
-mod assurance;
+mod runtime;
 mod scaffold;
 mod scenario;
 mod settings;
-mod runtime;
 mod snapshot;
 mod source;
 mod store;
+mod task_contract;
 mod web;
 
 use anyhow::{Context, Result};
@@ -79,10 +82,8 @@ fn domain_replay(repo_root: &std::path::Path, target: &str) -> Result<()> {
     let repo_root = packages_root(repo_root);
     let packages = domain::load_package_dir(&repo_root, target)?;
     let composed = domain::compose(&packages);
-    let fixtures: Vec<domain::LoadedFixture> = packages
-        .iter()
-        .flat_map(|p| p.fixtures.clone())
-        .collect();
+    let fixtures: Vec<domain::LoadedFixture> =
+        packages.iter().flat_map(|p| p.fixtures.clone()).collect();
     if fixtures.is_empty() {
         anyhow::bail!("domain package has no fixtures: {}", target);
     }
@@ -123,7 +124,10 @@ fn domain_replay(repo_root: &std::path::Path, target: &str) -> Result<()> {
         anyhow::bail!("{} replay mismatch(es)", failed);
     }
     if not_ok > 0 {
-        anyhow::bail!("{} fixture(s) incomplete: empty expectations or uncovered blocking rules", not_ok);
+        anyhow::bail!(
+            "{} fixture(s) incomplete: empty expectations or uncovered blocking rules",
+            not_ok
+        );
     }
     println!("domain replay OK");
     Ok(())

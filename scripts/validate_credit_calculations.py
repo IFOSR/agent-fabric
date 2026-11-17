@@ -33,7 +33,7 @@ def main():
         while len(MONEY.findall(quote))<=col and n<4:quote+='\n'+lines[n];n+=1
         nums=MONEY.findall(quote);assert len(nums)>col,(y,label,quote)
         value=float(nums[col].replace(',',''));index=texts[y].index(quote);page=texts[y][:index].count('\f')+1
-        return dict(metric=metric,value=value,unit=unit,entity=ENTITY,period=str(period),scope=scope,source=str(y),quote=quote.strip(),page=page)
+        return dict(metric=metric,value=value,unit=unit,entity=ENTITY,period=str(period),sourcePeriod=str(y-col),scope=scope,source=str(y),quote=quote.strip(),page=page)
     ops=[];facts={};keys={}
     def add_raw(key,claims,title):
         ops.append(dict(key=key,title=title,statement=title+'；数值取自独立下载的公告原文，保留年份与披露口径。',claims=claims));return key

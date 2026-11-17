@@ -1158,6 +1158,13 @@
       "inputUnits": {
         "R": "cny",
         "P": "cny"
+      },
+      "periodContract": {
+        "version": 2,
+        "inputs": {
+          "R": "current",
+          "P": "prior_comparable"
+        }
       }
     },
     "constraints": [

@@ -1,0 +1,42 @@
+{
+  "taskId": "task_5a916ba48a66",
+  "before": {
+    "drafts": [
+      {
+        "section_key": "financial",
+        "size": 9881
+      },
+      {
+        "section_key": "industry",
+        "size": 5148
+      },
+      {
+        "section_key": "missing",
+        "size": 1605
+      },
+      {
+        "section_key": "operations",
+        "size": 6875
+      },
+      {
+        "section_key": "recommendation",
+        "size": 3745
+      },
+      {
+        "section_key": "risk",
+        "size": 2015
+      },
+      {
+        "section_key": "sensitivity",
+        "size": 3859
+      },
+      {
+        "section_key": "subject",
+        "size": 6001
+      }
+    ],
+    "reports": 1
+  },
+  "reason": "isolated service checkpoint restart to apply material pagination and unified tool instructions",
+  "pid": 95101
+}

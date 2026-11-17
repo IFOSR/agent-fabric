@@ -1,6 +1,6 @@
 == Real-runtime prompt assembly on http://127.0.0.1:8924
-PASS  scenario applied — rev_4a97add03f08dbf6
-PASS  business task created — task_39d6caabc2d1
+PASS  scenario applied — rev_b18aad657aa9bf5e
+PASS  business task created — task_5c5d3a4b9693
 PASS  execution uses task-bound model — mock/mock-1
 PASS  system prompt contains 设备投标响应
 PASS  system prompt contains 根据招标文件生成响应

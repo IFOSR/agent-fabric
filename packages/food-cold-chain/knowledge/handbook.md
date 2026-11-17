@@ -2,7 +2,7 @@
 {
   "kind": "policy",
   "authority": "B",
-  "status": "pending",
+  "status": "confirmed",
   "roles": [
     "all"
   ],
@@ -22,7 +22,7 @@
     "all"
   ],
   "authority": "C",
-  "status": "pending",
+  "status": "confirmed",
   "sourceRef": "intake.json SHA-256:db82c6d4f1b4e5757bd5936a1a94bfd664f0dce2278f0f7ae176194f0b976fac / 构建规范 1.1"
 }
 -->
@@ -41,7 +41,7 @@
         "sourceRef": "合成演示委托书 §2 / 2026-11-13",
         "contentDigest": "04820bc0b666d68786a6a309d486e69aa3298f61f8f867fbab3837f67a3491cb",
         "reviewedBy": null,
-        "status": "pending"
+        "status": "confirmed"
       }
     ],
     "rules": [
@@ -50,7 +50,7 @@
         "sourceRef": "K-COLD-METHOD",
         "contentDigest": "a11417a0cf308062490025c31a56678d893ee1d18dfb33389ce62cc131687b17",
         "reviewedBy": null,
-        "status": "pending"
+        "status": "confirmed"
       }
     ]
   },

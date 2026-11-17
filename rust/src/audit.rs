@@ -306,11 +306,28 @@ pub fn export(
         params![task["scenario_snapshot_id"].as_str().unwrap_or("")],
     )?;
     let mut trace_files = Vec::new();
-    for (name, table) in [("messages.json", "messages"), ("evaluations.json", "evaluation_records"), ("tool-calls.json", "tool_calls"), ("executions.json", "executions"), ("requests.json", "human_requests")] {
-        let rows = get_all_json(&conn, &format!("SELECT * FROM {} WHERE task_id=? ORDER BY rowid", table), params![task_id])?;
+    for (name, table) in [
+        ("messages.json", "messages"),
+        ("evaluations.json", "evaluation_records"),
+        ("tool-calls.json", "tool_calls"),
+        ("executions.json", "executions"),
+        ("requests.json", "human_requests"),
+    ] {
+        let rows = get_all_json(
+            &conn,
+            &format!("SELECT * FROM {} WHERE task_id=? ORDER BY rowid", table),
+            params![task_id],
+        )?;
         trace_files.push((name, serde_json::to_vec_pretty(&rows)?));
     }
-    trace_files.push(("effective-domain.json", task["effective_config"].as_str().unwrap_or("{}").as_bytes().to_vec()));
+    trace_files.push((
+        "effective-domain.json",
+        task["effective_config"]
+            .as_str()
+            .unwrap_or("{}")
+            .as_bytes()
+            .to_vec(),
+    ));
     drop(conn);
 
     let audit_json = audit_events
@@ -354,23 +371,42 @@ pub fn export(
     )?;
     for version in &artifact_versions {
         if version["kind"] == "report" {
-            let meta:Value=serde_json::from_str(version["meta"].as_str().unwrap_or("{}")).unwrap_or_default();
-            if meta["assurance"]["obligationCount"].as_u64().unwrap_or(0)>0 {
-                let actual=digest_text(&meta["assurance"].to_string());
-                if meta["assuranceDigest"].as_str()!=Some(actual.as_str()) {
-                    return Err(ApiError::conflict("ASSURANCE_DIGEST_MISMATCH", "报告履约快照摘要不一致，不能作为完整审计包导出"));
+            let meta: Value =
+                serde_json::from_str(version["meta"].as_str().unwrap_or("{}")).unwrap_or_default();
+            if meta["assurance"]["obligationCount"].as_u64().unwrap_or(0) > 0 {
+                let actual = digest_text(&meta["assurance"].to_string());
+                if meta["assuranceDigest"].as_str() != Some(actual.as_str()) {
+                    return Err(ApiError::conflict(
+                        "ASSURANCE_DIGEST_MISMATCH",
+                        "报告履约快照摘要不一致，不能作为完整审计包导出",
+                    ));
                 }
-                let rel=format!("assurance/v{}-{}.json",version["version"].as_i64().unwrap_or(0),version["id"].as_str().unwrap_or(""));
-                write_file_bytes(&mut files,&dir,&rel,&serde_json::to_vec_pretty(&json!({"reportVersionId":version["id"],"reportDigest":version["blob_digest"],"assuranceDigest":actual,"assurance":meta["assurance"]}))?)?;
+                let rel = format!(
+                    "assurance/v{}-{}.json",
+                    version["version"].as_i64().unwrap_or(0),
+                    version["id"].as_str().unwrap_or("")
+                );
+                write_file_bytes(
+                    &mut files,
+                    &dir,
+                    &rel,
+                    &serde_json::to_vec_pretty(
+                        &json!({"reportVersionId":version["id"],"reportDigest":version["blob_digest"],"assuranceDigest":actual,"assurance":meta["assurance"]}),
+                    )?,
+                )?;
             }
         }
         let digest = version["blob_digest"].as_str().unwrap_or("");
         if let Ok(bytes) = blobs.read(digest) {
-            let rel = if version["kind"].as_str() == Some("report") { format!(
-                "reports/v{}-{}.md",
-                version["version"].as_i64().unwrap_or(0),
-                version["id"].as_str().unwrap_or("")
-            ) } else { format!("sources/{}.bin", version["id"].as_str().unwrap_or("")) };
+            let rel = if version["kind"].as_str() == Some("report") {
+                format!(
+                    "reports/v{}-{}.md",
+                    version["version"].as_i64().unwrap_or(0),
+                    version["id"].as_str().unwrap_or("")
+                )
+            } else {
+                format!("sources/{}.bin", version["id"].as_str().unwrap_or(""))
+            };
             write_file_bytes(&mut files, &dir, &rel, &bytes)?;
         }
     }

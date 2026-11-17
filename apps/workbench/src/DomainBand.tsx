@@ -3,7 +3,7 @@ import type { Snapshot } from './types';
 
 const VERDICT_LABEL: Record<string, string> = {
   pass: '通过',
-  fail: '冲突',
+  fail: '未通过',
   not_evaluable: '不可判定',
 };
 
@@ -77,7 +77,7 @@ export function DomainBand({
       <div className="domain-band-row">
         <span className="domain-band-tag">本次命中</span>
         <span className="chip ok">通过 {totals.pass}</span>
-        <span className={`chip ${totals.fail > 0 ? 'bad' : ''}`}>冲突 {totals.fail}</span>
+        <span className={`chip ${totals.fail > 0 ? 'bad' : ''}`}>未通过 {totals.fail}</span>
         <span className={`chip ${totals.unknown > 0 ? 'warn' : ''}`}>不可判定 {totals.unknown}</span>
         <span className="chip">未触发 {totals.untouched}</span>
         {variant === 'materials' && (
@@ -119,7 +119,7 @@ export function DomainBand({
                   {rule.category === 'policy' ? '政策' : '计算'} · {rule.effectiveSeverity === 'error' ? '可阻断' : '仅提示'}
                 </span>
                 <span className="domain-rule-counts">
-                  {rule.fail > 0 && <span className="chip bad">冲突 {rule.fail}</span>}
+                  {rule.fail > 0 && <span className="chip bad">未通过 {rule.fail}</span>}
                   {rule.pass > 0 && <span className="chip ok">通过 {rule.pass}</span>}
                   {rule.notEvaluable > 0 && <span className="chip warn">不可判定 {rule.notEvaluable}</span>}
                   {rule.pass + rule.fail + rule.notEvaluable === 0 && (

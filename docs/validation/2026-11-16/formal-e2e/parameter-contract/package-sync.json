@@ -1,0 +1,35 @@
+{
+  "knowledge": 57,
+  "packages": [
+    {
+      "digest": "f427aa140d2368560f5c7d647fec8d4cd35b0e47830c6cffcc9dd0a424b1e35e",
+      "id": "common-credit",
+      "layers": [
+        "common-credit"
+      ],
+      "version": "1.4.0"
+    },
+    {
+      "digest": "3c6c77590b09a344ca1e2f55a016bc7376f119e6941a2e15cc67981376ce0f08",
+      "id": "new-energy",
+      "layers": [
+        "common-credit",
+        "new-energy"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "digest": "c0dba586c88390109a4c9bacf3de92f076702e60b20bc2e34e57efa126dded5d",
+      "id": "photovoltaic-credit",
+      "layers": [
+        "common-credit",
+        "new-energy",
+        "photovoltaic"
+      ],
+      "version": "1.6.0"
+    }
+  ],
+  "previousRevisionId": "rev_87cfb9745fad14d5",
+  "revisionId": "rev_8745716e7a0aae20",
+  "rules": 89
+}

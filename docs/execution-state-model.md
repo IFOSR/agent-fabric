@@ -2,6 +2,11 @@
 
 > 目标：让执行图上的每个状态都对应一个明确的负责人、自动动作和超时；用户只在需要决策或授权时被打扰。
 
+> 截断专项方案：[模型截断与长任务持续执行](./model-truncation-recovery-design.md)（2026-11-14，已实施）。
+> 本文中的“累计两次截断暂停”规则已被替换：现在按**连续无进展恢复次数**判断空转，
+> 并以 `RECOVERY_BLOCKED` 展示原因与已保留成果；`MAIN_PAUSED` 仅保留用于解释历史事件。
+> 主子恢复已统一：子执行不再依赖主执行空闲。
+
 ## 1. 原则
 
 1. **Agent 之间能闭环的，用户不参与。** 子 Agent 的继续、返工、重新委派、接管、跳过都由 AF 或主 Agent 处理。
@@ -58,6 +63,8 @@
 | `SKIPPED` | CANCELLED / STALE | none | — | 否 |
 | `SUPERSEDED` | 已被新执行/主 Agent 接管/跳过取代的旧执行 | none | — | 否 |
 | `BLOCKED` | 模型/服务调用失败（额度、鉴权、配置等） | none | 暂停，不再自动提醒；用户可在修复后发消息重试 | 否 |
+| `COMPACTING` | 最近 `compaction.started` 晚于 completed/failed 且未超时 | af | 等待压缩完成并重算预算，完成后自动继续 | 否 |
+| `RECOVERY_BLOCKED` | `recovery.blocked`：连续无进展恢复达到上限 | user | 展示原因、尝试过的策略与已保留成果；修复后新消息开启新窗口 | 是（说明卡） |
 
 ### 3.2 主执行
 
@@ -68,7 +75,9 @@
 | `MAIN_PENDING` | IDLE + 存在待处理子结果/失败/停在中途，或主 Agent 负责的计划节点未完成 | main | 主 Agent 有事要做，不是“在线待命” |
 | `MAIN_IDLE` | IDLE + 无内部待办 | user | 空闲，可继续对话 |
 | `BLOCKED` | 模型/服务调用失败，任务已暂停 | none | 不自动重试、不继续提醒 |
-| `MAIN_UNAVAILABLE` | cleanup RELEASED 或 FAILED/UNKNOWN/STOPPED，任务仍活跃 | af | AF 自动尝试恢复 |
+| `MAIN_UNAVAILABLE` | cleanup RELEASED 或 FAILED/UNKNOWN/STOPPED，任务仍活跃 | af | AF 从检查点重建或恢复 |
+| `COMPACTING` | 压缩在途（事件推导） | af | 展示“正在压缩上下文”，完成后自动继续 |
+| `RECOVERY_BLOCKED` | 连续无进展恢复达到上限 | user | 展示失败原因与已保留成果，不再自动重复同一请求 |
 
 ### 3.3 无执行的计划节点
 

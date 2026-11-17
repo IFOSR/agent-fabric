@@ -1,0 +1,624 @@
+{
+  "access": {
+    "permissions": [
+      "answer",
+      "approve",
+      "audit",
+      "export",
+      "operate",
+      "stop",
+      "view"
+    ],
+    "subjectId": "user_00314818df83"
+  },
+  "artifacts": [
+    {
+      "authority": "C",
+      "currentVersion": 1,
+      "id": "art_1fb638f564fb",
+      "kind": "material",
+      "name": "financial-summary-2025.txt",
+      "sourceUrl": null,
+      "versions": [
+        {
+          "artifactId": "art_1fb638f564fb",
+          "authority": "C",
+          "createdAt": "2026-11-17T09:19:00.646Z",
+          "createdByExecutionId": null,
+          "createdByRole": null,
+          "digest": "ddf717d1a3e3e48111a0ede780cc5373aa46c231eac89439a90c4a736b8e6e3f",
+          "id": "artv_13c96846a93a",
+          "kind": "material",
+          "meta": {
+            "clientMaterialId": "financial-summary-2025.txt:1067:1794907061054",
+            "docType": null,
+            "mime": "text/plain",
+            "originUrl": null,
+            "uploadedBy": "user_00314818df83",
+            "uploadedByActor": {
+              "id": "user_00314818df83",
+              "type": "user"
+            }
+          },
+          "mime": "text/plain",
+          "name": "financial-summary-2025.txt",
+          "size": 1067,
+          "version": 1
+        }
+      ]
+    }
+  ],
+  "audit": [
+    {
+      "actor": {
+        "id": "user_00314818df83",
+        "role": null,
+        "type": "user"
+      },
+      "causationId": null,
+      "executionId": null,
+      "occurredAt": "2026-11-17T09:19:00.574Z",
+      "payload": {
+        "goal": "用户将在对话中说明任务需求。",
+        "scenarioDigest": "39ec1cecf93aebda05af7fb0bc727e01ba084ff8501ffe78d595b5a63bbd3952",
+        "scenarioId": "credit-build-validation",
+        "scenarioRevisionId": "rev_39ec1cecf93aebda",
+        "scenarioSnapshotId": "scn_39ec1cecf93aebda",
+        "scenarioVersion": "rev-39ec1cecf93aebda",
+        "title": "第四阶段信贷计算｜流动比率"
+      },
+      "payloadRef": null,
+      "recordId": "evt_cb317865dcf9",
+      "seq": 1,
+      "taskId": "task_fbc95f08d863",
+      "type": "task.created"
+    },
+    {
+      "actor": {
+        "id": "af-core",
+        "role": null,
+        "type": "af"
+      },
+      "causationId": null,
+      "executionId": "exec_a018f81d2d2d",
+      "occurredAt": "2026-11-17T09:19:00.574Z",
+      "payload": {
+        "allowedTools": [
+          "af.ask_user",
+          "af.calculate",
+          "af.context_read",
+          "af.delegate",
+          "af.deliver",
+          "af.deliver_self",
+          "af.finding_commit",
+          "af.knowledge_read",
+          "af.material_list",
+          "af.material_read",
+          "af.plan",
+          "af.plan_update",
+          "af.progress",
+          "af.report_render",
+          "af.review_result"
+        ],
+        "generation": 1,
+        "role": "main"
+      },
+      "payloadRef": null,
+      "recordId": "evt_782624e88c00",
+      "seq": 2,
+      "taskId": "task_fbc95f08d863",
+      "type": "execution.created"
+    },
+    {
+      "actor": {
+        "id": "af-core",
+        "role": null,
+        "type": "af"
+      },
+      "causationId": null,
+      "executionId": null,
+      "occurredAt": "2026-11-17T09:19:00.574Z",
+      "payload": {
+        "permissions": [
+          "view",
+          "operate",
+          "answer",
+          "approve",
+          "stop",
+          "audit",
+          "export"
+        ],
+        "subjectId": "user_00314818df83"
+      },
+      "payloadRef": null,
+      "recordId": "evt_6b18547acfbb",
+      "seq": 3,
+      "taskId": "task_fbc95f08d863",
+      "type": "permission.granted"
+    },
+    {
+      "actor": {
+        "id": "user_00314818df83",
+        "role": null,
+        "type": "user"
+      },
+      "causationId": null,
+      "executionId": null,
+      "occurredAt": "2026-11-17T09:19:00.646Z",
+      "payload": {
+        "artifactId": "art_1fb638f564fb",
+        "digest": "ddf717d1a3e3e48111a0ede780cc5373aa46c231eac89439a90c4a736b8e6e3f",
+        "materialVersionId": "artv_13c96846a93a",
+        "name": "financial-summary-2025.txt",
+        "size": 1067,
+        "version": 1
+      },
+      "payloadRef": null,
+      "recordId": "evt_ae4ece859173",
+      "seq": 4,
+      "taskId": "task_fbc95f08d863",
+      "type": "material.uploaded"
+    },
+    {
+      "actor": {
+        "id": "af-core",
+        "role": null,
+        "type": "af"
+      },
+      "causationId": null,
+      "executionId": null,
+      "occurredAt": "2026-11-17T09:19:00.646Z",
+      "payload": {
+        "artifactId": "art_1fb638f564fb",
+        "artifactVersionId": "artv_13c96846a93a",
+        "kind": "material",
+        "name": "financial-summary-2025.txt"
+      },
+      "payloadRef": null,
+      "recordId": "evt_5ed9cbaab5a6",
+      "seq": 5,
+      "taskId": "task_fbc95f08d863",
+      "type": "artifact.created"
+    },
+    {
+      "actor": {
+        "id": "user_00314818df83",
+        "role": null,
+        "type": "user"
+      },
+      "causationId": null,
+      "executionId": "exec_a018f81d2d2d",
+      "occurredAt": "2026-11-17T09:19:01.713Z",
+      "payload": {
+        "chars": 103,
+        "messageId": "msg_8b10d6b5dc5a",
+        "targetRole": "main"
+      },
+      "payloadRef": null,
+      "recordId": "evt_54cf5f4962a0",
+      "seq": 6,
+      "taskId": "task_fbc95f08d863",
+      "type": "message.user"
+    },
+    {
+      "actor": {
+        "id": "af-core",
+        "role": null,
+        "type": "af"
+      },
+      "causationId": null,
+      "executionId": "exec_a018f81d2d2d",
+      "occurredAt": "2026-11-17T09:19:01.745Z",
+      "payload": {
+        "role": "main",
+        "runtime": "pi"
+      },
+      "payloadRef": null,
+      "recordId": "evt_546059e00058",
+      "seq": 7,
+      "taskId": "task_fbc95f08d863",
+      "type": "execution.started"
+    },
+    {
+      "actor": {
+        "id": "exec_a018f81d2d2d",
+        "role": "main",
+        "type": "agent"
+      },
+      "causationId": null,
+      "executionId": "exec_a018f81d2d2d",
+      "occurredAt": "2026-11-17T09:19:01.746Z",
+      "payload": {
+        "runtime": "pi"
+      },
+      "payloadRef": null,
+      "recordId": "evt_fceff61e9b19",
+      "seq": 8,
+      "taskId": "task_fbc95f08d863",
+      "type": "execution.running"
+    },
+    {
+      "actor": {
+        "id": "af-core",
+        "role": null,
+        "type": "af"
+      },
+      "causationId": null,
+      "executionId": "exec_a018f81d2d2d",
+      "occurredAt": "2026-11-17T09:19:01.746Z",
+      "payload": {
+        "reason": "prompt dispatched"
+      },
+      "payloadRef": null,
+      "recordId": "evt_a452487aa40d",
+      "seq": 9,
+      "taskId": "task_fbc95f08d863",
+      "type": "execution.running"
+    }
+  ],
+  "completion": {
+    "deliverableId": null,
+    "state": "IN_PROGRESS"
+  },
+  "cursor": 9,
+  "deliverables": [],
+  "domain": {
+    "authority": {
+      "materialDefault": "C",
+      "nonEvidenceHosts": [
+        "duckduckgo.com",
+        "bing.com",
+        "google.com",
+        "baidu.com",
+        "so.com",
+        "sogou.com",
+        "sm.cn",
+        "search.yahoo.com",
+        "xueqiu.com",
+        "weibo.com",
+        "zhihu.com",
+        "toutiao.com",
+        "douyin.com",
+        "baike.baidu.com",
+        "wikipedia.org"
+      ],
+      "primaryDocTypes": [
+        "年度报告",
+        "年报",
+        "审计报告",
+        "招股说明书",
+        "公告",
+        "监管处罚",
+        "行政处罚",
+        "统计公报"
+      ],
+      "primaryHosts": [
+        "sse.com.cn",
+        "szse.cn",
+        "cninfo.com.cn",
+        "bse.cn",
+        "neeq.com.cn",
+        "chinaclear.cn",
+        "gov.cn",
+        "pbc.gov.cn",
+        "nfra.gov.cn",
+        "csrc.gov.cn",
+        "ndrc.gov.cn",
+        "stats.gov.cn",
+        "nea.gov.cn",
+        "miit.gov.cn",
+        "mof.gov.cn",
+        "customs.gov.cn",
+        "samr.gov.cn",
+        "chinabond.com.cn",
+        "sec.gov",
+        "federalregister.gov",
+        "europa.eu",
+        "ecb.europa.eu"
+      ]
+    },
+    "delivery": {
+      "autoCompose": true,
+      "completionTarget": "research",
+      "decisionPolicy": null,
+      "evidenceRequired": true,
+      "instructions": "当前能力和完成标准以构建模块及其引用为准；只执行用户需要的能力。文档任务按有效模板引用结果，不扩展为完整信用报告。知识与公式不得在执行中改写。",
+      "obligations": [
+        {
+          "assessmentFields": {},
+          "decisionCritical": false,
+          "dimension": "",
+          "id": "STD-LIQUIDITY",
+          "instruction": "核对主体、期间、口径、货币单位和材料定位；引用 K-CALC-FIN-CURRENT 的输入及结果；解释与数值一致；方法不适用时说明输入依据，不生成虚假数值。",
+          "knowledgeRefs": [
+            "K-VALIDATION-LIQUIDITY"
+          ],
+          "metrics": [
+            "financials.metrics.current_ratio.latest"
+          ],
+          "minPeriods": 1,
+          "owner": "financial-analyst",
+          "packageId": "credit-build-validation",
+          "policyRequired": false,
+          "requireAllScopes": false,
+          "section": "liquidity",
+          "sourceRef": "common-credit/rules/calculations.yaml / K-CALC-FIN-CURRENT",
+          "supportedReview": {},
+          "title": "同口径流动比率核验"
+        }
+      ],
+      "sections": [
+        {
+          "bindFindings": [],
+          "bindRoles": [
+            "main",
+            "financial-analyst"
+          ],
+          "gapSection": false,
+          "key": "liquidity",
+          "requireChart": false,
+          "requireTable": false,
+          "required": true,
+          "requiredHeadings": [],
+          "requiredTables": {},
+          "requirement": "按场景模板与证据要求填写，缺失项显式标注",
+          "title": "流动性指标"
+        }
+      ],
+      "summary": "",
+      "template": "## 流动性指标 {#liquidity}\n按 STD-LIQUIDITY 展示核验结果、输入与来源。\n"
+    },
+    "digest": "39ec1cecf93aebda05af7fb0bc727e01ba084ff8501ffe78d595b5a63bbd3952",
+    "knowledge": [
+      {
+        "asOf": "",
+        "authority": "B",
+        "id": "K-VALIDATION-LIQUIDITY",
+        "kind": "method",
+        "packageId": "credit-build-validation",
+        "roles": [
+          "main",
+          "financial-analyst"
+        ],
+        "sourceRef": "common-credit/rules/calculations.yaml / K-CALC-FIN-CURRENT；agent-module-delivery-and-acceptance-plan-v4.md 第10节",
+        "sourceVersionIds": [],
+        "status": "confirmed",
+        "text": "本模块只解释、计算及检查流动比率。计算方法、单位及适用条件唯一来源为 K-CALC-FIN-CURRENT，不在本说明复制公式。\n\n输入来自同一主体、同一报告期、同一合并或单体口径的资产负债表，两个输入使用同一货币单位。\n输出引用输入原值、材料位置和冻结规则版本。缺输入或不符合公式前提时明确说明，不猜测数值。\n分析只解释当前期间的流动性指标含义；单个比率不足以推出偿债安全、信用评分或授信决定。\n用户需要文档时使用 liquidity 模块模板；问答、计算和材料检查不承诺完整信用报告。",
+        "title": "流动性指标的实验核验范围"
+      }
+    ],
+    "knowledgeCount": 1,
+    "packages": [
+      {
+        "digest": "15f3c13b57a8962e85a3ad3e2bb3e8948ba73a1973f145f50ffd54ba16872e6c",
+        "id": "common-credit",
+        "layers": [
+          "common-credit"
+        ],
+        "version": "1.4.1"
+      },
+      {
+        "digest": "3c6c77590b09a344ca1e2f55a016bc7376f119e6941a2e15cc67981376ce0f08",
+        "id": "new-energy",
+        "layers": [
+          "common-credit",
+          "new-energy"
+        ],
+        "version": "1.0.0"
+      },
+      {
+        "digest": "95c3c9fc79ca7cbbcca0ef1e96cbc29ff34c202432f0b852cee7dde56515fd70",
+        "id": "photovoltaic-credit",
+        "layers": [
+          "common-credit",
+          "new-energy",
+          "photovoltaic"
+        ],
+        "version": "1.6.2"
+      },
+      {
+        "digest": "df8501d472bd20467692cd2f0407317d88d72b17ef72d8c61d8bf6ec08bef2e2",
+        "id": "credit-build-validation",
+        "layers": [],
+        "version": "1.0.0"
+      }
+    ],
+    "reads": [],
+    "revisionId": "rev_39ec1cecf93aebda",
+    "roleBindings": {
+      "financial-analyst": {
+        "description": "承担构建契约允许的流动性核验模块",
+        "knowledge": [
+          "K-VALIDATION-LIQUIDITY"
+        ],
+        "name": "财务核验智能体",
+        "prompt": "根据任务范围读取 K-VALIDATION-LIQUIDITY 和 STD-LIQUIDITY，使用冻结公式及原始证据。交付同主体同期间同口径的计算与解释。不能修改规则或把未确认事项写成已完成；不要承担被排除的完整评分与额度。",
+        "promptDigest": "0570d58adb9e84d94b5d3a126c050be1f8abd51e1e036fbbaca660dfdef2c93d",
+        "skillDetails": [],
+        "skills": [],
+        "tools": [
+          "af.ask_user",
+          "af.calculate",
+          "af.context_read",
+          "af.finding_commit",
+          "af.knowledge_read",
+          "af.material_list",
+          "af.material_read",
+          "af.progress",
+          "af.submit_result"
+        ]
+      },
+      "main": {
+        "description": "按用户目标自行完成或委派适合的工作",
+        "knowledge": [
+          "K-VALIDATION-LIQUIDITY"
+        ],
+        "name": "主智能体",
+        "prompt": "先理解用户目标，只使用当前有效构建中的知识与标准。可自行完成适合的任务，也可把独立专业工作交给允许角色；委派必须说明范围、依据与标准并审核结果。文档仅在用户需要时生成。不要启用排除的评分、准入、额度或补写完整信用报告。",
+        "promptDigest": "0504540177309c018c2d476408879bdd72432b31dcfd1ed37bd31b30bee51266",
+        "skillDetails": [],
+        "skills": [],
+        "tools": [
+          "af.ask_user",
+          "af.calculate",
+          "af.context_read",
+          "af.delegate",
+          "af.deliver",
+          "af.deliver_self",
+          "af.finding_commit",
+          "af.knowledge_read",
+          "af.material_list",
+          "af.material_read",
+          "af.plan",
+          "af.plan_update",
+          "af.progress",
+          "af.report_render",
+          "af.review_result"
+        ]
+      }
+    },
+    "rules": [
+      {
+        "affects": [
+          "financial",
+          "operations",
+          "sensitivity",
+          "recommendation"
+        ],
+        "authority": "B",
+        "businessMeaning": "流动比率",
+        "category": "calculation",
+        "check": "formula",
+        "effectiveSeverity": "error",
+        "fail": 0,
+        "id": "K-CALC-FIN-CURRENT",
+        "metric": "",
+        "notApplicable": 0,
+        "notEvaluable": 0,
+        "packageId": "common-credit",
+        "pass": 0,
+        "required": false,
+        "severity": "error",
+        "sourceRef": "K-CALC-CONTRACT-01",
+        "status": "confirmed"
+      }
+    ],
+    "skillCount": 0,
+    "untouched": [
+      "K-CALC-FIN-CURRENT"
+    ]
+  },
+  "executions": [
+    {
+      "activity": [],
+      "allowedTools": [
+        "af.ask_user",
+        "af.calculate",
+        "af.context_read",
+        "af.delegate",
+        "af.deliver",
+        "af.deliver_self",
+        "af.finding_commit",
+        "af.knowledge_read",
+        "af.material_list",
+        "af.material_read",
+        "af.plan",
+        "af.plan_update",
+        "af.progress",
+        "af.report_render",
+        "af.review_result",
+        "af.progress_snapshot",
+        "af.apply_requirement"
+      ],
+      "budget": {
+        "clamped": 0,
+        "configured_max_tokens": 8192,
+        "context_window": 128000,
+        "created_at": "2026-11-17T09:19:01.983Z",
+        "input_estimate": 7201,
+        "reason": null,
+        "safety_margin": 4096,
+        "sent_max_tokens": 8192,
+        "target_output_tokens": 8192
+      },
+      "cleanupState": "PRESENT",
+      "createdAt": "2026-11-17T09:19:00.573Z",
+      "deadline": null,
+      "error": null,
+      "findings": 0,
+      "generation": 1,
+      "id": "exec_a018f81d2d2d",
+      "owner": "agent",
+      "pendingResultId": null,
+      "planNodeId": null,
+      "predecessorExecutionId": null,
+      "progress": null,
+      "recovery": null,
+      "role": "main",
+      "runState": "RUNNING",
+      "sessionId": "sess_5330e51bc1da",
+      "stage": "MAIN_BUSY",
+      "stageSince": "2026-11-17T09:19:01.746Z",
+      "status": "ACTIVE",
+      "successorExecutionId": null,
+      "taskId": "task_fbc95f08d863",
+      "toolCalls": 0,
+      "updatedAt": "2026-11-17T09:19:01.746Z"
+    }
+  ],
+  "findings": [],
+  "messages": [
+    {
+      "content": "请以单指标计算结果的形式，核算并交付华东精密制造有限公司2025-12-31合并口径流动比率；列出公式、分子分母、单位、材料定位和复算结果。不要生成报告，不要扩展信用评价或授信建议。材料已齐全，请直接执行。",
+      "createdAt": "2026-11-17T09:19:01.713Z",
+      "executionId": "exec_a018f81d2d2d",
+      "id": "msg_8b10d6b5dc5a",
+      "ordinal": 8,
+      "revision": 0,
+      "role": "user",
+      "sender": "user",
+      "streamState": "complete",
+      "thinking": null
+    }
+  ],
+  "plan": null,
+  "reportReview": null,
+  "requests": [],
+  "results": [],
+  "scenario": {
+    "digest": "39ec1cecf93aebda05af7fb0bc727e01ba084ff8501ffe78d595b5a63bbd3952",
+    "id": "credit-build-validation",
+    "roles": [
+      "financial-analyst",
+      "main"
+    ],
+    "version": "rev-39ec1cecf93aebda"
+  },
+  "task": {
+    "contextVersion": 0,
+    "createdAt": "2026-11-17T09:19:00.573Z",
+    "goal": "请以单指标计算结果的形式，核算并交付华东精密制造有限公司2025-12-31合并口径流动比率；列出公式、分子分母、单位、材料定位和复算结果。不要生成报告，不要扩展信用评价或授信建议。材料已齐全，请直接执行。",
+    "id": "task_fbc95f08d863",
+    "ownerId": "user_00314818df83",
+    "planVersion": 0,
+    "requirementVersion": 1,
+    "scenarioId": "credit-build-validation",
+    "status": "ACTIVE",
+    "stopEpoch": 0,
+    "title": "第四阶段信贷计算｜流动比率",
+    "updatedAt": "2026-11-17T09:19:01.746Z"
+  },
+  "usage": {
+    "cost": 0,
+    "inputTokens": 0,
+    "limits": {
+      "maxModelCalls": null,
+      "maxModelTokens": null,
+      "maxParallelChildren": 10,
+      "maxToolCallsPerExecution": null
+    },
+    "modelCalls": 0,
+    "outputTokens": 0,
+    "toolCalls": 0
+  }
+}

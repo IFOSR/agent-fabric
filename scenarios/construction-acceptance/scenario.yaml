@@ -13,6 +13,8 @@
         "af.plan_update",
         "af.delegate",
         "af.review_result",
+        "af.deliver_self",
+        "af.deliver",
         "af.report_render",
         "af.context_commit",
         "af.progress_snapshot",

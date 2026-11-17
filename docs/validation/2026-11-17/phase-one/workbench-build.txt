@@ -1,0 +1,13 @@
+
+> @af/workbench@0.1.0 build /Users/yuanjubian/program/agent-fabric/apps/workbench
+> vite build
+
+vite v5.4.21 building for production...
+transforming...
+✓ 48 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.40 kB │ gzip:   0.32 kB
+dist/assets/index-CkfzaVLZ.css  111.97 kB │ gzip:  21.62 kB
+dist/assets/index-DlH0qwUp.js   327.77 kB │ gzip: 108.21 kB
+✓ built in 511ms

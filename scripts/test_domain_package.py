@@ -110,6 +110,31 @@ class PackageContractTests(unittest.TestCase):
                 with self.assertRaises(ValueError): builder.compile_intake(invalid, Path(folder))
                 self.assertEqual(list(Path(folder).iterdir()), [])
 
+    def test_explicit_period_roles_cycles_and_completion_options(self):
+        data = copy.deepcopy(self.intake)
+        original = data['metrics'][0]
+        metric = copy.deepcopy(original)
+        metric.update(id='derived.value', description='期间测试')
+        data['metrics'].append(metric)
+        data['rules'][0].update(check='formula', expr='T', claim=metric['id'],
+            inputs={'T': {'metric': original['id'], 'required': True}},
+            params={'inputUnits': {'T': metric['unit']}, 'periodContract': {'version': 2, 'inputs': {'T': 'current'}}})
+        data['delivery'].update(autoCompose=True, completionTarget='formal_decision')
+        self.assertEqual(builder.validate(data), [])
+        for mutate in [lambda d:d['rules'][0]['params']['periodContract'].update(version=1),
+                       lambda d:d['rules'][0]['params']['periodContract'].update(inputs={'T': 'guess'}),
+                       lambda d:d['rules'][0]['inputs']['T'].update(metric=metric['id']),
+                       lambda d:d['delivery'].update(autoCompose='true'),
+                       lambda d:d['delivery'].update(completionTarget='whatever')]:
+            invalid = copy.deepcopy(data)
+            mutate(invalid)
+            self.assertTrue(builder.validate(invalid))
+        with tempfile.TemporaryDirectory() as folder:
+            package = builder.compile_intake(data, Path(folder))
+            delivery = json.loads((package / 'package.yaml').read_text())['assets']['delivery']
+            self.assertTrue(delivery['autoCompose'])
+            self.assertEqual(delivery['completionTarget'], 'formal_decision')
+
     def test_checked_in_examples_match_intake_and_manifest_file_digests(self):
         for path in (ROOT / 'examples/domain-intake').glob('*.json'):
             intake = json.loads(path.read_text())

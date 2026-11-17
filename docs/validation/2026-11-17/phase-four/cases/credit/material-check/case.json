@@ -1,0 +1,316 @@
+{
+  "base": "http://127.0.0.1:18930",
+  "user": "phase4credit",
+  "title": "第四阶段信贷材料检查",
+  "form": "material_check",
+  "material": "/Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/phase-four/cases/credit/financial-summary-2025.txt",
+  "requirement": "请检查这份材料是否足以支持华东精密制造有限公司2025-12-31合并口径流动比率核验，逐项列出已有项目、缺失项目和需要补证的内容；不要生成报告，不要替材料补齐未提供的数据。材料已齐全，请直接执行。",
+  "startedAt": "2026-11-17T09:19:58.524Z",
+  "actions": [
+    "login via UI",
+    "created task via UI",
+    "uploaded material via UI: financial-summary-2025.txt",
+    "sent requirement via UI"
+  ],
+  "taskId": "task_41b02dfa5c97",
+  "observedState": "DELIVERED",
+  "lastTaskStatus": "DELIVERED",
+  "deliverables": [
+    {
+      "id": "dlv_9e335f95ee4e",
+      "form": "material_check",
+      "status": "DELIVERED",
+      "title": "华东精密制造有限公司 2025-12-31 合并口径流动比率核验材料充分性检查",
+      "resultRefs": [
+        {
+          "claimCount": 5,
+          "contentDigest": "0437c2be96b832dbec90ad8bb86664fba59f76f1857d24971904e1c2e7fd8816",
+          "contractId": "ct_fd223b905e7fdbefa69c",
+          "deliveryMode": "SELF",
+          "evidenceCount": 12,
+          "evidenceIds": [
+            "ev_075329ede60d",
+            "ev_0fac97278cef",
+            "ev_137a0c5851bf",
+            "ev_533a3312c918",
+            "ev_5cc54eab26a7",
+            "ev_6fadf4048277",
+            "ev_7fa81a3163c3",
+            "ev_8b90d8fce9d1",
+            "ev_b6751e36c5ac",
+            "ev_ca3a58c9721e",
+            "ev_f888b08646b7",
+            "ev_fccdffdc1e0e"
+          ],
+          "findingIds": [
+            "find_1dc5085b11ae",
+            "find_2d04fb9995a6"
+          ],
+          "nodeId": "m1",
+          "resultId": "res_ff8442a3c41f",
+          "reviewState": "VERIFIED",
+          "standardDigest": "8dbed200b9b3f03aa2413594a316c292eb49dde9c68918731290ac2eba5f5aa2",
+          "title": "读取 financial-summary-2025.txt，逐项检查是否具备主体、报告日、合并口径、货币单位、流动资产合计与流动负债合计，并核对明细科目完整性与鉴证状态；按 K-CALC-FIN-CURRENT 完成流动比率测算；不得补齐材料未提供的数据，不生成报告",
+          "version": 2
+        }
+      ]
+    }
+  ],
+  "plan": [
+    {
+      "nodeId": "m1",
+      "title": "流动比率核验材料充分性检查（华东精密制造 2025-12-31 合并口径）",
+      "assignee": "main",
+      "status": "DONE",
+      "spec": {
+        "contractId": "ct_fd223b905e7fdbefa69c",
+        "standards": [
+          {
+            "detail": "",
+            "id": "MAT-ITEMS",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "逐项区分并完整列出已有项目、缺失项目与需补证内容三类",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "MAT-EVID",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "每一项结论必须绑定材料原文 evidenceId 与摘录",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "MAT-NOFILL",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "不得为缺失项目推断或补齐数值",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "MAT-CALC",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "按 K-CALC-FIN-CURRENT 用同一主体、期间、口径、单位的 CA/CL 完成测算并给出规则判定",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "MAT-NOREPORT",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "不生成报告，不扩展为完整信用报告",
+            "source": "task"
+          }
+        ],
+        "expectedOutput": "material_check 交付：逐项列出已有项目、缺失项目、需补证内容，附 evidenceId 与流动比率测算结果"
+      }
+    }
+  ],
+  "executions": [
+    {
+      "id": "exec_2efe61634c9d",
+      "role": "main",
+      "stage": "MAIN_BUSY",
+      "runState": "RUNNING"
+    }
+  ],
+  "results": [
+    {
+      "role": "main",
+      "review": {
+        "createdAt": "2026-11-17T09:20:44.963Z",
+        "decision": "self_verify",
+        "feedback": "逐条读取材料全文（含表头、编制说明、口径说明），核对主体、报表日、口径、单位与两项公式输入是否同主体、同期间、同口径、同单位；用 K-CALC-FIN-CURRENT 校验 CA/CL 并执行计算，结果 1.21 倍、规则判定 pass（find_2d04fb9995a6）；对明细科目与合计、资产=负债+权益进行勾稽核对，未对缺失项目作任何推断或补数。",
+        "id": "review_81a19f5a1be4",
+        "reviewerExecutionId": "exec_2efe61634c9d",
+        "reworkItems": [],
+        "standardDigest": "d3e7a19b6623e1c6fc1b89650c9446a3218843c2f9463bfb612a5940bee9b07d",
+        "standardReviews": []
+      },
+      "standardResponses": [],
+      "findingRefs": [
+        "find_2d04fb9995a6",
+        "find_1dc5085b11ae"
+      ]
+    },
+    {
+      "role": "main",
+      "review": {
+        "createdAt": "2026-11-17T09:21:32.218Z",
+        "decision": "self_verify",
+        "feedback": "逐项核对材料表头、编制说明、口径说明与资产负债表项目；确认两项公式输入同主体、同期间、同口径、同单位（人民币万元），并按 K-CALC-FIN-CURRENT 校验得 1.21 倍 pass；对明细科目与合计、资产=负债+权益做勾稽，未对缺失项推断。",
+        "id": "review_6d7e584d5f1d",
+        "reviewerExecutionId": "exec_2efe61634c9d",
+        "reworkItems": [],
+        "standardDigest": "8dbed200b9b3f03aa2413594a316c292eb49dde9c68918731290ac2eba5f5aa2",
+        "standardReviews": [
+          {
+            "basis": "清单第7项（公式前提与计算结果）与 find_2d04fb9995a6",
+            "note": "",
+            "standardId": "MAT-CALC",
+            "verdict": "pass"
+          },
+          {
+            "basis": "清单第1-15 项的 evidenceRefs 字段（共 12 个原文证据）",
+            "note": "",
+            "standardId": "MAT-EVID",
+            "verdict": "pass"
+          },
+          {
+            "basis": "材料检查清单 15 项：已有 8 项、缺失 5 项、需补证 2 项",
+            "note": "已有主体、报表日、合并口径、单位、CA、CL、计算、合计数勾稽；缺失明细完整性、鉴证、合并范围、上期数；需补证来源与可引用性、补证清单",
+            "standardId": "MAT-ITEMS",
+            "verdict": "pass"
+          },
+          {
+            "basis": "缺失项（清单第9-13 项）仅标注缺失及缺什么，未填入任何补报数值",
+            "note": "",
+            "standardId": "MAT-NOFILL",
+            "verdict": "pass"
+          },
+          {
+            "basis": "交付形式为 material_check 与检查清单，未调用报告渲染",
+            "note": "",
+            "standardId": "MAT-NOREPORT",
+            "verdict": "pass"
+          }
+        ]
+      },
+      "standardResponses": [
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_5cc54eab26a7",
+            "ev_fccdffdc1e0e",
+            "ev_ca3a58c9721e"
+          ],
+          "findingRefs": [
+            "find_2d04fb9995a6"
+          ],
+          "location": "清单第7项（公式前提与计算结果）与 find_2d04fb9995a6",
+          "note": "",
+          "quote": "已按 K-CALC-FIN-CURRENT 完成测算（1.21 倍，pass）",
+          "standardId": "MAT-CALC",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_6fadf4048277",
+            "ev_ca3a58c9721e",
+            "ev_137a0c5851bf",
+            "ev_8b90d8fce9d1",
+            "ev_b6751e36c5ac",
+            "ev_533a3312c918",
+            "ev_075329ede60d"
+          ],
+          "findingRefs": [],
+          "location": "清单第1-15 项的 evidenceRefs 字段（共 12 个原文证据）",
+          "note": "",
+          "quote": "",
+          "standardId": "MAT-EVID",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_0fac97278cef",
+            "ev_5cc54eab26a7",
+            "ev_fccdffdc1e0e",
+            "ev_7fa81a3163c3",
+            "ev_137a0c5851bf",
+            "ev_8b90d8fce9d1"
+          ],
+          "findingRefs": [
+            "find_1dc5085b11ae"
+          ],
+          "location": "材料检查清单 15 项：已有 8 项、缺失 5 项、需补证 2 项",
+          "note": "已有主体、报表日、合并口径、单位、CA、CL、计算、合计数勾稽；缺失明细完整性、鉴证、合并范围、上期数；需补证来源与可引用性、补证清单",
+          "quote": "",
+          "standardId": "MAT-ITEMS",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_137a0c5851bf",
+            "ev_8b90d8fce9d1",
+            "ev_075329ede60d",
+            "ev_7fa81a3163c3"
+          ],
+          "findingRefs": [],
+          "location": "缺失项（清单第9-13 项）仅标注缺失及缺什么，未填入任何补报数值",
+          "note": "",
+          "quote": "",
+          "standardId": "MAT-NOFILL",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_075329ede60d"
+          ],
+          "findingRefs": [],
+          "location": "交付形式为 material_check 与检查清单，未调用报告渲染",
+          "note": "",
+          "quote": "未补齐材料未提供的数据，未生成报告",
+          "standardId": "MAT-NOREPORT",
+          "status": "met"
+        }
+      ],
+      "findingRefs": [
+        "find_2d04fb9995a6",
+        "find_1dc5085b11ae"
+      ]
+    }
+  ],
+  "completion": {
+    "artifactVersionId": null,
+    "deliverableId": "dlv_9e335f95ee4e",
+    "form": "material_check",
+    "state": "DELIVERED",
+    "taskStatus": "DELIVERED",
+    "title": "华东精密制造有限公司 2025-12-31 合并口径流动比率核验材料充分性检查"
+  },
+  "artifacts": [
+    {
+      "id": "art_fc19e90ec500",
+      "kind": "material",
+      "versions": [
+        {
+          "id": "artv_ea4cea57e14e",
+          "version": 1,
+          "digest": "ddf717d1a3e3e48111a0ede780cc5373aa46c231eac89439a90c4a736b8e6e3f",
+          "meta": {
+            "clientMaterialId": "financial-summary-2025.txt:1067:1794907061054",
+            "docType": null,
+            "mime": "text/plain",
+            "originUrl": null,
+            "uploadedBy": "user_00314818df83",
+            "uploadedByActor": {
+              "id": "user_00314818df83",
+              "type": "user"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "elapsedSeconds": 100.68,
+  "pageErrors": [],
+  "finishedAt": "2026-11-17T09:21:39.204Z"
+}

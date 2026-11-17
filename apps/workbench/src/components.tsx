@@ -3,9 +3,11 @@ import { AgentGovernance } from './Governance';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { currentReport, reviewGraphNodes, REPORT_REVIEW_NODE } from './report-review';
-import type { Snapshot } from './types';
+import type { Snapshot, TaskSpec } from './types';
 import { answerRequest } from './api';
 import { AuthorityTag, VerdictChips } from './DomainBand';
+import { Pager, usePaged } from './paging';
+import { RawJson } from './RawJson';
 
 const STATUS_LABEL: Record<string, string> = {
   CREATED: '已创建',
@@ -20,6 +22,7 @@ const STATUS_LABEL: Record<string, string> = {
   SUBMITTED: '待验收',
   REWORK: '需返工',
   ACCEPTED: '已验收',
+  VERIFIED: '已核验（自做）',
   FAILED: '失败',
   UNKNOWN: '待核实',
   BLOCKED: '模型调用失败',
@@ -30,6 +33,7 @@ const STATUS_LABEL: Record<string, string> = {
   DONE: '完成',
   CANCELLED: '已取消',
   STALE: '已过期',
+  SUPERSEDED: '已替代（历史）',
   ANSWERED: '已答复',
   REJECTED: '已拒绝',
   EXPIRED: '已过期',
@@ -60,8 +64,9 @@ const TOOL_LABEL: Record<string, string> = {
   'af.delegate': '委派子 Agent',
   'af.update_assignment': '补充任务要求',
   'af.recover_execution': '恢复子执行',
-  'af.review_result': '验收子结果',
-  'af.submit_result': '提交结果',
+  'af.review_result': '逐项验收子结果',
+  'af.submit_result': '按标准提交结果',
+  'af.deliver_self': '记录自做核验',
   'af.context_read': '读取任务上下文',
   'af.context_commit': '写入共享事实',
   'af.ask_user': '向用户提问',
@@ -114,6 +119,22 @@ export function statusTone(value: string): string {
 export function time(value: string): string {
   try {
     return new Date(value).toLocaleTimeString('zh-CN', { hour12: false });
+  } catch {
+    return value;
+  }
+}
+
+/// Compact local timestamp for dense lists: `11-14 15:32` in the current year,
+/// `2025-11-14 15:32` otherwise. Full value belongs in the element's title.
+export function dateTime(value: string): string {
+  try {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const day = `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const clock = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    const sameYear = date.getFullYear() === new Date().getFullYear();
+    return sameYear ? `${day} ${clock}` : `${date.getFullYear()}-${day} ${clock}`;
   } catch {
     return value;
   }
@@ -172,6 +193,8 @@ const STAGE_LABEL: Record<string, string> = {
   MAIN_PAUSED: '自动续执行已暂停',
   MAIN_INTERRUPTED: '模型输出被截断',
   MAIN_UNAVAILABLE: '主 Agent 不可用',
+  COMPACTING: '正在压缩上下文',
+  RECOVERY_BLOCKED: '恢复受阻',
 };
 
 const STAGE_TONE: Record<string, string> = {
@@ -193,6 +216,8 @@ const STAGE_TONE: Record<string, string> = {
   MAIN_PAUSED: 'bad',
   MAIN_INTERRUPTED: 'warn',
   MAIN_UNAVAILABLE: 'bad',
+  COMPACTING: 'warn',
+  RECOVERY_BLOCKED: 'bad',
 };
 
 const OWNER_LABEL: Record<string, string> = {
@@ -271,16 +296,22 @@ function executionDisplay(execution: Snapshot['executions'][number] | undefined)
     MAIN_BUSY: '正在处理任务或子结果',
     MAIN_PENDING: '主 Agent 当前空闲，计划尚有未完成工作',
     MAIN_PAUSED: '自动恢复已暂停，需新的继续指令',
-    MAIN_INTERRUPTED: '模型输出达到长度上限，AF 将有限重试',
+    MAIN_INTERRUPTED: '模型输出达到长度上限，AF 将按检查点继续',
     MAIN_UNAVAILABLE: 'AF 正在后台恢复主执行',
+    COMPACTING: 'AF 正在从持久化状态压缩上下文，完成后自动继续',
+    RECOVERY_BLOCKED: '连续恢复没有新进展，AF 已停止自动重试；成果已保留',
   }[stage] ?? '';
-  if (['FAILED', 'BLOCKED', 'MAIN_PAUSED', 'MAIN_INTERRUPTED'].includes(stage) && execution.error) detail = humanizeError(execution.error);
+  if (['FAILED', 'BLOCKED', 'MAIN_PAUSED', 'MAIN_INTERRUPTED', 'COMPACTING', 'RECOVERY_BLOCKED'].includes(stage) && execution.error) detail = humanizeError(execution.error);
   return { label: stageLabel(stage), tone: stageTone(stage), detail };
 }
 
 function executionForNode(snap: Snapshot, node: Snapshot['plan'] extends null ? never : any) {
   if (!snap.plan) return undefined;
-  return snap.executions.find((e) => e.id === node.executionId) ?? (node.assignee === 'main' && ['PENDING', 'READY', 'RUNNING', 'WAITING', 'FAILED'].includes(node.status) ? latestMainExecution(snap) : undefined);
+  // A reworked node has no live execution id anymore; keep its last execution
+  // visible so the return reasons and submission history are not lost.
+  return snap.executions.find((e) => e.id === node.executionId)
+    ?? [...snap.executions].reverse().find((e) => e.planNodeId === node.nodeId)
+    ?? (node.assignee === 'main' && ['PENDING', 'READY', 'RUNNING', 'WAITING', 'FAILED'].includes(node.status) ? latestMainExecution(snap) : undefined);
 }
 
 function reportSections(snap: Snapshot): Array<{ key: string; title: string; findingIds: string[]; status: string }> {
@@ -533,13 +564,22 @@ export function PlanGraph({
                 </div>
                 <div className="dag-title">{node.title}</div>
                 <div className="dag-meta">
-                  {node.nodeId === REPORT_REVIEW_NODE ? <span>{reviewer ?? '任务负责人'} · 点击查看</span> : execution ? (
-                    <>
-                      <span>{execution.toolCalls} 次工具</span>
-                      <span>{execution.findings} 条结论</span>
-                    </>
+                  {node.nodeId === REPORT_REVIEW_NODE ? (
+                    <span>{reviewer ?? '任务负责人'} · 点击查看</span>
                   ) : (
-                    <span>{node.deps.length ? `依赖 ${node.deps.length} 步` : '起始步骤'}</span>
+                    <>
+                      {node.spec && (
+                        <span>{`${node.spec.mode === 'self' ? '主 Agent 自做' : '委派'} · ${node.spec.standards.filter((x) => x.required).length} 项必需标准`}</span>
+                      )}
+                      {execution ? (
+                        <>
+                          <span>{execution.toolCalls} 次工具</span>
+                          <span>{execution.findings} 条结论</span>
+                        </>
+                      ) : (
+                        !node.spec && <span>{node.deps.length ? `依赖 ${node.deps.length} 步` : '起始步骤'}</span>
+                      )}
+                    </>
                   )}
                 </div>
                 {execution && execution.owner !== 'none' && !['COMPLETED', 'REWORKED', 'SKIPPED', 'SUPERSEDED', 'BLOCKED'].includes(execution.stage) && (
@@ -574,6 +614,112 @@ export function PlanGraph({
   );
 }
 
+function standardResponseTone(status: string) {
+  return status === 'met' ? 'ok' : status === 'not_applicable' ? 'neutral' : 'bad';
+}
+
+function standardResponseLabel(status: string) {
+  return status === 'met' ? '已满足' : status === 'not_applicable' ? '不适用' : '未满足';
+}
+
+export function TaskContract({ spec, compact = false }: { spec: TaskSpec; compact?: boolean }) {
+  const basis = spec.basis ?? {};
+  const inputs = spec.inputs ?? {};
+  const inputText = Object.keys(inputs).length ? JSON.stringify(inputs) : '未单独声明（按材料与任务范围）';
+  const deps = Array.isArray(basis.deps) ? basis.deps as string[] : [];
+  return (
+    <div className={`task-contract${compact ? ' compact' : ''}`}>
+      <div className="detail-meta">
+        <span className={`pill tone-${spec.mode === 'self' ? 'neutral' : 'warn'}`}>{spec.mode === 'self' ? '主 Agent 自做并核验' : '委派专业角色并验收'}</span>
+        <span className="hint">负责人：{roleLabel(spec.assignee)}</span>
+        {spec.moduleId && <span className="hint">模块：{spec.moduleId}</span>}
+        {basis.requiresIndependentReview === true && <span className="hint">要求独立复核</span>}
+        <span className="hint mono" title={spec.standardDigest}>标准 v{spec.standardDigest.slice(0, 8)}…</span>
+      </div>
+      <div className="contract-row"><strong>范围</strong><span>{spec.scope || '未声明'}</span></div>
+      <div className="contract-row"><strong>分工理由</strong><span>{typeof basis.decisionReason === 'string' && basis.decisionReason.trim() ? basis.decisionReason : '未记录'}</span></div>
+      <div className="contract-row"><strong>预期输出</strong><span>{spec.expectedOutput || '未声明'}</span></div>
+      {!compact && (
+        <>
+          <div className="contract-row"><strong>依据</strong><span>冻结版本 {spec.domainRevisionId || '—'} · 需求 v{spec.requirementVersion}{Array.isArray(basis.knowledgeRefs) && basis.knowledgeRefs.length ? ` · 知识 ${(basis.knowledgeRefs as string[]).join('、')}` : ''}{Array.isArray(basis.ruleRefs) && basis.ruleRefs.length ? ` · 规则 ${(basis.ruleRefs as string[]).join('、')}` : ''}</span></div>
+          <div className="contract-row"><strong>输入</strong><span className="contract-input">{inputText}</span></div>
+          <div className="contract-row"><strong>依赖</strong><span>{deps.length ? deps.join('、') : '无'}</span></div>
+        </>
+      )}
+      <div className="contract-standards">
+        <div className="detail-label">验收标准（{spec.standards.filter((s) => s.required).length} 项必需 / 共 {spec.standards.length} 项）</div>
+        {spec.standards.length === 0 && <div className="hint">未声明逐项标准，按轻量核验记录。</div>}
+        {spec.standards.map((standard) => (
+          <div className="contract-standard" key={standard.id}>
+            <span className={`pill tone-${standard.required ? 'warn' : 'neutral'}`}>{standard.required ? '必需' : '可选'}</span>
+            <span className="mono">{standard.id}</span>
+            <span>{standard.requirement}</span>
+            {standard.detail && <span className="hint">{standard.detail}</span>}
+            {standard.source && <span className="hint">来源：{standard.source === 'task' ? '本次用户要求' : standard.source}</span>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function ResultAcceptance({ result }: { result: Snapshot['results'][number] }) {
+  const responses = result.standardResponses ?? [];
+  const review = result.review;
+  const rework = (review?.reworkItems ?? []).filter((item) => item.standardId);
+  return (
+    <div className="result-acceptance">
+      <div className="detail-meta">
+        <span className={`pill tone-${result.deliveryMode === 'SELF' ? 'neutral' : 'warn'}`}>{result.deliveryMode === 'SELF' ? '自做核验' : '委派验收'}</span>
+        {result.standardDigest && <span className="mono hint" title={result.standardDigest}>标准 v{result.standardDigest.slice(0, 8)}…</span>}
+        {result.dependencyRefs && result.dependencyRefs.length > 0 && (
+          <span className="hint">依赖版本：{result.dependencyRefs.map((d) => `${d.nodeId}@v${d.version}`).join('、')}</span>
+        )}
+      </div>
+      {responses.length > 0 && (
+        <div>
+          <div className="detail-label">逐项回应（提交自查）</div>
+          {responses.map((response) => (
+            <div className="standard-line" key={response.standardId}>
+              <span className={`pill tone-${standardResponseTone(response.status)}`}>{standardResponseLabel(response.status)}</span>
+              <span className="mono">{response.standardId}</span>
+              <span>{response.location || (response.evidenceRefs?.length ? `证据 ${response.evidenceRefs.join('、')}` : '未给位置')}</span>
+              {response.note && <span className="hint">{response.note}</span>}
+            </div>
+          ))}
+        </div>
+      )}
+      {review && review.standardReviews.length > 0 && (
+        <div>
+          <div className="detail-label">{review.decision === 'self_verify' ? '自做核验记录' : '逐项验收结论'}</div>
+          {review.standardReviews.map((item) => (
+            <div className="standard-line" key={`${item.standardId}-${item.verdict}`}>
+              <span className={`pill tone-${item.verdict === 'pass' ? 'ok' : 'bad'}`}>{item.verdict === 'pass' ? '通过' : '未通过'}</span>
+              <span className="mono">{item.standardId}</span>
+              <span>{item.basis || item.note || ''}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {rework.length > 0 && (
+        <div>
+          <div className="detail-label">退回要求（由原责任方修订）</div>
+          {rework.map((item, index) => (
+            <div className="rework-line" key={`${item.standardId}-${index}`}>
+              <span className="pill tone-bad">{item.standardId}</span>
+              <span><strong>位置：</strong>{item.location}</span>
+              <span><strong>问题：</strong>{item.issue}</span>
+              <span><strong>预期修改：</strong>{item.expectedChange}</span>
+              {item.keep && <span className="hint"><strong>需保留：</strong>{item.keep}</span>}
+            </div>
+          ))}
+        </div>
+      )}
+      {review?.feedback && <div className="hint">验收意见：{review.feedback}</div>}
+    </div>
+  );
+}
+
 function NodeDetail({
   snap,
   node,
@@ -585,7 +731,9 @@ function NodeDetail({
   execution: Snapshot['executions'][number] | undefined;
   onClose: () => void;
 }) {
-  const result = execution ? [...snap.results].reverse().find((r) => r.executionId === execution.id) : undefined;
+  const result = execution
+    ? [...snap.results].reverse().find((r) => r.executionId === execution.id)
+    : [...snap.results].reverse().find((r) => r.planNodeId === node.nodeId);
   const requests = execution ? snap.requests.filter((r) => r.executionId === execution.id) : [];
   const pendingRequests = requests.filter((r) => r.status === 'PENDING');
   const findings = execution ? snap.findings.filter((f) => f.executionId === execution.id) : [];
@@ -605,6 +753,7 @@ function NodeDetail({
         <button className="link" onClick={onClose}>收起</button>
       </div>
       <AgentGovernance snap={snap} role={node.assignee} executionId={execution?.id} />
+      {node.spec && <TaskContract spec={node.spec} />}
       {execution ? (
         <>
           <div className="detail-meta">
@@ -636,11 +785,14 @@ function NodeDetail({
           )}
           {result && (
             <div className="detail-result">
-              <div className="detail-label">结果摘要 · {label(result.reviewState)} · 验收人：主 Agent</div>
+              <div className="detail-label">
+                结果摘要 · {label(result.reviewState)} · {result.deliveryMode === 'SELF' ? '自做核验' : '验收人：主 Agent'}
+              </div>
               <div>{result.summary}</div>
               {result.unresolved.length > 0 && (
                 <ul className="unresolved">{result.unresolved.slice(0, 6).map((u) => <li key={u}>{u}</li>)}</ul>
               )}
+              <ResultAcceptance result={result} />
             </div>
           )}
           {pendingRequests.length > 0 && (
@@ -679,6 +831,17 @@ function NodeDetail({
             </details>
           )}
         </>
+      ) : result ? (
+        <div className="detail-result">
+          <div className="detail-label">
+            结果摘要 · {label(result.reviewState)} · {result.deliveryMode === 'SELF' ? '自做核验' : '验收人：主 Agent'}
+          </div>
+          <div>{result.summary}</div>
+          {result.unresolved.length > 0 && (
+            <ul className="unresolved">{result.unresolved.slice(0, 6).map((u) => <li key={u}>{u}</li>)}</ul>
+          )}
+          <ResultAcceptance result={result} />
+        </div>
       ) : (
         <div className="empty">{node.status === 'DONE' ? '该步骤已完成，没有单独关联的执行实例。报告内容可在用户复核节点查看。' : '该步骤尚未关联执行实例，等待主 Agent 推进。'}</div>
       )}
@@ -731,6 +894,22 @@ export function ExecutionList({ snap }: { snap: Snapshot }) {
               <span>环境 {cleanupLabel(execution.cleanupState)}</span>
             </div>
             {execution.error && <div className="detail-error compact">失败原因：{clip(humanizeError(execution.error), 180)}</div>}
+            {execution.budget && (
+              <div
+                className="exec-meta mono"
+                title={`输入估算 ${execution.budget.input_estimate} token · 安全余量 ${execution.budget.safety_margin} · 配置上限 ${execution.budget.configured_max_tokens}`}
+              >
+                请求预算：输出 {execution.budget.sent_max_tokens}/{execution.budget.target_output_tokens} · 输入 {execution.budget.input_estimate}/
+                {execution.budget.context_window}
+                {execution.budget.clamped ? ' · 已被运行时压缩' : ''}
+              </div>
+            )}
+            {execution.recovery && (
+              <div className="hint" title={execution.recovery.reason ?? ''}>
+                最近恢复：{execution.recovery.type === 'recovery.blocked' ? '受阻' : execution.recovery.type === 'recovery.checkpoint_saved' ? '已保存检查点' : execution.recovery.type === 'recovery.compaction_requested' ? '压缩上下文' : '压缩失败'}
+                {execution.recovery.reason ? ` · ${clip(execution.recovery.reason, 80)}` : ''}
+              </div>
+            )}
             {execution.progress && execution.runState === 'RUNNING' && (
               <div className="progress-row">
                 <div className="progress-bar"><div style={{ width: `${execution.progress.percent ?? 30}%` }} /></div>
@@ -862,7 +1041,19 @@ function PendingCard({
         <span className="card-expiry">{expires}</span>
       </div>
       <div className="card-title">{request.title}</div>
-      <div className="card-body pre">{request.body}</div>
+      {request.validationDecision ? (
+        <div className="decision-overview">
+          <p className="decision-summary">{request.validationDecision.summary}</p>
+          <dl className="decision-scope">
+            <div><dt>影响范围</dt><dd>{request.validationDecision.decisionImpact === 'formal_decision' ? '正式授信结论与发布' : '相关章节'}</dd></div>
+            <div><dt>涉及章节</dt><dd>{request.validationDecision.affectedSections.map(section => ({ subject: '客户概要', industry: '行业分析', operations: '经营分析', financial: '财务分析', risk: '风险评价', recommendation: '授信建议', sensitivity: '敏感性分析', missing: '资料与限制' }[section] ?? section)).join('、') || '报告'}</dd></div>
+          </dl>
+          <p className="hint">其他独立工作继续推进。答复后保留已验收结果，恢复相关修订；接受限制仅可形成研究结果。</p>
+          <details><summary>查看具体问题（{request.validationDecision.issues?.length ?? 1} 项）</summary>
+            <ul>{request.validationDecision.issues?.map((issue, index) => <li key={`${issue.code}-${index}`}>{issue.message}</li>)}</ul>
+          </details>
+        </div>
+      ) : <div className="card-body pre">{request.body}</div>}
       {!canAnswer && <div className="hint card-readonly">当前身份没有该任务的答复权限，卡片为只读。</div>}
       {request.kind === 'approval' ? (
         <div className="card-actions">
@@ -879,8 +1070,8 @@ function PendingCard({
           {request.options.length > 0 && (
             <div className="option-row">
               {request.options.map((option) => (
-                <button key={option} className="btn" disabled={!canAnswer || busy} onClick={() => submit({ value: option })}>
-                  {option}
+                <button key={option} className={`btn ${request.validationDecision?.recommendedAction === option ? 'primary' : ''}`} disabled={!canAnswer || busy} onClick={() => submit({ value: option })}>
+                  {option}{request.validationDecision?.recommendedAction === option ? '（建议）' : ''}
                 </button>
               ))}
             </div>
@@ -889,10 +1080,11 @@ function PendingCard({
             <input
               className="input"
               placeholder={request.options.length ? '或输入自定义答复' : '请输入答复'}
+              aria-label="业务决定答复"
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && text.trim()) submit({ value: text.trim() });
+                if (e.key === 'Enter' && text.trim() && canAnswer && !busy) submit({ value: text.trim() });
               }}
             />
             <button className="btn primary" disabled={!canAnswer || busy || !text.trim()} onClick={() => submit({ value: text.trim() })}>
@@ -908,17 +1100,106 @@ function PendingCard({
 
 /* ------------------------------------------------------------------ */
 
+const DELIVERY_FORM_LABEL: Record<string, string> = {
+  answer: '直接答复',
+  calculation: '计算结果',
+  material_check: '材料检查',
+  operation: '操作回执',
+  document: '交付文档',
+  report: '正式报告',
+};
+
+const DELIVERY_STATUS_LABEL: Record<string, string> = {
+  READY: '待用户确认',
+  DELIVERED: '已交付',
+  NEEDS_REVIEW: '需要复核',
+  SUPERSEDED: '已被替代',
+};
+
+const COMPLETION_LABEL: Record<string, string> = {
+  IN_PROGRESS: '尚未交付',
+  AWAITING_USER_REVIEW: '等待用户确认交付',
+  DELIVERED: '已交付',
+  NEEDS_REVIEW: '交付需要复核',
+};
+
+export function DeliverablesPanel({ snap }: { snap: Snapshot }) {
+  const completion = snap.completion;
+  const current = snap.deliverables.filter((item) => item.status !== 'SUPERSEDED').reverse();
+  return (
+    <div className="deliverables-panel">
+      <div className="panel-head">
+        <h3>交付结果</h3>
+        <span className={`pill tone-${completion.state === 'DELIVERED' ? 'ok' : completion.state === 'NEEDS_REVIEW' ? 'bad' : completion.state === 'AWAITING_USER_REVIEW' ? 'warn' : 'neutral'}`}>
+          {COMPLETION_LABEL[completion.state] ?? completion.state}
+        </span>
+      </div>
+      {current.length === 0 && (
+        <div className="empty">尚无交付结果。问答、计算、检查或文档完成后会在这里展示采用的模块版本。</div>
+      )}
+      {current.map((item) => (
+        <div className={`deliverable tone-border-${item.status === 'NEEDS_REVIEW' ? 'bad' : item.status === 'DELIVERED' || item.status === 'READY' ? 'ok' : 'neutral'}`} key={item.id}>
+          <div className="deliverable-head">
+            <span className="pill tone-neutral">{DELIVERY_FORM_LABEL[item.form] ?? item.form}</span>
+            <strong>{item.title}</strong>
+            <span className={`pill tone-${item.status === 'DELIVERED' ? 'ok' : item.status === 'NEEDS_REVIEW' ? 'bad' : 'warn'}`}>
+              {DELIVERY_STATUS_LABEL[item.status] ?? item.status}
+            </span>
+            {item.artifactVersionId && <ReportDownload taskId={snap.task.id} versionId={item.artifactVersionId} label="下载" />}
+          </div>
+          {item.reviewReason && <div className="deliverable-review">需要复核：{item.reviewReason}</div>}
+          {item.form === 'answer' && item.content?.text && <div className="deliverable-body">{String(item.content.text)}</div>}
+          {item.form === 'calculation' && item.content?.data && (
+            <details className="deliverable-detail"><summary>结构化结果</summary><pre>{JSON.stringify(item.content.data, null, 2)}</pre></details>
+          )}
+          {item.form === 'material_check' && Array.isArray(item.content?.checks) && item.content.checks.length > 0 && (
+            <ul className="deliverable-checks">{item.content.checks.map((check: any, index: number) => <li key={index}>{typeof check === 'string' ? check : JSON.stringify(check)}</li>)}</ul>
+          )}
+          {item.form === 'operation' && item.content?.receipt && (
+            <div className="hint mono">操作回执：{item.content.receipt.toolCallId} · {item.content.receipt.state} · {item.content.receipt.operationId}</div>
+          )}
+          {item.resultRefs.length > 0 && (
+            <div className="deliverable-adopted">
+              <div className="detail-label">采用模块与版本</div>
+              <table className="deliverable-table">
+                <thead><tr><th>模块</th><th>交付方式</th><th>结果版本</th><th>标准版本</th></tr></thead>
+                <tbody>
+                  {item.resultRefs.map((ref) => (
+                    <tr key={`${ref.nodeId}-${ref.resultId}`}>
+                      <td>{ref.title || ref.nodeId}</td>
+                      <td>{ref.deliveryMode === 'SELF' ? '主 Agent 自做核验' : '委派验收'}</td>
+                      <td>v{ref.version}</td>
+                      <td className="mono">{ref.standardDigest.slice(0, 10)}…</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="hint mono">交付 {item.id} · {item.digest.slice(0, 12)}… · {dateTime(item.createdAt)}{item.revisionOf ? ` · 修订自 ${item.revisionOf}` : ''}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
 export function ArtifactList({ snap }: { snap: Snapshot }) {
   const artifacts = snap.artifacts.filter((a) => !['web_source', 'material'].includes(a.kind));
   const results = snap.results;
+  const artifactsAnchor = useRef<HTMLDivElement>(null);
+  const resultsAnchor = useRef<HTMLDivElement>(null);
+  const artifactPages = usePaged(artifacts, 8);
+  const resultPages = usePaged(results, 6);
   return (
     <div className="artifacts">
-      <div className="panel-head">
+      <div className="panel-head" ref={artifactsAnchor}>
         <h3>交付物</h3>
         <span className="hint">版本不可覆盖；右侧标注产出 Agent</span>
       </div>
       {artifacts.length === 0 && <div className="empty">暂无产物。</div>}
-      {artifacts.map((artifact) => (
+      {artifactPages.slice.map((artifact) => (
         <div className="artifact" key={artifact.id}>
           <div className="artifact-head">
             <span className={`pill tone-${artifact.kind === 'report' ? 'ok' : artifact.kind === 'web_source' ? 'warn' : 'neutral'}`}>
@@ -949,12 +1230,21 @@ export function ArtifactList({ snap }: { snap: Snapshot }) {
           </div>
         </div>
       ))}
-      <div className="panel-head" style={{ marginTop: 18 }}>
+      <Pager
+        page={artifactPages.page}
+        pages={artifactPages.pages}
+        total={artifactPages.total}
+        pageSize={artifactPages.pageSize}
+        onPage={artifactPages.setPage}
+        anchor={artifactsAnchor}
+        unit="个交付物"
+      />
+      <div className="panel-head" style={{ marginTop: 18 }} ref={resultsAnchor}>
         <h3>分项交付</h3>
         <span className="hint">每个专业 Agent 提交了什么、是否验收</span>
       </div>
       {results.length === 0 && <div className="empty">暂无子结果。</div>}
-      {results.map((result) => (
+      {resultPages.slice.map((result) => (
         <div className="result" key={result.id}>
           <div className="result-head">
             <span className="pill tone-neutral">{roleLabel(result.role)}</span>
@@ -963,6 +1253,7 @@ export function ArtifactList({ snap }: { snap: Snapshot }) {
             <span className="hint">req v{result.requirementVersion}</span>
           </div>
           <div>{result.summary}</div>
+          <ResultAcceptance result={result} />
           {result.unresolved.length > 0 && (
             <ul className="unresolved">
               {result.unresolved.slice(0, 8).map((item) => <li key={item}>{item}</li>)}
@@ -970,6 +1261,15 @@ export function ArtifactList({ snap }: { snap: Snapshot }) {
           )}
         </div>
       ))}
+      <Pager
+        page={resultPages.page}
+        pages={resultPages.pages}
+        total={resultPages.total}
+        pageSize={resultPages.pageSize}
+        onPage={resultPages.setPage}
+        anchor={resultsAnchor}
+        unit="个子结果"
+      />
     </div>
   );
 }
@@ -980,16 +1280,18 @@ export function FindingsPanel({ snap }: { snap: Snapshot }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const sections = reportSections(snap);
   const reportVersion = currentReport(snap)?.version;
+  const anchor = useRef<HTMLDivElement>(null);
+  const findingPages = usePaged(snap.findings, 8);
 
   return (
     <div className="findings">
-      <div className="panel-head">
+      <div className="panel-head" ref={anchor}>
         <h3>结论与依据</h3>
         <span className="hint">点击展开完整链条：报告章节 → 结论 → 执行者 → 证据 → 处理记录</span>
       </div>
       {snap.findings.length === 0 && <div className="empty">暂无已记录的结论。</div>}
       <div className="finding-list">
-        {snap.findings.map((finding) => {
+        {findingPages.slice.map((finding) => {
           const isOpen = expanded === finding.id;
           const citedSections = sections.filter((s) => (s.findingIds ?? []).includes(finding.id));
           const result = snap.results.find((r) => r.id === finding.resultId);
@@ -1079,7 +1381,7 @@ export function FindingsPanel({ snap }: { snap: Snapshot }) {
                             <div className={`verdict-row verdict-${verdict.verdict}`} key={verdict.ruleId}>
                               <code className="mono">{verdict.ruleId}</code>
                               <span className={`pill tone-${verdict.verdict === 'fail' ? 'bad' : verdict.verdict === 'pass' ? 'ok' : 'warn'}`}>
-                                {verdict.verdict === 'pass' ? '通过' : verdict.verdict === 'fail' ? '冲突' : '不可判定'}
+                                {verdict.verdict === 'pass' ? '通过' : verdict.verdict === 'fail' ? '未通过' : '不可判定'}
                               </span>
                               <span className="hint">{verdict.severity === 'error' ? '可阻断' : '仅提示'}</span>
                               <span className="verdict-detail">{verdict.detail}</span>
@@ -1132,6 +1434,15 @@ export function FindingsPanel({ snap }: { snap: Snapshot }) {
           );
         })}
       </div>
+      <Pager
+        page={findingPages.page}
+        pages={findingPages.pages}
+        total={findingPages.total}
+        pageSize={findingPages.pageSize}
+        onPage={findingPages.setPage}
+        anchor={anchor}
+        unit="条结论"
+      />
     </div>
   );
 }
@@ -1142,8 +1453,36 @@ export function auditSummary(event: Snapshot['audit'][number], roleOverride?: st
   const p: any = event.payload ?? {};
   const role = roleLabel(roleOverride ?? p.role);
   switch (event.type) {
-    case 'execution.truncated':
-      return { title: '模型输出达到长度上限', detail: `输出 ${p.outputTokens ?? '未知'} token，思考 ${p.thinkingChars ?? 0} 字；本轮未完成，不能视为审核或交付成功`, tone: 'warn' };
+    case 'execution.truncated': {
+      const sent = p.sentMaxTokens ?? 0;
+      const configured = p.configuredMaxTokens ?? 0;
+      const classification = p.classification === 'request_budget_squeezed'
+        ? `请求前预算被压缩到 ${sent} token（配置 ${configured}）`
+        : p.classification === 'output_budget_exhausted'
+          ? `输出达到配置预算 ${configured} token`
+          : `上游提前截断（实际 ${p.outputTokens ?? '未知'} token，低于配置预算 ${configured}）`;
+      return { title: '模型输出达到长度上限', detail: `${classification}；思考 ${p.thinkingChars ?? 0} 字。本轮未完成，不能视为审核或交付成功`, tone: 'warn' };
+    }
+    case 'execution.request_budget_squeezed':
+      return { title: '请求前输出预算被压缩', detail: `实际发送 ${p.sentMaxTokens ?? '?'} token，目标 ${p.targetOutputTokens ?? '?'}，输入估算 ${p.inputEstimate ?? '?'} / 窗口 ${p.contextWindow ?? '?'}；${p.reason ?? ''}`, tone: 'warn' };
+    case 'compaction.started':
+      return { title: '开始压缩上下文', detail: `原因：${p.reason ?? '自动阈值'}${p.tokensBefore != null ? ` · 压缩前 ${p.tokensBefore} token` : ''}${p.willRetry ? ' · 完成后继续本轮' : ''}`, tone: 'warn' };
+    case 'compaction.completed':
+      return { title: '上下文压缩完成', detail: `原因：${p.reason ?? '自动阈值'}${p.tokensBefore != null ? ` · 压缩前 ${p.tokensBefore}` : ''}${p.estimatedTokensAfter != null ? ` → ${p.estimatedTokensAfter} token` : ''}${p.fromExtension ? ' · 摘要来自持久化检查点' : ''}`, tone: 'ok' };
+    case 'compaction.failed':
+      return { title: '上下文压缩失败', detail: `${p.reason ?? '自动阈值'}：${p.errorMessage ?? (p.aborted ? '被取消' : '未知原因')}；AF 将升级恢复策略，已有检查点保留`, tone: 'bad' };
+    case 'compaction.boundary_guard':
+      return { title: p.blocked ? '上下文预算仍不足' : '请求前主动压缩上下文', detail: p.blocked ? '连续边界压缩后输出预算仍不足，需要检查模型能力配置' : `输入估算 ${p.inputEstimate ?? '?'} / 窗口 ${p.contextWindow ?? '?'}，目标输出 ${p.targetOutputTokens ?? '?'}；已从检查点继续`, tone: p.blocked ? 'bad' : 'warn' };
+    case 'recovery.compaction_requested':
+      return { title: 'AF 请求压缩上下文', detail: p.reason ?? '', tone: 'warn' };
+    case 'recovery.checkpoint_saved':
+      return { title: '保存工作检查点', detail: `v${p.version ?? 1} · ${p.trigger ?? ''} · 结论 ${p.findings ?? 0} 条 · 子结果 ${p.results ?? 0} 个 · 草稿 ${p.drafts ?? 0} 段`, tone: 'neutral' };
+    case 'recovery.continued':
+      return { title: 'AF 恢复子执行', detail: `第 ${p.attempt ?? 1} 次 · ${p.strategy ?? ''}${p.truncated ? ' · 上次被截断' : ''}`, tone: 'warn' };
+    case 'recovery.blocked':
+      return { title: '自动恢复受阻', detail: `${p.reason ?? ''}；已保留已验收结果 ${p.preserved?.acceptedResults ?? 0} 个、结论 ${p.preserved?.findings ?? 0} 条`, tone: 'bad' };
+    case 'execution.session_rebuilt':
+      return { title: '从检查点重建会话', detail: `${p.role ?? ''} · ${p.reason ?? ''}；业务任务、计划与已验收成果保持不变`, tone: 'warn' };
     case 'main.supervision_paused':
       return { title: '自动续执行已暂停', detail: `${p.reason ?? '本轮自动恢复达到上限'}；新的用户继续指令会开启下一轮有限重试`, tone: 'bad' };
     case 'task.created':
@@ -1165,7 +1504,7 @@ export function auditSummary(event: Snapshot['audit'][number], roleOverride?: st
     case 'rule.evaluated':
       return {
         title: `规则判定 · ${p.ruleId ?? ''} · ${
-          p.verdict === 'pass' ? '通过' : p.verdict === 'fail' ? '冲突' : '不可判定'
+          p.verdict === 'pass' ? '通过' : p.verdict === 'fail' ? '未通过' : '不可判定'
         }`,
         detail: `${role}${p.findingKey ? ` · 结论 ${p.findingKey}` : ''}${
           p.detail ? ` · ${clip(p.detail, 140)}` : ''
@@ -1356,9 +1695,17 @@ export function AuditTimeline({ snap, onExport }: { snap: Snapshot; onExport: ()
     const hay = `${e.type} ${e.actor.id} ${e.executionId ?? ''} ${JSON.stringify(e.payload)}`.toLowerCase();
     return hay.includes(filter.toLowerCase());
   });
+  const anchor = useRef<HTMLDivElement>(null);
+  const pages = usePaged(filtered, 20);
+  // A new query or category must start from the first page, otherwise the
+  // current page may point past the shorter result set.
+  useEffect(() => {
+    pages.setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter, category, snap.task.id]);
   return (
     <div className="audit">
-      <div className="panel-head">
+      <div className="panel-head" ref={anchor}>
         <h3>审计时间线</h3>
         <div className="option-row">
           <input className="input compact" placeholder="搜索事件 / Agent / 内容…" value={filter} onChange={(e) => setFilter(e.target.value)} />
@@ -1381,7 +1728,7 @@ export function AuditTimeline({ snap, onExport }: { snap: Snapshot; onExport: ()
       </div>
       <div className="audit-legend hint">服务端按 seq 追加且不可修改；点“原始字段”查看结构化数据。</div>
       <div className="timeline">
-        {filtered.map((event) => {
+        {pages.slice.map((event) => {
           const info = auditSummary(event, snap.executions.find((x) => x.id === event.executionId)?.role);
           return (
             <div className={`timeline-item tone-${info.tone}`} key={event.recordId}>
@@ -1394,16 +1741,22 @@ export function AuditTimeline({ snap, onExport }: { snap: Snapshot; onExport: ()
                   {event.executionId && <span className="pill tone-neutral">{roleLabel(snap.executions.find((e) => e.id === event.executionId)?.role)}</span>}
                 </div>
                 {info.detail && <div className="timeline-detail">{info.detail}</div>}
-                <details className="timeline-raw">
-                  <summary>原始字段</summary>
-                  <pre>{JSON.stringify(event, null, 2)}</pre>
-                </details>
+                <RawJson value={event} />
               </div>
             </div>
           );
         })}
         {filtered.length === 0 && <div className="empty">没有匹配的事件。</div>}
       </div>
+      <Pager
+        page={pages.page}
+        pages={pages.pages}
+        total={pages.total}
+        pageSize={pages.pageSize}
+        onPage={pages.setPage}
+        anchor={anchor}
+        unit="条事件"
+      />
     </div>
   );
 }

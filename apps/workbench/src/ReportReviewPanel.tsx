@@ -17,13 +17,15 @@ export function ReportReviewPanel({ snap, reviewer, busy, canOperate, onConfirm,
   const main = [...snap.executions].reverse().find((execution) => execution.role === 'main');
   const mainUnavailable = main && (main.cleanupState === 'RELEASED' || ['FAILED', 'UNKNOWN', 'STOPPED'].includes(main.status));
   const pending = state === 'pending' && !stopped;
-  return <section className="report-review-detail" aria-label="报告复核内容">
+  const moduleAssembly = version.meta?.moduleAssembly === true;
+  const noun = moduleAssembly ? '交付' : '报告';
+  return <section className="report-review-detail" aria-label={moduleAssembly ? '交付复核内容' : '报告复核内容'}>
     <div className="panel-head">
-      <div><span className={`pill tone-${state === 'confirmed' ? 'ok' : 'warn'}`}>{stopped ? '任务已停止' : state === 'superseded' ? '等待新版报告' : state === 'confirmed' ? '报告已复核' : '需要用户复核'}</span>
+      <div><span className={`pill tone-${state === 'confirmed' ? 'ok' : 'warn'}`}>{stopped ? '任务已停止' : state === 'superseded' ? `等待新版${noun}` : state === 'confirmed' ? `${noun}已复核` : '需要用户复核'}</span>
         <h3>{version.name}</h3>
-        <p className="hint">报告 v{version.version} · {new Date(version.createdAt).toLocaleString('zh-CN')}</p></div>
+        <p className="hint">{noun} v{version.version} · {new Date(version.createdAt).toLocaleString('zh-CN')}{moduleAssembly ? ' · 仅采用已定稿模块' : ''}</p></div>
       <div className="option-row">
-        <ReportDownload taskId={snap.task.id} versionId={version.id} label={state === 'superseded' ? '下载旧版报告' : '下载报告'} />
+        <ReportDownload taskId={snap.task.id} versionId={version.id} label={state === 'superseded' ? `下载旧版${noun}` : `下载${noun}`} />
       </div>
     </div>
     <div className="review-responsibility"><strong>复核责任：{reviewer}</strong><span>有任务操作权限的协作者也可确认；专业 Agent 的分项结果由主 Agent 验收。</span></div>
@@ -53,9 +55,9 @@ export function ReportReviewPanel({ snap, reviewer, busy, canOperate, onConfirm,
     </>}
     <div className="option-row">
       <button className="btn" onClick={onEvidence}>查看完整依据与交付</button>
-      {pending && <><button className="btn primary" disabled={busy || !canOperate} onClick={onConfirm}>确认报告无误</button>
+      {pending && <><button className="btn primary" disabled={busy || !canOperate} onClick={onConfirm}>{moduleAssembly ? '确认交付无误' : '确认报告无误'}</button>
         <button className="btn" disabled={busy || !canOperate} onClick={onRequestChange}>要求修改</button></>}
     </div>
-    {pending && <p className="hint">确认后将报告标记为已复核交付；要求修改后进入新一轮处理。{!canOperate && ' 当前身份只读，请由有任务操作权限的复核人处理。'}</p>}
+    {pending && <p className="hint">确认后将{noun}标记为已复核交付；要求修改后进入新一轮处理。{!canOperate && ' 当前身份只读，请由有任务操作权限的复核人处理。'}</p>}
   </section>;
 }

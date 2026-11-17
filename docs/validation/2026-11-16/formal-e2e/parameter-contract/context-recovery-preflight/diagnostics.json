@@ -1,0 +1,43 @@
+{
+  "diagnostics": {
+    "acceptedResultIds": [
+      "res_0cac82817e8c",
+      "res_252c9a50b6d4",
+      "res_30310a640a62",
+      "res_5eeebae2205f",
+      "res_86124b230ff6"
+    ],
+    "automaticRetryBlocked": false,
+    "canPublish": false,
+    "candidateDigest": "498b2394592d2173ab0a6cee83c8e0f3fae53703b827f5f58d93befe7c7d85b1",
+    "diagnosticsSeq": 19772,
+    "issues": [
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "498b2394592d2173ab0a6cee83c8e0f3fae53703b827f5f58d93befe7c7d85b1",
+        "code": "RESULTS_PENDING",
+        "dependencyDigest": "2732c1f0a559e1beb4fc848b069f9c5572ae8d5a16feb2f6d5907b1190908b51",
+        "message": "还有专业 part 未完成或未验收，不能生成最终报告。待完成：财务指标矩阵补齐（2023/2024同口径、EBITDA、现金利息覆盖）；经营与供应链三年序列补齐（分部收入毛利、供应商集中度、应付天数、履约成本）；待验收结果：0",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": null
+      }
+    ],
+    "noProgressAttempts": 2,
+    "requirementVersion": 1,
+    "revisionId": "rev_8745716e7a0aae20",
+    "validationScope": "full_publication",
+    "validationVersion": 1
+  },
+  "historicalFrozenRevisionPreserved": true,
+  "modelInvoked": false,
+  "originalStatus": "ACTIVE",
+  "publishedAssuranceRecheck": null,
+  "publishedLanguageIssues": [],
+  "publishedReportId": null,
+  "reportCreated": false,
+  "scenarioRevisionId": "rev_8745716e7a0aae20",
+  "taskId": "task_fdbd890e1fd8"
+}

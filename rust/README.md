@@ -58,6 +58,33 @@ Environment overrides:
 `AF_PI_MODE`, `AF_PI_COMMAND`, `AF_PI_EXTENSION`, `AF_MODEL_PROVIDER`,
 `AF_MODEL_NAME`, `AF_SESSION_SECRET`, `AF_CHROME`.
 
+## Model truncation and context budget
+
+See `docs/model-truncation-recovery-design.md` for the design and validation
+record. Operational notes:
+
+- AF derives Pi's `compaction.reserveTokens` from the profile (window, maxTokens,
+  4k/15% safety margin) and writes `<data-dir>/pi-agent/settings.json`. Do not hand
+  edit `~/.pi/agent/settings.json` and do not inflate `contextWindow`.
+- The extension reports every request budget to
+  `/internal/observations/request` and supplies compaction summaries from the
+  durable checkpoint (`session_before_compact` → `/internal/compaction/summary`).
+  A compaction therefore does not depend on the model summarizing a full window.
+- Truncations are classified as `request_budget_squeezed`,
+  `output_budget_exhausted` or `provider_truncated`; recovery escalates
+  continue → compact → rebuild-from-checkpoint and stops with
+  `recovery.blocked` after `recovery.maxStalledAttempts` attempts without new
+  evidence. All thresholds live in the `recovery` block of `deploy/af.config.yaml`.
+- After a restart, executions left in `RUNNING` are reconciled to `IDLE` and
+  rebuilt from their checkpoint (`execution.runtime_lost`).
+
+Live recovery observation against a running server and a real task:
+
+```bash
+AF_BASE_URL=http://127.0.0.1:8901 AF_TASK_ID=task_xxx AF_E2E_WAIT=60 \
+  node rust/e2e/truncation_recovery_browser_check.mjs
+```
+
 ## What is implemented
 
 | Area | Rust module | Notes |
@@ -116,9 +143,21 @@ Two engines share the same API, database and control plane:
   (`AF_PI_MODE=simulated`). It exercises the same transitions without credentials,
   network or spawning Pi, so contract tests are fast and reproducible.
 
-Real public web research is implemented in both modes: `af_web_search` uses Sogou →
-360 → Bing fallback, `af_web_fetch` retrieves pages with SSRF/private-host blocking,
-timeouts and size limits, and stores the page as an artifact with URL/quote evidence.
+Real public web research is implemented in both modes: `af_web_search` calls the DeepSeek
+Search API (`POST /v1/tools/search`) and falls back to Sogou → 360 → Bing HTML scraping
+when the DeepSeek provider is not registered or the API fails
+(`web.searchProvider: auto|deepseek|scrape`, `web.scrapeFallback`). Credentials are reused
+from the provider AF already registered for the task's model profile (`settings.providers`,
+the same `apiKey`/`baseUrl` written into the Pi `models.json`); `DEEPSEEK_API_KEY` or
+`web.deepseekApiKey` only override it for a separate account. DeepSeek results
+carry `rerankScore`, `authority`, `date`, `siteName` and a long `summary`; scraped results
+only have title/URL/snippet and the tool response then reports `engine: "sogou"|"360"|"bing"`
+plus `degraded`/`fallbacks`. `af_web_fetch` prefers the DeepSeek Fetch API
+(`POST /v1/tools/fetch`, Markdown extracted server-side) and falls back to AF's own
+charset-aware scraper (`web.fetchProvider`), which remains the only path for PDFs
+(`pdf-extract`) and the only one subject to AF's own byte budget. Both paths keep SSRF
+checks before any request, timeouts, size limits, and store the page as an artifact with
+URL/quote evidence.
 If a page blocks automated fetching, the audited search snippet is used and explicitly
 labelled “未抓取正文，不能替代原文核验”. `web::fetch` is charset-aware (UTF-8 /
 GB18030 / Big5); historical source names with broken encoding fall back to a clean

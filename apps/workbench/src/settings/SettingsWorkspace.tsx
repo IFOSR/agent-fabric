@@ -32,7 +32,7 @@ type Confirmation = {
 };
 type Mutation = (operation: () => Promise<SettingsData>, success: string) => Promise<boolean>;
 const sections = [
-  { id: 'scenario', title: '业务场景', subtitle: '通过持续对话建设并维护唯一的业务场景', icon: 'agent' },
+  { id: 'scenario', title: '业务场景', subtitle: '查看当前领域资产与原始资料，管理场景复核', icon: 'agent' },
   { id: 'providers', title: '服务与模型', subtitle: '连接模型服务并选择要启用的模型', icon: 'provider' },
   { id: 'agents', title: 'Agent', subtitle: '定义角色、能力与工具', icon: 'agent' },
 ] as const;

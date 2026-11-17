@@ -37,14 +37,32 @@ pub fn upload(
     origin_url: Option<&str>,
     doc_type: Option<&str>,
 ) -> Result<Value> {
-    upload_by_actor(db, blobs, task_id, Actor::user(user_id), filename, mime, bytes, client_material_id, origin_url, doc_type)
+    upload_by_actor(
+        db,
+        blobs,
+        task_id,
+        Actor::user(user_id),
+        filename,
+        mime,
+        bytes,
+        client_material_id,
+        origin_url,
+        doc_type,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
 pub fn upload_by_actor(
-    db: &Db, blobs: &BlobStore, task_id: &str, actor: Actor,
-    filename: &str, mime: Option<&str>, bytes: &[u8], client_material_id: Option<&str>,
-    origin_url: Option<&str>, doc_type: Option<&str>,
+    db: &Db,
+    blobs: &BlobStore,
+    task_id: &str,
+    actor: Actor,
+    filename: &str,
+    mime: Option<&str>,
+    bytes: &[u8],
+    client_material_id: Option<&str>,
+    origin_url: Option<&str>,
+    doc_type: Option<&str>,
 ) -> Result<Value> {
     let safe_name = if filename.trim().is_empty() {
         "material.bin".to_string()
@@ -152,6 +170,69 @@ pub fn upload_by_actor(
                 "name": safe_name,
             }),
         )?;
+        // A revised source is not a silent replacement of the old one. Findings,
+        // results and deliveries that cited an earlier version become stale /
+        // need review; the historical file and its values remain untouched.
+        let previous_digest: Option<String> = tx.tx.query_row(
+            "SELECT blob_digest FROM artifact_versions WHERE artifact_id=? AND id<>? ORDER BY version DESC LIMIT 1",
+            params![artifact_id, id],
+            |row| row.get(0),
+        ).ok();
+        if previous_digest.as_deref() != Some(digest.as_str()) {
+            let evidence = get_all_json(
+                &tx.tx,
+                "SELECT e.id FROM evidence e JOIN artifact_versions av ON av.id=e.material_version_id
+                  WHERE e.task_id=? AND av.artifact_id=? AND e.material_version_id<>?",
+                params![task_id, artifact_id, id],
+            )?;
+            let mut affected_results = 0usize;
+            let mut affected_findings = 0usize;
+            for item in &evidence {
+                let evidence_id = item["id"].as_str().unwrap_or("");
+                let result_nodes = get_all_json(
+                    &tx.tx,
+                    "SELECT DISTINCT plan_node_id FROM execution_results
+                      WHERE task_id=? AND plan_node_id IS NOT NULL AND review_state IN ('PENDING','ACCEPTED','VERIFIED')
+                        AND (EXISTS (SELECT 1 FROM json_each(evidence_refs) WHERE value=?) OR frozen LIKE ?)",
+                    params![task_id, evidence_id, format!("%{}%", evidence_id)],
+                )?;
+                for node in result_nodes {
+                    affected_results += tx.tx.execute(
+                        "UPDATE execution_results SET review_state='REWORK'
+                          WHERE task_id=? AND plan_node_id=? AND review_state IN ('PENDING','ACCEPTED','VERIFIED')
+                            AND (EXISTS (SELECT 1 FROM json_each(evidence_refs) WHERE value=?) OR frozen LIKE ?)",
+                        params![task_id, node["plan_node_id"].as_str().unwrap_or(""), evidence_id, format!("%{}%", evidence_id)],
+                    )?;
+                    tx.tx.execute(
+                        "UPDATE plan_nodes SET status='PENDING', execution_id=NULL, updated_at=?
+                          WHERE task_id=? AND node_id=? AND plan_version=(SELECT plan_version FROM tasks WHERE id=?)",
+                        params![now, task_id, node["plan_node_id"].as_str().unwrap_or(""), task_id],
+                    )?;
+                }
+                affected_findings += tx.tx.execute(
+                    "UPDATE findings SET state='STALE'
+                      WHERE task_id=? AND state='CONFIRMED' AND (evidence_refs LIKE ? OR claims LIKE ?)",
+                    params![task_id, format!("%{}%", evidence_id), format!("%{}%", evidence_id)],
+                )?;
+            }
+            if affected_results > 0 || affected_findings > 0 {
+                crate::real::revalidate_task_deliveries(&tx.tx, task_id)?;
+            }
+            let _ = tx.audit(
+                task_id,
+                None,
+                Actor::af(),
+                "material.revised",
+                json!({
+                    "artifactId": artifact_id,
+                    "previousDigest": previous_digest,
+                    "newMaterialVersionId": id,
+                    "newDigest": digest,
+                    "affectedResults": affected_results,
+                    "affectedFindings": affected_findings,
+                }),
+            )?;
+        }
         Ok(json!({
             "materialVersionId": id,
             "name": safe_name,
@@ -191,6 +272,16 @@ pub fn material_text(db: &Db, blobs: &BlobStore, version_id: &str) -> Result<Str
             |row| row.get(0),
         )
     })?;
+    // Focused evidence reads reuse extraction of the same immutable PDF.
+    static PDF_TEXT: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::VecDeque<(String, String)>>,
+    > = std::sync::OnceLock::new();
+    let cache = PDF_TEXT.get_or_init(Default::default);
+    if let Ok(entries) = cache.lock() {
+        if let Some((_, text)) = entries.iter().find(|(key, _)| key == &digest) {
+            return Ok(text.clone());
+        }
+    }
     let bytes = blobs.read(&digest)?;
     if bytes.starts_with(b"%PDF") {
         // PDF text extraction. Keep the raw-bytes fallback so a malformed or
@@ -201,6 +292,15 @@ pub fn material_text(db: &Db, blobs: &BlobStore, version_id: &str) -> Result<Str
             .and_then(Result::ok);
         if let Some(text) = extracted {
             if !text.trim().is_empty() {
+                if text.len() <= 16 * 1024 * 1024 {
+                    if let Ok(mut entries) = cache.lock() {
+                        entries.retain(|(key, _)| key != &digest);
+                        while entries.len() >= 8 {
+                            entries.pop_front();
+                        }
+                        entries.push_back((digest.clone(), text.clone()));
+                    }
+                }
                 return Ok(text);
             }
         }
@@ -223,9 +323,9 @@ pub fn task_authority_policy(db: &Db, task_id: &str) -> crate::source::Authority
     .ok()
     .flatten();
     row.and_then(|row| {
-        row["effective"]
-            .as_str()
-            .and_then(|raw| serde_json::from_str::<crate::scenario::schema::EffectiveScenario>(raw).ok())
+        row["effective"].as_str().and_then(|raw| {
+            serde_json::from_str::<crate::scenario::schema::EffectiveScenario>(raw).ok()
+        })
     })
     .map(|effective| effective.authority)
     .unwrap_or_default()
@@ -240,14 +340,99 @@ pub fn ensure_evidence(
 ) -> Result<String> {
     let text = material_text(db, blobs, material_version_id)?;
     let (locator, quote) = locate_text(&text, needle);
+    persist_evidence(db, task_id, material_version_id, locator, quote, false)
+}
+
+/// Register exactly the excerpt returned by a paged read. Repeated table
+/// headings must retain their own location instead of resolving to page one.
+pub fn ensure_evidence_ranges(
+    db: &Db,
+    blobs: &BlobStore,
+    task_id: &str,
+    material_version_id: &str,
+    ranges: &[(usize, usize)],
+) -> Result<Vec<String>> {
+    // Read and index the immutable material once for the whole page, rather
+    // than rereading/scanning a full annual report for every evidence excerpt.
+    let text = material_text(db, blobs, material_version_id)?;
+    let mut byte_offsets = Vec::new();
+    let mut line_numbers = Vec::new();
+    let mut line = 1;
+    for (byte, ch) in text.char_indices() {
+        byte_offsets.push(byte);
+        line_numbers.push(line);
+        if ch == '\n' {
+            line += 1;
+        }
+    }
+    byte_offsets.push(text.len());
+    line_numbers.push(line);
+    // Reject the entire batch before persisting anything.
+    for &(start, length) in ranges {
+        anyhow::ensure!(
+            length > 0 && start.saturating_add(length) < byte_offsets.len(),
+            "证据摘录范围超出材料正文"
+        );
+    }
+    ranges
+        .iter()
+        .map(|&(start, length)| {
+            let end = start + length;
+            let quote = text[byte_offsets[start]..byte_offsets[end]].to_string();
+            let locator = json!({
+                "type":"text", "line":line_numbers[start],
+                "start":start, "end":end, "offsetUnit":"unicode_scalar",
+                "byteStart":byte_offsets[start], "byteEnd":byte_offsets[end]
+            });
+            persist_evidence(db, task_id, material_version_id, locator, quote, true)
+        })
+        .collect()
+}
+
+fn persist_evidence(
+    db: &Db,
+    task_id: &str,
+    material_version_id: &str,
+    locator: Value,
+    quote: String,
+    exact_location: bool,
+) -> Result<String> {
     let digest = digest_text(&quote);
     let conn = db.read_conn();
-    if let Some(existing) = get_json(
+    let existing = get_all_json(
         &conn,
-        "SELECT id FROM evidence WHERE task_id=? AND material_version_id=? AND quote=? LIMIT 1",
+        "SELECT id,locator FROM evidence WHERE task_id=? AND material_version_id=? AND quote=? ORDER BY rowid",
         params![task_id, material_version_id, quote],
-    )? {
-        return Ok(existing["id"].as_str().unwrap_or("").to_string());
+    )?;
+    for existing in existing {
+        let id = existing["id"].as_str().unwrap_or("").to_string();
+        let old: Value = serde_json::from_str(existing["locator"].as_str().unwrap_or("{}"))?;
+        if exact_location {
+            let same_start = if old["offsetUnit"] == "unicode_scalar" {
+                old["start"] == locator["start"]
+            } else {
+                old["byteStart"].as_u64().or_else(|| old["start"].as_u64())
+                    == locator["byteStart"].as_u64()
+            };
+            if !same_start || old["type"] != "text" {
+                continue;
+            }
+        }
+        if old["type"] == "text"
+            && (old["offsetUnit"] != "unicode_scalar" || (exact_location && old != locator))
+        {
+            // Locators are derived from immutable text. Upgrade reused legacy
+            // byte offsets too, keeping the evidence ID, quote and digest.
+            drop(conn);
+            db.write(|tx| {
+                tx.tx.execute(
+                    "UPDATE evidence SET locator=? WHERE id=?",
+                    params![locator.to_string(), id],
+                )?;
+                Ok(())
+            })?;
+        }
+        return Ok(id);
     }
     drop(conn);
     let id = new_id("ev");
@@ -323,7 +508,9 @@ pub fn evidence_by_name(
 
 pub fn locate_text(text: &str, needle: &str) -> (Value, String) {
     let mut offset = 0usize;
-    for (line_no, line) in text.lines().enumerate() {
+    let mut byte_offset = 0usize;
+    for (line_no, segment) in text.split_inclusive('\n').enumerate() {
+        let line = segment.trim_end_matches('\n').trim_end_matches('\r');
         if needle.is_empty() || line.contains(needle) {
             let quote = line.trim().chars().take(500).collect::<String>();
             return (
@@ -331,7 +518,10 @@ pub fn locate_text(text: &str, needle: &str) -> (Value, String) {
                     "type": "text",
                     "line": line_no + 1,
                     "start": offset,
-                    "end": offset + line.len(),
+                    "end": offset + line.chars().count(),
+                    "offsetUnit": "unicode_scalar",
+                    "byteStart": byte_offset,
+                    "byteEnd": byte_offset + line.len(),
                 }),
                 if quote.is_empty() {
                     "(empty line)".into()
@@ -340,10 +530,14 @@ pub fn locate_text(text: &str, needle: &str) -> (Value, String) {
                 },
             );
         }
-        offset += line.len() + 1;
+        offset += segment.chars().count();
+        byte_offset += segment.len();
     }
     let quote = text.chars().take(300).collect::<String>();
-    (json!({ "type": "text", "line": 1 }), quote)
+    (
+        json!({ "type": "text", "line": 1, "start":0, "end":quote.chars().count(), "offsetUnit":"unicode_scalar", "byteStart":0, "byteEnd":quote.len() }),
+        quote,
+    )
 }
 
 pub fn parse_table(db: &Db, blobs: &BlobStore, task_id: &str, version_id: &str) -> Result<Value> {

@@ -1,0 +1,16 @@
+{
+  "observedAt": "2026-11-17T02:00:10.995471+00:00",
+  "taskId": "task_fdbd890e1fd8",
+  "authorizationRequestId": "req_9461acc4625c",
+  "userInstruction": "先用一个时点替代月均输入走通逻辑，不改变逻辑",
+  "purpose": "workflow validation only; not proof of observed monthly average",
+  "frozenRevisionId": "rev_8745716e7a0aae20",
+  "effectiveConfigSha256": "1a297bce7b7e1ef8d4104243a861ec605aacfd4de90e08125ea481baf9273400",
+  "frozenContractUnchanged": true,
+  "actualObservation": {
+    "date": "2025-03-31",
+    "value": 14.38,
+    "unit": "point"
+  },
+  "pendingRequests": 0
+}

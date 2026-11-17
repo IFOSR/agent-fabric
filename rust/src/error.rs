@@ -71,6 +71,14 @@ impl From<std::io::Error> for ApiError {
 
 impl From<anyhow::Error> for ApiError {
     fn from(value: anyhow::Error) -> Self {
+        if let Some(failure) = value.downcast_ref::<crate::report::ValidationFailure>() {
+            return ApiError::new(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "REPORT_VALIDATION_FAILED",
+                failure.to_string(),
+            )
+            .with_details(&failure.0);
+        }
         tracing::error!(error = %value, "internal error");
         ApiError::internal(value.to_string())
     }

@@ -58,6 +58,12 @@ fn stage_child(
         if run_state == "RUNNING" {
             return ("RUNNING", "agent", updated_at.into());
         }
+        if run_state == "COMPACTING" {
+            return ("COMPACTING", "af", updated_at.into());
+        }
+        if run_state == "RECOVERY_BLOCKED" {
+            return ("RECOVERY_BLOCKED", "user", updated_at.into());
+        }
         if matches!(run_state, "WAITING_USER" | "WAITING_APPROVAL") {
             return ("WAITING_USER", "user", updated_at.into());
         }
@@ -155,7 +161,8 @@ pub fn build_snapshot(
         .and_then(Value::as_str)
         .and_then(|s| serde_json::from_str(s).ok())
         .unwrap_or_else(|| json!({}));
-    let authority_policy: crate::source::AuthorityPolicy = serde_json::from_value(frozen["authority"].clone()).unwrap_or_default();
+    let authority_policy: crate::source::AuthorityPolicy =
+        serde_json::from_value(frozen["authority"].clone()).unwrap_or_default();
     let scenario_row = get_json(
         &conn,
         "SELECT * FROM scenario_snapshots WHERE id=?",
@@ -186,6 +193,34 @@ pub fn build_snapshot(
             "SELECT * FROM plan_nodes WHERE task_id=? AND plan_version=? ORDER BY rowid",
             rusqlite::params![task_id, version],
         )?;
+        let spec_rows = get_all_json(
+            &conn,
+            "SELECT * FROM task_specs WHERE task_id=? AND plan_version=? ORDER BY rowid",
+            rusqlite::params![task_id, version],
+        )?;
+        let specs: std::collections::HashMap<String, Value> = spec_rows
+            .iter()
+            .map(|s| {
+                (
+                    s["node_id"].as_str().unwrap_or("").to_string(),
+                    json!({
+                        "nodeId": s["node_id"],
+                        "moduleId": s["module_id"],
+                        "assignee": s["assignee"],
+                        "mode": s["mode"],
+                        "scope": s["scope"],
+                        "basis": parse_json(s.get("basis").and_then(Value::as_str).unwrap_or("{}"), json!({})),
+                        "inputs": parse_json(s.get("inputs").and_then(Value::as_str).unwrap_or("{}"), json!({})),
+                        "expectedOutput": s["expected_output"],
+                        "standards": parse_json(s.get("standards").and_then(Value::as_str).unwrap_or("[]"), json!([])),
+                        "standardDigest": s["standard_digest"],
+                        "contractId": s["contract_id"],
+                        "requirementVersion": s["requirement_version"],
+                        "domainRevisionId": s["domain_revision_id"],
+                    }),
+                )
+            })
+            .collect();
         Some(json!({
             "taskId": task_id,
             "version": version,
@@ -197,6 +232,7 @@ pub fn build_snapshot(
                 "deps": parse_json(n.get("deps").and_then(Value::as_str).unwrap_or("[]"), json!([])),
                 "executionId": n["execution_id"],
                 "requirementVersion": n["requirement_version"],
+                "spec": specs.get(n["node_id"].as_str().unwrap_or("")).cloned(),
             })).collect::<Vec<_>>()
         }))
     } else {
@@ -269,6 +305,30 @@ pub fn build_snapshot(
         )?
         .and_then(|v| v.get("payload").and_then(Value::as_str).map(ToString::to_string))
         .and_then(|s| serde_json::from_str::<Value>(&s).ok());
+        // What the last request actually asked for: configured budget, target,
+        // final sent limit and the input estimate used to clamp it.
+        let budget = get_json(
+            &conn,
+            "SELECT context_window,input_estimate,configured_max_tokens,target_output_tokens,sent_max_tokens,safety_margin,clamped,reason,created_at
+               FROM request_observations WHERE execution_id=? ORDER BY request_seq DESC, rowid DESC LIMIT 1",
+            rusqlite::params![id],
+        )?;
+        let recovery = get_json(
+            &conn,
+            "SELECT type, occurred_at, payload FROM audit_events
+              WHERE task_id=? AND execution_id=?
+                AND type IN ('recovery.checkpoint_saved','recovery.compaction_requested','compaction.failed','recovery.blocked')
+              ORDER BY seq DESC LIMIT 1",
+            rusqlite::params![task_id, id],
+        )?;
+        // A session rebuilt from the checkpoint supersedes its predecessor; the
+        // old execution is historical, not a failure the user must handle.
+        let successor = get_json(
+            &conn,
+            "SELECT id FROM executions WHERE predecessor_execution_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+            rusqlite::params![id],
+        )?
+        .and_then(|row| row["id"].as_str().map(ToString::to_string));
         let activity = get_all_json(
             &conn,
             "SELECT tool_name, state, created_at, error, result FROM tool_calls WHERE execution_id=? ORDER BY created_at DESC LIMIT 30",
@@ -314,7 +374,9 @@ pub fn build_snapshot(
                 is_current,
             )
         };
-        let error = if matches!(
+        let error = if successor.is_some() {
+            None
+        } else if matches!(
             e["status"].as_str().unwrap_or(""),
             "FAILED" | "UNKNOWN" | "STOPPED" | "BLOCKED"
         ) {
@@ -327,11 +389,16 @@ pub fn build_snapshot(
         } else {
             None
         };
-        let mut allowed_tools: Vec<String> = serde_json::from_str(e["allowed_tools"].as_str().unwrap_or("[]")).unwrap_or_default();
-        if role == "main" && task["kind"].as_str() != Some(crate::scenario::service::BUILDER_TASK_KIND) {
+        let mut allowed_tools: Vec<String> =
+            serde_json::from_str(e["allowed_tools"].as_str().unwrap_or("[]")).unwrap_or_default();
+        if role == "main"
+            && task["kind"].as_str() != Some(crate::scenario::service::BUILDER_TASK_KIND)
+        {
             // Match the two framework capabilities granted by handle_tool.
             for tool in ["af.progress_snapshot", "af.apply_requirement"] {
-                if !allowed_tools.iter().any(|granted| granted == tool) { allowed_tools.push(tool.to_string()); }
+                if !allowed_tools.iter().any(|granted| granted == tool) {
+                    allowed_tools.push(tool.to_string());
+                }
             }
         }
         executions.push(json!({
@@ -357,7 +424,13 @@ pub fn build_snapshot(
             "findings": findings,
             "error": error,
             "pendingResultId": pending_result,
+            "successorExecutionId": successor,
             "activity": activity,
+            "budget": budget,
+            "recovery": recovery.map(|row| {
+                let payload = row["payload"].as_str().and_then(|raw| serde_json::from_str::<Value>(raw).ok()).unwrap_or_else(|| json!({}));
+                json!({"type": row["type"], "at": row["occurred_at"], "reason": payload["reason"], "attempts": payload["attempts"], "strategy": payload["strategy"], "checkpointVersion": payload["version"], "preserved": payload["preserved"]})
+            }),
         }));
     }
 
@@ -382,8 +455,39 @@ pub fn build_snapshot(
     } else {
         0
     };
+    // Main work that can actually start now (dependencies finished). A main
+    // waiting on running children is not interrupted work.
+    let ready_main_nodes: i64 = if let Some(plan) = &plan {
+        let nodes = plan["nodes"].as_array().cloned().unwrap_or_default();
+        let done = |node_id: &str| {
+            nodes.iter().any(|node| {
+                node["nodeId"].as_str() == Some(node_id)
+                    && matches!(
+                        node["status"].as_str().unwrap_or(""),
+                        "DONE" | "CANCELLED" | "STALE"
+                    )
+            })
+        };
+        nodes
+            .iter()
+            .filter(|node| {
+                node["assignee"].as_str() == Some("main")
+                    && !matches!(
+                        node["status"].as_str().unwrap_or(""),
+                        "DONE" | "CANCELLED" | "STALE"
+                    )
+                    && node["deps"]
+                        .as_array()
+                        .map(|deps| deps.iter().filter_map(Value::as_str).all(done))
+                        .unwrap_or(false)
+            })
+            .count() as i64
+    } else {
+        0
+    };
     let pending_work = pending_child_count > 0 || open_main_nodes > 0;
     let supervision_boundary = crate::real::supervision_boundary(&conn, task_id)?;
+    let stale_cutoff = (chrono::Utc::now() - chrono::Duration::seconds(600)).to_rfc3339();
     let pause = get_json(&conn,
         "SELECT occurred_at, payload FROM audit_events WHERE task_id=? AND type='main.supervision_paused' AND seq>? ORDER BY seq DESC LIMIT 1",
         rusqlite::params![task_id, supervision_boundary])?;
@@ -400,6 +504,19 @@ pub fn build_snapshot(
         let truncation = get_json(&conn,
             "SELECT seq, occurred_at, payload FROM audit_events WHERE task_id=? AND execution_id=? AND type='execution.truncated' AND seq>? AND seq>(SELECT COALESCE(MAX(seq),0) FROM audit_events WHERE task_id=? AND execution_id=? AND type='message.assistant') ORDER BY seq DESC LIMIT 1",
             rusqlite::params![task_id, execution["id"].as_str().unwrap_or(""), supervision_boundary, task_id, execution["id"].as_str().unwrap_or("")])?;
+        // Recovery visibility is event-sourced: a compaction in flight and a
+        // blocked recovery must be shown as what they are, not as an idle main.
+        let execution_key = execution["id"].as_str().unwrap_or("").to_string();
+        let compaction_open = get_json(&conn,
+            "SELECT occurred_at FROM audit_events WHERE task_id=? AND execution_id=? AND type='compaction.started'
+               AND seq > (SELECT COALESCE(MAX(seq),0) FROM audit_events WHERE task_id=? AND execution_id=? AND type IN ('compaction.completed','compaction.failed'))
+               AND occurred_at > ? ORDER BY seq DESC LIMIT 1",
+            rusqlite::params![task_id, execution_key, task_id, execution_key, stale_cutoff])?;
+        // A human continuation opens a new recovery window; a blocked state
+        // recorded before that request no longer describes the task.
+        let blocked = get_json(&conn,
+            "SELECT occurred_at, payload FROM audit_events WHERE task_id=? AND execution_id=? AND type='recovery.blocked' AND seq>? ORDER BY seq DESC LIMIT 1",
+            rusqlite::params![task_id, execution_key, supervision_boundary])?;
         let (stage, owner, since) = if !is_current_main(&execution["id"], &latest_main) {
             ("SUPERSEDED", "none", updated_at.clone())
         } else if status == "BLOCKED" {
@@ -415,18 +532,107 @@ pub fn build_snapshot(
             )
         } else if run_state == "RUNNING" {
             ("MAIN_BUSY", "agent", updated_at.clone())
+        } else if compaction_open.is_some() {
+            execution["error"] =
+                json!("正在压缩上下文并重算请求预算；压缩完成后会自动继续，不需重新发送指令");
+            (
+                "COMPACTING",
+                "af",
+                compaction_open
+                    .as_ref()
+                    .and_then(|c| c["occurred_at"].as_str())
+                    .unwrap_or(&updated_at)
+                    .to_string(),
+            )
+        } else if run_state == "RECOVERY_BLOCKED" && blocked.is_some() {
+            let (reason, preserved) = blocked
+                .as_ref()
+                .map(|row| {
+                    let payload = parse_json(row["payload"].as_str().unwrap_or("{}"), json!({}));
+                    (
+                        payload["reason"]
+                            .as_str()
+                            .unwrap_or("自动恢复已停止")
+                            .to_string(),
+                        payload["preserved"].clone(),
+                    )
+                })
+                .unwrap_or_else(|| ("自动恢复已停止".into(), Value::Null));
+            execution["error"] = json!(format!("{reason}。已保留的成果：已验收结果 {} 个、已确认结论 {} 个、报告草稿 {} 段。修复后发送新的继续指令即可恢复。",
+                preserved["acceptedResults"].as_i64().unwrap_or(0),
+                preserved["findings"].as_i64().unwrap_or(0),
+                preserved["reportSections"].as_i64().unwrap_or(0)));
+            (
+                "RECOVERY_BLOCKED",
+                "user",
+                blocked
+                    .as_ref()
+                    .and_then(|row| row["occurred_at"].as_str())
+                    .unwrap_or(&updated_at)
+                    .to_string(),
+            )
         } else if matches!(run_state, "WAITING_USER" | "WAITING_APPROVAL") {
             ("WAITING_USER", "user", updated_at.clone())
         } else if pending_work && task_active && pause.is_some() {
             let pause = pause.as_ref().unwrap();
             let payload = parse_json(pause["payload"].as_str().unwrap_or("{}"), json!({}));
-            execution["error"] = json!(format!("{}。发送新的继续指令会开启新一轮有上限的恢复。", payload["reason"].as_str().unwrap_or("自动续执行已暂停")));
-            ("MAIN_PAUSED", "user", pause["occurred_at"].as_str().unwrap_or(&updated_at).to_string())
+            execution["error"] = json!(format!(
+                "{}。发送新的继续指令会开启新一轮有上限的恢复。",
+                payload["reason"].as_str().unwrap_or("自动续执行已暂停")
+            ));
+            (
+                "MAIN_PAUSED",
+                "user",
+                pause["occurred_at"]
+                    .as_str()
+                    .unwrap_or(&updated_at)
+                    .to_string(),
+            )
+        } else if pending_work
+            && task_active
+            && truncation.is_some()
+            && ready_main_nodes == 0
+            && pending_request_map.is_empty()
+        {
+            // Main is only waiting on children; its own truncated turn has a
+            // saved checkpoint and will resume when there is reviewable work.
+            execution["error"] = json!(
+                "主执行上次回合被截断，检查点已保存；当前在等待子执行完成，完成后会自动恢复继续。"
+            );
+            ("MAIN_PENDING", "main", updated_at.clone())
         } else if pending_work && task_active && truncation.is_some() {
             let truncation = truncation.as_ref().unwrap();
             let payload = parse_json(truncation["payload"].as_str().unwrap_or("{}"), json!({}));
-            execution["error"] = json!(format!("模型输出达到长度上限（输出 {} token），本轮未完成；AF 将有限重试，已有内容和已验收结果均保留。", payload["outputTokens"].as_i64().unwrap_or(0)));
-            ("MAIN_INTERRUPTED", "af", truncation["occurred_at"].as_str().unwrap_or(&updated_at).to_string())
+            let sent = payload["sentMaxTokens"].as_i64().unwrap_or(0);
+            let configured = payload["configuredMaxTokens"].as_i64().unwrap_or(0);
+            let classification = payload["classification"]
+                .as_str()
+                .unwrap_or("provider_truncated");
+            let detail = if configured == 0 && sent == 0 {
+                "本次截断发生在请求预算记录启用之前：没有保存实际发送的输出上限，不能据此断定上下文溢出；AF 已保存检查点并按保守策略继续。".to_string()
+            } else {
+                match classification {
+                "request_budget_squeezed" => format!(
+                    "请求前输出预算被压缩到 {sent} token（配置 {configured}），上下文挤占了输出空间；AF 会先压缩上下文再继续，已有成果保留。"
+                ),
+                "output_budget_exhausted" => format!(
+                    "模型输出达到配置预算 {configured} token（推理与工具参数共用额度）；AF 会按检查点缩小单步范围后继续。"
+                ),
+                _ => format!(
+                    "上游提前截断：实际输出 {} token，低于配置预算 {configured}；AF 已记录真实请求预算和原始停止原因，不会误判为上下文溢出。",
+                    payload["outputTokens"].as_i64().unwrap_or(0)
+                ),
+            }
+            };
+            execution["error"] = json!(detail);
+            (
+                "MAIN_INTERRUPTED",
+                "af",
+                truncation["occurred_at"]
+                    .as_str()
+                    .unwrap_or(&updated_at)
+                    .to_string(),
+            )
         } else if unavailable && task_active {
             ("MAIN_UNAVAILABLE", "af", updated_at.clone())
         } else if pending_work {
@@ -498,6 +704,7 @@ pub fn build_snapshot(
             "actionHash": r["action_hash"],
             "isCheckpoint": meta.get("checkpointId").is_some(),
             "checkpointId": meta.get("checkpointId"),
+            "validationDecision": if meta["validationDecision"] == true { meta.clone() } else { Value::Null },
             "expiresAt": r["expires_at"],
             "createdAt": r["created_at"],
             "answeredAt": r["answered_at"],
@@ -708,7 +915,10 @@ pub fn build_snapshot(
                         .filter(|entry| match entry["roles"].as_array() {
                             Some(roles) => {
                                 roles.is_empty()
-                                    || roles.iter().any(|r| r.as_str() == Some("all") || r.as_str() == Some(role_id.as_str()))
+                                    || roles.iter().any(|r| {
+                                        r.as_str() == Some("all")
+                                            || r.as_str() == Some(role_id.as_str())
+                                    })
                             }
                             None => true,
                         })
@@ -758,6 +968,22 @@ pub fn build_snapshot(
     )?
     .into_iter()
     .map(|r| {
+        let review = get_json(
+            &conn,
+            "SELECT * FROM result_reviews WHERE result_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+            rusqlite::params![r["id"].as_str().unwrap_or("")],
+        )
+        .unwrap_or(None)
+        .map(|v| json!({
+            "id": v["id"],
+            "reviewerExecutionId": v["reviewer_execution_id"],
+            "decision": v["decision"],
+            "standardDigest": v["standard_digest"],
+            "standardReviews": parse_json(v.get("standard_reviews").and_then(Value::as_str).unwrap_or("[]"), json!([])),
+            "reworkItems": parse_json(v.get("rework_items").and_then(Value::as_str).unwrap_or("[]"), json!([])),
+            "feedback": v["feedback"],
+            "createdAt": v["created_at"],
+        }));
         json!({
             "id": r["id"],
             "executionId": r["execution_id"],
@@ -769,6 +995,14 @@ pub fn build_snapshot(
             "evidenceRefs": parse_json(r.get("evidence_refs").and_then(Value::as_str).unwrap_or("[]"), json!([])),
             "unresolved": parse_json(r.get("unresolved").and_then(Value::as_str).unwrap_or("[]"), json!([])),
             "reviewState": r["review_state"],
+            "standardDigest": r["standard_digest"],
+            "contractId": r["task_contract_id"],
+            "findingRefs": parse_json(r.get("finding_refs").and_then(Value::as_str).unwrap_or("[]"), json!([])),
+            "standardResponses": parse_json(r.get("standard_responses").and_then(Value::as_str).unwrap_or("[]"), json!([])),
+            "dependencyRefs": parse_json(r.get("dependency_refs").and_then(Value::as_str).unwrap_or("[]"), json!([])),
+            "deliveryMode": r["delivery_mode"],
+            "planNodeId": r["plan_node_id"],
+            "review": review,
             "createdAt": r["created_at"],
             "role": role_by_execution.get(r["execution_id"].as_str().unwrap_or("")),
         })
@@ -817,11 +1051,71 @@ pub fn build_snapshot(
         |row| row.get(0),
     )?;
 
+    let deliverables: Vec<Value> = get_all_json(
+        &conn,
+        "SELECT * FROM deliverables WHERE task_id=? ORDER BY created_at, rowid",
+        rusqlite::params![task_id],
+    )?
+    .into_iter()
+    .map(|row| {
+        json!({
+            "id": row["id"],
+            "form": row["form"],
+            "status": row["status"],
+            "title": row["title"],
+            "content": parse_json(row.get("content").and_then(Value::as_str).unwrap_or("{}"), json!({})),
+            "resultRefs": parse_json(row.get("result_refs").and_then(Value::as_str).unwrap_or("[]"), json!([])),
+            "snapshot": parse_json(row.get("snapshot").and_then(Value::as_str).unwrap_or("{}"), json!({})),
+            "digest": row["digest"],
+            "revisionOf": row["revision_of"],
+            "supersededBy": row["superseded_by"],
+            "reviewReason": row["review_reason"],
+            "artifactVersionId": row["artifact_version_id"],
+            "createdByExecutionId": row["created_by_execution_id"],
+            "createdAt": row["created_at"],
+            "deliveredAt": row["delivered_at"],
+        })
+    })
+    .collect::<Vec<_>>();
+    let latest_delivery = deliverables
+        .iter()
+        .rev()
+        .find(|row| row["status"].as_str() == Some("NEEDS_REVIEW"))
+        .or_else(|| {
+            deliverables
+                .iter()
+                .rev()
+                .find(|row| row["status"].as_str() == Some("READY"))
+        })
+        .or_else(|| {
+            deliverables
+                .iter()
+                .rev()
+                .find(|row| row["status"].as_str() != Some("SUPERSEDED"))
+        });
+    let completion = match latest_delivery {
+        None => json!({"state": "IN_PROGRESS", "deliverableId": Value::Null}),
+        Some(row) => json!({
+            "state": match row["status"].as_str().unwrap_or("") {
+                "DELIVERED" => "DELIVERED",
+                "READY" => "AWAITING_USER_REVIEW",
+                "NEEDS_REVIEW" => "NEEDS_REVIEW",
+                _ => "IN_PROGRESS",
+            },
+            "deliverableId": row["id"],
+            "form": row["form"],
+            "title": row["title"],
+            "artifactVersionId": row["artifactVersionId"],
+            "taskStatus": task["status"],
+        }),
+    };
     let report_review = report_review_state(&conn, task_id)?;
     drop(conn);
 
     Ok(json!({
         "reportReview": report_review,
+        "deliverables": deliverables,
+        "completion": completion,
         "task": {
             "id": task["id"],
             "title": task["title"],

@@ -8,9 +8,9 @@
 
 use crate::db::{new_id, now_iso};
 use crate::error::ApiResult;
+use crate::runtime::AppState;
 use crate::scenario::schema::*;
 use crate::scenario::service::{compute_gaps, render_template_from_sections};
-use crate::runtime::AppState;
 use rusqlite::params;
 use serde_json::json;
 
@@ -81,7 +81,8 @@ fn hint_keywords(text: &str) -> Vec<usize> {
 
 pub fn is_apply_intent(text: &str) -> bool {
     let t = text.trim();
-    if t.is_empty() || t.contains("不要应用") || t.contains("先不应用") || t.contains("别应用") {
+    if t.is_empty() || t.contains("不要应用") || t.contains("先不应用") || t.contains("别应用")
+    {
         return false;
     }
     t.chars().count() < 40
@@ -100,9 +101,16 @@ pub fn is_apply_intent(text: &str) -> bool {
 
 pub fn is_preview_intent(text: &str) -> bool {
     let t = text.trim();
-    ["预览", "看看生成", "查看草稿", "看下草稿", "生成看看", "先看看"]
-        .iter()
-        .any(|k| t.contains(k))
+    [
+        "预览",
+        "看看生成",
+        "查看草稿",
+        "看下草稿",
+        "生成看看",
+        "先看看",
+    ]
+    .iter()
+    .any(|k| t.contains(k))
 }
 
 fn latest_user_texts(state: &AppState, task_id: &str) -> Vec<String> {
@@ -189,7 +197,17 @@ fn summarize_name(goal: &str, fallback: &str) -> String {
         .unwrap_or(trimmed);
     let mut name = punctuated.to_string();
     for prefix in [
-        "我们准备", "我们计划", "我们希望", "我们做", "我们想", "我们", "我想", "希望", "想要", "帮我", "请",
+        "我们准备",
+        "我们计划",
+        "我们希望",
+        "我们做",
+        "我们想",
+        "我们",
+        "我想",
+        "希望",
+        "想要",
+        "帮我",
+        "请",
     ] {
         if let Some(rest) = name.strip_prefix(prefix) {
             name = rest.trim().to_string();
@@ -212,7 +230,8 @@ fn summarize_name(goal: &str, fallback: &str) -> String {
 
 fn domain(text: &str) -> &'static str {
     let t = text.to_lowercase();
-    if t.contains("投标") || t.contains("招标") || t.contains("标书") || t.contains("响应文件") {
+    if t.contains("投标") || t.contains("招标") || t.contains("标书") || t.contains("响应文件")
+    {
         "tender"
     } else if t.contains("信贷") || t.contains("授信") || t.contains("调查") {
         "credit"
@@ -226,11 +245,23 @@ fn delivery_for(domain: &str) -> DeliveryDef {
         "tender" => (
             "输出可复核的投标响应初稿，按章节标注依据与待确认事项",
             vec![
-                ("technical", "技术响应", "逐条响应技术需求，列出偏离项与澄清问题"),
+                (
+                    "technical",
+                    "技术响应",
+                    "逐条响应技术需求，列出偏离项与澄清问题",
+                ),
                 ("commercial", "商务响应", "整理商务条款、交付与付款条件"),
                 ("compliance", "合规审查", "核对资格条件、强制条款与废标风险"),
-                ("deviation", "偏离清单", "列出正偏离、负偏离和无法响应的条目"),
-                ("price", "报价说明", "仅使用任务材料中的报价口径，缺失时标注待确认"),
+                (
+                    "deviation",
+                    "偏离清单",
+                    "列出正偏离、负偏离和无法响应的条目",
+                ),
+                (
+                    "price",
+                    "报价说明",
+                    "仅使用任务材料中的报价口径，缺失时标注待确认",
+                ),
             ],
         ),
         "credit" => (
@@ -278,6 +309,7 @@ fn delivery_for(domain: &str) -> DeliveryDef {
             .collect(),
         evidence_required: true,
         obligations: Vec::new(),
+        ..Default::default()
     }
 }
 
@@ -329,6 +361,11 @@ fn ensure_role(editable: &mut EditableScenario, index: usize, goal: &str) -> Str
 /// intentionally conservative: it only adds what the user explicitly described
 /// (or clearly implied with role keywords) and keeps unknowns as gaps.
 pub fn derive_definition(editable: &mut EditableScenario, texts: &[String]) -> Vec<String> {
+    // A compiled package owns roles, standards and templates. Keyword-based
+    // legacy scaffolding must not create a competing business definition.
+    if editable.build_report.is_some() {
+        return Vec::new();
+    }
     let combined = texts.join("\n");
     if editable.business.goal.trim().is_empty() {
         if let Some(first) = texts.iter().find(|t| t.trim().chars().count() >= 4) {
@@ -343,7 +380,8 @@ pub fn derive_definition(editable: &mut EditableScenario, texts: &[String]) -> V
     let dom = domain(&combined);
     let delivery_pointer = "/delivery/template";
     let template_conflicts_with_domain = (dom == "tender"
-        && (editable.delivery.template.contains("授信") || editable.delivery.template.contains("信贷")))
+        && (editable.delivery.template.contains("授信")
+            || editable.delivery.template.contains("信贷")))
         || (dom == "credit" && editable.delivery.template.contains("投标"));
     if (editable.delivery.template.trim().is_empty() || template_conflicts_with_domain)
         && !editable.is_manual(delivery_pointer)
@@ -359,7 +397,9 @@ pub fn derive_definition(editable: &mut EditableScenario, texts: &[String]) -> V
         editable.business.deliverables = "Markdown 格式的结构化交付文档".into();
         editable.mark_source("/business/deliverables", "message", None, false);
     }
-    if (latest_text.contains("材料为准") || latest_text.contains("不要从网上") || latest_text.contains("不需要联网"))
+    if (latest_text.contains("材料为准")
+        || latest_text.contains("不要从网上")
+        || latest_text.contains("不需要联网"))
         && editable.business.out_of_scope.trim().is_empty()
     {
         editable.business.out_of_scope = latest_text.trim().to_string();
@@ -487,4 +527,3 @@ fn understanding_reply(editable: &EditableScenario, draft_seq: i64, applied: boo
     }
     out
 }
-

@@ -19,6 +19,13 @@
       "inputUnits": {
         "CURRENT": "GW",
         "PRIOR": "GW"
+      },
+      "periodContract": {
+        "version": 2,
+        "inputs": {
+          "CURRENT": "current",
+          "PRIOR": "prior_comparable"
+        }
       }
     },
     "constraints": [
@@ -59,6 +66,13 @@
       "inputUnits": {
         "CURRENT": "GW",
         "PRIOR": "GW"
+      },
+      "periodContract": {
+        "version": 2,
+        "inputs": {
+          "CURRENT": "current",
+          "PRIOR": "prior_comparable"
+        }
       }
     },
     "constraints": [
@@ -99,6 +113,13 @@
       "inputUnits": {
         "CURRENT": "GW",
         "PRIOR": "GW"
+      },
+      "periodContract": {
+        "version": 2,
+        "inputs": {
+          "CURRENT": "current",
+          "PRIOR": "prior_comparable"
+        }
       }
     },
     "constraints": [
@@ -139,6 +160,13 @@
       "inputUnits": {
         "CURRENT": "亿千瓦时",
         "PRIOR": "亿千瓦时"
+      },
+      "periodContract": {
+        "version": 2,
+        "inputs": {
+          "CURRENT": "current",
+          "PRIOR": "prior_comparable"
+        }
       }
     },
     "constraints": [
@@ -179,6 +207,13 @@
       "inputUnits": {
         "CURRENT": "cny",
         "PRIOR": "cny"
+      },
+      "periodContract": {
+        "version": 2,
+        "inputs": {
+          "CURRENT": "current",
+          "PRIOR": "prior_comparable"
+        }
       }
     },
     "constraints": [

@@ -1,0 +1,74 @@
+{
+  "diagnostics": {
+    "acceptedResultIds": [
+      "res_0acd7769d9f7",
+      "res_2344f604afdc",
+      "res_322e9a51491d",
+      "res_3818727660cc",
+      "res_544a9a0bc247",
+      "res_8973739a087f",
+      "res_a0eab8937816",
+      "res_e6c00c4013f2",
+      "res_f95103bd5b11",
+      "res_f981841673f3"
+    ],
+    "automaticRetryBlocked": false,
+    "canPublish": false,
+    "candidateDigest": "90f3e3f9ac94b1438fcd6bee243a27a9af8bd42b0af0ae28b666d5070aac4516",
+    "issues": [
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "90f3e3f9ac94b1438fcd6bee243a27a9af8bd42b0af0ae28b666d5070aac4516",
+        "code": "SOURCE_VALUE_MISMATCH",
+        "dependencyDigest": "27a1c2d283001ebce3642b1b3b1f9e855d2336e31a207abe88b5f019da787bdd",
+        "evidenceId": "ev_31ef65a9b41a",
+        "findingId": "find_a0ee8f1aa597",
+        "inputPath": "claim",
+        "locator": "{\"end\":41089,\"line\":506,\"start\":40361,\"type\":\"text\"}",
+        "message": "计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记",
+        "metric": "operations.supply_chain.logistics_cost_ratio",
+        "obligationIds": [
+          "OB-OPS-LOGISTICS"
+        ],
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "operations",
+        "selector": "operations.supply_chain.logistics_cost_ratio@2024#合并口径-百分比!find_a0ee8f1aa597"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "90f3e3f9ac94b1438fcd6bee243a27a9af8bd42b0af0ae28b666d5070aac4516",
+        "code": "SOURCE_VALUE_MISMATCH",
+        "dependencyDigest": "6d5ffab9b546192f0536244f56c2fab6a249bde93dbf724d9bbcb7f26d02ff60",
+        "evidenceId": "ev_31ef65a9b41a",
+        "findingId": "find_a0ee8f1aa597",
+        "inputPath": "claim",
+        "locator": "{\"end\":41089,\"line\":506,\"start\":40361,\"type\":\"text\"}",
+        "message": "计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记",
+        "metric": "operations.supply_chain.logistics_cost_ratio",
+        "obligationIds": [
+          "OB-OPS-LOGISTICS"
+        ],
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "operations",
+        "selector": "operations.supply_chain.logistics_cost_ratio@2025#合并口径-百分比!find_a0ee8f1aa597"
+      }
+    ],
+    "noProgressAttempts": 1,
+    "requirementVersion": 2,
+    "revisionId": "rev_3e602218c52c62b8",
+    "validationScope": "full_publication",
+    "validationVersion": 1
+  },
+  "historicalFrozenRevisionPreserved": true,
+  "modelInvoked": false,
+  "originalStatus": "STOPPED",
+  "reportCreated": false,
+  "scenarioRevisionId": "rev_3e602218c52c62b8",
+  "taskId": "task_2bf5f4d3d017"
+}

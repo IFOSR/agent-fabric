@@ -1,0 +1,240 @@
+   Compiling ring v0.17.14
+   Compiling libsqlite3-sys v0.39.1
+   Compiling rustls v0.23.46
+   Compiling rusqlite v0.41.1
+   Compiling rustls-webpki v0.103.16
+   Compiling tokio-rustls v0.26.6
+   Compiling hyper-rustls v0.27.10
+   Compiling reqwest v0.12.28
+   Compiling af-server v0.1.0 (/Users/yuanjubian/program/agent-fabric/rust)
+warning: unused import: `SkillAsset`
+  --> src/domain/mod.rs:21:87
+   |
+21 |     LintOptions, LoadedFixture, LoadedPackage, PackageRef, PackageSkill, SectionBind, SkillAsset,
+   |                                                                                       ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `DeliveryDef` and `DeliverySectionDef`
+    --> src/real.rs:9822:35
+     |
+9822 |     use crate::scenario::schema::{DeliveryDef, DeliverySectionDef};
+     |                                   ^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+    --> src/real.rs:8158:9
+     |
+8158 |     let mut flush = |digits: &mut String, protected: bool, offending: &mut Vec<String>| {
+     |         ----^^^^^
+     |         |
+     |         help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `ComposeSummary` is never constructed
+   --> src/domain/mod.rs:236:12
+    |
+236 | pub struct ComposeSummary {
+    |            ^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `is_policy` is never used
+   --> src/domain/checker.rs:119:12
+    |
+103 | impl RuleDef {
+    | ------------ method in this implementation
+...
+119 |     pub fn is_policy(&self) -> bool {
+    |            ^^^^^^^^^
+
+warning: method `is_applicable` is never used
+   --> src/domain/checker.rs:186:12
+    |
+149 | impl RuleVerdict {
+    | ---------------- method in this implementation
+...
+186 |     pub fn is_applicable(&self) -> bool {
+    |            ^^^^^^^^^^^^^
+
+warning: method `is_empty` is never used
+   --> src/domain/checker.rs:213:12
+    |
+198 | impl FactSet {
+    | ------------ method in this implementation
+...
+213 |     pub fn is_empty(&self) -> bool {
+    |            ^^^^^^^^
+
+warning: field `dir` is never read
+   --> src/domain/manifest.rs:266:9
+    |
+264 | pub struct LoadedPackage {
+    |            ------------- field in this struct
+265 |     pub build: Option<super::build::BuildPlan>,
+266 |     pub dir: PathBuf,
+    |         ^^^
+    |
+    = note: `LoadedPackage` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: struct `ComposedKnowledge` is never constructed
+   --> src/domain/manifest.rs:300:12
+    |
+300 | pub struct ComposedKnowledge {
+    |            ^^^^^^^^^^^^^^^^^
+
+warning: function `material_by_name` is never used
+   --> src/materials.rs:196:8
+    |
+196 | pub fn material_by_name(db: &Db, task_id: &str, pattern: &str) -> Result<Option<Value>> {
+    |        ^^^^^^^^^^^^^^^^
+
+warning: function `evidence_by_name` is never used
+   --> src/materials.rs:416:8
+    |
+416 | pub fn evidence_by_name(
+    |        ^^^^^^^^^^^^^^^^
+
+warning: function `read_table_value` is never used
+   --> src/materials.rs:505:8
+    |
+505 | pub fn read_table_value(rows: &[Value], label: &str) -> Option<(f64, String)> {
+    |        ^^^^^^^^^^^^^^^^
+
+warning: function `repair_evidence_authority` is never used
+   --> src/materials.rs:522:8
+    |
+522 | pub fn repair_evidence_authority(db: &Db) -> Result<usize> {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `is_running` is never used
+   --> src/real.rs:118:12
+    |
+ 97 | impl RealRuntime {
+    | ---------------- method in this implementation
+...
+118 |     pub fn is_running(&self, execution_id: &str) -> bool {
+    |            ^^^^^^^^^^
+
+warning: function `on_checkpoint_answer` is never used
+    --> src/real.rs:3295:8
+     |
+3295 | pub fn on_checkpoint_answer(state: &AppState, task_id: &str) -> Result<()> {
+     |        ^^^^^^^^^^^^^^^^^^^^
+
+warning: field `approval_required` is never read
+  --> src/scenario/mod.rs:70:9
+   |
+62 | pub struct Scenario {
+   |            -------- field in this struct
+...
+70 |     pub approval_required: Vec<String>,
+   |         ^^^^^^^^^^^^^^^^^
+   |
+   = note: `Scenario` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: methods `delivery_summary` and `role_tools` are never used
+   --> src/scenario/mod.rs:204:12
+    |
+202 | impl Scenario {
+    | ------------- methods in this implementation
+203 |     /// Report disclaimer / delivery note declared by the scenario or its domain package.
+204 |     pub fn delivery_summary(&self) -> String {
+    |            ^^^^^^^^^^^^^^^^
+...
+221 |     pub fn role_tools(
+    |            ^^^^^^^^^^
+
+warning: function `is_preview_intent` is never used
+   --> src/scenario/builder.rs:102:8
+    |
+102 | pub fn is_preview_intent(text: &str) -> bool {
+    |        ^^^^^^^^^^^^^^^^^
+
+warning: function `latest_user_texts` is never used
+   --> src/scenario/builder.rs:116:4
+    |
+116 | fn latest_user_texts(state: &AppState, task_id: &str) -> Vec<String> {
+    |    ^^^^^^^^^^^^^^^^^
+
+warning: function `assistant_message` is never used
+   --> src/scenario/builder.rs:132:8
+    |
+132 | pub fn assistant_message(state: &AppState, task_id: &str, content: &str) -> ApiResult<()> {
+    |        ^^^^^^^^^^^^^^^^^
+
+warning: function `bullet` is never used
+   --> src/scenario/builder.rs:176:4
+    |
+176 | fn bullet(items: &[String]) -> String {
+    |    ^^^^^^
+
+warning: function `understanding_reply` is never used
+   --> src/scenario/builder.rs:476:4
+    |
+476 | fn understanding_reply(editable: &EditableScenario, draft_seq: i64, applied: bool) -> String {
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: method `runtime_scenario` is never used
+    --> src/scenario/service.rs:2942:12
+     |
+  58 | impl ScenarioService {
+     | -------------------- method in this implementation
+...
+2942 |     pub fn runtime_scenario(&self, task_id: &str) -> ApiResult<Option<Scenario>> {
+     |            ^^^^^^^^^^^^^^^^
+
+warning: function `sync_knowledge` is never used
+   --> src/scenario/sources.rs:176:8
+    |
+176 | pub fn sync_knowledge(service: &ScenarioService, editable: &mut EditableScenario) -> ApiResult<()> {
+    |        ^^^^^^^^^^^^^^
+
+warning: method `enabled_roles` is never used
+   --> src/settings.rs:668:12
+    |
+ 13 | impl SettingsService {
+    | -------------------- method in this implementation
+...
+668 |     pub fn enabled_roles(&self) -> Vec<String> {
+    |            ^^^^^^^^^^^^^
+
+warning: field `max_fetch_chars` is never read
+   --> src/web.rs:120:9
+    |
+116 | pub struct WebOptions {
+    |            ---------- field in this struct
+...
+120 |     pub max_fetch_chars: usize,
+    |         ^^^^^^^^^^^^^^^
+    |
+    = note: `WebOptions` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: function `excerpt` is never used
+    --> src/web.rs:1057:8
+     |
+1057 | pub fn excerpt(text: &str, query: &str, max_chars: usize) -> String {
+     |        ^^^^^^^
+
+warning: function `query_from_brief` is never used
+    --> src/web.rs:1080:8
+     |
+1080 | pub fn query_from_brief(brief: &str) -> String {
+     |        ^^^^^^^^^^^^^^^^
+
+warning: `af-server` (bin "af-server" test) generated 28 warnings (run `cargo fix --bin "af-server" -p af-server --tests` to apply 3 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.55s
+     Running unittests src/main.rs (rust/target/debug/deps/af_server-1b3444af881a8c57)
+
+running 8 tests
+test real::phase_two_tests::review_probes::review_probe_missing_deliverable_and_fake_evidence_must_not_accept ... ok
+test real::phase_two_tests::review_probes::review_probe_frozen_standard_cannot_be_redefined_without_module_id ... ok
+test real::phase_two_tests::review_probes::review_probe_undelegated_node_must_not_be_marked_done ... ok
+test real::phase_two_tests::review_probes::review_probe_self_result_must_be_usable_as_dependency ... ok
+test real::phase_two_tests::review_probes::review_probe_affected_self_result_must_be_stale ... ok
+test real::phase_two_tests::review_probes::review_probe_inputs_are_part_of_contract_identity ... ok
+test real::phase_two_tests::review_probes::review_probe_dependency_version_must_be_rechecked_at_acceptance ... ok
+test real::phase_two_tests::review_probes::review_probe_old_contract_after_replan_must_not_submit_or_accept ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 263 filtered out; finished in 0.62s
+

@@ -1,0 +1,275 @@
+{
+  "diagnostics": {
+    "canPublish": false,
+    "issues": [
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "code": "EMPTY_CANDIDATE",
+        "message": "sections required；预检/合成已保存草稿时必须传 useDraft=true；空输入不是草稿评估",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": null
+      }
+    ],
+    "validationVersion": 1
+  },
+  "historicalFrozenRevisionPreserved": true,
+  "modelInvoked": false,
+  "originalStatus": "REVIEWING",
+  "publishedLanguageIssues": [
+    {
+      "blocks": [
+        "claim",
+        "dependent_decisions"
+      ],
+      "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+      "excerpt": "| EBITDA 利潦率 | 13.5011% [14]、[16] | 未单独披露比较列复算，见文字说明 | 2.6378% [1] | 制造业中等以上为优 | 折旧回加后仍大幅下降 | 现金创造能力削弱 |",
+      "findingId": "find_157e1627e71e",
+      "line": 30,
+      "message": "已确认指标 financials.metrics.ebitda.latest 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+      "metric": "financials.metrics.ebitda.latest",
+      "period": "2024",
+      "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+      "scope": "合并",
+      "section": "financial"
+    },
+    {
+      "blocks": [
+        "claim",
+        "dependent_decisions"
+      ],
+      "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+      "excerpt": "| EBITDA 利潦率 | 13.5011% [14]、[16] | 未单独披露比较列复算，见文字说明 | 2.6378% [1] | 制造业中等以上为优 | 折旧回加后仍大幅下降 | 现金创造能力削弱 |",
+      "findingId": "find_157e1627e71e",
+      "line": 30,
+      "message": "已确认指标 financials.metrics.ebitda_margin.latest 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+      "metric": "financials.metrics.ebitda_margin.latest",
+      "period": "2024",
+      "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+      "scope": "合并",
+      "section": "financial"
+    },
+    {
+      "blocks": [
+        "claim",
+        "dependent_decisions"
+      ],
+      "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+      "excerpt": "| EBITDA 利潦率 | 13.5011% [14]、[16] | 未单独披露比较列复算，见文字说明 | 2.6378% [1] | 制造业中等以上为优 | 折旧回加后仍大幅下降 | 现金创造能力削弱 |",
+      "findingId": "find_5941b290d1ec",
+      "line": 30,
+      "message": "已确认指标 financials.metrics.ebitda.latest 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+      "metric": "financials.metrics.ebitda.latest",
+      "period": "2023",
+      "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+      "scope": "合并",
+      "section": "financial"
+    },
+    {
+      "blocks": [
+        "claim",
+        "dependent_decisions"
+      ],
+      "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+      "excerpt": "| EBITDA 利潦率 | 13.5011% [14]、[16] | 未单独披露比较列复算，见文字说明 | 2.6378% [1] | 制造业中等以上为优 | 折旧回加后仍大幅下降 | 现金创造能力削弱 |",
+      "findingId": "find_571af55fea86",
+      "line": 30,
+      "message": "已确认指标 financials.metrics.ebitda.latest 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+      "metric": "financials.metrics.ebitda.latest",
+      "period": "2023",
+      "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+      "scope": "合并",
+      "section": "financial"
+    },
+    {
+      "blocks": [
+        "claim",
+        "dependent_decisions"
+      ],
+      "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+      "excerpt": "| EBITDA 利潦率 | 13.5011% [14]、[16] | 未单独披露比较列复算，见文字说明 | 2.6378% [1] | 制造业中等以上为优 | 折旧回加后仍大幅下降 | 现金创造能力削弱 |",
+      "findingId": "find_571af55fea86",
+      "line": 30,
+      "message": "已确认指标 financials.metrics.ebitda_margin.latest 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+      "metric": "financials.metrics.ebitda_margin.latest",
+      "period": "2023",
+      "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+      "scope": "合并",
+      "section": "financial"
+    },
+    {
+      "blocks": [
+        "claim",
+        "dependent_decisions"
+      ],
+      "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+      "excerpt": "| EBITDA 利潦率 | 13.5011% [14]、[16] | 未单独披露比较列复算，见文字说明 | 2.6378% [1] | 制造业中等以上为优 | 折旧回加后仍大幅下降 | 现金创造能力削弱 |",
+      "findingId": "find_6e51f832602d",
+      "line": 30,
+      "message": "已确认指标 financials.metrics.ebitda.latest 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+      "metric": "financials.metrics.ebitda.latest",
+      "period": "2025",
+      "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+      "scope": "合并",
+      "section": "financial"
+    },
+    {
+      "blocks": [
+        "claim",
+        "dependent_decisions"
+      ],
+      "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+      "excerpt": "| EBITDA 利潦率 | 13.5011% [14]、[16] | 未单独披露比较列复算，见文字说明 | 2.6378% [1] | 制造业中等以上为优 | 折旧回加后仍大幅下降 | 现金创造能力削弱 |",
+      "findingId": "find_7b0280d2db3e",
+      "line": 30,
+      "message": "已确认指标 financials.metrics.ebitda.latest 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+      "metric": "financials.metrics.ebitda.latest",
+      "period": "2025",
+      "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+      "scope": "合并",
+      "section": "financial"
+    },
+    {
+      "blocks": [
+        "claim",
+        "dependent_decisions"
+      ],
+      "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+      "excerpt": "| EBITDA 利潦率 | 13.5011% [14]、[16] | 未单独披露比较列复算，见文字说明 | 2.6378% [1] | 制造业中等以上为优 | 折旧回加后仍大幅下降 | 现金创造能力削弱 |",
+      "findingId": "find_7b0280d2db3e",
+      "line": 30,
+      "message": "已确认指标 financials.metrics.ebitda_margin.latest 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+      "metric": "financials.metrics.ebitda_margin.latest",
+      "period": "2025",
+      "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+      "scope": "合并",
+      "section": "financial"
+    },
+    {
+      "blocks": [
+        "claim",
+        "dependent_decisions"
+      ],
+      "code": "PERCENT_POINT_UNIT_CONFLICT",
+      "excerpt": "营业收入由 2023 年的 1294.9767亿元 [12]降至 2024 年的 825.8227亿元 [7]、再降至 2025 年的 703.4705亿元 [1]；同比增速分别为 0.3873% [12]个百分点、-36.2288% [1]、[12]个百分点、-14.8158% [1]个百分点。收入下滑的主因是价格而非销量：出货量维持行业前列，但组件与硅片价格处历史低位，且电站业务收入同比大幅收缩。",
+      "line": 22,
+      "message": "已带 % 的比例即使后接证据引用，也不能再追加百分点。",
+      "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+      "section": "financial"
+    },
+    {
+      "blocks": [
+        "claim",
+        "dependent_decisions"
+      ],
+      "code": "SENSITIVITY_RESULT_WRITTEN_AS_PENDING",
+      "excerpt": "二是未取得可核实的价格弹性系数，因而不输出未经核实的利潦预测值",
+      "findingId": "find_7e0a7fca6e86",
+      "line": 21,
+      "message": "已确认指标 sensitivity.assumptions.price_change 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+      "metric": "sensitivity.assumptions.price_change",
+      "period": "2025",
+      "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+      "scope": "合并",
+      "section": "sensitivity"
+    },
+    {
+      "blocks": [
+        "claim",
+        "dependent_decisions"
+      ],
+      "code": "SENSITIVITY_RESULT_WRITTEN_AS_PENDING",
+      "excerpt": "二是未取得可核实的价格弹性系数，因而不输出未经核实的利潦预测值",
+      "findingId": "find_7e0a7fca6e86",
+      "line": 21,
+      "message": "已确认指标 sensitivity.price.gross_profit_change 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+      "metric": "sensitivity.price.gross_profit_change",
+      "period": "2025",
+      "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+      "scope": "合并",
+      "section": "sensitivity"
+    },
+    {
+      "blocks": [
+        "claim",
+        "dependent_decisions"
+      ],
+      "code": "SENSITIVITY_RESULT_WRITTEN_AS_PENDING",
+      "excerpt": "二是未取得可核实的价格弹性系数，因而不输出未经核实的利潦预测值",
+      "findingId": "find_d8b7655f37a5",
+      "line": 21,
+      "message": "已确认指标 sensitivity.margin.gross_profit_change 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+      "metric": "sensitivity.margin.gross_profit_change",
+      "period": "2025",
+      "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+      "scope": "合并",
+      "section": "sensitivity"
+    },
+    {
+      "blocks": [
+        "claim",
+        "dependent_decisions"
+      ],
+      "code": "SENSITIVITY_RESULT_WRITTEN_AS_PENDING",
+      "excerpt": "二是未取得可核实的价格弹性系数，因而不输出未经核实的利潦预测值",
+      "findingId": "find_98e313dd2e1f",
+      "line": 21,
+      "message": "已确认指标 sensitivity.payables.cash_outflow 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+      "metric": "sensitivity.payables.cash_outflow",
+      "period": "2025",
+      "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+      "scope": "合并",
+      "section": "sensitivity"
+    },
+    {
+      "blocks": [
+        "claim",
+        "dependent_decisions"
+      ],
+      "code": "SENSITIVITY_RESULT_WRITTEN_AS_PENDING",
+      "excerpt": "二是未取得可核实的价格弹性系数，因而不输出未经核实的利潦预测值",
+      "findingId": "find_b782ebd9f258",
+      "line": 21,
+      "message": "已确认指标 sensitivity.cashflow.operating_change 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+      "metric": "sensitivity.cashflow.operating_change",
+      "period": "2025",
+      "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+      "scope": "合并",
+      "section": "sensitivity"
+    },
+    {
+      "blocks": [
+        "claim",
+        "dependent_decisions"
+      ],
+      "code": "PRICE_CHANGE_UNIT_CONFLICT",
+      "excerpt": "| 售价再降五个百分点 | 固定销量与成本，收入乘变动比例 | -35.1735亿元 [1]、[8] | 在合并毛利率已近乎为零的基期上，毛利将不复存在，单年亏损进一步扩大 |",
+      "findingId": "find_7e0a7fca6e86",
+      "line": 29,
+      "message": "售价变化是价格比例，应使用“百分之X”或“X%”；“百分点”只用于比例相减。",
+      "metric": "sensitivity.assumptions.price_change",
+      "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+      "section": "sensitivity"
+    },
+    {
+      "blocks": [
+        "claim",
+        "dependent_decisions"
+      ],
+      "code": "PRICE_CHANGE_UNIT_CONFLICT",
+      "excerpt": "| 售价再降五个百分点 | 固定销量与成本，收入乘变动比例 | -35.1735亿元 [1]、[8] | 在合并毛利率已近乎为零的基期上，毛利将不复存在，单年亏损进一步扩大 |",
+      "findingId": "find_7e0a7fca6e86",
+      "line": 29,
+      "message": "售价变化是价格比例，应使用“百分之X”或“X%”；“百分点”只用于比例相减。",
+      "metric": "sensitivity.price.gross_profit_change",
+      "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+      "section": "sensitivity"
+    }
+  ],
+  "publishedReportId": "artv_d058dab862b2",
+  "reportCreated": false,
+  "scenarioRevisionId": "rev_87cfb9745fad14d5",
+  "taskId": "task_bb10667c1d78"
+}

@@ -1,0 +1,22 @@
+{
+  "local": {
+    "user": "adam",
+    "task": "task_cbe19254c3a0",
+    "visibleReport": true,
+    "tabs": [
+      "对话",
+      "执行图",
+      "依据与交付",
+      "审计",
+      "材料"
+    ],
+    "downloadResult": "Markdown and PDF downloaded from user interface",
+    "pageErrors": []
+  },
+  "production": {
+    "user": "admin (public demo account shown by login UI)",
+    "caseId": "web-0004",
+    "visibleReport": true,
+    "pageErrors": []
+  }
+}

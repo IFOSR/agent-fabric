@@ -1,0 +1,17 @@
+44ca3427b56167d8c7d88ecb665f85b7e563af6c2bf07000135c9ada48ab8d92  rust/src/real.rs
+e761aaf7d71e4181608d5538c8e34620b5f4910b5dca2365a72afee2725528f7  rust/src/delivery.rs
+c915a490d63234259fe52a824634ac9fdf0e6c0647c4d09d8df9a15108d8da56  rust/src/task_contract.rs
+f5c9fe88957f73717883946d88de40a5b5020a4d2dbc2be6803f0c1e32563d94  rust/src/report.rs
+e3fad00bc3275064a6718c3fb2a32ee79179cc03dd720a4f4c62d037902cbbef  rust/src/domain/build.rs
+ff7c56524e0e7efd7e7a8182624e3752c7683557d6d16f164594c9af5ca1fa1c  rust/src/runtime.rs
+dae167f774244537725d178a95b4fc9760b373c1e533bb5cde9527bfc01cf17b  rust/src/materials.rs
+02f8e7e5c6a583b27fd47f1dcd938e03fe1d345af8ac2618035926be4ae33a75  rust/pi-extension/af-extension.cjs
+2851b1ddef74b9151abb52778515bd2b6449085ec371cab43113d5a14067354a  deploy/af.config.yaml
+1da32351ca3be1d8c7b3d27914fec9c9be0a2a7c869f4caea195ca8b09fd5157  packages/credit-build-validation/build.yaml
+661bb2d7eef10a927e27d01dbc46a2b5d2353f6223a25ae5dc9a2908ca3b7c7c  packages/food-cold-chain/build.yaml
+ddf717d1a3e3e48111a0ede780cc5373aa46c231eac89439a90c4a736b8e6e3f  docs/validation/2026-11-17/phase-four/cases/credit/financial-summary-2025.txt
+bc34699effb8817c36471ebb9eaeb2e69657614b579afdf44f368e22eb244933  docs/validation/2026-11-17/phase-four/cases/food/transport-record-2026-11-10.csv
+1e044a825a5a7a5d0278e9208ffc82ecb87449c32ac35a22d8bfa957c44c1958  docs/validation/2026-11-17/phase-four/cases/credit/document-v3/deliverable.md
+98c26440064b51c382c2887634ab0ec5196f82c1c7acb3d5f8115e440bcc4944  docs/validation/2026-11-17/phase-four/cases/credit/document-v3/deliverable.pdf
+7e04181f391b96ca7e2a02b66965d0e81efd582b210ea162808ba7029c41db19  docs/validation/2026-11-17/phase-four/cases/food/document-v3/deliverable.md
+4913528beee90f3d42af1143c64a9e23b1129aa03043aac9084bbcb200e9126b  docs/validation/2026-11-17/phase-four/cases/food/document-v3/deliverable.pdf

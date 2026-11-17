@@ -1,0 +1,223 @@
+projectId: af-bank-poc
+# Rust 版的默认数据目录（旧的 TypeScript 版遗留目录是 var/）。
+dataDir: /tmp/af-phase4-credit
+
+http:
+  # 容器部署时用 AF_HTTP_HOST=0.0.0.0 覆盖。
+  host: 127.0.0.1
+  port: 8901
+
+auth:
+  # Replace in production. AF trusts the office entry to authenticate users.
+  sessionSecret: dev-only-session-secret-change-me
+  sessionTtlSeconds: 43200
+  allowDevLogin: true
+  executionTokenTtlSeconds: 21600
+
+users:
+  - id: user_manager
+    name: 张经理（客户经理）
+    permissions: [task:create, settings:manage]
+  - id: user_outsider
+    name: 赵外部（无授权用户）
+    permissions: []
+
+policies:
+  # The task creator's permissions are granted explicitly at creation time.
+  grantCreatorPermissions: [view, operate, answer, approve, stop, audit, export]
+  # Single-user research flow: tasks stay private to their creator by default.
+  defaultTaskAccess: []
+  roleTools:
+    main:
+      - af.plan
+      - af.plan_update
+      - af.delegate
+      - af.update_assignment
+      - af.recover_execution
+      - af.review_result
+      - af.calculate
+      - af.context_read
+      - af.context_commit
+      - af.ask_user
+      - af.progress
+      - af.material_list
+      - af.material_read
+      - af.table_parse
+      - af.web_search
+      - af.web_fetch
+      - af.finding_commit
+      - af.report_render
+      - af.archive_report
+      - af.progress_snapshot
+      - af.apply_requirement
+    company-analyst:
+      - af.calculate
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    industry-analyst:
+      - af.calculate
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    financial-analyst:
+      - af.calculate
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.table_parse
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    risk-analyst:
+      - af.calculate
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    technical-analyst:
+      - af.calculate
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    commercial-analyst:
+      - af.calculate
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.table_parse
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    compliance-analyst:
+      - af.calculate
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    financial:
+      - af.calculate
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.table_parse
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    business-risk:
+      - af.calculate
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+  approvalRequired:
+    - af.archive_report
+  limits:
+    maxParallelChildren: 10
+    inactivityTimeoutSeconds: 1800
+    approvalTimeoutSeconds: 86400
+  retentionDays: 90
+  requireCreatorApprover: false
+
+scenario:
+  dir: /Users/yuanjubian/program/agent-fabric/scenarios/credit-build-validation
+
+web:
+  # 检索/抓取后端：auto（已登记 DeepSeek provider 时用 DeepSeek，否则本地）| deepseek | scrape
+  searchProvider: auto
+  fetchProvider: auto
+  # 留空即复用 AF 模型设置里已登记的 deepseek provider 的 apiKey（Pi 子进程用的
+  # 就是同一个 key）；只有需要单独计费/换账号时才在这里或 DEEPSEEK_API_KEY 覆盖。
+  deepseekApiKey: ""
+  deepseekBaseUrl: https://api.deepseek.com
+  # DeepSeek Search API 单次请求超时（失败即回退，不拖住 Agent 回合）。
+  searchTimeoutMs: 30000
+  # true 时请求结果正文；默认关闭，页面正文只通过 af.web_fetch 转成证据。
+  deepseekNeedContent: false
+  # DeepSeek 失败/无结果时是否回退 Sogou → 360 → Bing / 本地抓取。
+  scrapeFallback: true
+  fetchTimeoutMs: 120000
+  maxBytes: 33554432
+  maxPdfBytes: 134217728
+  maxResults: 10
+  maxFetchChars: 120000
+  cacheTtlSeconds: 86400
+
+materials:
+  maxFileBytes: 134217728
+
+model:
+  profiles:
+    bank-default:
+      # Real model used by `pi --mode rpc`. The provider must be configured in
+      # the Pi installation of the AF host (pi auth/models), never in the
+      # scenario directory.
+      provider: code-cli
+      name: gpt-6-astra
+      maxTokens: 8192
+
+pi:
+  # Single execution path: real `pi --mode rpc` + real model.
+  command: pi
+  extensionPath: rust/pi-extension/af-extension.cjs
+  startupTimeoutMs: 30000
+  stopGraceMs: 5000
+  # 只把这些环境变量名透传给 Pi 子进程（模型凭据由部署环境注入）。
+  passthroughEnv: []
+
+runtime:
+  # Rust 版目前只有 local：Pi 由 AF 进程在本地启动为子进程。
+  backend: local
+
+# 模型截断 / 上下文压缩 / 恢复策略。阈值是配置，不是常量，便于按故障测试调整。
+# 请求前预算保障：AF 按 targetOutputTokens 推导 Pi 的 compaction.reserveTokens，
+# 并写入 <dataDir>/pi-agent/settings.json；不得用虚增 contextWindow 绕过检查。
+recovery:
+  # 期望每次请求保留的输出预算（不应超过模型能力上限）。
+  targetOutputTokens: 8192
+  # 低于该值的请求视为无法形成有效推理/工具调用，必须先压缩或重建。
+  minOutputTokens: 2048
+  # 输入估算误差的固定安全余量；运行时还会叠加 15% 比例余量。
+  safetyMarginTokens: 4096
+  # 连续多少次“没有新证据/新结论/新草稿”的恢复后判定受阻（有进展即重置）。
+  # 注意：不再按用户请求窗口内的累计截断次数暂停。
+  maxStalledAttempts: 3
+  # 单个执行代的恢复动作硬上限（含成功与无进展尝试）。
+  maxRecoveryAttempts: 6
+  # 同一执行两次自动提示的最小间隔（秒）；压缩刚完成时可立即续执行。
+  retryBackoffSeconds: 90
+  # 边界压缩保留的最近上下文（应与 Pi compaction.keepRecentTokens 一致）。
+  keepRecentTokens: 20000
+  # 检查点/压缩摘要的最大字符数。
+  checkpointMaxChars: 12000
+  # 允许在压缩持续失败时从持久化检查点重建会话（不是新建业务任务）。
+  rebuildSessions: true

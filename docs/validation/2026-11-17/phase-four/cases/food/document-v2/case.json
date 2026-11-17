@@ -1,0 +1,799 @@
+{
+  "base": "http://127.0.0.1:18931",
+  "user": "phase4food",
+  "title": "第四阶段冷链文档v2｜温度验收",
+  "form": "document",
+  "material": null,
+  "requirement": "resume",
+  "startedAt": "2026-11-17T09:53:44.275Z",
+  "actions": [
+    "login via UI",
+    "resumed existing task task_cebb74c10de9 via UI",
+    "downloaded Markdown and PDF via UI",
+    "confirmed delivery via UI"
+  ],
+  "taskId": "task_cebb74c10de9",
+  "observedState": "AWAITING_USER_REVIEW",
+  "lastTaskStatus": "REVIEWING",
+  "deliverables": [
+    {
+      "id": "dlv_5bac8059af72",
+      "form": "report",
+      "status": "READY",
+      "title": "冷链运输温度验收（仅本次运输 CC-2026-1110-01）",
+      "resultRefs": [
+        {
+          "claimCount": 6,
+          "contentDigest": "ed81d95e6f0c725bf5e217ac64e8f2e1d56b4b50c76efa30d28ae163fac9d583",
+          "contractId": "ct_dfd918c56d226c51091c",
+          "deliveryMode": "SELF",
+          "evidenceCount": 7,
+          "evidenceIds": [
+            "ev_0eb30fa41f65",
+            "ev_29e5c6a67b03",
+            "ev_48c81a13a6ed",
+            "ev_5fac04a4ea20",
+            "ev_9774b790e504",
+            "ev_ccd7aae99f88",
+            "ev_e97924232ed1"
+          ],
+          "findingIds": [
+            "find_cb48564bbb4d"
+          ],
+          "nodeId": "coldchain-acceptance",
+          "resultId": "res_b7344727e412",
+          "reviewState": "VERIFIED",
+          "standardDigest": "e39733e40dddc7a26897bab7d470dc2bee287c88d51ef0687cc39454998afc8b",
+          "title": "仅对本趟运输记录做温度验收：写明委托方（华东生鲜配送中心）、收货方（滨江门店）、运输日期 2026-11-10、范围（车厢中部与车厢后部 08:00–16:00 读数）、最高温度及单位、证据定位、按 8°C 演示条件的规则判定与缺失材料；不扩展为食品质量全项或监管放行结论",
+          "version": 2
+        }
+      ]
+    }
+  ],
+  "plan": [
+    {
+      "nodeId": "coldchain-acceptance",
+      "title": "冷链运输温度验收（自做，assessment 模块）",
+      "assignee": "main",
+      "mode": "self",
+      "status": "DONE",
+      "spec": {
+        "contractId": "ct_dfd918c56d226c51091c",
+        "standards": [
+          {
+            "detail": "检查原始记录的对象、日期、测量范围和单位，正文列出已核实指标及规则判定；缺记录单列影响与补证动作，待确认委托条件不得直接作正式放行依据。",
+            "id": "OB-FOOD-COLD-CHAIN",
+            "knowledgeRefs": [
+              "K-COLD-METHOD"
+            ],
+            "metrics": [
+              "coldchain.temperature.max"
+            ],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "最高记录温度不得超过演示委托条件 8°C",
+            "source": "module:assessment"
+          }
+        ],
+        "expectedOutput": "answer / material_check / document"
+      }
+    }
+  ],
+  "executions": [
+    {
+      "id": "exec_2348c657c10a",
+      "role": "main",
+      "stage": "MAIN_IDLE",
+      "runState": "IDLE"
+    }
+  ],
+  "results": [
+    {
+      "resultId": "res_b35b7ee2f9ba",
+      "role": "main",
+      "status": "VERIFIED",
+      "deliveryMode": "SELF",
+      "contractId": "ct_680abfe500d59066a00e",
+      "summary": "完成本次冷链运输温度验收短文档：主体为运输记录 CC-2026-1110-01（委托方 华东生鲜配送中心、收货方 滨江门店、车辆 沪A·12345、运输日期 2026-11-10）；范围限于车厢中部与车厢后部温度记录（08:00–16:00）；最高记录温度 9.1°C（车厢中部 16:00，原文备注“最高读数”），证据定位至材料对应行且单位由表头“车厢温度(°C)”确认；按 R-FOOD-COLD-CHAIN 演示条件 8°C 判定不符合；缺失材料已逐项列明，不扩展为食品质量全项或监管放行结论。",
+      "review": {
+        "createdAt": "2026-11-17T09:52:14.599Z",
+        "decision": "self_verify",
+        "feedback": "逐项核对材料原文：表头确定单位为 °C；6 条读数分属车厢中部与车厢后部；最高值 9.1 出现于备注“最高读数”行；9.1 > 8 由服务端规则复算（finding find_cb48564bbb4d，verdict fail）；缺失材料按 K-COLD-METHOD“缺失不得默认合格”列出。",
+        "id": "review_236152232003",
+        "reviewerExecutionId": "exec_2348c657c10a",
+        "reworkItems": [],
+        "standardDigest": "a87b9131c78e7aec9ee4b8669b3916e1ba96367df9ba0ae90012fb0ce54a6a00",
+        "standardReviews": []
+      },
+      "standardResponses": [],
+      "findingRefs": [
+        "find_cb48564bbb4d",
+        "find_0f45e129bab8"
+      ]
+    },
+    {
+      "resultId": "res_b7344727e412",
+      "nodeId": "coldchain-acceptance",
+      "role": "main",
+      "status": "VERIFIED",
+      "deliveryMode": "SELF",
+      "contractId": "ct_dfd918c56d226c51091c",
+      "summary": "完成本次冷链运输温度验收短文档：主体为运输记录 CC-2026-1110-01（委托方 华东生鲜配送中心、收货方 滨江门店、运输日期 2026-11-10）；范围限于车厢中部与车厢后部温度记录；最高记录温度 9.1°C（车厢中部末条记录，原文备注“最高读数”），单位由表头“车厢温度(°C)”确认，证据定位至材料对应行；按 R-FOOD-COLD-CHAIN 演示条件上限判定不符合；缺失材料已逐项列明，不扩展为食品质量全项或监管放行结论。",
+      "review": {
+        "createdAt": "2026-11-17T09:53:33.420Z",
+        "decision": "self_verify",
+        "feedback": "核对材料原文：表头“车厢温度(°C)”确定单位；该记录编号下的读数分属车厢中部与车厢后部；最高值出现于备注“最高读数”行；规则复算 verdict fail（find_cb48564bbb4d，policyHits R-FOOD-COLD-CHAIN）；缺失材料按 K-COLD-METHOD“缺失不得默认合格”列示；未扩展至食品质量或监管放行结论。",
+        "id": "review_f34f0ef160c2",
+        "reviewerExecutionId": "exec_2348c657c10a",
+        "reworkItems": [],
+        "standardDigest": "e39733e40dddc7a26897bab7d470dc2bee287c88d51ef0687cc39454998afc8b",
+        "standardReviews": [
+          {
+            "basis": "“最高温度、单位与证据定位”节与已发布报告 assessment 章比对表",
+            "note": "",
+            "standardId": "OB-FOOD-COLD-CHAIN",
+            "verdict": "pass"
+          }
+        ]
+      },
+      "standardResponses": [
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_5fac04a4ea20",
+            "ev_ccd7aae99f88"
+          ],
+          "findingRefs": [
+            "find_cb48564bbb4d"
+          ],
+          "location": "“最高温度、单位与证据定位”节与已发布报告 assessment 章比对表",
+          "note": "",
+          "quote": "最高记录温度由服务端规则复算确认",
+          "standardId": "OB-FOOD-COLD-CHAIN",
+          "status": "met"
+        }
+      ],
+      "findingRefs": [
+        "find_cb48564bbb4d"
+      ]
+    }
+  ],
+  "completion": {
+    "artifactVersionId": "artv_761fec1bb0c5",
+    "deliverableId": "dlv_5bac8059af72",
+    "form": "report",
+    "state": "DELIVERED",
+    "taskStatus": "DELIVERED",
+    "title": "冷链运输温度验收（仅本次运输 CC-2026-1110-01）"
+  },
+  "artifacts": [
+    {
+      "id": "art_80fd288794dc",
+      "kind": "material",
+      "versions": [
+        {
+          "id": "artv_bdbdc5c17880",
+          "version": 1,
+          "digest": "bc34699effb8817c36471ebb9eaeb2e69657614b579afdf44f368e22eb244933",
+          "meta": {
+            "clientMaterialId": "transport-record-2026-11-10.csv:804:1794907061060",
+            "docType": null,
+            "mime": "text/csv",
+            "originUrl": null,
+            "uploadedBy": "user_de8f1c4c6836",
+            "uploadedByActor": {
+              "id": "user_de8f1c4c6836",
+              "type": "user"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "art_d79775e057bb",
+      "kind": "report",
+      "versions": [
+        {
+          "id": "artv_a28d76262836",
+          "version": 1,
+          "digest": "27072b2d114bb4b0490ab41ca334a14fc95e3e33587b1078895b396ec561f998",
+          "meta": {
+            "acceptedResultIds": [],
+            "assurance": {
+              "canPublish": true,
+              "configDigest": "42286f110be052daa1501db0c606480fd919a5d861181f4fa31b6f96a56c2550",
+              "criticalOpenItems": [],
+              "decision": null,
+              "decisionBoundary": "human_review_required",
+              "decisionResolved": 0,
+              "errors": [],
+              "evidence": [
+                {
+                  "authority": "C",
+                  "created_at": "2026-11-17T09:50:46.956Z",
+                  "digest": "b249b87e52f2f5db4a154acab645d09689f26ee46aa66ad88426e1c15e92b065",
+                  "id": "ev_ccd7aae99f88",
+                  "locator": "{\"byteEnd\":125,\"byteStart\":0,\"end\":50,\"line\":1,\"offsetUnit\":\"unicode_scalar\",\"start\":0,\"type\":\"text\"}",
+                  "material_version_id": "artv_bdbdc5c17880",
+                  "quote": "运输记录编号,承运车辆,委托方,收货方,运输日期,测量位置,记录时间,车厢温度(°C),记录人,备注",
+                  "source_digest": "bc34699effb8817c36471ebb9eaeb2e69657614b579afdf44f368e22eb244933",
+                  "source_meta": "{\"clientMaterialId\":\"transport-record-2026-11-10.csv:804:1794907061060\",\"docType\":null,\"mime\":\"text/csv\",\"originUrl\":null,\"uploadedBy\":\"user_de8f1c4c6836\",\"uploadedByActor\":{\"id\":\"user_de8f1c4c6836\",\"type\":\"user\"}}",
+                  "source_mime": "text/csv",
+                  "source_title": "transport-record-2026-11-10.csv",
+                  "task_id": "task_cebb74c10de9"
+                },
+                {
+                  "authority": "C",
+                  "created_at": "2026-11-17T09:50:48.810Z",
+                  "digest": "95e9681c8cfb72e7ab0ef77a4262552246dddd0dd5fd16a79d5844db2cbb6e99",
+                  "id": "ev_e97924232ed1",
+                  "locator": "{\"byteEnd\":569,\"byteStart\":459,\"end\":330,\"line\":5,\"offsetUnit\":\"unicode_scalar\",\"start\":261,\"type\":\"text\"}",
+                  "material_version_id": "artv_bdbdc5c17880",
+                  "quote": "CC-2026-1110-01,沪A·12345,华东生鲜配送中心,滨江门店,2026-11-10,车厢中部,14:00,8.4,王记录,",
+                  "source_digest": "bc34699effb8817c36471ebb9eaeb2e69657614b579afdf44f368e22eb244933",
+                  "source_meta": "{\"clientMaterialId\":\"transport-record-2026-11-10.csv:804:1794907061060\",\"docType\":null,\"mime\":\"text/csv\",\"originUrl\":null,\"uploadedBy\":\"user_de8f1c4c6836\",\"uploadedByActor\":{\"id\":\"user_de8f1c4c6836\",\"type\":\"user\"}}",
+                  "source_mime": "text/csv",
+                  "source_title": "transport-record-2026-11-10.csv",
+                  "task_id": "task_cebb74c10de9"
+                },
+                {
+                  "authority": "C",
+                  "created_at": "2026-11-17T09:50:48.811Z",
+                  "digest": "15cbf4ff8a0b5beecc2b481d5ae8030531ae10f74d6ed70055728af4bae5dbfb",
+                  "id": "ev_5fac04a4ea20",
+                  "locator": "{\"byteEnd\":692,\"byteStart\":570,\"end\":404,\"line\":6,\"offsetUnit\":\"unicode_scalar\",\"start\":331,\"type\":\"text\"}",
+                  "material_version_id": "artv_bdbdc5c17880",
+                  "quote": "CC-2026-1110-01,沪A·12345,华东生鲜配送中心,滨江门店,2026-11-10,车厢中部,16:00,9.1,王记录,最高读数",
+                  "source_digest": "bc34699effb8817c36471ebb9eaeb2e69657614b579afdf44f368e22eb244933",
+                  "source_meta": "{\"clientMaterialId\":\"transport-record-2026-11-10.csv:804:1794907061060\",\"docType\":null,\"mime\":\"text/csv\",\"originUrl\":null,\"uploadedBy\":\"user_de8f1c4c6836\",\"uploadedByActor\":{\"id\":\"user_de8f1c4c6836\",\"type\":\"user\"}}",
+                  "source_mime": "text/csv",
+                  "source_title": "transport-record-2026-11-10.csv",
+                  "task_id": "task_cebb74c10de9"
+                },
+                {
+                  "authority": "C",
+                  "created_at": "2026-11-17T09:50:48.812Z",
+                  "digest": "3f4f6bdab5506424e76fc1a507af37bfb9569e322f9568f4e4a99a8eff9c5f2d",
+                  "id": "ev_48c81a13a6ed",
+                  "locator": "{\"byteEnd\":803,\"byteStart\":693,\"end\":474,\"line\":7,\"offsetUnit\":\"unicode_scalar\",\"start\":405,\"type\":\"text\"}",
+                  "material_version_id": "artv_bdbdc5c17880",
+                  "quote": "CC-2026-1110-01,沪A·12345,华东生鲜配送中心,滨江门店,2026-11-10,车厢后部,16:00,8.8,王记录,",
+                  "source_digest": "bc34699effb8817c36471ebb9eaeb2e69657614b579afdf44f368e22eb244933",
+                  "source_meta": "{\"clientMaterialId\":\"transport-record-2026-11-10.csv:804:1794907061060\",\"docType\":null,\"mime\":\"text/csv\",\"originUrl\":null,\"uploadedBy\":\"user_de8f1c4c6836\",\"uploadedByActor\":{\"id\":\"user_de8f1c4c6836\",\"type\":\"user\"}}",
+                  "source_mime": "text/csv",
+                  "source_title": "transport-record-2026-11-10.csv",
+                  "task_id": "task_cebb74c10de9"
+                },
+                {
+                  "authority": "C",
+                  "created_at": "2026-11-17T09:50:59.317Z",
+                  "digest": "ea6156cb64814771cac6569dcf8029aeb9d201b085d947dc895d6039a8ec821c",
+                  "id": "ev_9774b790e504",
+                  "locator": "{\"byteEnd\":458,\"byteStart\":348,\"end\":260,\"line\":4,\"offsetUnit\":\"unicode_scalar\",\"start\":191,\"type\":\"text\"}",
+                  "material_version_id": "artv_bdbdc5c17880",
+                  "quote": "CC-2026-1110-01,沪A·12345,华东生鲜配送中心,滨江门店,2026-11-10,车厢中部,12:00,7.6,王记录,",
+                  "source_digest": "bc34699effb8817c36471ebb9eaeb2e69657614b579afdf44f368e22eb244933",
+                  "source_meta": "{\"clientMaterialId\":\"transport-record-2026-11-10.csv:804:1794907061060\",\"docType\":null,\"mime\":\"text/csv\",\"originUrl\":null,\"uploadedBy\":\"user_de8f1c4c6836\",\"uploadedByActor\":{\"id\":\"user_de8f1c4c6836\",\"type\":\"user\"}}",
+                  "source_mime": "text/csv",
+                  "source_title": "transport-record-2026-11-10.csv",
+                  "task_id": "task_cebb74c10de9"
+                },
+                {
+                  "authority": "C",
+                  "created_at": "2026-11-17T09:51:00.725Z",
+                  "digest": "3b07bce6a18c3393c06c149dc6d0e1ff2736b705761c141617d62117ac07e319",
+                  "id": "ev_29e5c6a67b03",
+                  "locator": "{\"byteEnd\":347,\"byteStart\":237,\"end\":190,\"line\":3,\"offsetUnit\":\"unicode_scalar\",\"start\":121,\"type\":\"text\"}",
+                  "material_version_id": "artv_bdbdc5c17880",
+                  "quote": "CC-2026-1110-01,沪A·12345,华东生鲜配送中心,滨江门店,2026-11-10,车厢中部,10:00,5.8,王记录,",
+                  "source_digest": "bc34699effb8817c36471ebb9eaeb2e69657614b579afdf44f368e22eb244933",
+                  "source_meta": "{\"clientMaterialId\":\"transport-record-2026-11-10.csv:804:1794907061060\",\"docType\":null,\"mime\":\"text/csv\",\"originUrl\":null,\"uploadedBy\":\"user_de8f1c4c6836\",\"uploadedByActor\":{\"id\":\"user_de8f1c4c6836\",\"type\":\"user\"}}",
+                  "source_mime": "text/csv",
+                  "source_title": "transport-record-2026-11-10.csv",
+                  "task_id": "task_cebb74c10de9"
+                },
+                {
+                  "authority": "C",
+                  "created_at": "2026-11-17T09:51:01.696Z",
+                  "digest": "0e8c057834ba3f17d0aefa88a2eb78fe029be2263fcc68b03aecb2e62fb67829",
+                  "id": "ev_0eb30fa41f65",
+                  "locator": "{\"byteEnd\":236,\"byteStart\":126,\"end\":120,\"line\":2,\"offsetUnit\":\"unicode_scalar\",\"start\":51,\"type\":\"text\"}",
+                  "material_version_id": "artv_bdbdc5c17880",
+                  "quote": "CC-2026-1110-01,沪A·12345,华东生鲜配送中心,滨江门店,2026-11-10,车厢中部,08:00,4.2,王记录,",
+                  "source_digest": "bc34699effb8817c36471ebb9eaeb2e69657614b579afdf44f368e22eb244933",
+                  "source_meta": "{\"clientMaterialId\":\"transport-record-2026-11-10.csv:804:1794907061060\",\"docType\":null,\"mime\":\"text/csv\",\"originUrl\":null,\"uploadedBy\":\"user_de8f1c4c6836\",\"uploadedByActor\":{\"id\":\"user_de8f1c4c6836\",\"type\":\"user\"}}",
+                  "source_mime": "text/csv",
+                  "source_title": "transport-record-2026-11-10.csv",
+                  "task_id": "task_cebb74c10de9"
+                }
+              ],
+              "findings": [
+                {
+                  "citations": "[\"R-FOOD-COLD-CHAIN\"]",
+                  "claims": "[{\"metric\":\"coldchain.temperature.max\",\"value\":9.1,\"unit\":\"°C\",\"entity\":\"运输记录 CC-2026-1110-01 / 沪A·12345\",\"period\":\"2026-11-10\",\"unitEvidence\":{\"evidenceId\":\"ev_ccd7aae99f88\",\"quote\":\"车厢温度(°C)\"},\"scope\":\"车厢中部 16:00\",\"evidenceId\":\"ev_5fac04a4ea20\",\"quote\":\"CC-2026-1110-01,沪A·12345,华东生鲜配送中心,滨江门店,2026-11-10,车厢中部,16:00,9.1,王记录,最高读数\"},{\"metric\":\"temperature_at_1600_rear\",\"value\":8.8,\"unit\":\"°C\",\"entity\":\"运输记录 CC-2026-1110-01 / 沪A·12345\",\"period\":\"2026-11-10\",\"unitEvidence\":{\"evidenceId\":\"ev_ccd7aae99f88\",\"quote\":\"车厢温度(°C)\"},\"scope\":\"车厢后部 16:00\",\"evidenceId\":\"ev_48c81a13a6ed\",\"quote\":\"CC-2026-1110-01,沪A·12345,华东生鲜配送中心,滨江门店,2026-11-10,车厢后部,16:00,8.8,王记录,\"},{\"metric\":\"temperature_at_1400\",\"value\":8.4,\"unit\":\"°C\",\"entity\":\"运输记录 CC-2026-1110-01 / 沪A·12345\",\"period\":\"2026-11-10\",\"unitEvidence\":{\"evidenceId\":\"ev_ccd7aae99f88\",\"quote\":\"车厢温度(°C)\"},\"scope\":\"车厢中部 14:00\",\"evidenceId\":\"ev_e97924232ed1\",\"quote\":\"CC-2026-1110-01,沪A·12345,华东生鲜配送中心,滨江门店,2026-11-10,车厢中部,14:00,8.4,王记录,\"},{\"metric\":\"temperature_at_1200\",\"value\":7.6,\"unit\":\"°C\",\"entity\":\"运输记录 CC-2026-1110-01 / 沪A·12345\",\"period\":\"2026-11-10\",\"unitEvidence\":{\"evidenceId\":\"ev_ccd7aae99f88\",\"quote\":\"车厢温度(°C)\"},\"scope\":\"车厢中部 12:00\",\"evidenceId\":\"ev_9774b790e504\",\"quote\":\"CC-2026-1110-01,沪A·12345,华东生鲜配送中心,滨江门店,2026-11-10,车厢中部,12:00,7.6,王记录,\"},{\"metric\":\"temperature_at_1000\",\"value\":5.8,\"unit\":\"°C\",\"entity\":\"运输记录 CC-2026-1110-01 / 沪A·12345\",\"period\":\"2026-11-10\",\"unitEvidence\":{\"evidenceId\":\"ev_ccd7aae99f88\",\"quote\":\"车厢温度(°C)\"},\"scope\":\"车厢中部 10:00\",\"evidenceId\":\"ev_29e5c6a67b03\",\"quote\":\"CC-2026-1110-01,沪A·12345,华东生鲜配送中心,滨江门店,2026-11-10,车厢中部,10:00,5.8,王记录,\"},{\"metric\":\"temperature_at_0800\",\"value\":4.2,\"unit\":\"°C\",\"entity\":\"运输记录 CC-2026-1110-01 / 沪A·12345\",\"period\":\"2026-11-10\",\"unitEvidence\":{\"evidenceId\":\"ev_ccd7aae99f88\",\"quote\":\"车厢温度(°C)\"},\"scope\":\"车厢中部 08:00\",\"evidenceId\":\"ev_0eb30fa41f65\",\"quote\":\"CC-2026-1110-01,沪A·12345,华东生鲜配送中心,滨江门店,2026-11-10,车厢中部,08:00,4.2,王记录,\"}]",
+                  "created_at": "2026-11-17T09:51:38.894Z",
+                  "evaluation_id": "eval_a32b27784003",
+                  "evidence_refs": "[\"ev_ccd7aae99f88\",\"ev_0eb30fa41f65\",\"ev_29e5c6a67b03\",\"ev_9774b790e504\",\"ev_e97924232ed1\",\"ev_5fac04a4ea20\",\"ev_48c81a13a6ed\"]",
+                  "execution_id": "exec_2348c657c10a",
+                  "execution_role": "main",
+                  "id": "find_cb48564bbb4d",
+                  "key": "coldchain_rule_verdict_2026-11-10",
+                  "result_id": null,
+                  "state": "CONFIRMED",
+                  "statement": "按 R-FOOD-COLD-CHAIN 指标 coldchain.temperature.max 复算：运输记录 CC-2026-1110-01（委托方 华东生鲜配送中心，收货方 滨江门店，车辆 沪A·12345，运输日期 2026-11-10）最高记录温度为车厢中部 16:00 的 9.1°C（原文备注“最高读数”），车厢后部 16:00 为 8.8°C，车厢中部 14:00 为 8.4°C，均高于演示委托条件上限 8°C；规则判定为不符合。08:00 至 16:00 的各时点读数依次为 4.2、5.8、7.6、8.4、9.1°C，显示持续升温。",
+                  "task_id": "task_cebb74c10de9",
+                  "title": "运输温度最高值 9.1°C 超过演示条件 8°C（不符合）",
+                  "verdicts": "[{\"ruleId\":\"R-FOOD-COLD-CHAIN\",\"verdict\":\"fail\",\"category\":\"policy\",\"severity\":\"error\",\"metric\":\"coldchain.temperature.max\",\"actual\":9.1,\"expected\":8.0,\"detail\":\"9.1 > 8\",\"businessMeaning\":\"最高记录温度不得超过演示委托条件 8°C\",\"affects\":[\"assessment\"],\"sourceRef\":\"K-COLD-METHOD\"}]"
+                }
+              ],
+              "gaps": 0,
+              "meaning": "履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或授信审批",
+              "obligationCount": 1,
+              "packages": [
+                {
+                  "digest": "2d0870513d6d69d5282197e37e93b1357286524caca428ab534c524d037b4046",
+                  "id": "food-cold-chain",
+                  "layers": [
+                    "food-cold-chain"
+                  ],
+                  "version": "0.2.0"
+                }
+              ],
+              "policyPending": 0,
+              "reportReferences": [
+                {
+                  "entity": "运输记录 CC-2026-1110-01 / 沪A·12345",
+                  "evidenceIds": [
+                    "ev_5fac04a4ea20",
+                    "ev_ccd7aae99f88"
+                  ],
+                  "findingId": "find_cb48564bbb4d",
+                  "metric": "coldchain.temperature.max",
+                  "period": "2026-11-10",
+                  "scope": "车厢中部 16:00",
+                  "selector": "coldchain.temperature.max@2026-11-10#车厢中部 16:00!find_cb48564bbb4d",
+                  "unit": "°C",
+                  "value": 9.1
+                },
+                {
+                  "entity": "运输记录 CC-2026-1110-01 / 沪A·12345",
+                  "evidenceIds": [
+                    "ev_0eb30fa41f65",
+                    "ev_ccd7aae99f88"
+                  ],
+                  "findingId": "find_cb48564bbb4d",
+                  "metric": "temperature_at_0800",
+                  "period": "2026-11-10",
+                  "scope": "车厢中部 08:00",
+                  "selector": "temperature_at_0800@2026-11-10#车厢中部 08:00!find_cb48564bbb4d",
+                  "unit": "°C",
+                  "value": 4.2
+                },
+                {
+                  "entity": "运输记录 CC-2026-1110-01 / 沪A·12345",
+                  "evidenceIds": [
+                    "ev_29e5c6a67b03",
+                    "ev_ccd7aae99f88"
+                  ],
+                  "findingId": "find_cb48564bbb4d",
+                  "metric": "temperature_at_1000",
+                  "period": "2026-11-10",
+                  "scope": "车厢中部 10:00",
+                  "selector": "temperature_at_1000@2026-11-10#车厢中部 10:00!find_cb48564bbb4d",
+                  "unit": "°C",
+                  "value": 5.8
+                },
+                {
+                  "entity": "运输记录 CC-2026-1110-01 / 沪A·12345",
+                  "evidenceIds": [
+                    "ev_9774b790e504",
+                    "ev_ccd7aae99f88"
+                  ],
+                  "findingId": "find_cb48564bbb4d",
+                  "metric": "temperature_at_1200",
+                  "period": "2026-11-10",
+                  "scope": "车厢中部 12:00",
+                  "selector": "temperature_at_1200@2026-11-10#车厢中部 12:00!find_cb48564bbb4d",
+                  "unit": "°C",
+                  "value": 7.6
+                },
+                {
+                  "entity": "运输记录 CC-2026-1110-01 / 沪A·12345",
+                  "evidenceIds": [
+                    "ev_ccd7aae99f88",
+                    "ev_e97924232ed1"
+                  ],
+                  "findingId": "find_cb48564bbb4d",
+                  "metric": "temperature_at_1400",
+                  "period": "2026-11-10",
+                  "scope": "车厢中部 14:00",
+                  "selector": "temperature_at_1400@2026-11-10#车厢中部 14:00!find_cb48564bbb4d",
+                  "unit": "°C",
+                  "value": 8.4
+                },
+                {
+                  "entity": "运输记录 CC-2026-1110-01 / 沪A·12345",
+                  "evidenceIds": [
+                    "ev_48c81a13a6ed",
+                    "ev_ccd7aae99f88"
+                  ],
+                  "findingId": "find_cb48564bbb4d",
+                  "metric": "temperature_at_1600_rear",
+                  "period": "2026-11-10",
+                  "scope": "车厢后部 16:00",
+                  "selector": "temperature_at_1600_rear@2026-11-10#车厢后部 16:00!find_cb48564bbb4d",
+                  "unit": "°C",
+                  "value": 8.8
+                }
+              ],
+              "requirementVersion": 1,
+              "revisionId": "rev_42286f110be052da",
+              "rows": [
+                {
+                  "assessment": {
+                    "analysis": "逐项核对：主体为运输记录 CC-2026-1110-01（委托方 华东生鲜配送中心，收货方 滨江门店，承运车辆 沪A·12345）；期间为运输日期 2026-11-10；范围为该趟运输车厢中部与车厢后部温度记录，时段自 08:00 至 16:00；最高记录温度为 9.1°C [1]，单位由材料表头“车厢温度(°C)”确定为摄氏度；证据定位至材料中备注为“最高读数”的那一行；按 R-FOOD-COLD-CHAIN 演示条件 8°C 判定不符合。结论限于本次运输温度符合性，不扩展为食品质量全项或监管放行结论。",
+                    "conclusion": "violates",
+                    "creditImpact": "本次运输温度记录不满足演示委托条件上限，仅作为该趟运输温度验收的不符合记录，不构成企业整体冷链合规结论。",
+                    "findingIds": [
+                      "find_cb48564bbb4d"
+                    ],
+                    "nextAction": "补温度记录仪校准证书、原始记录签署、装卸与机组运行参数、超限处置与到货测温材料；对超限时段货物隔离复检。",
+                    "obligationId": "OB-FOOD-COLD-CHAIN",
+                    "review": null,
+                    "status": "supported"
+                  },
+                  "availablePeriods": 1,
+                  "calculationsReady": [],
+                  "decisionCritical": true,
+                  "dimension": "",
+                  "evidenceIds": [
+                    "ev_0eb30fa41f65",
+                    "ev_29e5c6a67b03",
+                    "ev_48c81a13a6ed",
+                    "ev_5fac04a4ea20",
+                    "ev_9774b790e504",
+                    "ev_ccd7aae99f88",
+                    "ev_e97924232ed1"
+                  ],
+                  "findingIds": [
+                    "find_cb48564bbb4d"
+                  ],
+                  "id": "OB-FOOD-COLD-CHAIN",
+                  "invalidFindingIds": [],
+                  "issues": [],
+                  "knowledgeRefs": [
+                    "K-COLD-METHOD"
+                  ],
+                  "methodApplicability": [],
+                  "metrics": [
+                    "coldchain.temperature.max"
+                  ],
+                  "missingKnowledgeRefs": [
+                    "K-COLD-METHOD"
+                  ],
+                  "omittedClaims": [],
+                  "owner": "domain-reviewer",
+                  "ownerName": "食品冷链验收（演示）审查 Agent",
+                  "packageId": "food-cold-chain",
+                  "policyPending": false,
+                  "reportCoverage": "complete",
+                  "reportedPeriods": 1,
+                  "requiredPeriodLabels": [],
+                  "requiredPeriods": 1,
+                  "section": "assessment",
+                  "sourceRef": "合成演示委托书 §2 / 2026-11-13",
+                  "status": "supported",
+                  "title": "最高记录温度不得超过演示委托条件 8°C"
+                }
+              ],
+              "schemaVersion": 1,
+              "supported": 1,
+              "unaddressed": 0
+            },
+            "assuranceDigest": "6c7b4994733d4f0261771d9d8e58842855045f65c043844803020bb7e4664ee5",
+            "candidateDigest": "3dd73f9c134929815a3a314bc5ad406de346473f26c31ddc2948b7d407801899",
+            "historicalUnresolved": [],
+            "missingSections": [],
+            "presentationVersion": 4,
+            "referenceCount": 1,
+            "requirementVersion": 1,
+            "sections": [
+              {
+                "body": "## 委托与主体信息\n\n| 项目 | 内容 |\n| --- | --- |\n| 委托方 | 华东生鲜配送中心 |\n| 收货方 | 滨江门店 |\n| 承运车辆 | 沪A·12345 |\n| 运输记录编号 | CC-2026-1110-01 |\n| 运输日期 | 2026-11-10 |\n| 记录人 | 王记录 |\n\n## 验收范围\n\n本次验收仅覆盖记录编号 CC-2026-1110-01 的单趟运输车厢温度记录：测量位置为车厢中部与车厢后部，记录时段自 08:00 至 16:00。范围为温度记录符合性核查，不涉及感官、包装、微生物等食品质量项目，也不构成监管放行或质量合格结论。\n\n## 最高温度与证据定位\n\n本次运输记录的最高读数为 9.1°C [1]，出现在“车厢中部 16:00”一行，该行原文备注为“最高读数”。\n\n证据定位：材料首行为表头，字段“车厢温度(°C)”确定数值单位为摄氏度；本次读数为该记录编号下的全部温度行。最高读数引自备注为“最高读数”的那一行，同时段车厢后部读数引自材料末行。\n\n**本次运输温度读数与演示条件比对**\n\n| 记录时间 | 测量位置 | 温度读数 | 是否高于 8°C 演示上限 |\n| --- | --- | --- | --- |\n| 08:00 | 车厢中部 | 4.2°C [1] | 否 |\n| 10:00 | 车厢中部 | 5.8°C [1] | 否 |\n| 12:00 | 车厢中部 | 7.6°C [1] | 否 |\n| 14:00 | 车厢中部 | 8.4°C [1] | 是 |\n| 16:00 | 车厢中部（原文备注“最高读数”） | 9.1°C [1] | 是 |\n| 16:00 | 车厢后部 | 8.8°C [1] | 是 |\n\n\n## 规则判定\n\n依据可引用规则 R-FOOD-COLD-CHAIN 与冻结知识 K-COLD-METHOD（来源标注为合成演示委托书）：本次适用条件为“最高记录温度不得超过演示委托条件 8°C”。\n\n判定结果：不符合。最高记录温度 9.1°C [1] 高于演示上限，且 14:00 的车厢中部读数 8.4°C [1] 已先行越过上限，表明温控随时间持续恶化而非单点波动。该 8°C 为构建测试用合成委托条件，并非法律或行业强制标准，本判定不替代主管部门标准，也不代表对企业整体冷链能力的评价。\n\n## 缺失材料\n\n以下材料本次未提供，按“缺失不得默认合格”的证据边界逐项列明：\n\n- 演示委托条件或委托书原件及双方签署页（现仅有知识库中的合成演示条件与来源标注）。\n- 温度记录仪的仪表编号、校准或检定证书及有效期，用以证明读数准确度。\n- 原始记录载体（打印记录单或记录仪电子导出文件）与记录人签署、承运人与收货方交接签字。\n- 装车与卸货时间、开闭门次数、预冷及制冷机组运行参数与除霜记录，用于解释午间之后的持续升温。\n- 货物清单及各品类具体温控要求（是否适用低于 8°C 的限值），本次仅按演示条件上限核对。\n- 首条记录之前与末条记录之后的连续温度曲线，现记录为等间隔抽样点。\n- 超过上限时段的异常处置记录、通知收货方的凭证及货物隔离或复检结论。\n- 收货方到货测温与签收单，用于完成上下游温度衔接。\n\n以上缺失项均列为待补材料，不作为合格推定依据。\n\n\n\n**图：本次验收的证据链与判定路径**\n\n![本次验收的证据链与判定路径](data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20740%20412%22%3E%3Crect%20x%3D%2230%22%20y%3D%2216%22%20width%3D%22680%22%20height%3D%2252%22%20rx%3D%228%22%20fill%3D%22%23eef5f2%22%20stroke%3D%22%23b8d1c5%22%2F%3E%3Ctext%20x%3D%22370%22%20y%3D%2248%22%20text-anchor%3D%22middle%22%20font-size%3D%2215%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23203d32%22%3E%E8%AF%BB%E5%8F%96%E8%BF%90%E8%BE%93%E8%AE%B0%E5%BD%95%20CSV%20%E5%8E%9F%E5%A7%8B%E5%BF%AB%E7%85%A7%3C%2Ftext%3E%3Ctext%20x%3D%22370%22%20y%3D%2287%22%20text-anchor%3D%22middle%22%20font-size%3D%2218%22%20fill%3D%22%23456e5c%22%3E%E2%86%93%3C%2Ftext%3E%3Crect%20x%3D%2230%22%20y%3D%2292%22%20width%3D%22680%22%20height%3D%2252%22%20rx%3D%228%22%20fill%3D%22%23eef5f2%22%20stroke%3D%22%23b8d1c5%22%2F%3E%3Ctext%20x%3D%22370%22%20y%3D%22124%22%20text-anchor%3D%22middle%22%20font-size%3D%2215%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23203d32%22%3E%E6%A0%B8%E5%AF%B9%E5%A7%94%E6%89%98%E6%96%B9%E3%80%81%E6%94%B6%E8%B4%A7%E6%96%B9%E4%B8%8E%E8%BF%90%E8%BE%93%E6%97%A5%E6%9C%9F%3C%2Ftext%3E%3Ctext%20x%3D%22370%22%20y%3D%22163%22%20text-anchor%3D%22middle%22%20font-size%3D%2218%22%20fill%3D%22%23456e5c%22%3E%E2%86%93%3C%2Ftext%3E%3Crect%20x%3D%2230%22%20y%3D%22168%22%20width%3D%22680%22%20height%3D%2252%22%20rx%3D%228%22%20fill%3D%22%23eef5f2%22%20stroke%3D%22%23b8d1c5%22%2F%3E%3Ctext%20x%3D%22370%22%20y%3D%22200%22%20text-anchor%3D%22middle%22%20font-size%3D%2215%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23203d32%22%3E%E6%8F%90%E5%8F%96%E8%BD%A6%E5%8E%A2%E6%B8%A9%E5%BA%A6%E8%AF%BB%E6%95%B0%E5%B9%B6%E5%AE%9A%E4%BD%8D%E6%9C%80%E9%AB%98%E5%80%BC%3C%2Ftext%3E%3Ctext%20x%3D%22370%22%20y%3D%22239%22%20text-anchor%3D%22middle%22%20font-size%3D%2218%22%20fill%3D%22%23456e5c%22%3E%E2%86%93%3C%2Ftext%3E%3Crect%20x%3D%2230%22%20y%3D%22244%22%20width%3D%22680%22%20height%3D%2252%22%20rx%3D%228%22%20fill%3D%22%23eef5f2%22%20stroke%3D%22%23b8d1c5%22%2F%3E%3Ctext%20x%3D%22370%22%20y%3D%22276%22%20text-anchor%3D%22middle%22%20font-size%3D%2215%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23203d32%22%3E%E7%A1%AE%E8%AE%A4%E5%8D%95%E4%BD%8D%E4%B8%BA%E6%91%84%E6%B0%8F%E5%BA%A6%E5%B9%B6%E4%B8%8E%E6%BC%94%E7%A4%BA%E4%B8%8A%E9%99%90%E6%AF%94%E5%AF%B9%3C%2Ftext%3E%3Ctext%20x%3D%22370%22%20y%3D%22315%22%20text-anchor%3D%22middle%22%20font-size%3D%2218%22%20fill%3D%22%23456e5c%22%3E%E2%86%93%3C%2Ftext%3E%3Crect%20x%3D%2230%22%20y%3D%22320%22%20width%3D%22680%22%20height%3D%2252%22%20rx%3D%228%22%20fill%3D%22%23eef5f2%22%20stroke%3D%22%23b8d1c5%22%2F%3E%3Ctext%20x%3D%22370%22%20y%3D%22352%22%20text-anchor%3D%22middle%22%20font-size%3D%2215%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23203d32%22%3E%E5%88%A4%E5%AE%9A%E4%B8%8D%E7%AC%A6%E5%90%88%E5%B9%B6%E5%88%97%E5%87%BA%E5%BE%85%E8%A1%A5%E6%9D%90%E6%96%99%3C%2Ftext%3E%3C%2Fsvg%3E)\n\n路径说明：以原始 CSV 表头确定单位为摄氏度，逐行提取读数后取最高值，与演示条件上限比对得出不符合，并列出待补材料；缺失材料未参与判定，也未作合格推定。\n\n定性分析路径：读取运输记录 CSV 原始快照 → 核对委托方、收货方与运输日期 → 提取车厢温度读数并定位最高值 → 确认单位为摄氏度并与演示上限比对 → 判定不符合并列出待补材料。此图展示分析逻辑，不表示已测算的影响幅度。\n\n来源：[1]。\n\n\n本章依据：[1]。",
+                "findingIds": [
+                  "find_cb48564bbb4d"
+                ],
+                "key": "assessment",
+                "referenceBindings": [
+                  {
+                    "entity": "运输记录 CC-2026-1110-01 / 沪A·12345",
+                    "evidenceIds": [
+                      "ev_5fac04a4ea20",
+                      "ev_ccd7aae99f88"
+                    ],
+                    "findingId": "find_cb48564bbb4d",
+                    "metric": "coldchain.temperature.max",
+                    "period": "2026-11-10",
+                    "scope": "车厢中部 16:00",
+                    "selector": "coldchain.temperature.max@2026-11-10#车厢中部 16:00!find_cb48564bbb4d",
+                    "unit": "°C",
+                    "value": 9.1
+                  },
+                  {
+                    "entity": "运输记录 CC-2026-1110-01 / 沪A·12345",
+                    "evidenceIds": [
+                      "ev_0eb30fa41f65",
+                      "ev_ccd7aae99f88"
+                    ],
+                    "findingId": "find_cb48564bbb4d",
+                    "metric": "temperature_at_0800",
+                    "period": "2026-11-10",
+                    "scope": "车厢中部 08:00",
+                    "selector": "temperature_at_0800@2026-11-10#车厢中部 08:00!find_cb48564bbb4d",
+                    "unit": "°C",
+                    "value": 4.2
+                  },
+                  {
+                    "entity": "运输记录 CC-2026-1110-01 / 沪A·12345",
+                    "evidenceIds": [
+                      "ev_29e5c6a67b03",
+                      "ev_ccd7aae99f88"
+                    ],
+                    "findingId": "find_cb48564bbb4d",
+                    "metric": "temperature_at_1000",
+                    "period": "2026-11-10",
+                    "scope": "车厢中部 10:00",
+                    "selector": "temperature_at_1000@2026-11-10#车厢中部 10:00!find_cb48564bbb4d",
+                    "unit": "°C",
+                    "value": 5.8
+                  },
+                  {
+                    "entity": "运输记录 CC-2026-1110-01 / 沪A·12345",
+                    "evidenceIds": [
+                      "ev_9774b790e504",
+                      "ev_ccd7aae99f88"
+                    ],
+                    "findingId": "find_cb48564bbb4d",
+                    "metric": "temperature_at_1200",
+                    "period": "2026-11-10",
+                    "scope": "车厢中部 12:00",
+                    "selector": "temperature_at_1200@2026-11-10#车厢中部 12:00!find_cb48564bbb4d",
+                    "unit": "°C",
+                    "value": 7.6
+                  },
+                  {
+                    "entity": "运输记录 CC-2026-1110-01 / 沪A·12345",
+                    "evidenceIds": [
+                      "ev_ccd7aae99f88",
+                      "ev_e97924232ed1"
+                    ],
+                    "findingId": "find_cb48564bbb4d",
+                    "metric": "temperature_at_1400",
+                    "period": "2026-11-10",
+                    "scope": "车厢中部 14:00",
+                    "selector": "temperature_at_1400@2026-11-10#车厢中部 14:00!find_cb48564bbb4d",
+                    "unit": "°C",
+                    "value": 8.4
+                  },
+                  {
+                    "entity": "运输记录 CC-2026-1110-01 / 沪A·12345",
+                    "evidenceIds": [
+                      "ev_48c81a13a6ed",
+                      "ev_ccd7aae99f88"
+                    ],
+                    "findingId": "find_cb48564bbb4d",
+                    "metric": "temperature_at_1600_rear",
+                    "period": "2026-11-10",
+                    "scope": "车厢后部 16:00",
+                    "selector": "temperature_at_1600_rear@2026-11-10#车厢后部 16:00!find_cb48564bbb4d",
+                    "unit": "°C",
+                    "value": 8.8
+                  }
+                ],
+                "status": "confirmed",
+                "title": "冷链运输验收检查"
+              }
+            ],
+            "sourceSections": [
+              {
+                "allowedLiterals": [
+                  "2026-11-10",
+                  "CC-2026-1110-01",
+                  "沪A·12345",
+                  "08:00",
+                  "10:00",
+                  "12:00",
+                  "14:00",
+                  "16:00",
+                  "8°C",
+                  "车厢温度(°C)"
+                ],
+                "assessments": [
+                  {
+                    "analysis": "逐项核对：主体为运输记录 CC-2026-1110-01（委托方 华东生鲜配送中心，收货方 滨江门店，承运车辆 沪A·12345）；期间为运输日期 2026-11-10；范围为该趟运输车厢中部与车厢后部温度记录，时段自 08:00 至 16:00；最高记录温度为 {{claim:coldchain.temperature.max@2026-11-10#车厢中部 16:00!find_cb48564bbb4d}}，单位由材料表头“车厢温度(°C)”确定为摄氏度；证据定位至材料中备注为“最高读数”的那一行；按 R-FOOD-COLD-CHAIN 演示条件 8°C 判定不符合。结论限于本次运输温度符合性，不扩展为食品质量全项或监管放行结论。",
+                    "conclusion": "violates",
+                    "creditImpact": "本次运输温度记录不满足演示委托条件上限，仅作为该趟运输温度验收的不符合记录，不构成企业整体冷链合规结论。",
+                    "findingIds": [
+                      "find_cb48564bbb4d"
+                    ],
+                    "nextAction": "补温度记录仪校准证书、原始记录签署、装卸与机组运行参数、超限处置与到货测温材料；对超限时段货物隔离复检。",
+                    "obligationId": "OB-FOOD-COLD-CHAIN",
+                    "status": "supported"
+                  }
+                ],
+                "body": "## 委托与主体信息\n\n| 项目 | 内容 |\n| --- | --- |\n| 委托方 | 华东生鲜配送中心 |\n| 收货方 | 滨江门店 |\n| 承运车辆 | 沪A·12345 |\n| 运输记录编号 | CC-2026-1110-01 |\n| 运输日期 | 2026-11-10 |\n| 记录人 | 王记录 |\n\n## 验收范围\n\n本次验收仅覆盖记录编号 CC-2026-1110-01 的单趟运输车厢温度记录：测量位置为车厢中部与车厢后部，记录时段自 08:00 至 16:00。范围为温度记录符合性核查，不涉及感官、包装、微生物等食品质量项目，也不构成监管放行或质量合格结论。\n\n## 最高温度与证据定位\n\n本次运输记录的最高读数为 {{claim:coldchain.temperature.max@2026-11-10#车厢中部 16:00!find_cb48564bbb4d}}，出现在“车厢中部 16:00”一行，该行原文备注为“最高读数”。\n\n证据定位：材料首行为表头，字段“车厢温度(°C)”确定数值单位为摄氏度；本次读数为该记录编号下的全部温度行。最高读数引自备注为“最高读数”的那一行，同时段车厢后部读数引自材料末行。\n\n{{table:temps}}\n\n## 规则判定\n\n依据可引用规则 R-FOOD-COLD-CHAIN 与冻结知识 K-COLD-METHOD（来源标注为合成演示委托书）：本次适用条件为“最高记录温度不得超过演示委托条件 8°C”。\n\n判定结果：不符合。最高记录温度 {{claim:coldchain.temperature.max@2026-11-10#车厢中部 16:00!find_cb48564bbb4d}} 高于演示上限，且 14:00 的车厢中部读数 {{claim:temperature_at_1400@2026-11-10#车厢中部 14:00!find_cb48564bbb4d}} 已先行越过上限，表明温控随时间持续恶化而非单点波动。该 8°C 为构建测试用合成委托条件，并非法律或行业强制标准，本判定不替代主管部门标准，也不代表对企业整体冷链能力的评价。\n\n## 缺失材料\n\n以下材料本次未提供，按“缺失不得默认合格”的证据边界逐项列明：\n\n- 演示委托条件或委托书原件及双方签署页（现仅有知识库中的合成演示条件与来源标注）。\n- 温度记录仪的仪表编号、校准或检定证书及有效期，用以证明读数准确度。\n- 原始记录载体（打印记录单或记录仪电子导出文件）与记录人签署、承运人与收货方交接签字。\n- 装车与卸货时间、开闭门次数、预冷及制冷机组运行参数与除霜记录，用于解释午间之后的持续升温。\n- 货物清单及各品类具体温控要求（是否适用低于 8°C 的限值），本次仅按演示条件上限核对。\n- 首条记录之前与末条记录之后的连续温度曲线，现记录为等间隔抽样点。\n- 超过上限时段的异常处置记录、通知收货方的凭证及货物隔离或复检结论。\n- 收货方到货测温与签收单，用于完成上下游温度衔接。\n\n以上缺失项均列为待补材料，不作为合格推定依据。",
+                "charts": [
+                  {
+                    "caption": "路径说明：以原始 CSV 表头确定单位为摄氏度，逐行提取读数后取最高值，与演示条件上限比对得出不符合，并列出待补材料；缺失材料未参与判定，也未作合格推定。",
+                    "kind": "flow",
+                    "steps": [
+                      "读取运输记录 CSV 原始快照",
+                      "核对委托方、收货方与运输日期",
+                      "提取车厢温度读数并定位最高值",
+                      "确认单位为摄氏度并与演示上限比对",
+                      "判定不符合并列出待补材料"
+                    ],
+                    "title": "本次验收的证据链与判定路径"
+                  }
+                ],
+                "findingIds": [
+                  "find_cb48564bbb4d"
+                ],
+                "key": "assessment",
+                "tables": [
+                  {
+                    "columns": [
+                      "记录时间",
+                      "测量位置",
+                      "温度读数",
+                      "是否高于 8°C 演示上限"
+                    ],
+                    "id": "temps",
+                    "rows": [
+                      [
+                        {
+                          "text": "08:00"
+                        },
+                        {
+                          "text": "车厢中部"
+                        },
+                        {
+                          "claim": "temperature_at_0800@2026-11-10#车厢中部 08:00!find_cb48564bbb4d"
+                        },
+                        {
+                          "text": "否"
+                        }
+                      ],
+                      [
+                        {
+                          "text": "10:00"
+                        },
+                        {
+                          "text": "车厢中部"
+                        },
+                        {
+                          "claim": "temperature_at_1000@2026-11-10#车厢中部 10:00!find_cb48564bbb4d"
+                        },
+                        {
+                          "text": "否"
+                        }
+                      ],
+                      [
+                        {
+                          "text": "12:00"
+                        },
+                        {
+                          "text": "车厢中部"
+                        },
+                        {
+                          "claim": "temperature_at_1200@2026-11-10#车厢中部 12:00!find_cb48564bbb4d"
+                        },
+                        {
+                          "text": "否"
+                        }
+                      ],
+                      [
+                        {
+                          "text": "14:00"
+                        },
+                        {
+                          "text": "车厢中部"
+                        },
+                        {
+                          "claim": "temperature_at_1400@2026-11-10#车厢中部 14:00!find_cb48564bbb4d"
+                        },
+                        {
+                          "text": "是"
+                        }
+                      ],
+                      [
+                        {
+                          "text": "16:00"
+                        },
+                        {
+                          "text": "车厢中部（原文备注“最高读数”）"
+                        },
+                        {
+                          "claim": "coldchain.temperature.max@2026-11-10#车厢中部 16:00!find_cb48564bbb4d"
+                        },
+                        {
+                          "text": "是"
+                        }
+                      ],
+                      [
+                        {
+                          "text": "16:00"
+                        },
+                        {
+                          "text": "车厢后部"
+                        },
+                        {
+                          "claim": "temperature_at_1600_rear@2026-11-10#车厢后部 16:00!find_cb48564bbb4d"
+                        },
+                        {
+                          "text": "是"
+                        }
+                      ]
+                    ],
+                    "title": "本次运输温度读数与演示条件比对"
+                  }
+                ],
+                "title": "冷链运输验收检查"
+              }
+            ]
+          }
+        },
+        {
+          "id": "artv_761fec1bb0c5",
+          "version": 2,
+          "digest": "ae9b037527bd3f53ec0d8bd4f8663168d09a8af55e097df503c643142f46f4e6",
+          "meta": {
+            "adoptedResults": [
+              {
+                "claimCount": 6,
+                "contentDigest": "ed81d95e6f0c725bf5e217ac64e8f2e1d56b4b50c76efa30d28ae163fac9d583",
+                "contractId": "ct_dfd918c56d226c51091c",
+                "deliveryMode": "SELF",
+                "evidenceCount": 7,
+                "evidenceIds": [
+                  "ev_0eb30fa41f65",
+                  "ev_29e5c6a67b03",
+                  "ev_48c81a13a6ed",
+                  "ev_5fac04a4ea20",
+                  "ev_9774b790e504",
+                  "ev_ccd7aae99f88",
+                  "ev_e97924232ed1"
+                ],
+                "findingIds": [
+                  "find_cb48564bbb4d"
+                ],
+                "nodeId": "coldchain-acceptance",
+                "resultId": "res_b7344727e412",
+                "reviewState": "VERIFIED",
+                "standardDigest": "e39733e40dddc7a26897bab7d470dc2bee287c88d51ef0687cc39454998afc8b",
+                "title": "仅对本趟运输记录做温度验收：写明委托方（华东生鲜配送中心）、收货方（滨江门店）、运输日期 2026-11-10、范围（车厢中部与车厢后部 08:00–16:00 读数）、最高温度及单位、证据定位、按 8°C 演示条件的规则判定与缺失材料；不扩展为食品质量全项或监管放行结论",
+                "version": 2
+              }
+            ],
+            "assurance": {
+              "adoptedCount": 1,
+              "mode": "finalized_modules",
+              "ok": true
+            },
+            "candidateDigest": "e77c2900e2e8bd7f5d58e94080365880c47bceb5a72b93447158859c8c319672",
+            "deliverableId": "dlv_5bac8059af72",
+            "missingSections": [],
+            "moduleAssembly": true,
+            "presentationVersion": 5,
+            "requirementVersion": 1,
+            "sections": [],
+            "sourceSections": []
+          }
+        }
+      ]
+    }
+  ],
+  "elapsedSeconds": 4.257,
+  "pageErrors": [],
+  "finishedAt": "2026-11-17T09:53:48.532Z"
+}

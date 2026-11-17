@@ -1,0 +1,6 @@
+{
+  "requestId": true,
+  "actualAnswer": true,
+  "preserveWorkInstruction": true,
+  "noEvidenceBypassInstruction": true
+}

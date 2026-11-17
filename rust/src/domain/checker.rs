@@ -224,8 +224,15 @@ pub struct EvidenceContext {
     pub count: usize,
 }
 
-pub fn evaluate(rules: &[RuleDef], facts: &FactSet, evidence: &EvidenceContext) -> Vec<RuleVerdict> {
-    rules.iter().map(|rule| evaluate_one(rule, facts, evidence)).collect()
+pub fn evaluate(
+    rules: &[RuleDef],
+    facts: &FactSet,
+    evidence: &EvidenceContext,
+) -> Vec<RuleVerdict> {
+    rules
+        .iter()
+        .map(|rule| evaluate_one(rule, facts, evidence))
+        .collect()
 }
 
 /// The server decides which rules apply; the model cannot shrink the set.
@@ -391,26 +398,48 @@ fn eval_formula(rule: &RuleDef, facts: &FactSet) -> RuleVerdict {
 /// Optional piecewise expressions are data in a frozen package. No implicit
 /// default, first-match priority, or guessed boundary is permitted.
 fn eval_rule_expression(rule: &RuleDef, scope: &BTreeMap<String, f64>) -> Result<f64, String> {
-    let Some(cases) = rule.params.get("cases") else { return eval_expression(&rule.expr, scope); };
-    let cases=cases.as_array().ok_or("分段规则 cases 必须为数组")?;
-    let mut matched=Vec::new();
+    let Some(cases) = rule.params.get("cases") else {
+        return eval_expression(&rule.expr, scope);
+    };
+    let cases = cases.as_array().ok_or("分段规则 cases 必须为数组")?;
+    let mut matched = Vec::new();
     for case in cases {
-        let conditions=case["when"].as_array().filter(|c|!c.is_empty()).ok_or("每个分段必须提供非空 when")?;
-        let mut hit=true;
-        for condition in conditions { hit &= eval_condition(condition.as_str().ok_or("分段条件必须为字符串")?,scope)?; }
-        if hit { matched.push(case["expr"].as_str().ok_or("分段缺 expr")?); }
+        let conditions = case["when"]
+            .as_array()
+            .filter(|c| !c.is_empty())
+            .ok_or("每个分段必须提供非空 when")?;
+        let mut hit = true;
+        for condition in conditions {
+            hit &= eval_condition(condition.as_str().ok_or("分段条件必须为字符串")?, scope)?;
+        }
+        if hit {
+            matched.push(case["expr"].as_str().ok_or("分段缺 expr")?);
+        }
     }
-    if matched.len()!=1 { return Err(format!("分段规则命中 {} 项，边界缺失或区间重叠，需补齐领域规则；不能默认零扣分",matched.len())); }
-    eval_expression(matched[0],scope)
+    if matched.len() != 1 {
+        return Err(format!(
+            "分段规则命中 {} 项，边界缺失或区间重叠，需补齐领域规则；不能默认零扣分",
+            matched.len()
+        ));
+    }
+    eval_expression(matched[0], scope)
 }
 
 pub fn validate_formula_cases(rule: &RuleDef, vars: &BTreeMap<String, f64>) -> Result<(), String> {
-    if let Some(cases)=rule.params.get("cases") {
-        let cases=cases.as_array().filter(|c|!c.is_empty()).ok_or("cases 必须为非空数组")?;
+    if let Some(cases) = rule.params.get("cases") {
+        let cases = cases
+            .as_array()
+            .filter(|c| !c.is_empty())
+            .ok_or("cases 必须为非空数组")?;
         for case in cases {
-            let conditions=case["when"].as_array().filter(|c|!c.is_empty()).ok_or("分段条件不可为空")?;
-            for condition in conditions {validate_condition(condition.as_str().ok_or("条件必须为字符串")?,vars)?;}
-            validate_expression(case["expr"].as_str().ok_or("分段缺 expr")?,vars)?;
+            let conditions = case["when"]
+                .as_array()
+                .filter(|c| !c.is_empty())
+                .ok_or("分段条件不可为空")?;
+            for condition in conditions {
+                validate_condition(condition.as_str().ok_or("条件必须为字符串")?, vars)?;
+            }
+            validate_expression(case["expr"].as_str().ok_or("分段缺 expr")?, vars)?;
         }
     }
     Ok(())
@@ -424,7 +453,12 @@ fn eval_assert(rule: &RuleDef, evidence: &EvidenceContext) -> RuleVerdict {
                 verdict.reason = Some("未引用任何证据".into());
                 return verdict;
             }
-            verdict.verdict = if evidence.all_have_locator { "pass" } else { "fail" }.into();
+            verdict.verdict = if evidence.all_have_locator {
+                "pass"
+            } else {
+                "fail"
+            }
+            .into();
             verdict.detail = Some(if evidence.all_have_locator {
                 format!("引用证据 {} 条，均具备原文定位", evidence.count)
             } else {
@@ -441,7 +475,10 @@ fn eval_assert(rule: &RuleDef, evidence: &EvidenceContext) -> RuleVerdict {
                 verdict.reason = Some("未引用任何证据".into());
                 return verdict;
             }
-            let ok = evidence.authorities.iter().any(|a| authority_rank(a) >= authority_rank(min));
+            let ok = evidence
+                .authorities
+                .iter()
+                .any(|a| authority_rank(a) >= authority_rank(min));
             verdict.verdict = if ok { "pass" } else { "fail" }.into();
             verdict.detail = Some(format!(
                 "要求至少 1 条 {} 级来源，实际：{}",
@@ -503,7 +540,6 @@ pub fn eval_expression(expr: &str, vars: &BTreeMap<String, f64>) -> Result<f64, 
     }
     Ok(value)
 }
-
 
 /// Evaluate a comparison such as `EQU != 0`, `Dm < 1` or the chained form
 /// `0 <= Dm < 1`. A bare expression is truthy when it is not zero.
@@ -586,7 +622,6 @@ fn split_comparisons(expr: &str) -> Result<(Vec<&str>, Vec<&'static str>), Strin
     Ok((operands, operators))
 }
 
-
 /// Syntax/variable check used by package lint. Arithmetic is not required to
 /// succeed (dummy inputs may divide by zero), but typos must be rejected.
 pub fn validate_expression(expr: &str, variables: &BTreeMap<String, f64>) -> Result<(), String> {
@@ -604,7 +639,10 @@ pub fn validate_expression(expr: &str, variables: &BTreeMap<String, f64>) -> Res
     Ok(())
 }
 
-pub fn validate_condition(condition: &str, variables: &BTreeMap<String, f64>) -> Result<(), String> {
+pub fn validate_condition(
+    condition: &str,
+    variables: &BTreeMap<String, f64>,
+) -> Result<(), String> {
     let (operands, operators) = split_comparisons(condition)?;
     for operand in &operands {
         validate_expression(operand, variables)?;
@@ -775,11 +813,19 @@ mod tests {
         let rule = threshold_rule();
         let ev = EvidenceContext::default();
 
-        let fail = evaluate_one(&rule, &facts(&[("financials.metrics.ebitda_margin.latest", 0.03)]), &ev);
+        let fail = evaluate_one(
+            &rule,
+            &facts(&[("financials.metrics.ebitda_margin.latest", 0.03)]),
+            &ev,
+        );
         assert_eq!(fail.verdict, "fail");
         assert!(fail.blocks());
 
-        let pass = evaluate_one(&rule, &facts(&[("financials.metrics.ebitda_margin.latest", 0.2)]), &ev);
+        let pass = evaluate_one(
+            &rule,
+            &facts(&[("financials.metrics.ebitda_margin.latest", 0.2)]),
+            &ev,
+        );
         assert_eq!(pass.verdict, "pass");
 
         let na = evaluate_one(&rule, &FactSet::default(), &ev);
@@ -900,9 +946,18 @@ mod tests {
             authority: "B".into(),
             status: "confirmed".into(),
             severity: "error".into(),
-            inputs: [("N", "current"), ("P", "prior")].iter().map(|(k, m)| {
-                (k.to_string(), RuleInput { metric: m.to_string(), required: true })
-            }).collect(),
+            inputs: [("N", "current"), ("P", "prior")]
+                .iter()
+                .map(|(k, m)| {
+                    (
+                        k.to_string(),
+                        RuleInput {
+                            metric: m.to_string(),
+                            required: true,
+                        },
+                    )
+                })
+                .collect(),
             ..Default::default()
         };
         let evidence = EvidenceContext::default();
@@ -919,7 +974,11 @@ mod tests {
             assert!(evaluate_one(&computation, &raw, &evidence).blocks());
         }
         rule.claim.clear();
-        let loss = evaluate_one(&rule, &facts(&[("current", -20.0), ("prior", 10.0)]), &evidence);
+        let loss = evaluate_one(
+            &rule,
+            &facts(&[("current", -20.0), ("prior", 10.0)]),
+            &evidence,
+        );
         assert_eq!(loss.verdict, "pass");
         assert_eq!(loss.actual, Some(-300.0));
     }
@@ -948,15 +1007,24 @@ mod tests {
             all_have_locator: true,
             count: 1,
         };
-        assert_eq!(evaluate_one(&rule, &FactSet::default(), &ok).verdict, "pass");
+        assert_eq!(
+            evaluate_one(&rule, &FactSet::default(), &ok).verdict,
+            "pass"
+        );
         let bad = EvidenceContext {
             authorities: vec!["A".into()],
             all_have_locator: false,
             count: 1,
         };
-        assert_eq!(evaluate_one(&rule, &FactSet::default(), &bad).verdict, "fail");
+        assert_eq!(
+            evaluate_one(&rule, &FactSet::default(), &bad).verdict,
+            "fail"
+        );
         let none = EvidenceContext::default();
-        assert_eq!(evaluate_one(&rule, &FactSet::default(), &none).verdict, "not_evaluable");
+        assert_eq!(
+            evaluate_one(&rule, &FactSet::default(), &none).verdict,
+            "not_evaluable"
+        );
     }
 }
 
@@ -969,7 +1037,9 @@ mod assert_tests {
             id: "K-ASSERT-EVD-INDUSTRY-A".into(),
             check: "assert".into(),
             assert: "evidence_authority_min".into(),
-            params: [("level".to_string(), serde_json::json!("A"))].into_iter().collect(),
+            params: [("level".to_string(), serde_json::json!("A"))]
+                .into_iter()
+                .collect(),
             severity: "warning".into(),
             authority: "B".into(),
             status: "pending".into(),
@@ -995,7 +1065,10 @@ mod assert_tests {
             all_have_locator: true,
             count: 2,
         };
-        assert_eq!(evaluate_one(&rule, &FactSet::default(), &has_a).verdict, "pass");
+        assert_eq!(
+            evaluate_one(&rule, &FactSet::default(), &has_a).verdict,
+            "pass"
+        );
     }
 
     #[test]
@@ -1040,12 +1113,30 @@ mod severity_and_condition_tests {
 
     #[test]
     fn severity_decision_table() {
-        assert_eq!(rule("error", "A", "confirmed").effective_severity(), "error");
-        assert_eq!(rule("error", "A", "pending").effective_severity(), "warning");
-        assert_eq!(rule("error", "B", "confirmed").effective_severity(), "error");
-        assert_eq!(rule("error", "B", "pending").effective_severity(), "warning");
-        assert_eq!(rule("error", "C", "confirmed").effective_severity(), "warning");
-        assert_eq!(rule("warning", "A", "confirmed").effective_severity(), "warning");
+        assert_eq!(
+            rule("error", "A", "confirmed").effective_severity(),
+            "error"
+        );
+        assert_eq!(
+            rule("error", "A", "pending").effective_severity(),
+            "warning"
+        );
+        assert_eq!(
+            rule("error", "B", "confirmed").effective_severity(),
+            "error"
+        );
+        assert_eq!(
+            rule("error", "B", "pending").effective_severity(),
+            "warning"
+        );
+        assert_eq!(
+            rule("error", "C", "confirmed").effective_severity(),
+            "warning"
+        );
+        assert_eq!(
+            rule("warning", "A", "confirmed").effective_severity(),
+            "warning"
+        );
     }
 
     #[test]

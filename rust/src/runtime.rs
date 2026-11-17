@@ -13,7 +13,7 @@ use crate::store::{BlobStore, TaskFs};
 use anyhow::{anyhow, Result};
 use rusqlite::params;
 use serde_json::{json, Value};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use tokio::sync::broadcast;
 
 #[derive(Clone)]
@@ -28,7 +28,6 @@ pub struct AppState {
     pub hub: broadcast::Sender<crate::models::AfEvent>,
     pub delta_hub: broadcast::Sender<Value>,
     pub real: Arc<crate::real::RealRuntime>,
-    running: Arc<Mutex<std::collections::HashSet<String>>>,
 }
 
 impl AppState {
@@ -56,6 +55,22 @@ impl AppState {
         // completed answer. Do this only at runtime startup, never on DB reads.
         db.write(|tx| {
             tx.tx.execute("UPDATE messages SET stream_state='interrupted', stream_revision=stream_revision+1 WHERE stream_state='streaming'", [])?;
+            // No Pi process survives a restart. Report those executions as idle
+            // so supervision can rebuild them from their checkpoint instead of
+            // waiting forever on a run state whose process no longer exists.
+            let orphaned = tx.tx.execute(
+                "UPDATE executions SET run_state='IDLE', updated_at=? WHERE run_state IN ('RUNNING','COMPACTING')",
+                rusqlite::params![now_iso()],
+            )?;
+            if orphaned > 0 {
+                tx.audit(
+                    "runtime",
+                    None,
+                    Actor::af(),
+                    "execution.runtime_lost",
+                    json!({ "executions": orphaned, "reason": "AF restarted; runtime processes do not survive" }),
+                )?;
+            }
             Ok(())
         })?;
         let blobs = Arc::new(BlobStore::new(&config.data_dir));
@@ -88,6 +103,10 @@ impl AppState {
                 pi_dir.join("models.json"),
                 serde_json::to_vec_pretty(&models).unwrap_or_default(),
             )?;
+            std::fs::write(
+                pi_dir.join("settings.json"),
+                serde_json::to_vec_pretty(&settings.pi_settings_config()).unwrap_or_default(),
+            )?;
         }
         std::fs::create_dir_all(config.data_dir.join("db"))?;
         let (delta_hub, _) = broadcast::channel(2048);
@@ -102,15 +121,7 @@ impl AppState {
             settings,
             blobs,
             task_fs,
-            running: Arc::new(Mutex::new(std::collections::HashSet::new())),
         })
-    }
-
-    pub fn is_running(&self, key: &str) -> bool {
-        self.running
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .contains(key)
     }
 }
 
@@ -365,10 +376,13 @@ pub fn start_main_if_needed(state: &AppState, task_id: &str) -> Result<bool> {
     if pending_checkpoint_count(state, task_id)? > 0 {
         return Ok(false);
     }
-    if state.is_running(&format!("main:{}", task_id)) {
+    let main_execution = latest_main_execution(state, task_id)?;
+    // Real executions are tracked by execution ID, not the legacy simulated
+    // engine's `main:<task>` key. An idle live process can receive a prompt;
+    // a running one must not receive a second copy of the original task.
+    if state.real.is_alive(&main_execution) {
         return Ok(false);
     }
-    let main_execution = latest_main_execution(state, task_id)?;
     state.db.write(|tx| {
         tx.audit(
             task_id,
@@ -433,8 +447,12 @@ pub fn answer_request_side_effects(
             request["execution_id"].as_str(),
         )?;
     }
-    if meta.get("checkpointId").is_some() {
+    if meta.get("validationDecision").and_then(Value::as_bool) == Some(true) {
+        crate::real::resume_validation_decision(state, task_id, request, answer, &meta)?;
+    } else if meta.get("checkpointId").is_some() {
         start_main_if_needed(state, task_id)?;
+    } else if meta.get("askId").and_then(Value::as_str).is_some() {
+        crate::real::resume_answered_question(state, task_id, request, answer)?;
     }
     Ok(())
 }
@@ -508,6 +526,81 @@ pub fn confirm_report(
         if matches!(task_status.as_str(), "STOPPED" | "STOPPING") {
             return Err(anyhow!("task is stopped"));
         }
+        // Re-check adopted modules and recursive dependencies inside the
+        // confirmation transaction. A READY label alone is not proof.
+        crate::real::revalidate_task_deliveries(&tx.tx, task_id)?;
+        let report = get_json(
+            &tx.tx,
+            "SELECT * FROM artifact_versions WHERE id=? AND task_id=?",
+            params![version_id, task_id],
+        )?
+        .ok_or_else(|| anyhow!("report version not found"))?;
+        let meta: Value = report["meta"]
+            .as_str()
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or_else(|| serde_json::json!({}));
+        let module_delivery = meta["deliverableId"].as_str();
+        if module_delivery.is_none() {
+            // Legacy reports remain readable/downloadable, but a task that has
+            // already entered the module contract cannot complete through the
+            // old report-confirmation path.
+            let modular: i64 = tx.tx.query_row(
+                "SELECT (SELECT COUNT(*) FROM task_specs WHERE task_id=?)
+                      + (SELECT COUNT(*) FROM deliverables WHERE task_id=?)",
+                params![task_id, task_id],
+                |row| row.get(0),
+            )?;
+            if modular > 0 {
+                return Err(anyhow!(
+                    "该任务已使用模块化契约；旧报告确认路径已停用，请通过 af_deliver 统一交付并在“依据与交付”确认"
+                ));
+            }
+        }
+        if let Some(deliverable_id) = module_delivery {
+            let deliverable = get_json(
+                &tx.tx,
+                "SELECT id,status,form,result_refs FROM deliverables WHERE id=? AND task_id=?",
+                params![deliverable_id, task_id],
+            )?
+            .ok_or_else(|| anyhow!("交付记录不存在，请重新组装"))?;
+            let refs: Vec<Value> = deliverable["result_refs"]
+                .as_str()
+                .and_then(|raw| serde_json::from_str(raw).ok())
+                .unwrap_or_default();
+            crate::real::delivery_gate(
+                &tx.tx,
+                task_id,
+                deliverable["form"].as_str().unwrap_or("document"),
+                &refs,
+            )?;
+            match deliverable["status"].as_str() {
+                Some("READY") => {
+                    tx.tx.execute(
+                        "UPDATE deliverables SET status='DELIVERED', delivered_at=?, review_reason=NULL WHERE id=? AND status='READY'",
+                        params![now_iso(), deliverable_id],
+                    )?;
+                    tx.audit(
+                        task_id,
+                        None,
+                        Actor::user(user_id),
+                        "delivery.confirmed",
+                        serde_json::json!({
+                            "deliverableId": deliverable_id,
+                            "artifactVersionId": version_id,
+                            "confirmedBy": user_id,
+                        }),
+                    )?;
+                    crate::real::refresh_task_status_from_deliveries(&tx.tx, task_id)?;
+                }
+                Some("DELIVERED") => {}
+                other => {
+                    return Err(anyhow!(
+                        "该交付当前状态为 {}，已不能确认；请按最新模块版本重新组装",
+                        other.unwrap_or("缺失")
+                    ));
+                }
+            }
+        }
         let review = crate::snapshot::report_review_state(&tx.tx, task_id)?
             .ok_or_else(|| anyhow!("report not found"))?;
         if review["versionId"].as_str() != Some(version_id) {
@@ -516,15 +609,9 @@ pub fn confirm_report(
         if review["state"].as_str() == Some("superseded") {
             return Err(anyhow!("已收到新的意见，请等待新版本报告生成后再复核"));
         }
-        if review["state"].as_str() == Some("confirmed") {
+        if review["state"].as_str() == Some("confirmed") && module_delivery.is_none() {
             return Ok(());
         }
-        let report = get_json(
-            &tx.tx,
-            "SELECT * FROM artifact_versions WHERE id=? AND task_id=?",
-            params![version_id, task_id],
-        )?
-        .ok_or_else(|| anyhow!("report version not found"))?;
         tx.tx.execute(
             "UPDATE tasks SET status='DELIVERED', updated_at=? WHERE id=?",
             params![now_iso(), task_id],
@@ -746,6 +833,6 @@ pub fn recover_main(state: &AppState, task_id: &str, user_id: &str) -> Result<()
         Ok(())
     })?;
     crate::real::start_main(state, task_id, Some(
-        "【AF 人工恢复】用户要求继续完成未完成的工作。复用已验收的子结果，保留领域规则和证据门禁。先完成下一项必要工具调用，不重新规划已完成部分。若仅剩报告渲染，按冻结交付契约逐章调用 af_report_render(draft=true) 保存完整分析、比较表及图示，最后 useDraft=true、sections=[] 合成。每章充分解释事实、趋势、信用影响与缺口；复用已有 findings 和已核实 claims，不重做已验收研究，也不能为避免输出上限牺牲报告深度。正文用双花括号 {{claim:<metric>}}，不足以支撑的定量分析明确列为待核实，不编造，不略过必答章节。调用失败则仅按具体错误修正。只有报告工具实际成功才说明已交付。",
+        "【AF 人工恢复】用户要求继续完成未完成的工作。复用已验收的子结果，保留领域规则和证据门禁。先完成下一项必要工具调用，不重新规划已完成部分。若仅剩报告渲染，按冻结交付契约逐章调用 af_report_render(draft=true) 保存完整分析、比较表及图示，最后 useDraft=true、sections=[] 合成。每章充分解释事实、趋势、信用影响与适用边界；复用已有 findings 和已核实 claims，不重做已验收研究，也不能为避免输出上限牺牲报告深度。正文用双花括号 {{claim:<metric>}}，不足以支撑的定量分析先取证和计算；确实无法取得的业务输入在生成过程中集中询问用户，不把未闭环占位留入正式报告，不编造，不略过必答章节。调用失败则仅按具体错误修正。只有报告工具实际成功才说明已交付。",
     ))
 }

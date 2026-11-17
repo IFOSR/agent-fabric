@@ -333,7 +333,10 @@ mod coverage_tests {
             unit: "ratio".into(),
             ..Default::default()
         };
-        let reports = replay(&[fixture_with(ReplayExpectation::default())], &[rule.clone()]);
+        let reports = replay(
+            &[fixture_with(ReplayExpectation::default())],
+            &[rule.clone()],
+        );
         assert!(!reports[0].ok());
         assert_eq!(reports[0].uncovered, vec!["K-RULE-NEW-BLOCK"]);
 

@@ -168,6 +168,16 @@ pub struct DeliverySectionDef {
 #[serde(rename_all = "camelCase")]
 pub struct DeliveryDef {
     #[serde(default)]
+    pub instructions: String,
+    #[serde(default)]
+    pub decision_policy: Option<crate::credit_decision::DecisionPolicy>,
+    /// Explicit authorization for supervisor composition; legacy tasks stay manual.
+    #[serde(default)]
+    pub auto_compose: bool,
+    /// Empty is legacy report delivery; formal_decision cannot finish on research.
+    #[serde(default)]
+    pub completion_target: String,
+    #[serde(default)]
     pub obligations: Vec<crate::assurance::Obligation>,
     #[serde(default)]
     pub summary: String,
@@ -230,6 +240,10 @@ pub struct FieldSource {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditableScenario {
+    #[serde(default)]
+    pub domain_metrics: BTreeMap<String, crate::domain::manifest::MetricDef>,
+    #[serde(default)]
+    pub build_report: Option<crate::domain::build::BuildReport>,
     #[serde(default = "schema_version")]
     pub schema_version: u32,
     #[serde(default)]
@@ -280,7 +294,9 @@ fn schema_version() -> u32 {
 impl Default for EditableScenario {
     fn default() -> Self {
         Self {
+            build_report: None,
             schema_version: SCHEMA_VERSION,
+            domain_metrics: BTreeMap::new(),
             business: BusinessDef::default(),
             roles: BTreeMap::new(),
             knowledge: Vec::new(),
@@ -334,7 +350,13 @@ impl EditableScenario {
             .unwrap_or(false)
     }
 
-    pub fn mark_source(&mut self, pointer: &str, kind: &str, source_ref: Option<&str>, manual: bool) {
+    pub fn mark_source(
+        &mut self,
+        pointer: &str,
+        kind: &str,
+        source_ref: Option<&str>,
+        manual: bool,
+    ) {
         self.field_sources.insert(
             pointer.to_string(),
             FieldSource {
@@ -372,6 +394,8 @@ pub fn default_main_tools() -> Vec<String> {
         "af.update_assignment",
         "af.recover_execution",
         "af.review_result",
+        "af.deliver_self",
+        "af.deliver",
         "af.context_read",
         "af.context_commit",
         "af.ask_user",
@@ -498,6 +522,8 @@ pub struct EffectivePlugin {
 #[serde(rename_all = "camelCase")]
 pub struct EffectiveScenario {
     #[serde(default)]
+    pub build_report: Option<crate::domain::build::BuildReport>,
+    #[serde(default)]
     pub schema_version: u32,
     #[serde(default)]
     pub scenario_id: String,
@@ -540,6 +566,7 @@ pub struct EffectiveScenario {
 impl Default for EffectiveScenario {
     fn default() -> Self {
         Self {
+            build_report: None,
             schema_version: SCHEMA_VERSION,
             scenario_id: String::new(),
             revision_id: String::new(),
@@ -645,4 +672,3 @@ impl EffectiveScenario {
         }
     }
 }
-

@@ -117,13 +117,25 @@ fn default_primary_hosts() -> Vec<String> {
     PRIMARY_HOSTS.iter().map(|s| (*s).to_string()).collect()
 }
 fn default_non_evidence_hosts() -> Vec<String> {
-    NON_EVIDENCE_HOSTS.iter().map(|s| (*s).to_string()).collect()
-}
-fn default_primary_doc_types() -> Vec<String> {
-    ["年度报告", "年报", "审计报告", "招股说明书", "公告", "监管处罚", "行政处罚", "统计公报"]
+    NON_EVIDENCE_HOSTS
         .iter()
         .map(|s| (*s).to_string())
         .collect()
+}
+fn default_primary_doc_types() -> Vec<String> {
+    [
+        "年度报告",
+        "年报",
+        "审计报告",
+        "招股说明书",
+        "公告",
+        "监管处罚",
+        "行政处罚",
+        "统计公报",
+    ]
+    .iter()
+    .map(|s| (*s).to_string())
+    .collect()
 }
 fn default_material_level() -> String {
     "C".into()
@@ -188,9 +200,16 @@ pub fn authority_with(
     meta: &Value,
     name: &str,
 ) -> &'static str {
-    if meta["docType"] == "scenario-assumption" { return "C"; }
+    if meta["docType"] == "scenario-assumption" || meta["docType"] == "frozen-calculation-parameter"
+    {
+        return "C";
+    }
     // Institution registration wins (admin sets this, never an agent request).
-    if let Some(level) = meta.get("authority").and_then(Value::as_str).and_then(level_of) {
+    if let Some(level) = meta
+        .get("authority")
+        .and_then(Value::as_str)
+        .and_then(level_of)
+    {
         return level;
     }
     match kind {
@@ -224,10 +243,7 @@ pub fn authority_with(
                     }
                 }
             }
-            let declared = meta
-                .get("docType")
-                .and_then(Value::as_str)
-                .unwrap_or("");
+            let declared = meta.get("docType").and_then(Value::as_str).unwrap_or("");
             let eligible = policy.is_primary_doc(declared) || policy.is_primary_doc(name);
             if eligible {
                 // Still C: eligibility needs an origin or institutional sign-off.
@@ -253,12 +269,22 @@ mod tests {
         let mut policy = AuthorityPolicy::default();
         policy.primary_hosts.push("bank.example.com".into());
         assert_eq!(
-            authority_with(&policy, "web_source", &json!({ "url": "https://bank.example.com/a" }), ""),
+            authority_with(
+                &policy,
+                "web_source",
+                &json!({ "url": "https://bank.example.com/a" }),
+                ""
+            ),
             "A"
         );
         // Non-primary hosts still fall back to B.
         assert_eq!(
-            authority_with(&policy, "web_source", &json!({ "url": "https://other.example.com/a" }), ""),
+            authority_with(
+                &policy,
+                "web_source",
+                &json!({ "url": "https://other.example.com/a" }),
+                ""
+            ),
             "B"
         );
     }
@@ -266,7 +292,8 @@ mod tests {
     #[test]
     fn uploads_are_elevated_only_with_a_primary_origin() {
         let policy = AuthorityPolicy::default();
-        let upload = |meta: serde_json::Value| authority_with(&policy, "material", &meta, "年度报告.pdf");
+        let upload =
+            |meta: serde_json::Value| authority_with(&policy, "material", &meta, "年度报告.pdf");
         assert_eq!(upload(json!({})), "C");
         assert_eq!(
             upload(json!({ "originUrl": "https://www.cninfo.com.cn/x.pdf" })),
@@ -289,9 +316,18 @@ mod tests {
             web("https://static.sse.com.cn/disclosure/listedinfo/announcement/c/new/2026-04-29/601012_20260429_9H2T.pdf"),
             "A"
         );
-        assert_eq!(web("https://www.cninfo.com.cn/new/disclosure/detail?stockCode=601012"), "A");
-        assert_eq!(web("http://www.nea.gov.cn/2026-01/20/c_1310780000.htm"), "A");
-        assert_eq!(web("https://www.stats.gov.cn/sj/zxfb/202601/t20260120_1.html"), "A");
+        assert_eq!(
+            web("https://www.cninfo.com.cn/new/disclosure/detail?stockCode=601012"),
+            "A"
+        );
+        assert_eq!(
+            web("http://www.nea.gov.cn/2026-01/20/c_1310780000.htm"),
+            "A"
+        );
+        assert_eq!(
+            web("https://www.stats.gov.cn/sj/zxfb/202601/t20260120_1.html"),
+            "A"
+        );
         assert_eq!(web("https://www.sec.gov/Archives/edgar/data/1/x.htm"), "A");
     }
 
@@ -328,4 +364,3 @@ mod tests {
         );
     }
 }
-

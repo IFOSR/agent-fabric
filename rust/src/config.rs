@@ -58,6 +58,8 @@ fn default_execution_token_ttl() -> u64 {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LimitsConfig {
+    #[serde(default = "default_report_no_progress_limit")]
+    pub report_no_progress_limit: u32,
     #[serde(default = "default_parallel")]
     pub max_parallel_children: u32,
     #[serde(default = "default_inactivity")]
@@ -69,6 +71,9 @@ pub struct LimitsConfig {
 fn default_parallel() -> u32 {
     10
 }
+fn default_report_no_progress_limit() -> u32 {
+    5
+}
 fn default_inactivity() -> u64 {
     1800
 }
@@ -76,7 +81,7 @@ fn default_approval_timeout() -> u64 {
     86400
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PoliciesConfig {
     #[serde(default = "default_creator_permissions")]
@@ -99,6 +104,20 @@ pub struct PoliciesConfig {
     pub retention_days: u32,
 }
 
+impl Default for PoliciesConfig {
+    fn default() -> Self {
+        Self {
+            grant_creator_permissions: default_creator_permissions(),
+            role_tools: Default::default(),
+            disabled_tools: Vec::new(),
+            approval_required: Vec::new(),
+            limits: LimitsConfig::default(),
+            default_task_access: Vec::new(),
+            retention_days: default_retention(),
+        }
+    }
+}
+
 fn default_creator_permissions() -> Vec<String> {
     [
         "view", "operate", "answer", "approve", "stop", "audit", "export",
@@ -111,27 +130,110 @@ fn default_retention() -> u32 {
     90
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScenarioConfig {
     #[serde(default = "default_scenario_dir")]
     pub dir: String,
 }
+impl Default for ScenarioConfig {
+    fn default() -> Self {
+        Self {
+            dir: default_scenario_dir(),
+        }
+    }
+}
 fn default_scenario_dir() -> String {
     "scenarios/bank-credit-research".into()
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MaterialsConfig {
     #[serde(default = "default_max_file")]
     pub max_file_bytes: usize,
 }
+impl Default for MaterialsConfig {
+    fn default() -> Self {
+        Self {
+            max_file_bytes: default_max_file(),
+        }
+    }
+}
 fn default_max_file() -> usize {
     128 * 1024 * 1024
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[cfg(test)]
+mod default_tests {
+    use super::*;
+
+    #[test]
+    fn omitted_sections_match_empty_sections_and_keep_explicit_restrictions() {
+        let omitted: FileConfig = serde_yaml::from_str("projectId: minimal").unwrap();
+        let empty: FileConfig = serde_yaml::from_str("policies: {}\nmaterials: {}").unwrap();
+        assert_eq!(
+            omitted.policies.grant_creator_permissions,
+            empty.policies.grant_creator_permissions
+        );
+        assert_eq!(
+            omitted.policies.grant_creator_permissions,
+            default_creator_permissions()
+        );
+        assert_eq!(omitted.materials.max_file_bytes, default_max_file());
+        assert_eq!(
+            omitted.materials.max_file_bytes,
+            empty.materials.max_file_bytes
+        );
+        let restricted: FileConfig = serde_yaml::from_str(
+            "policies:\n  grantCreatorPermissions: []\nmaterials:\n  maxFileBytes: 1024",
+        )
+        .unwrap();
+        assert!(restricted.policies.grant_creator_permissions.is_empty());
+        assert_eq!(restricted.materials.max_file_bytes, 1024);
+    }
+
+    #[test]
+    fn omitted_web_and_runtime_sections_have_working_budgets() {
+        let omitted: FileConfig = serde_yaml::from_str("projectId: minimal").unwrap();
+        let empty: FileConfig = serde_yaml::from_str("web: {}\nscenario: {}\nruntime: {}").unwrap();
+        let a = &omitted.web;
+        let b = &empty.web;
+        assert_eq!(a.max_results, 10);
+        assert_eq!(a.max_results, b.max_results);
+        assert_eq!(a.search_provider, b.search_provider);
+        assert_eq!(a.fetch_provider, b.fetch_provider);
+        assert_eq!(a.deepseek_base_url, b.deepseek_base_url);
+        assert_eq!(a.search_timeout_ms, b.search_timeout_ms);
+        assert!(a.search_timeout_ms > 0);
+        assert_eq!(a.fetch_timeout_ms, b.fetch_timeout_ms);
+        assert_eq!(a.max_bytes, b.max_bytes);
+        assert_eq!(a.max_pdf_bytes, b.max_pdf_bytes);
+        assert_eq!(a.max_fetch_chars, b.max_fetch_chars);
+        assert!(a.max_fetch_chars > 0);
+        assert!(a.scrape_fallback);
+        assert_eq!(a.scrape_fallback, b.scrape_fallback);
+        assert_eq!(a.cache_ttl_seconds, b.cache_ttl_seconds);
+        assert_eq!(omitted.scenario.dir, empty.scenario.dir);
+        assert_eq!(omitted.runtime.backend, "local");
+        assert_eq!(omitted.runtime.backend, empty.runtime.backend);
+        let profile: ProfileConfig = serde_yaml::from_str("{}").unwrap();
+        assert_eq!(ProfileConfig::default().max_tokens, profile.max_tokens);
+        assert_eq!(
+            ProfileConfig::default().context_window,
+            profile.context_window
+        );
+        let explicit: FileConfig = serde_yaml::from_str(
+            "web:\n  maxResults: 2\n  scrapeFallback: false\n  maxFetchChars: 500",
+        )
+        .unwrap();
+        assert_eq!(explicit.web.max_results, 2);
+        assert!(!explicit.web.scrape_fallback);
+        assert_eq!(explicit.web.max_fetch_chars, 500);
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileConfig {
     #[serde(default)]
@@ -143,6 +245,16 @@ pub struct ProfileConfig {
     /// Model context window in tokens; drives Pi's compaction threshold.
     #[serde(default = "default_context_window")]
     pub context_window: u32,
+}
+impl Default for ProfileConfig {
+    fn default() -> Self {
+        Self {
+            provider: String::new(),
+            name: String::new(),
+            max_tokens: default_max_tokens(),
+            context_window: default_context_window(),
+        }
+    }
 }
 fn default_context_window() -> u32 {
     128_000
@@ -156,6 +268,85 @@ fn default_max_tokens() -> u32 {
 pub struct ModelConfig {
     #[serde(default)]
     pub profiles: std::collections::HashMap<String, ProfileConfig>,
+}
+
+/// Recovery policy for model truncation, context compaction and stalled
+/// executions. Thresholds are configuration, not constants: fault tests and
+/// operators tune them without recompiling.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecoveryConfig {
+    /// Output budget AF tries to keep available on every request.
+    #[serde(default = "default_target_output")]
+    pub target_output_tokens: u32,
+    /// A request whose final output budget falls below this is considered
+    /// unrunnable for business work (reasoning alone would consume it).
+    #[serde(default = "default_min_output")]
+    pub min_output_tokens: u32,
+    /// Fixed room kept free for the input estimate being too low.
+    #[serde(default = "default_safety_margin")]
+    pub safety_margin_tokens: u32,
+    /// Consecutive recovery attempts that produced no new evidence before AF
+    /// declares the execution blocked. Progress resets the counter.
+    #[serde(default = "default_max_stalled")]
+    pub max_stalled_attempts: u32,
+    /// Upper bound on recovery operations for one execution generation.
+    #[serde(default = "default_max_recovery")]
+    pub max_recovery_attempts: u32,
+    /// Minimum seconds between two automated prompts to the same execution.
+    #[serde(default = "default_retry_backoff")]
+    pub retry_backoff_seconds: u64,
+    /// Recent context kept verbatim when AF builds a boundary compaction.
+    #[serde(default = "default_keep_recent")]
+    pub keep_recent_tokens: u32,
+    /// Maximum characters of a generated checkpoint/compaction summary.
+    #[serde(default = "default_checkpoint_chars")]
+    pub checkpoint_max_chars: usize,
+    /// Allow AF to rebuild a session from the durable checkpoint when in-place
+    /// recovery keeps failing.
+    #[serde(default = "default_true")]
+    pub rebuild_sessions: bool,
+}
+
+fn default_target_output() -> u32 {
+    8192
+}
+fn default_min_output() -> u32 {
+    2048
+}
+fn default_safety_margin() -> u32 {
+    4096
+}
+fn default_max_stalled() -> u32 {
+    3
+}
+fn default_max_recovery() -> u32 {
+    6
+}
+fn default_retry_backoff() -> u64 {
+    90
+}
+fn default_keep_recent() -> u32 {
+    20_000
+}
+fn default_checkpoint_chars() -> usize {
+    12_000
+}
+
+impl Default for RecoveryConfig {
+    fn default() -> Self {
+        Self {
+            target_output_tokens: default_target_output(),
+            min_output_tokens: default_min_output(),
+            safety_margin_tokens: default_safety_margin(),
+            max_stalled_attempts: default_max_stalled(),
+            max_recovery_attempts: default_max_recovery(),
+            retry_backoff_seconds: default_retry_backoff(),
+            keep_recent_tokens: default_keep_recent(),
+            checkpoint_max_chars: default_checkpoint_chars(),
+            rebuild_sessions: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -198,21 +389,51 @@ impl Default for PiConfig {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RuntimeConfig {
     #[serde(default = "default_runtime_backend")]
     pub backend: String,
 }
+impl Default for RuntimeConfig {
+    fn default() -> Self {
+        Self {
+            backend: default_runtime_backend(),
+        }
+    }
+}
 fn default_runtime_backend() -> String {
     "local".into()
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WebConfig {
     #[serde(default = "default_web_results")]
     pub max_results: u32,
+    /// `auto` | `deepseek` | `scrape`. `auto` prefers DeepSeek when a key is
+    /// configured and falls back to HTML search engines otherwise.
+    #[serde(default = "default_search_provider")]
+    pub search_provider: String,
+    /// Same values as `searchProvider`, for `af.web_fetch`.
+    #[serde(default = "default_search_provider")]
+    pub fetch_provider: String,
+    /// Optional DeepSeek Search & Fetch key override. Normally left empty: the
+    /// tools reuse the key of the `deepseek` provider already registered in the
+    /// model settings (or `DEEPSEEK_API_KEY` in the environment).
+    #[serde(default)]
+    pub deepseek_api_key: String,
+    #[serde(default = "default_deepseek_base_url")]
+    pub deepseek_base_url: String,
+    #[serde(default = "default_search_timeout_ms")]
+    pub search_timeout_ms: u64,
+    /// Ask DeepSeek to return page bodies in `content`. Off by default: AF keeps
+    /// `af.web_fetch` as the only way to turn a page into evidence.
+    #[serde(default)]
+    pub deepseek_need_content: bool,
+    /// Fall back to Sogou/360/Bing when the configured API provider fails.
+    #[serde(default = "default_true")]
+    pub scrape_fallback: bool,
     #[serde(default = "default_web_fetch_timeout_ms")]
     pub fetch_timeout_ms: u64,
     #[serde(default = "default_web_max_bytes")]
@@ -224,8 +445,36 @@ pub struct WebConfig {
     #[serde(default = "default_web_cache_ttl")]
     pub cache_ttl_seconds: u64,
 }
+impl Default for WebConfig {
+    fn default() -> Self {
+        Self {
+            max_results: default_web_results(),
+            search_provider: default_search_provider(),
+            fetch_provider: default_search_provider(),
+            deepseek_api_key: String::new(),
+            deepseek_base_url: default_deepseek_base_url(),
+            search_timeout_ms: default_search_timeout_ms(),
+            deepseek_need_content: false,
+            scrape_fallback: true,
+            fetch_timeout_ms: default_web_fetch_timeout_ms(),
+            max_bytes: default_web_max_bytes(),
+            max_pdf_bytes: default_web_max_pdf_bytes(),
+            max_fetch_chars: default_web_max_fetch_chars(),
+            cache_ttl_seconds: default_web_cache_ttl(),
+        }
+    }
+}
 fn default_web_results() -> u32 {
     10
+}
+fn default_search_provider() -> String {
+    "auto".into()
+}
+fn default_deepseek_base_url() -> String {
+    "https://api.deepseek.com".into()
+}
+fn default_search_timeout_ms() -> u64 {
+    30_000
 }
 fn default_web_fetch_timeout_ms() -> u64 {
     120_000
@@ -267,6 +516,8 @@ pub struct FileConfig {
     #[serde(default)]
     pub pi: PiConfig,
     #[serde(default)]
+    pub recovery: RecoveryConfig,
+    #[serde(default)]
     pub runtime: RuntimeConfig,
     #[serde(default)]
     pub web: WebConfig,
@@ -293,6 +544,7 @@ impl Default for FileConfig {
             materials: MaterialsConfig::default(),
             model: ModelConfig::default(),
             pi: PiConfig::default(),
+            recovery: RecoveryConfig::default(),
             runtime: RuntimeConfig::default(),
             web: WebConfig::default(),
         }
@@ -320,6 +572,7 @@ impl Default for AuthConfig {
 impl Default for LimitsConfig {
     fn default() -> Self {
         Self {
+            report_no_progress_limit: default_report_no_progress_limit(),
             max_parallel_children: default_parallel(),
             inactivity_timeout_seconds: default_inactivity(),
             approval_timeout_seconds: default_approval_timeout(),
@@ -348,6 +601,7 @@ pub struct Config {
     pub materials: MaterialsConfig,
     pub model: ModelConfig,
     pub pi: PiConfig,
+    pub recovery: RecoveryConfig,
     pub runtime: RuntimeConfig,
     pub web: WebConfig,
     pub allow_remote_internal: bool,
@@ -441,6 +695,21 @@ pub fn load_config(explicit_path: Option<&str>, data_dir_override: Option<&str>)
     if let Some(secret) = env_string("AF_SESSION_SECRET") {
         file.auth.session_secret = secret;
     }
+    // Web search provider credentials stay out of the repository: the deploy
+    // host injects the key, the YAML only carries the non-secret budget.
+    if let Some(key) = env_string("AF_DEEPSEEK_API_KEY").or_else(|| env_string("DEEPSEEK_API_KEY"))
+    {
+        file.web.deepseek_api_key = key;
+    }
+    if let Some(base) = env_string("AF_DEEPSEEK_BASE_URL") {
+        file.web.deepseek_base_url = base;
+    }
+    if let Some(provider) = env_string("AF_WEB_SEARCH_PROVIDER") {
+        file.web.search_provider = provider;
+    }
+    if let Some(provider) = env_string("AF_WEB_FETCH_PROVIDER") {
+        file.web.fetch_provider = provider;
+    }
     let data_dir = if Path::new(&file.data_dir).is_absolute() {
         PathBuf::from(&file.data_dir)
     } else {
@@ -465,6 +734,7 @@ pub fn load_config(explicit_path: Option<&str>, data_dir_override: Option<&str>)
         materials: file.materials,
         model: file.model,
         pi: file.pi,
+        recovery: file.recovery,
         runtime: file.runtime,
         web: file.web,
         allow_remote_internal: env_string("AF_ALLOW_REMOTE_INTERNAL")

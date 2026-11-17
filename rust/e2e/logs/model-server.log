@@ -1,4 +1,4 @@
-[2m2026-11-13T02:03:19.162584Z[0m [32m INFO[0m no business scenario directory; starting with an uninitialized workspace [3mdir[0m[2m=[0m/tmp/af-e2e-no-scenario-97797 [3mreason[0m[2m=[0mread scenario manifest /tmp/af-e2e-no-scenario-97797/scenario.yaml
-[2m2026-11-13T02:03:19.186671Z[0m [32m INFO[0m scenario builder task created [3mtask[0m[2m=[0mtask_4bcd0c6a05ce
-[2m2026-11-13T02:03:19.188278Z[0m [32m INFO[0m AF server listening [3maddress[0m[2m=[0m127.0.0.1:8921 [3mdata_dir[0m[2m=[0m/tmp/af-e2e-model.WMTuF4 [3mworkbench[0m[2m=[0m/Users/yuanjubian/program/agent-fabric/apps/workbench/dist [3mengine[0m[2m=[0m"rust"
-AF (Rust) listening on http://127.0.0.1:8921  data=/tmp/af-e2e-model.WMTuF4  scenario=/tmp/af-e2e-no-scenario-97797
+2026-11-14T06:09:06.767176Z  INFO no business scenario directory; starting with an uninitialized workspace dir=/tmp/af-e2e-no-scenario-11534 reason=read scenario manifest /tmp/af-e2e-no-scenario-11534/scenario.yaml
+2026-11-14T06:09:06.789828Z  INFO scenario builder task created task=task_781515993ae8
+2026-11-14T06:09:06.791358Z  INFO AF server listening address=127.0.0.1:8921 data_dir=/tmp/af-e2e-model.AvLoXP workbench=/Users/yuanjubian/program/agent-fabric/apps/workbench/dist engine="rust"
+AF (Rust) listening on http://127.0.0.1:8921  data=/tmp/af-e2e-model.AvLoXP  scenario=/tmp/af-e2e-no-scenario-11534

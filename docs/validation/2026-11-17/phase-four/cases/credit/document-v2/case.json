@@ -1,0 +1,1146 @@
+{
+  "base": "http://127.0.0.1:18930",
+  "user": "phase4credit",
+  "title": "第四阶段信贷文档v2｜流动性核验",
+  "form": "document",
+  "material": "/Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/phase-four/cases/credit/financial-summary-2025.txt",
+  "requirement": "请生成一份只包含流动性指标核验的短文档：由 financial-analyst 承担该模块的核算与解释并提交，你负责逐项验收后组装文档；内容必须包含主体、报告期、合并口径、公式、分子分母、单位、材料定位、结果和局限。不要扩展为完整信用报告，不要评分、准入或授信建议。材料已齐全，请直接执行。",
+  "startedAt": "2026-11-17T09:34:11.375Z",
+  "actions": [
+    "login via UI",
+    "created task via UI",
+    "uploaded material via UI: financial-summary-2025.txt",
+    "sent requirement via UI",
+    "downloaded Markdown and PDF via UI",
+    "confirmed delivery via UI"
+  ],
+  "taskId": "task_d47415c07092",
+  "observedState": "AWAITING_USER_REVIEW",
+  "lastTaskStatus": "REVIEWING",
+  "deliverables": [
+    {
+      "id": "dlv_a24b0a47f20c",
+      "form": "document",
+      "status": "READY",
+      "title": "华东精密制造有限公司 2025 年度流动性指标核验（短文档）",
+      "resultRefs": [
+        {
+          "claimCount": 12,
+          "contentDigest": "2356d521bc438d1d66dd0291db3ccb3d0f85fe2ad47d5d7d21918d95dc1dda74",
+          "contractId": "ct_aa4e6414a4efd3d656f4",
+          "deliveryMode": "DELEGATED",
+          "evidenceCount": 7,
+          "evidenceIds": [
+            "ev_029f96711fc1",
+            "ev_3e9f16f11310",
+            "ev_520900f3fbd5",
+            "ev_a97f72ecbc53",
+            "ev_aea677df733f",
+            "ev_bbec1958f8ca",
+            "ev_dad437e4ee2c"
+          ],
+          "findingIds": [
+            "find_1e5f9a39c3aa",
+            "find_b73e5489b096"
+          ],
+          "nodeId": "n1",
+          "resultId": "res_d1e0820c62ed",
+          "reviewState": "ACCEPTED",
+          "standardDigest": "9b98088da0400ef4f9338a152520b98c32b344466d34b540610921ffa396213a",
+          "title": "仅限流动比率单一指标：识别主体（华东精密制造有限公司）、报告期（2025年度，报表日 2025-12-31）、合并口径、货币单位；按冻结规则 K-CALC-FIN-CURRENT（CA / CL，单位 times）以 af_calculate 计算；提交 finding 引用 K-CALC-FIN-CURRENT，claims 包含 CA、CL 与 current_ratio 并绑定证据；说明分子分母原值、材料定位、结果含义与局限；不扩展到完整信用报告，不做评分、准入或授信建议。",
+          "version": 1
+        }
+      ]
+    }
+  ],
+  "plan": [
+    {
+      "nodeId": "n1",
+      "title": "流动性指标（流动比率）核算与解释",
+      "assignee": "financial-analyst",
+      "status": "DONE",
+      "spec": {
+        "contractId": "ct_aa4e6414a4efd3d656f4",
+        "standards": [
+          {
+            "detail": "核对主体、期间、口径、货币单位和材料定位；引用 K-CALC-FIN-CURRENT 的输入及结果；解释与数值一致；方法不适用时说明输入依据，不生成虚假数值。",
+            "id": "STD-LIQUIDITY",
+            "knowledgeRefs": [
+              "K-VALIDATION-LIQUIDITY"
+            ],
+            "metrics": [
+              "financials.metrics.current_ratio.latest"
+            ],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "同口径流动比率核验",
+            "source": "module:liquidity"
+          },
+          {
+            "detail": "",
+            "id": "C1-SUBJECT-PERIOD-SCOPE",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "明确并引用主体、报告期、合并/单体口径与货币单位，四项均给出材料证据定位",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "C2-FORMULA-TRACE",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "给出公式（CA/CL）、分子分母原值及其材料定位，计算公式结果由 af_calculate 产生，不得手填",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "C3-UNIT-CONSISTENCY",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "分子分母同单位（人民币万元）并说明输出单位 times，给出单位换算说明",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "C4-LIMITATION",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "显式说明局限：单期/单指标、材料为合成数据非审计报告、不得推出偿债安全、信用评分或授信决定",
+            "source": "task"
+          }
+        ],
+        "expectedOutput": "findings（CA/CL/current_ratio claims 与 citations）+ af_calculate 计算记录 + 逐项 standardResponses 的 af_submit_result。"
+      }
+    },
+    {
+      "nodeId": "n2",
+      "title": "逐项验收并组装流动性指标短文档（内部步骤）",
+      "assignee": "main",
+      "status": "DONE",
+      "spec": {
+        "contractId": "ct_66c6d7ff42d4877910e9",
+        "standards": [
+          {
+            "detail": "",
+            "id": "C5-ACCEPTANCE",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "对 n1 每条必需标准记录 pass 与判断依据，未通过则退回原责任方",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "C6-DOC-SCOPE",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "组装后的文档仅含流动性指标核验章节，包含主体、报告期、合并口径、公式、分子分母、单位、材料定位、结果与局限；不含评分、准入或授信建议",
+            "source": "task"
+          }
+        ],
+        "expectedOutput": "验收记录（af_review_result）+ 章节组装映射与发布预检结论（af_report_render 已发布章节）"
+      }
+    }
+  ],
+  "executions": [
+    {
+      "id": "exec_0884a507bf5e",
+      "role": "main",
+      "stage": "MAIN_BUSY",
+      "runState": "RUNNING"
+    },
+    {
+      "id": "exec_02fceab1bc48",
+      "role": "financial-analyst",
+      "stage": "COMPLETED",
+      "runState": "IDLE"
+    },
+    {
+      "id": "exec_48683415c2ad",
+      "role": "financial-analyst",
+      "stage": "COMPLETED",
+      "runState": "IDLE"
+    }
+  ],
+  "results": [
+    {
+      "role": "financial-analyst",
+      "review": {
+        "createdAt": "2026-11-17T09:35:39.467Z",
+        "decision": "accept",
+        "feedback": "逐项核对材料原文与冻结规则：主体 ev_520900f3fbd5（第1行“华东精密制造有限公司”）、期间 ev_3e9f16f11310（第2行“2025 年度财务摘要（合并口径）”）与 ev_bbec1958f8ca（第3行“报表日：2025-12-31”）、口径 ev_2cf3b4e78abc（第7行“合并口径，期末数”）与 ev_aea677df733f（第26行口径说明）、单位 ev_029f96711fc1（第4行“货币单位：人民币万元”）；CA ev_dad437e4ee2c 第8行 121,000.00、CL ev_a97f72ecbc53 第10行 100,000.00；比率 claim 1.21 times 附 derivation ruleId=K-CALC-FIN-CURRENT、verdict pass（eval_51db99845725），与 1,210,000,000/1,000,000,000 一致；局限四项齐备。未发现扩大范围或评分/准入/授信表述。",
+        "id": "review_ee19a9310791",
+        "reviewerExecutionId": "exec_0884a507bf5e",
+        "reworkItems": [],
+        "standardDigest": "c05f5963307c05df850f72f381ef30646e80b6bcb9051a514bc2e0b2fe728fef",
+        "standardReviews": [
+          {
+            "basis": "同主体华东精密制造有限公司、同报告期 2025-12-31、同合并口径；CA 121,000.00 万元(ev_dad437e4ee2c)、CL 100,000.00 万元(ev_a97f72ecbc53)均带材料定位与单位证据 ev_029f96711fc1；结果 claim 1.21 times 绑定 derivation ruleId=K-CALC-FIN-CURRENT 且 verdict pass；CL>0 前提满足，解释与数值一致。",
+            "note": "",
+            "standardId": "STD-LIQUIDITY",
+            "verdict": "pass"
+          },
+          {
+            "basis": "四项均有 evidenceId 与行号：主体 ev_520900f3fbd5 第1行；报告期 ev_3e9f16f11310 第2行、ev_bbec1958f8ca 第3行；合并口径 ev_2cf3b4e78abc 第7行、ev_aea677df733f 第26行；货币单位 ev_029f96711fc1 第4行，经我重读材料原文核对一致。",
+            "note": "",
+            "standardId": "C1-SUBJECT-PERIOD-SCOPE",
+            "verdict": "pass"
+          },
+          {
+            "basis": "公式 CA/CL 对应冻结规则 K-CALC-FIN-CURRENT 的 expr；分子 121,000.00 万元(第8行 ev_dad437e4ee2c)、分母 100,000.00 万元(第10行 ev_a97f72ecbc53)均为材料原值；比率由 af_calculate 评估记录产生（derivation ruleId=K-CALC-FIN-CURRENT，expected=actual=1.21，容差 0，verdict pass），finding 未手填。",
+            "note": "",
+            "standardId": "C2-FORMULA-TRACE",
+            "verdict": "pass"
+          },
+          {
+            "basis": "两个输入 claim 的 unit 均为 cny 并共用 unitEvidence ev_029f96711fc1（“货币单位：人民币万元”），口径说明 ev_aea677df733f 亦确认人民币万元；输出单位为 times，并说明万元与元为 10,000 倍折算、约分后比率不变，符合冻结规则 params.inputUnits.CA/CL=cny 与 unit=times。",
+            "note": "",
+            "standardId": "C3-UNIT-CONSISTENCY",
+            "verdict": "pass"
+          },
+          {
+            "basis": "find_548417f4c224 正文显式列明：仅单期、单指标；材料为第四阶段隔离验收用合成案例数据、非审计报告、不得对外引用；不得据此推出偿债安全、信用评分或授信决定，并声明不做评分、准入与授信建议。与用户“不扩展为完整信用报告”的要求一致。",
+            "note": "",
+            "standardId": "C4-LIMITATION",
+            "verdict": "pass"
+          }
+        ]
+      },
+      "standardResponses": [
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_520900f3fbd5",
+            "ev_3e9f16f11310",
+            "ev_bbec1958f8ca",
+            "ev_029f96711fc1",
+            "ev_2cf3b4e78abc",
+            "ev_aea677df733f"
+          ],
+          "findingRefs": [],
+          "location": "第 1 节定位表：主体 ev_520900f3fbd5；报告期 ev_3e9f16f11310 与 ev_bbec1958f8ca；合并口径 ev_2cf3b4e78abc 与 ev_aea677df733f；货币单位 ev_029f96711fc1",
+          "note": "四项均给出材料行号与 evidenceId 定位。",
+          "quote": "第 26 行口径说明确认合并口径、人民币万元、流动资产与流动负债均取 2025-12-31 期末数",
+          "standardId": "C1-SUBJECT-PERIOD-SCOPE",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_dad437e4ee2c",
+            "ev_a97f72ecbc53"
+          ],
+          "findingRefs": [
+            "find_2fa332b06e63",
+            "find_548417f4c224"
+          ],
+          "location": "第 2 节公式与输入表（CA 第 8 行 ev_dad437e4ee2c、CL 第 10 行 ev_a97f72ecbc53）、第 3 节计算结果",
+          "note": "比率结果由 af_calculate（eval_51db99845725，verdict pass）产生，非手填。",
+          "quote": "公式按冻结规则 K-CALC-FIN-CURRENT：CA / CL，单位 times，约束 CL>0",
+          "standardId": "C2-FORMULA-TRACE",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_029f96711fc1",
+            "ev_aea677df733f"
+          ],
+          "findingRefs": [],
+          "location": "第 2 节表下说明与第 3 节单位一致性段落",
+          "note": "材料第 4 行与第 26 行确认两输入同为人民币万元；给出 10,000 倍折算说明，结论比率取值不随计量单位变化。",
+          "quote": "分子分母同以人民币万元计量、约分后输出为 times",
+          "standardId": "C3-UNIT-CONSISTENCY",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_3e9f16f11310"
+          ],
+          "findingRefs": [],
+          "location": "第 5 节局限与不可推出的结论",
+          "note": "单期单指标、合成数据非审计报告、不得推出偿债安全/评分/授信三项均显式说明，并声明不做评分、准入与授信建议。",
+          "quote": "材料为第四阶段隔离验收用合成案例数据，非审计报告",
+          "standardId": "C4-LIMITATION",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_520900f3fbd5",
+            "ev_3e9f16f11310",
+            "ev_bbec1958f8ca",
+            "ev_029f96711fc1",
+            "ev_2cf3b4e78abc",
+            "ev_dad437e4ee2c",
+            "ev_a97f72ecbc53",
+            "ev_aea677df733f"
+          ],
+          "findingRefs": [
+            "find_2fa332b06e63",
+            "find_548417f4c224"
+          ],
+          "location": "第 1 节核验范围与主体口径（含定位表）、第 2 节公式与输入、第 3 节计算结果；结论 find_548417f4c224 与计算 find_2fa332b06e63",
+          "note": "主体/期间/口径/单位与材料定位逐项核对；K-CALC-FIN-CURRENT 的 CA、CL 输入与 times 结果均引用；解释文字与计算结果一致；CL>0 前提满足，方法适用。",
+          "quote": "计算经 af_calculate（finding find_2fa332b06e63，evaluationId eval_51db99845725，verdict pass）得 121,000.00 / 100,000.00 = 1.21 times",
+          "standardId": "STD-LIQUIDITY",
+          "status": "met"
+        }
+      ],
+      "findingRefs": [
+        "find_2fa332b06e63",
+        "find_548417f4c224"
+      ]
+    },
+    {
+      "role": "main",
+      "review": {
+        "createdAt": "2026-11-17T09:37:10.319Z",
+        "decision": "self_verify",
+        "feedback": "核对 af_review_result 验收记录与已发布章节正文：数值全部以已核实 claim 引用，单位与口径与材料一致，履约评估 STD-LIQUIDITY=supported，发布预检 canPublish=true、gaps=0、unaddressed=0。",
+        "id": "review_148639e0de81",
+        "reviewerExecutionId": "exec_0884a507bf5e",
+        "reworkItems": [],
+        "standardDigest": "67c3e49c967f8dcb78509612c7b4e66a05368a4722c554af94dd39ad26902ae4",
+        "standardReviews": [
+          {
+            "basis": "af_review_result res_026521e62532（review_ee19a9310791，status=ACCEPTED）逐项 standardReviews；已发布章节（art_0d71f341b22e）chapter liquidity",
+            "note": "",
+            "standardId": "C5-ACCEPTANCE",
+            "verdict": "pass"
+          },
+          {
+            "basis": "已发布文档 chapter liquidity（art_0d71f341b22e）第一至第五节",
+            "note": "章节含主体、报告期、合并口径、公式、分子分母、单位、材料定位、结果与局限；无评分、准入判断或授信建议表述",
+            "standardId": "C6-DOC-SCOPE",
+            "verdict": "pass"
+          }
+        ]
+      },
+      "standardResponses": [
+        {
+          "artifactRefs": [
+            "art_0d71f341b22e"
+          ],
+          "evidenceRefs": [
+            "ev_520900f3fbd5",
+            "ev_3e9f16f11310",
+            "ev_bbec1958f8ca",
+            "ev_2cf3b4e78abc",
+            "ev_aea677df733f",
+            "ev_029f96711fc1",
+            "ev_dad437e4ee2c",
+            "ev_a97f72ecbc53"
+          ],
+          "findingRefs": [],
+          "location": "af_review_result res_026521e62532（review_ee19a9310791，status=ACCEPTED）逐项 standardReviews；已发布章节（art_0d71f341b22e）chapter liquidity",
+          "note": "",
+          "quote": "子结果 res_026521e62532 的 STD-LIQUIDITY、C1-SUBJECT-PERIOD-SCOPE、C2-FORMULA-TRACE、C3-UNIT-CONSISTENCY、C4-LIMITATION 五项标准均以 pass 通过",
+          "standardId": "C5-ACCEPTANCE",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [
+            "art_0d71f341b22e"
+          ],
+          "evidenceRefs": [],
+          "findingRefs": [],
+          "location": "已发布文档 chapter liquidity（art_0d71f341b22e）第一至第五节",
+          "note": "章节含主体、报告期、合并口径、公式、分子分母、单位、材料定位、结果与局限；无评分、准入判断或授信建议表述",
+          "quote": "本短文档只核验流动比率一项指标，不扩展为完整信用报告，不做评分、准入判断或授信建议。",
+          "standardId": "C6-DOC-SCOPE",
+          "status": "met"
+        }
+      ],
+      "findingRefs": []
+    },
+    {
+      "role": "financial-analyst",
+      "review": {
+        "createdAt": "2026-11-17T09:39:40.140Z",
+        "decision": "accept",
+        "feedback": "按当前契约（standardDigest 9b98088da0400ef4f9338a152520b98c32b344466d34b540610921ffa396213a）逐项验收通过：find_b73e5489b096 的 CA/CL 原值与比率 claim 已与材料原文核对，计算 verdict=pass（expected=actual=1.21，容差 0）；find_1e5f9a39c3aa 提供口径定位、单位换算与四项局限，与既有已发布章节结论一致，可直接用于文档组装。",
+        "id": "review_2137030afc90",
+        "reviewerExecutionId": "exec_0884a507bf5e",
+        "reworkItems": [],
+        "standardDigest": "9b98088da0400ef4f9338a152520b98c32b344466d34b540610921ffa396213a",
+        "standardReviews": [
+          {
+            "basis": "同主体华东精密制造有限公司、同期间 2025（报表日 2025-12-31）、同合并口径；CA 121,000.00 万元与 CL 100,000.00 万元带证据与单位证据 ev_029f96711fc1；比率 1.21 times 绑定 derivation ruleId=K-CALC-FIN-CURRENT、status=confirmed、verdict pass；CL>0 满足，解释与数值一致。",
+            "note": "",
+            "standardId": "STD-LIQUIDITY",
+            "verdict": "pass"
+          },
+          {
+            "basis": "主体 ev_520900f3fbd5、标题与期间 ev_3e9f16f11310、报表日 ev_bbec1958f8ca、合并口径 ev_2cf3b4e78abc 与 ev_aea677df733f、货币单位 ev_029f96711fc1（第 4 行）四项均有 evidenceId 与行号。",
+            "note": "",
+            "standardId": "C1-SUBJECT-PERIOD-SCOPE",
+            "verdict": "pass"
+          },
+          {
+            "basis": "公式 CA/CL 与冻结规则 K-CALC-FIN-CURRENT 一致；分子 ev_dad437e4ee2c（第 8 行，121,000.00）、分母 ev_a97f72ecbc53（第 10 行，100,000.00）为材料原值；比率由 af_calculate 产生（find_b73e5489b096 verdict pass，expected 1.21=actual 1.21，容差 0），未手填。",
+            "note": "",
+            "standardId": "C2-FORMULA-TRACE",
+            "verdict": "pass"
+          },
+          {
+            "basis": "两输入 claim 的 unit 均为 cny 并共用 unitEvidence ev_029f96711fc1（“货币单位：人民币万元”），输出 times，并说明万元与元换算后量纲相消、比值不变。",
+            "note": "",
+            "standardId": "C3-UNIT-CONSISTENCY",
+            "verdict": "pass"
+          },
+          {
+            "basis": "find_1e5f9a39c3aa 正文“五、局限”列明四条：单期单指标无趋势与同业对比、材料为合成案例数据非审计报告、不得推出偿债安全/信用评分/授信决定、不构成完整信用报告。",
+            "note": "",
+            "standardId": "C4-LIMITATION",
+            "verdict": "pass"
+          }
+        ]
+      },
+      "standardResponses": [
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_520900f3fbd5",
+            "ev_3e9f16f11310",
+            "ev_bbec1958f8ca",
+            "ev_029f96711fc1",
+            "ev_aea677df733f"
+          ],
+          "findingRefs": [
+            "find_1e5f9a39c3aa"
+          ],
+          "location": "正文「一、核验对象与口径」；表 1 前三行",
+          "note": "",
+          "quote": "第 4 行「货币单位：人民币万元」",
+          "standardId": "C1-SUBJECT-PERIOD-SCOPE",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_dad437e4ee2c",
+            "ev_a97f72ecbc53"
+          ],
+          "findingRefs": [
+            "find_b73e5489b096",
+            "find_1e5f9a39c3aa"
+          ],
+          "location": "正文「二、公式与输入」「三、计算结果」；解释结论 find_1e5f9a39c3aa 中的 CA/CL 原值与行号定位；表 1 后三行",
+          "note": "",
+          "quote": "121,000.00 / 100,000.00 = 1.21 times",
+          "standardId": "C2-FORMULA-TRACE",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_029f96711fc1",
+            "ev_dad437e4ee2c",
+            "ev_a97f72ecbc53"
+          ],
+          "findingRefs": [
+            "find_1e5f9a39c3aa"
+          ],
+          "location": "正文「三、计算结果」单位说明；表 1 表题与 CA/CL 行；checks 第三条",
+          "note": "",
+          "quote": "分子分母同以人民币万元计量，量纲相消后输出为 times",
+          "standardId": "C3-UNIT-CONSISTENCY",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_aea677df733f"
+          ],
+          "findingRefs": [
+            "find_1e5f9a39c3aa"
+          ],
+          "location": "正文「五、局限」四条",
+          "note": "",
+          "quote": "不得据此推出偿债安全；不得用于信用评分或授信决定",
+          "standardId": "C4-LIMITATION",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_520900f3fbd5",
+            "ev_3e9f16f11310",
+            "ev_bbec1958f8ca",
+            "ev_029f96711fc1",
+            "ev_dad437e4ee2c",
+            "ev_a97f72ecbc53",
+            "ev_aea677df733f"
+          ],
+          "findingRefs": [
+            "find_b73e5489b096",
+            "find_1e5f9a39c3aa"
+          ],
+          "location": "正文「一、核验对象与口径」至「四、结果含义」；表 1；计算记录 find_b73e5489b096（af_calculate，verdict pass）",
+          "note": "",
+          "quote": "按冻结规则 K-CALC-FIN-CURRENT 计算流动比率 CA / CL",
+          "standardId": "STD-LIQUIDITY",
+          "status": "met"
+        }
+      ],
+      "findingRefs": [
+        "find_b73e5489b096",
+        "find_1e5f9a39c3aa"
+      ]
+    },
+    {
+      "role": "main",
+      "review": {
+        "createdAt": "2026-11-17T09:39:49.594Z",
+        "decision": "self_verify",
+        "feedback": "对照 review_2137030afc90 与已发布章节：CA/CL 原值、行号、单位证据 ev_029f96711fc1 与材料原文一致；比率由服务端复算 verdict=pass；不含评分、准入或授信结论；履约义务 STD-LIQUIDITY 评估 supported。",
+        "id": "review_014be66c3838",
+        "reviewerExecutionId": "exec_0884a507bf5e",
+        "reworkItems": [],
+        "standardDigest": "dbf33ad1da5eebcf16277ed366e071b4acc1fa3c00a2c3d81f54dfdcfe98b355",
+        "standardReviews": [
+          {
+            "basis": "af_review_result res_d1e0820c62ed（review_2137030afc90，status=ACCEPTED）逐项 standardReviews",
+            "note": "",
+            "standardId": "C5-ACCEPTANCE",
+            "verdict": "pass"
+          },
+          {
+            "basis": "已发布章节 liquidity（art_0d71f341b22e）第一至第五节、核验要素表与定性流程图",
+            "note": "章节含主体、报告期、合并口径、公式、分子分母、单位、材料定位、结果与局限；无评分、准入判断或授信建议表述；本节点为内部步骤，正文由 liquidity 模块结果承担",
+            "standardId": "C6-DOC-SCOPE",
+            "verdict": "pass"
+          }
+        ]
+      },
+      "standardResponses": [
+        {
+          "artifactRefs": [
+            "art_0d71f341b22e"
+          ],
+          "evidenceRefs": [
+            "ev_520900f3fbd5",
+            "ev_3e9f16f11310",
+            "ev_bbec1958f8ca",
+            "ev_2cf3b4e78abc",
+            "ev_aea677df733f",
+            "ev_029f96711fc1",
+            "ev_dad437e4ee2c",
+            "ev_a97f72ecbc53"
+          ],
+          "findingRefs": [],
+          "location": "af_review_result res_d1e0820c62ed（review_2137030afc90，status=ACCEPTED）逐项 standardReviews",
+          "note": "",
+          "quote": "子结果 res_d1e0820c62ed 按当前契约逐项验收通过",
+          "standardId": "C5-ACCEPTANCE",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [
+            "art_0d71f341b22e"
+          ],
+          "evidenceRefs": [],
+          "findingRefs": [],
+          "location": "已发布章节 liquidity（art_0d71f341b22e）第一至第五节、核验要素表与定性流程图",
+          "note": "章节含主体、报告期、合并口径、公式、分子分母、单位、材料定位、结果与局限；无评分、准入判断或授信建议表述；本节点为内部步骤，正文由 liquidity 模块结果承担",
+          "quote": "本短文档只核验流动比率一项指标，不扩展为完整信用报告，不做评分、准入判断或授信建议。",
+          "standardId": "C6-DOC-SCOPE",
+          "status": "met"
+        }
+      ],
+      "findingRefs": []
+    }
+  ],
+  "completion": {
+    "artifactVersionId": "artv_232b76792c75",
+    "deliverableId": "dlv_a24b0a47f20c",
+    "form": "document",
+    "state": "DELIVERED",
+    "taskStatus": "DELIVERED",
+    "title": "华东精密制造有限公司 2025 年度流动性指标核验（短文档）"
+  },
+  "artifacts": [
+    {
+      "id": "art_b344d0a4305f",
+      "kind": "material",
+      "versions": [
+        {
+          "id": "artv_55b6dc6a6c44",
+          "version": 1,
+          "digest": "ddf717d1a3e3e48111a0ede780cc5373aa46c231eac89439a90c4a736b8e6e3f",
+          "meta": {
+            "clientMaterialId": "financial-summary-2025.txt:1067:1794907061054",
+            "docType": null,
+            "mime": "text/plain",
+            "originUrl": null,
+            "uploadedBy": "user_00314818df83",
+            "uploadedByActor": {
+              "id": "user_00314818df83",
+              "type": "user"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "art_0d71f341b22e",
+      "kind": "report",
+      "versions": [
+        {
+          "id": "artv_412771186b96",
+          "version": 1,
+          "digest": "5141035a42c38d0e41ee2bcea8f6689ac5abf654f58c102dc1cd6b8c786703eb",
+          "meta": {
+            "acceptedResultIds": [
+              "res_026521e62532"
+            ],
+            "assurance": {
+              "canPublish": true,
+              "configDigest": "39ec1cecf93aebda05af7fb0bc727e01ba084ff8501ffe78d595b5a63bbd3952",
+              "criticalOpenItems": [],
+              "decision": null,
+              "decisionBoundary": "human_review_required",
+              "decisionResolved": 0,
+              "errors": [],
+              "evidence": [
+                {
+                  "authority": "C",
+                  "created_at": "2026-11-17T09:34:17.423Z",
+                  "digest": "498daa0ec6c75404b320853d5d1ff75c4b51c6b189b7cc498a68ac41b2f5e16e",
+                  "id": "ev_520900f3fbd5",
+                  "locator": "{\"byteEnd\":30,\"byteStart\":0,\"end\":10,\"line\":1,\"offsetUnit\":\"unicode_scalar\",\"start\":0,\"type\":\"text\"}",
+                  "material_version_id": "artv_55b6dc6a6c44",
+                  "quote": "华东精密制造有限公司",
+                  "source_digest": "ddf717d1a3e3e48111a0ede780cc5373aa46c231eac89439a90c4a736b8e6e3f",
+                  "source_meta": "{\"clientMaterialId\":\"financial-summary-2025.txt:1067:1794907061054\",\"docType\":null,\"mime\":\"text/plain\",\"originUrl\":null,\"uploadedBy\":\"user_00314818df83\",\"uploadedByActor\":{\"id\":\"user_00314818df83\",\"type\":\"user\"}}",
+                  "source_mime": "text/plain",
+                  "source_title": "financial-summary-2025.txt",
+                  "task_id": "task_d47415c07092"
+                },
+                {
+                  "authority": "C",
+                  "created_at": "2026-11-17T09:34:18.784Z",
+                  "digest": "7de13c1572bc779450d22e65aa4ff2705ae38a10f1878ef8428f76ea4cea9d22",
+                  "id": "ev_3e9f16f11310",
+                  "locator": "{\"byteEnd\":72,\"byteStart\":31,\"end\":28,\"line\":2,\"offsetUnit\":\"unicode_scalar\",\"start\":11,\"type\":\"text\"}",
+                  "material_version_id": "artv_55b6dc6a6c44",
+                  "quote": "2025 年度财务摘要（合并口径）",
+                  "source_digest": "ddf717d1a3e3e48111a0ede780cc5373aa46c231eac89439a90c4a736b8e6e3f",
+                  "source_meta": "{\"clientMaterialId\":\"financial-summary-2025.txt:1067:1794907061054\",\"docType\":null,\"mime\":\"text/plain\",\"originUrl\":null,\"uploadedBy\":\"user_00314818df83\",\"uploadedByActor\":{\"id\":\"user_00314818df83\",\"type\":\"user\"}}",
+                  "source_mime": "text/plain",
+                  "source_title": "financial-summary-2025.txt",
+                  "task_id": "task_d47415c07092"
+                },
+                {
+                  "authority": "C",
+                  "created_at": "2026-11-17T09:34:18.793Z",
+                  "digest": "e9d5db0325fbddf016a72886bc40545ff024ead077e1f7e204e9ba68435ce010",
+                  "id": "ev_029f96711fc1",
+                  "locator": "{\"byteEnd\":126,\"byteStart\":96,\"end\":54,\"line\":4,\"offsetUnit\":\"unicode_scalar\",\"start\":44,\"type\":\"text\"}",
+                  "material_version_id": "artv_55b6dc6a6c44",
+                  "quote": "货币单位：人民币万元",
+                  "source_digest": "ddf717d1a3e3e48111a0ede780cc5373aa46c231eac89439a90c4a736b8e6e3f",
+                  "source_meta": "{\"clientMaterialId\":\"financial-summary-2025.txt:1067:1794907061054\",\"docType\":null,\"mime\":\"text/plain\",\"originUrl\":null,\"uploadedBy\":\"user_00314818df83\",\"uploadedByActor\":{\"id\":\"user_00314818df83\",\"type\":\"user\"}}",
+                  "source_mime": "text/plain",
+                  "source_title": "financial-summary-2025.txt",
+                  "task_id": "task_d47415c07092"
+                },
+                {
+                  "authority": "C",
+                  "created_at": "2026-11-17T09:34:18.807Z",
+                  "digest": "27b0bbfcd793288e39680550735838dfc49701f4ca352bc6da21603edcd75840",
+                  "id": "ev_dad437e4ee2c",
+                  "locator": "{\"byteEnd\":380,\"byteStart\":349,\"end\":148,\"line\":8,\"offsetUnit\":\"unicode_scalar\",\"start\":131,\"type\":\"text\"}",
+                  "material_version_id": "artv_55b6dc6a6c44",
+                  "quote": "流动资产合计：121,000.00",
+                  "source_digest": "ddf717d1a3e3e48111a0ede780cc5373aa46c231eac89439a90c4a736b8e6e3f",
+                  "source_meta": "{\"clientMaterialId\":\"financial-summary-2025.txt:1067:1794907061054\",\"docType\":null,\"mime\":\"text/plain\",\"originUrl\":null,\"uploadedBy\":\"user_00314818df83\",\"uploadedByActor\":{\"id\":\"user_00314818df83\",\"type\":\"user\"}}",
+                  "source_mime": "text/plain",
+                  "source_title": "financial-summary-2025.txt",
+                  "task_id": "task_d47415c07092"
+                },
+                {
+                  "authority": "C",
+                  "created_at": "2026-11-17T09:34:18.814Z",
+                  "digest": "14977644907bbfdcbb1c80ca8c746bba2a85a7645878b3aea874143b09de6a45",
+                  "id": "ev_a97f72ecbc53",
+                  "locator": "{\"byteEnd\":488,\"byteStart\":457,\"end\":212,\"line\":10,\"offsetUnit\":\"unicode_scalar\",\"start\":195,\"type\":\"text\"}",
+                  "material_version_id": "artv_55b6dc6a6c44",
+                  "quote": "流动负债合计：100,000.00",
+                  "source_digest": "ddf717d1a3e3e48111a0ede780cc5373aa46c231eac89439a90c4a736b8e6e3f",
+                  "source_meta": "{\"clientMaterialId\":\"financial-summary-2025.txt:1067:1794907061054\",\"docType\":null,\"mime\":\"text/plain\",\"originUrl\":null,\"uploadedBy\":\"user_00314818df83\",\"uploadedByActor\":{\"id\":\"user_00314818df83\",\"type\":\"user\"}}",
+                  "source_mime": "text/plain",
+                  "source_title": "financial-summary-2025.txt",
+                  "task_id": "task_d47415c07092"
+                },
+                {
+                  "authority": "C",
+                  "created_at": "2026-11-17T09:34:18.834Z",
+                  "digest": "e49b69a8d9818164c4c49ec03a9cde232a075fc1886cc46253c5d3c9bb6a7beb",
+                  "id": "ev_aea677df733f",
+                  "locator": "{\"byteEnd\":1066,\"byteStart\":943,\"end\":506,\"line\":26,\"offsetUnit\":\"unicode_scalar\",\"start\":457,\"type\":\"text\"}",
+                  "material_version_id": "artv_55b6dc6a6c44",
+                  "quote": "口径说明：上述数据均为合并口径、人民币万元；流动资产和流动负债均取 2025-12-31 期末数。",
+                  "source_digest": "ddf717d1a3e3e48111a0ede780cc5373aa46c231eac89439a90c4a736b8e6e3f",
+                  "source_meta": "{\"clientMaterialId\":\"financial-summary-2025.txt:1067:1794907061054\",\"docType\":null,\"mime\":\"text/plain\",\"originUrl\":null,\"uploadedBy\":\"user_00314818df83\",\"uploadedByActor\":{\"id\":\"user_00314818df83\",\"type\":\"user\"}}",
+                  "source_mime": "text/plain",
+                  "source_title": "financial-summary-2025.txt",
+                  "task_id": "task_d47415c07092"
+                },
+                {
+                  "authority": "C",
+                  "created_at": "2026-11-17T09:34:32.943Z",
+                  "digest": "23649b93fa2808eab59552c59577d430e8b33aa5739df164c0dbf84deb8321af",
+                  "id": "ev_bbec1958f8ca",
+                  "locator": "{\"byteEnd\":95,\"byteStart\":73,\"end\":43,\"line\":3,\"offsetUnit\":\"unicode_scalar\",\"start\":29,\"type\":\"text\"}",
+                  "material_version_id": "artv_55b6dc6a6c44",
+                  "quote": "报表日：2025-12-31",
+                  "source_digest": "ddf717d1a3e3e48111a0ede780cc5373aa46c231eac89439a90c4a736b8e6e3f",
+                  "source_meta": "{\"clientMaterialId\":\"financial-summary-2025.txt:1067:1794907061054\",\"docType\":null,\"mime\":\"text/plain\",\"originUrl\":null,\"uploadedBy\":\"user_00314818df83\",\"uploadedByActor\":{\"id\":\"user_00314818df83\",\"type\":\"user\"}}",
+                  "source_mime": "text/plain",
+                  "source_title": "financial-summary-2025.txt",
+                  "task_id": "task_d47415c07092"
+                }
+              ],
+              "findings": [
+                {
+                  "citations": "[\"K-CALC-FIN-CURRENT\"]",
+                  "claims": "[{\"metric\":\"financials.balance.current_assets\",\"value\":1210000000.0,\"unit\":\"cny\",\"entity\":\"华东精密制造有限公司\",\"period\":\"2025\",\"sourcePeriod\":\"2025\",\"unitEvidence\":{\"evidenceId\":\"ev_029f96711fc1\",\"quote\":\"货币单位：人民币万元\"},\"scope\":\"合并口径\",\"evidenceId\":\"ev_dad437e4ee2c\",\"quote\":\"流动资产合计：121,000.00\"},{\"metric\":\"financials.balance.current_liabilities\",\"value\":1000000000.0,\"unit\":\"cny\",\"entity\":\"华东精密制造有限公司\",\"period\":\"2025\",\"sourcePeriod\":\"2025\",\"unitEvidence\":{\"evidenceId\":\"ev_029f96711fc1\",\"quote\":\"货币单位：人民币万元\"},\"scope\":\"合并口径\",\"evidenceId\":\"ev_a97f72ecbc53\",\"quote\":\"流动负债合计：100,000.00\"},{\"metric\":\"financials.metrics.current_ratio.latest\",\"value\":1.21,\"unit\":\"times\",\"entity\":\"华东精密制造有限公司\",\"period\":\"2025\",\"scope\":\"合并口径\",\"evidenceId\":\"ev_029f96711fc1\",\"quote\":\"\",\"derivation\":{\"authority\":\"B\",\"evidenceIds\":[\"ev_029f96711fc1\",\"ev_a97f72ecbc53\",\"ev_dad437e4ee2c\"],\"expression\":\"CA / CL\",\"inputs\":{\"CA\":{\"entity\":\"华东精密制造有限公司\",\"evidenceId\":\"ev_dad437e4ee2c\",\"metric\":\"financials.balance.current_assets\",\"period\":\"2025\",\"quote\":\"流动资产合计：121,000.00\",\"scope\":\"合并口径\",\"sourcePeriod\":\"2025\",\"unit\":\"cny\",\"unitEvidence\":{\"evidenceId\":\"ev_029f96711fc1\",\"quote\":\"货币单位：人民币万元\"},\"value\":1210000000},\"CL\":{\"entity\":\"华东精密制造有限公司\",\"evidenceId\":\"ev_a97f72ecbc53\",\"metric\":\"financials.balance.current_liabilities\",\"period\":\"2025\",\"quote\":\"流动负债合计：100,000.00\",\"scope\":\"合并口径\",\"sourcePeriod\":\"2025\",\"unit\":\"cny\",\"unitEvidence\":{\"evidenceId\":\"ev_029f96711fc1\",\"quote\":\"货币单位：人民币万元\"},\"value\":1000000000}},\"packageId\":\"common-credit\",\"parameters\":{\"inputUnits\":{\"CA\":\"cny\",\"CL\":\"cny\"}},\"ruleId\":\"K-CALC-FIN-CURRENT\",\"sourceRef\":\"K-CALC-CONTRACT-01\",\"status\":\"confirmed\"}}]",
+                  "created_at": "2026-11-17T09:34:39.812Z",
+                  "evaluation_id": "eval_51db99845725",
+                  "evidence_refs": "[\"ev_029f96711fc1\",\"ev_a97f72ecbc53\",\"ev_dad437e4ee2c\"]",
+                  "execution_id": "exec_02fceab1bc48",
+                  "execution_role": "financial-analyst",
+                  "id": "find_2fa332b06e63",
+                  "key": "liquidity.current_ratio.2025",
+                  "result_id": "res_026521e62532",
+                  "state": "CONFIRMED",
+                  "statement": "按 K-CALC-FIN-CURRENT（CA / CL）计算华东精密制造有限公司 2025 年 12 月 31 日合并口径流动比率；分子流动资产合计 121,000.00 万元（1,210,000,000 元），分母流动负债合计 100,000.00 万元（1,000,000,000 元）。",
+                  "task_id": "task_d47415c07092",
+                  "title": "华东精密制造有限公司 2025 年度合并口径流动比率",
+                  "verdicts": "[{\"ruleId\":\"K-CALC-FIN-CURRENT\",\"verdict\":\"pass\",\"category\":\"calculation\",\"severity\":\"error\",\"metric\":\"financials.metrics.current_ratio.latest\",\"actual\":1.21,\"expected\":1.21,\"detail\":\"测算 1.21，结论 1.21，容差 0\",\"businessMeaning\":\"流动比率\",\"affects\":[\"financial\",\"operations\",\"sensitivity\",\"recommendation\"],\"sourceRef\":\"K-CALC-CONTRACT-01\"}]"
+                },
+                {
+                  "citations": "[\"K-CALC-FIN-CURRENT\"]",
+                  "claims": "[{\"metric\":\"financials.balance.current_assets\",\"value\":1210000000.0,\"unit\":\"cny\",\"entity\":\"华东精密制造有限公司\",\"period\":\"2025\",\"sourcePeriod\":\"2025\",\"unitEvidence\":{\"evidenceId\":\"ev_029f96711fc1\",\"quote\":\"货币单位：人民币万元\"},\"scope\":\"合并口径\",\"evidenceId\":\"ev_dad437e4ee2c\",\"quote\":\"流动资产合计：121,000.00\"},{\"metric\":\"financials.balance.current_liabilities\",\"value\":1000000000.0,\"unit\":\"cny\",\"entity\":\"华东精密制造有限公司\",\"period\":\"2025\",\"sourcePeriod\":\"2025\",\"unitEvidence\":{\"evidenceId\":\"ev_029f96711fc1\",\"quote\":\"货币单位：人民币万元\"},\"scope\":\"合并口径\",\"evidenceId\":\"ev_a97f72ecbc53\",\"quote\":\"流动负债合计：100,000.00\"},{\"metric\":\"financials.metrics.current_ratio.latest\",\"value\":1.21,\"unit\":\"times\",\"entity\":\"华东精密制造有限公司\",\"period\":\"2025\",\"sourcePeriod\":\"2025\",\"scope\":\"合并口径\",\"evidenceId\":\"ev_029f96711fc1\",\"quote\":\"\"}]",
+                  "created_at": "2026-11-17T09:34:49.126Z",
+                  "evaluation_id": "eval_de5933fb3bf1",
+                  "evidence_refs": "[\"ev_520900f3fbd5\",\"ev_3e9f16f11310\",\"ev_bbec1958f8ca\",\"ev_029f96711fc1\",\"ev_dad437e4ee2c\",\"ev_a97f72ecbc53\",\"ev_aea677df733f\"]",
+                  "execution_id": "exec_02fceab1bc48",
+                  "execution_role": "financial-analyst",
+                  "id": "find_548417f4c224",
+                  "key": "liquidity.current_ratio.2025.explain",
+                  "result_id": "res_026521e62532",
+                  "state": "CONFIRMED",
+                  "statement": "主体与口径：材料 financial-summary-2025.txt（artv_55b6dc6a6c44）第 1 行\"华东精密制造有限公司\"，第 2 行\"2025 年度财务摘要（合并口径）\"，第 3 行报表日 2025-12-31，第 4 行货币单位人民币万元，第 26 行口径说明确认合并口径、人民币万元、流动资产与流动负债均取 2025-12-31 期末数。输入：第 8 行流动资产合计 121,000.00 万元；第 10 行流动负债合计 100,000.00 万元。公式按冻结规则 K-CALC-FIN-CURRENT：CA / CL，单位 times，约束 CL>0。计算经 af_calculate（finding find_2fa332b06e63，evaluationId eval_51db99845725，verdict pass）得 121,000.00 / 100,000.00 = 1.21 times，分子分母同以人民币万元计量、约分后输出为 times。含义：2025-12-31 时点每 1 元流动负债约有 1.21 元流动资产相对应，仅为该时点流动性水平的静态描述；条目不涉及存货结构、账龄与现金流质量，因此不能据此判断短期偿付能力是否充足。局限：仅单期、单指标；材料为第四阶段隔离验收用合成案例数据，非审计报告，不得对外引用为真实企业披露；不得据此推出偿债安全、信用评分或授信决定，本结论不做评分、准入或授信建议。",
+                  "task_id": "task_d47415c07092",
+                  "title": "华东精密制造有限公司 2025-12-31 合并口径流动比率核算与解释（1.21 times）",
+                  "verdicts": "[{\"ruleId\":\"K-CALC-FIN-CURRENT\",\"verdict\":\"pass\",\"category\":\"calculation\",\"severity\":\"error\",\"metric\":\"financials.metrics.current_ratio.latest\",\"actual\":1.21,\"expected\":1.21,\"detail\":\"测算 1.21，结论 1.21，容差 0\",\"businessMeaning\":\"流动比率\",\"affects\":[\"financial\",\"operations\",\"sensitivity\",\"recommendation\"],\"sourceRef\":\"K-CALC-CONTRACT-01\"}]"
+                }
+              ],
+              "gaps": 0,
+              "meaning": "履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或授信审批",
+              "obligationCount": 1,
+              "packages": [
+                {
+                  "digest": "15f3c13b57a8962e85a3ad3e2bb3e8948ba73a1973f145f50ffd54ba16872e6c",
+                  "id": "common-credit",
+                  "layers": [
+                    "common-credit"
+                  ],
+                  "version": "1.4.1"
+                },
+                {
+                  "digest": "3c6c77590b09a344ca1e2f55a016bc7376f119e6941a2e15cc67981376ce0f08",
+                  "id": "new-energy",
+                  "layers": [
+                    "common-credit",
+                    "new-energy"
+                  ],
+                  "version": "1.0.0"
+                },
+                {
+                  "digest": "95c3c9fc79ca7cbbcca0ef1e96cbc29ff34c202432f0b852cee7dde56515fd70",
+                  "id": "photovoltaic-credit",
+                  "layers": [
+                    "common-credit",
+                    "new-energy",
+                    "photovoltaic"
+                  ],
+                  "version": "1.6.2"
+                },
+                {
+                  "digest": "df8501d472bd20467692cd2f0407317d88d72b17ef72d8c61d8bf6ec08bef2e2",
+                  "id": "credit-build-validation",
+                  "layers": [],
+                  "version": "1.0.0"
+                }
+              ],
+              "policyPending": 0,
+              "reportReferences": [
+                {
+                  "entity": "华东精密制造有限公司",
+                  "evidenceIds": [
+                    "ev_029f96711fc1",
+                    "ev_dad437e4ee2c"
+                  ],
+                  "findingId": "find_2fa332b06e63",
+                  "metric": "financials.balance.current_assets",
+                  "period": "2025",
+                  "scope": "合并口径",
+                  "selector": "financials.balance.current_assets@2025#合并口径!find_2fa332b06e63",
+                  "unit": "cny",
+                  "value": 1210000000
+                },
+                {
+                  "entity": "华东精密制造有限公司",
+                  "evidenceIds": [
+                    "ev_029f96711fc1",
+                    "ev_a97f72ecbc53"
+                  ],
+                  "findingId": "find_2fa332b06e63",
+                  "metric": "financials.balance.current_liabilities",
+                  "period": "2025",
+                  "scope": "合并口径",
+                  "selector": "financials.balance.current_liabilities@2025#合并口径!find_2fa332b06e63",
+                  "unit": "cny",
+                  "value": 1000000000
+                },
+                {
+                  "entity": "华东精密制造有限公司",
+                  "evidenceIds": [
+                    "ev_029f96711fc1",
+                    "ev_a97f72ecbc53",
+                    "ev_dad437e4ee2c"
+                  ],
+                  "findingId": "find_2fa332b06e63",
+                  "metric": "financials.metrics.current_ratio.latest",
+                  "period": "2025",
+                  "scope": "合并口径",
+                  "selector": "financials.metrics.current_ratio.latest@2025#合并口径!find_2fa332b06e63",
+                  "unit": "times",
+                  "value": 1.21
+                }
+              ],
+              "requirementVersion": 1,
+              "revisionId": "rev_39ec1cecf93aebda",
+              "rows": [
+                {
+                  "assessment": {
+                    "analysis": "主体行为“华东精密制造有限公司”（ev_520900f3fbd5）；标题行为“2025 年度财务摘要（合并口径）”（ev_3e9f16f11310）且报表日为 2025-12-31（ev_bbec1958f8ca）；资产负债表标题行为“合并口径，期末数”（ev_2cf3b4e78abc），文末口径说明确认合并口径、人民币万元、均取期末数（ev_aea677df733f）；货币单位行为“人民币万元”（ev_029f96711fc1）。按 K-CALC-FIN-CURRENT 以同一货币单位的分子分母计算流动比率，服务端复算 verdict=pass，解释与数值一致，未出现方法不适用或虚假数值。",
+                    "creditImpact": "仅表明报告日时点的静态流动性覆盖倍数 1.21倍 [1]，不作为偿债能力、信用评分或授信判断依据。",
+                    "findingIds": [
+                      "find_2fa332b06e63",
+                      "find_548417f4c224"
+                    ],
+                    "nextAction": "如需趋势或行业比较，请补充上期及同口径同业资产负债表数据后按同一冻结规则复算。",
+                    "obligationId": "STD-LIQUIDITY",
+                    "review": null,
+                    "status": "supported"
+                  },
+                  "availablePeriods": 1,
+                  "calculationsReady": [],
+                  "decisionCritical": false,
+                  "dimension": "",
+                  "evidenceIds": [
+                    "ev_029f96711fc1",
+                    "ev_3e9f16f11310",
+                    "ev_520900f3fbd5",
+                    "ev_a97f72ecbc53",
+                    "ev_aea677df733f",
+                    "ev_bbec1958f8ca",
+                    "ev_dad437e4ee2c"
+                  ],
+                  "findingIds": [
+                    "find_2fa332b06e63",
+                    "find_548417f4c224"
+                  ],
+                  "id": "STD-LIQUIDITY",
+                  "invalidFindingIds": [],
+                  "issues": [],
+                  "knowledgeRefs": [
+                    "K-VALIDATION-LIQUIDITY"
+                  ],
+                  "methodApplicability": [],
+                  "metrics": [
+                    "financials.metrics.current_ratio.latest"
+                  ],
+                  "missingKnowledgeRefs": [
+                    "K-VALIDATION-LIQUIDITY"
+                  ],
+                  "omittedClaims": [],
+                  "owner": "financial-analyst",
+                  "ownerName": "财务核验智能体",
+                  "packageId": "credit-build-validation",
+                  "policyPending": false,
+                  "reportCoverage": "complete",
+                  "reportedPeriods": 1,
+                  "requiredPeriodLabels": [],
+                  "requiredPeriods": 1,
+                  "section": "liquidity",
+                  "sourceRef": "common-credit/rules/calculations.yaml / K-CALC-FIN-CURRENT",
+                  "status": "supported",
+                  "title": "同口径流动比率核验"
+                }
+              ],
+              "schemaVersion": 1,
+              "supported": 1,
+              "unaddressed": 0
+            },
+            "assuranceDigest": "87d097d6bac598a9a943aed2a3fb15d06f458ef5d6a8e3d20ddbcf3538d0aeae",
+            "candidateDigest": "4be0b0e38a3c2c787b3c9455ca6d2efc74553ff45d3e2ad81360a9cfe196e3de",
+            "historicalUnresolved": [
+              "无上期或同行业可比数据，无法给出流动性趋势或行业对比判断（超出本单元范围）"
+            ],
+            "missingSections": [],
+            "presentationVersion": 4,
+            "referenceCount": 1,
+            "requirementVersion": 1,
+            "sections": [
+              {
+                "body": "本短文档只核验流动比率一项指标，不扩展为完整信用报告，不做评分、准入判断或授信建议。核验依据为任务材料 financial-summary-2025.txt 与冻结规则 K-CALC-FIN-CURRENT。\n\n### 一、主体、报告期与合并口径\n\n评价主体为华东精密制造有限公司（ev_520900f3fbd5）；材料标题为“2025 年度财务摘要（合并口径）”（ev_3e9f16f11310），报表日 2025-12-31（ev_bbec1958f8ca）；资产负债表部分标注“合并口径，期末数”（ev_2cf3b4e78abc），文末口径说明确认“上述数据均为合并口径、人民币万元；流动资产和流动负债均取 2025-12-31 期末数”（ev_aea677df733f）；货币单位为人民币万元（ev_029f96711fc1）。四项要素同源于同一份报表，满足同主体、同报告期、同口径的公式前提。\n\n### 二、公式、分子与分母\n\n冻结规则 K-CALC-FIN-CURRENT（common-credit，confirmed）给出的表达式为 流动比率 = CA / CL，输出单位 times，约束条件为分母必须大于零，并要求分子 CA 与分母 CL 使用同一货币单位。\n\n分子 CA 取材料“资产负债表主要项目”中的“流动资产合计”一行（ev_dad437e4ee2c）：12.1亿元 [1]。\n\n分母 CL 取同表“流动负债合计”一行（ev_a97f72ecbc53）：10亿元 [1]。分母为正，约束满足，公式适用。\n\n### 三、单位与一致性\n\n材料表头明确“货币单位：人民币万元”（ev_029f96711fc1），分子与分母共用同一单位证据；按万元与元的固定换算关系折算后相除，量纲约分，结果以 times 表示，因此比率取值不随列示单位变化。若以元计量，两个输入分别为 12.1亿元 [1] 与 10亿元 [1]，比值仍为 1.21倍 [1]。\n\n### 四、核验结果\n\n按 K-CALC-FIN-CURRENT 计算，华东精密制造有限公司 2025-12-31 合并口径流动比率为 1.21倍 [1]。该数值由服务端以冻结公式复算并返回 verdict=pass（测算值与结论值一致、容差为零），未作手工改写。\n\n含义上，该数值表示在报告日时点，合并口径流动资产对流动负债的覆盖倍数为 1.21倍 [1]，属于资产负债表时点的静态流动性描述，不等于偿付能力结论。下表汇总核验要素。\n\n**表：流动比率核验要素表（K-CALC-FIN-CURRENT）**\n\n| 要素 | 取值 | 材料定位 | 说明 |\n| --- | --- | --- | --- |\n| 分子 CA：流动资产合计 | 12.1亿元 [1] | 资产负债表主要项目“流动资产合计”行（ev_dad437e4ee2c） | 合并口径期末数；材料以人民币万元列示，claim 以元为单位 |\n| 分母 CL：流动负债合计 | 10亿元 [1] | 资产负债表主要项目“流动负债合计”行（ev_a97f72ecbc53） | 合并口径期末数；分母为正，满足约束 |\n| 流动比率 = CA / CL | 1.21倍 [1] | 冻结规则 K-CALC-FIN-CURRENT；计算记录与解释均引用 find_2fa332b06e63 | 单位 times，由服务端复算，verdict=pass，未手填 |\n\n\n{{chart:liquidity_ratio_flow}}\n\n### 五、局限与不可推出的结论\n\n第一，本核验仅为单期、单指标：材料只有报表日一个时点的资产负债表数据，缺少上期与同行业可比数据，因此不能给出流动性趋势判断或行业对比结论。\n\n第二，材料性质受限：材料自述为隔离验收用案例材料、数据为合成数据、不是审计报告、不得对外作为真实企业披露引用，故本结果仅适用于本次隔离验收，不能作为对外披露或引用依据。\n\n第三，单个比率不足以推出偿债能力结论：流动资产结构（存货、应收账款占比）、账龄、现金流质量与融资安排均未纳入本指标，因此不得据此判定短期偿付能力是否充足，也不得据此推出偿债安全、信用评分或授信决定。\n\n第四，本短文档不含评分、准入判断与授信建议，亦不构成完整信用报告；如需趋势或行业比较，应在补充对应期间与同口径同业数据后按同一冻结规则重新核验。\n\n\n\n**图：图：流动比率核验路径（定性流程）**\n\n![图：流动比率核验路径（定性流程）](data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20740%20412%22%3E%3Crect%20x%3D%2230%22%20y%3D%2216%22%20width%3D%22680%22%20height%3D%2252%22%20rx%3D%228%22%20fill%3D%22%23eef5f2%22%20stroke%3D%22%23b8d1c5%22%2F%3E%3Ctext%20x%3D%22370%22%20y%3D%2248%22%20text-anchor%3D%22middle%22%20font-size%3D%2215%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23203d32%22%3E%E5%90%88%E5%B9%B6%E5%8F%A3%E5%BE%84%E8%B5%84%E4%BA%A7%E8%B4%9F%E5%80%BA%E8%A1%A8%E6%9C%9F%E6%9C%AB%E6%95%B0%3C%2Ftext%3E%3Ctext%20x%3D%22370%22%20y%3D%2287%22%20text-anchor%3D%22middle%22%20font-size%3D%2218%22%20fill%3D%22%23456e5c%22%3E%E2%86%93%3C%2Ftext%3E%3Crect%20x%3D%2230%22%20y%3D%2292%22%20width%3D%22680%22%20height%3D%2252%22%20rx%3D%228%22%20fill%3D%22%23eef5f2%22%20stroke%3D%22%23b8d1c5%22%2F%3E%3Ctext%20x%3D%22370%22%20y%3D%22124%22%20text-anchor%3D%22middle%22%20font-size%3D%2215%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23203d32%22%3E%E5%8F%96%E6%B5%81%E5%8A%A8%E8%B5%84%E4%BA%A7%E5%90%88%E8%AE%A1%E4%B8%BA%E5%88%86%E5%AD%90%20CA%3C%2Ftext%3E%3Ctext%20x%3D%22370%22%20y%3D%22163%22%20text-anchor%3D%22middle%22%20font-size%3D%2218%22%20fill%3D%22%23456e5c%22%3E%E2%86%93%3C%2Ftext%3E%3Crect%20x%3D%2230%22%20y%3D%22168%22%20width%3D%22680%22%20height%3D%2252%22%20rx%3D%228%22%20fill%3D%22%23eef5f2%22%20stroke%3D%22%23b8d1c5%22%2F%3E%3Ctext%20x%3D%22370%22%20y%3D%22200%22%20text-anchor%3D%22middle%22%20font-size%3D%2215%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23203d32%22%3E%E5%8F%96%E6%B5%81%E5%8A%A8%E8%B4%9F%E5%80%BA%E5%90%88%E8%AE%A1%E4%B8%BA%E5%88%86%E6%AF%8D%20CL%3C%2Ftext%3E%3Ctext%20x%3D%22370%22%20y%3D%22239%22%20text-anchor%3D%22middle%22%20font-size%3D%2218%22%20fill%3D%22%23456e5c%22%3E%E2%86%93%3C%2Ftext%3E%3Crect%20x%3D%2230%22%20y%3D%22244%22%20width%3D%22680%22%20height%3D%2252%22%20rx%3D%228%22%20fill%3D%22%23eef5f2%22%20stroke%3D%22%23b8d1c5%22%2F%3E%3Ctext%20x%3D%22370%22%20y%3D%22276%22%20text-anchor%3D%22middle%22%20font-size%3D%2215%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23203d32%22%3E%E6%8C%89%E5%86%BB%E7%BB%93%E8%A7%84%E5%88%99%20CA%20%2F%20CL%20%E7%9B%B8%E9%99%A4%3C%2Ftext%3E%3Ctext%20x%3D%22370%22%20y%3D%22315%22%20text-anchor%3D%22middle%22%20font-size%3D%2218%22%20fill%3D%22%23456e5c%22%3E%E2%86%93%3C%2Ftext%3E%3Crect%20x%3D%2230%22%20y%3D%22320%22%20width%3D%22680%22%20height%3D%2252%22%20rx%3D%228%22%20fill%3D%22%23eef5f2%22%20stroke%3D%22%23b8d1c5%22%2F%3E%3Ctext%20x%3D%22370%22%20y%3D%22352%22%20text-anchor%3D%22middle%22%20font-size%3D%2215%22%20font-family%3D%22sans-serif%22%20fill%3D%22%23203d32%22%3E%E5%BE%97%E5%87%BA%E6%B5%81%E5%8A%A8%E6%AF%94%E7%8E%87%E5%B9%B6%E6%A0%87%E6%B3%A8%E5%8D%95%E6%9C%9F%E5%B1%80%E9%99%90%3C%2Ftext%3E%3C%2Fsvg%3E)\n\n流程说明核验路径：分子与分母取自同一份合并口径报表、同一报告日，按 K-CALC-FIN-CURRENT 相除得到 1.21倍 [1]。该图为定性路径示意，不表达趋势或同业对比；因材料仅有单期数据，不能由本图推出偿债安全、评分或授信结论。\n\n定性分析路径：合并口径资产负债表期末数 → 取流动资产合计为分子 CA → 取流动负债合计为分母 CL → 按冻结规则 CA / CL 相除 → 得出流动比率并标注单期局限。此图展示分析逻辑，不表示已测算的影响幅度。\n\n来源：[1]。\n\n\n本章依据：[1]。",
+                "findingIds": [
+                  "find_2fa332b06e63",
+                  "find_548417f4c224"
+                ],
+                "key": "liquidity",
+                "referenceBindings": [
+                  {
+                    "entity": "华东精密制造有限公司",
+                    "evidenceIds": [
+                      "ev_029f96711fc1",
+                      "ev_dad437e4ee2c"
+                    ],
+                    "findingId": "find_2fa332b06e63",
+                    "metric": "financials.balance.current_assets",
+                    "period": "2025",
+                    "scope": "合并口径",
+                    "selector": "financials.balance.current_assets@2025#合并口径!find_2fa332b06e63",
+                    "unit": "cny",
+                    "value": 1210000000
+                  },
+                  {
+                    "entity": "华东精密制造有限公司",
+                    "evidenceIds": [
+                      "ev_029f96711fc1",
+                      "ev_a97f72ecbc53"
+                    ],
+                    "findingId": "find_2fa332b06e63",
+                    "metric": "financials.balance.current_liabilities",
+                    "period": "2025",
+                    "scope": "合并口径",
+                    "selector": "financials.balance.current_liabilities@2025#合并口径!find_2fa332b06e63",
+                    "unit": "cny",
+                    "value": 1000000000
+                  },
+                  {
+                    "entity": "华东精密制造有限公司",
+                    "evidenceIds": [
+                      "ev_029f96711fc1",
+                      "ev_a97f72ecbc53",
+                      "ev_dad437e4ee2c"
+                    ],
+                    "findingId": "find_2fa332b06e63",
+                    "metric": "financials.metrics.current_ratio.latest",
+                    "period": "2025",
+                    "scope": "合并口径",
+                    "selector": "financials.metrics.current_ratio.latest@2025#合并口径!find_2fa332b06e63",
+                    "unit": "times",
+                    "value": 1.21
+                  }
+                ],
+                "status": "confirmed",
+                "title": "流动性指标"
+              }
+            ],
+            "sourceSections": [
+              {
+                "allowedLiterals": [
+                  "2025-12-31",
+                  "ev_520900f3fbd5",
+                  "ev_3e9f16f11310",
+                  "ev_bbec1958f8ca",
+                  "ev_2cf3b4e78abc",
+                  "ev_aea677df733f",
+                  "ev_029f96711fc1",
+                  "ev_dad437e4ee2c",
+                  "ev_a97f72ecbc53",
+                  "find_2fa332b06e63",
+                  "find_548417f4c224"
+                ],
+                "assessments": [
+                  {
+                    "analysis": "主体行为“华东精密制造有限公司”（ev_520900f3fbd5）；标题行为“2025 年度财务摘要（合并口径）”（ev_3e9f16f11310）且报表日为 2025-12-31（ev_bbec1958f8ca）；资产负债表标题行为“合并口径，期末数”（ev_2cf3b4e78abc），文末口径说明确认合并口径、人民币万元、均取期末数（ev_aea677df733f）；货币单位行为“人民币万元”（ev_029f96711fc1）。按 K-CALC-FIN-CURRENT 以同一货币单位的分子分母计算流动比率，服务端复算 verdict=pass，解释与数值一致，未出现方法不适用或虚假数值。",
+                    "creditImpact": "仅表明报告日时点的静态流动性覆盖倍数 {{claim:financials.metrics.current_ratio.latest@2025#合并口径!find_2fa332b06e63}}，不作为偿债能力、信用评分或授信判断依据。",
+                    "findingIds": [
+                      "find_2fa332b06e63",
+                      "find_548417f4c224"
+                    ],
+                    "nextAction": "如需趋势或行业比较，请补充上期及同口径同业资产负债表数据后按同一冻结规则复算。",
+                    "obligationId": "STD-LIQUIDITY",
+                    "status": "supported"
+                  }
+                ],
+                "body": "本短文档只核验流动比率一项指标，不扩展为完整信用报告，不做评分、准入判断或授信建议。核验依据为任务材料 financial-summary-2025.txt 与冻结规则 K-CALC-FIN-CURRENT。\n\n### 一、主体、报告期与合并口径\n\n评价主体为华东精密制造有限公司（ev_520900f3fbd5）；材料标题为“2025 年度财务摘要（合并口径）”（ev_3e9f16f11310），报表日 2025-12-31（ev_bbec1958f8ca）；资产负债表部分标注“合并口径，期末数”（ev_2cf3b4e78abc），文末口径说明确认“上述数据均为合并口径、人民币万元；流动资产和流动负债均取 2025-12-31 期末数”（ev_aea677df733f）；货币单位为人民币万元（ev_029f96711fc1）。四项要素同源于同一份报表，满足同主体、同报告期、同口径的公式前提。\n\n### 二、公式、分子与分母\n\n冻结规则 K-CALC-FIN-CURRENT（common-credit，confirmed）给出的表达式为 流动比率 = CA / CL，输出单位 times，约束条件为分母必须大于零，并要求分子 CA 与分母 CL 使用同一货币单位。\n\n分子 CA 取材料“资产负债表主要项目”中的“流动资产合计”一行（ev_dad437e4ee2c）：{{claim:financials.balance.current_assets@2025#合并口径!find_2fa332b06e63}}。\n\n分母 CL 取同表“流动负债合计”一行（ev_a97f72ecbc53）：{{claim:financials.balance.current_liabilities@2025#合并口径!find_2fa332b06e63}}。分母为正，约束满足，公式适用。\n\n### 三、单位与一致性\n\n材料表头明确“货币单位：人民币万元”（ev_029f96711fc1），分子与分母共用同一单位证据；按万元与元的固定换算关系折算后相除，量纲约分，结果以 times 表示，因此比率取值不随列示单位变化。若以元计量，两个输入分别为 {{claim:financials.balance.current_assets@2025#合并口径!find_2fa332b06e63}} 与 {{claim:financials.balance.current_liabilities@2025#合并口径!find_2fa332b06e63}}，比值仍为 {{claim:financials.metrics.current_ratio.latest@2025#合并口径!find_2fa332b06e63}}。\n\n### 四、核验结果\n\n按 K-CALC-FIN-CURRENT 计算，华东精密制造有限公司 2025-12-31 合并口径流动比率为 {{claim:financials.metrics.current_ratio.latest@2025#合并口径!find_2fa332b06e63}}。该数值由服务端以冻结公式复算并返回 verdict=pass（测算值与结论值一致、容差为零），未作手工改写。\n\n含义上，该数值表示在报告日时点，合并口径流动资产对流动负债的覆盖倍数为 {{claim:financials.metrics.current_ratio.latest@2025#合并口径!find_2fa332b06e63}}，属于资产负债表时点的静态流动性描述，不等于偿付能力结论。下表汇总核验要素。\n\n{{table:liquidity_ratio_build}}\n\n{{chart:liquidity_ratio_flow}}\n\n### 五、局限与不可推出的结论\n\n第一，本核验仅为单期、单指标：材料只有报表日一个时点的资产负债表数据，缺少上期与同行业可比数据，因此不能给出流动性趋势判断或行业对比结论。\n\n第二，材料性质受限：材料自述为隔离验收用案例材料、数据为合成数据、不是审计报告、不得对外作为真实企业披露引用，故本结果仅适用于本次隔离验收，不能作为对外披露或引用依据。\n\n第三，单个比率不足以推出偿债能力结论：流动资产结构（存货、应收账款占比）、账龄、现金流质量与融资安排均未纳入本指标，因此不得据此判定短期偿付能力是否充足，也不得据此推出偿债安全、信用评分或授信决定。\n\n第四，本短文档不含评分、准入判断与授信建议，亦不构成完整信用报告；如需趋势或行业比较，应在补充对应期间与同口径同业数据后按同一冻结规则重新核验。",
+                "charts": [
+                  {
+                    "caption": "流程说明核验路径：分子与分母取自同一份合并口径报表、同一报告日，按 K-CALC-FIN-CURRENT 相除得到 {{claim:financials.metrics.current_ratio.latest@2025#合并口径!find_2fa332b06e63}}。该图为定性路径示意，不表达趋势或同业对比；因材料仅有单期数据，不能由本图推出偿债安全、评分或授信结论。",
+                    "kind": "flow",
+                    "steps": [
+                      "合并口径资产负债表期末数",
+                      "取流动资产合计为分子 CA",
+                      "取流动负债合计为分母 CL",
+                      "按冻结规则 CA / CL 相除",
+                      "得出流动比率并标注单期局限"
+                    ],
+                    "title": "图：流动比率核验路径（定性流程）"
+                  }
+                ],
+                "findingIds": [
+                  "find_2fa332b06e63",
+                  "find_548417f4c224"
+                ],
+                "key": "liquidity",
+                "status": "complete",
+                "tables": [
+                  {
+                    "columns": [
+                      "要素",
+                      "取值",
+                      "材料定位",
+                      "说明"
+                    ],
+                    "id": "liquidity_ratio_build",
+                    "rows": [
+                      [
+                        {
+                          "text": "分子 CA：流动资产合计"
+                        },
+                        {
+                          "claim": "financials.balance.current_assets@2025#合并口径!find_2fa332b06e63"
+                        },
+                        {
+                          "text": "资产负债表主要项目“流动资产合计”行（ev_dad437e4ee2c）"
+                        },
+                        {
+                          "text": "合并口径期末数；材料以人民币万元列示，claim 以元为单位"
+                        }
+                      ],
+                      [
+                        {
+                          "text": "分母 CL：流动负债合计"
+                        },
+                        {
+                          "claim": "financials.balance.current_liabilities@2025#合并口径!find_2fa332b06e63"
+                        },
+                        {
+                          "text": "资产负债表主要项目“流动负债合计”行（ev_a97f72ecbc53）"
+                        },
+                        {
+                          "text": "合并口径期末数；分母为正，满足约束"
+                        }
+                      ],
+                      [
+                        {
+                          "text": "流动比率 = CA / CL"
+                        },
+                        {
+                          "claim": "financials.metrics.current_ratio.latest@2025#合并口径!find_2fa332b06e63"
+                        },
+                        {
+                          "text": "冻结规则 K-CALC-FIN-CURRENT；计算记录与解释均引用 find_2fa332b06e63"
+                        },
+                        {
+                          "text": "单位 times，由服务端复算，verdict=pass，未手填"
+                        }
+                      ]
+                    ],
+                    "title": "表：流动比率核验要素表（K-CALC-FIN-CURRENT）"
+                  }
+                ],
+                "title": "流动性指标"
+              }
+            ]
+          }
+        },
+        {
+          "id": "artv_232b76792c75",
+          "version": 2,
+          "digest": "009ea72b0a7ef3ae6648847c346a6f8e277f42f2df06cdaa81d6433a32cc55c5",
+          "meta": {
+            "adoptedResults": [
+              {
+                "claimCount": 12,
+                "contentDigest": "2356d521bc438d1d66dd0291db3ccb3d0f85fe2ad47d5d7d21918d95dc1dda74",
+                "contractId": "ct_aa4e6414a4efd3d656f4",
+                "deliveryMode": "DELEGATED",
+                "evidenceCount": 7,
+                "evidenceIds": [
+                  "ev_029f96711fc1",
+                  "ev_3e9f16f11310",
+                  "ev_520900f3fbd5",
+                  "ev_a97f72ecbc53",
+                  "ev_aea677df733f",
+                  "ev_bbec1958f8ca",
+                  "ev_dad437e4ee2c"
+                ],
+                "findingIds": [
+                  "find_1e5f9a39c3aa",
+                  "find_b73e5489b096"
+                ],
+                "nodeId": "n1",
+                "resultId": "res_d1e0820c62ed",
+                "reviewState": "ACCEPTED",
+                "standardDigest": "9b98088da0400ef4f9338a152520b98c32b344466d34b540610921ffa396213a",
+                "title": "仅限流动比率单一指标：识别主体（华东精密制造有限公司）、报告期（2025年度，报表日 2025-12-31）、合并口径、货币单位；按冻结规则 K-CALC-FIN-CURRENT（CA / CL，单位 times）以 af_calculate 计算；提交 finding 引用 K-CALC-FIN-CURRENT，claims 包含 CA、CL 与 current_ratio 并绑定证据；说明分子分母原值、材料定位、结果含义与局限；不扩展到完整信用报告，不做评分、准入或授信建议。",
+                "version": 1
+              }
+            ],
+            "assurance": {
+              "adoptedCount": 1,
+              "mode": "finalized_modules",
+              "ok": true
+            },
+            "candidateDigest": "30fe159a3182a921493ff2917fe89452c600e17fc2827f756c2b3e51dbaaeca6",
+            "deliverableId": "dlv_a24b0a47f20c",
+            "missingSections": [],
+            "moduleAssembly": true,
+            "presentationVersion": 5,
+            "requirementVersion": 1,
+            "sections": [
+              {
+                "findingIds": [
+                  "find_1e5f9a39c3aa",
+                  "find_b73e5489b096"
+                ],
+                "key": "m1",
+                "resultIds": [
+                  "res_d1e0820c62ed"
+                ],
+                "status": "done",
+                "title": "流动性指标"
+              }
+            ],
+            "sourceSections": []
+          }
+        }
+      ]
+    }
+  ],
+  "elapsedSeconds": 342.25,
+  "pageErrors": [],
+  "finishedAt": "2026-11-17T09:39:53.625Z"
+}

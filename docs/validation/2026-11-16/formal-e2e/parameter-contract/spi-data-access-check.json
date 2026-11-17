@@ -1,0 +1,30 @@
+{
+  "observedAt": "2026-11-17T01:53:12.662520+00:00",
+  "decision": "keep monthly average requirement; no point substitution authorized",
+  "configuredConnections": [
+    {
+      "dataDirectory": "var-rust",
+      "connections": 0,
+      "extensions": 0
+    },
+    {
+      "dataDirectory": "/var/folders/jg/m0w89hxx0w79r3jrrs1f2n4w0000gn/T/af-quality-browser-s_mpb66k",
+      "connections": 0,
+      "extensions": 0
+    }
+  ],
+  "configChecks": [
+    {
+      "config": "deploy/af.config.yaml",
+      "matchingLineNumbers": [
+        203
+      ]
+    },
+    {
+      "config": "/var/folders/jg/m0w89hxx0w79r3jrrs1f2n4w0000gn/T/af-quality-browser-s_mpb66k/test.yaml",
+      "matchingLineNumbers": []
+    }
+  ],
+  "referenceCache": "IFOSR/credit-agent industries/photovoltaic/rules/industry_public_metrics.json explicitly lacks authoritative SPI monthly series",
+  "needed": "named authorized Wind/iFinD/Solarzoom connection or existing monthly data location; do not infer credentials from general authorization"
+}

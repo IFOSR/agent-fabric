@@ -1,0 +1,16 @@
+{
+  "user": "adam",
+  "taskId": "task_cbe19254c3a0",
+  "materialVersionId": "artv_8d42c2fb540a",
+  "sha256": "5fdce3b6f902b1bd821aa1424cc6f65867513f1852090ca08d99a872b722121d",
+  "pdfSha256": "e437b28fa8e2b380c8c96119947edb354107baa0ee3a9135444d6bc18787487a",
+  "conclusion": "拒绝新增授信；本次新增可批额度为0元",
+  "browserPreview": true,
+  "markdownDownload": true,
+  "pdfGenerated": true,
+  "pdfAttachedToTask": true,
+  "pdfBrowserPreview": true,
+  "pdfDownload": true,
+  "mobileNoHorizontalOverflow": true,
+  "pageErrors": []
+}

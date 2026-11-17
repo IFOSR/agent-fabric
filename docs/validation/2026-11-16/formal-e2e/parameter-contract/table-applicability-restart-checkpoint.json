@@ -1,0 +1,19 @@
+{
+  "observedAt": "2026-11-17T00:56:04.851832+00:00",
+  "scope": "isolated 8916; original 8901 untouched",
+  "oldPid": 48838,
+  "newPid": 96474,
+  "mainBefore": {
+    "run_state": "WAITING_USER",
+    "status": "ACTIVE"
+  },
+  "activeToolsBefore": [
+    {
+      "id": "tc_4040ac9400d5",
+      "tool_name": "af.ask_user",
+      "created_at": "2026-11-16T08:30:14.915Z"
+    }
+  ],
+  "backup": "/tmp/af-table-applicability-before-restart.sqlite",
+  "validation": "205 passed; 0 failed; 6 ignored; extension typecheck/build and Rust build passed"
+}

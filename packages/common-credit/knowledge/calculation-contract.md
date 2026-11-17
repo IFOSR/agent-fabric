@@ -45,3 +45,10 @@ Agent 自行提出的压力假设使用 `af_calculate` 对应变量的输入 `{m
 ## 应收集中于流动资产的复算
 
 K-CALC-FIN-RECEIVABLE-ASSET-SHARE 使用同主体、同年末合并应收账款净额 / 流动资产，分母必须正数，结果为ratio。它不是应收周转率、坏账率或应收票据合计占比。光伏事件原件的「应收帐款」尚未明确净额/余额，方法值应完整展示，政策触发以明确标注的净额代理检查列示，不能默认为银行已批准定义。
+
+
+### 显式来源期间（package 1.4 起的试点）
+
+`K-CALC-REVENUE-GROWTH` 和五项 `K-CALC-PV-IND-*-YOY` 采用 `params.periodContract.version=2`。`period` 仍是分析期间；每个原值另填真实 `sourcePeriod`。例如分析 2025 年收入同比：R 为 `period=2025,sourcePeriod=2025`，P 为 `period=2025,sourcePeriod=2024`。半年/季度必须同区间比较，如 `2025-H1` 对 `2024-H1`。不得通过改写摘录或来源期间凑齐输入。其他公式和旧冻结任务未声明 v2 时继续沿用原有期间契约。
+
+单位位于表头时，原值的 `unitEvidence={evidenceId,quote}` 必须引用同一材料快照里的真实表头证据，并加入 `evidenceRefs`。数值行 `quote` 保持连续原文，不追加虚构单位。用 `af_knowledge_read(kind="contracts")` 阅读本任务冻结方法、输入单位、期间角色和履约引用。

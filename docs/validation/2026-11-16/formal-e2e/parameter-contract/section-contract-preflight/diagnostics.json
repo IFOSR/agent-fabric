@@ -1,0 +1,2464 @@
+{
+  "diagnostics": {
+    "acceptedResultIds": [
+      "res_0cac82817e8c",
+      "res_252c9a50b6d4",
+      "res_2d3374ac82ca",
+      "res_30310a640a62",
+      "res_4e397da6a8f2",
+      "res_5eeebae2205f",
+      "res_86124b230ff6"
+    ],
+    "automaticRetryBlocked": false,
+    "canPublish": false,
+    "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+    "diagnosticsSeq": 22861,
+    "issues": [
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "19866ce8d7cdbdedb1e2fe56b233b1bc11211c549666deae986c2c356995b169",
+        "message": "指标 financials.metrics.interest_coverage.latest@2025 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共3项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_418db56228df\",\"findingId\":\"find_690c896c0a24\",\"period\":\"2025\",\"scope\":\"并表\",\"unit\":\"times\",\"value\":-6.6525504386956555}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_418db56228df\",\"findingId\":\"find_f63637a215a6\",\"period\":\"2025\",\"scope\":\"合并\",\"unit\":\"times\",\"value\":-6.6525504386956555}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_418db56228df\",\"findingId\":\"find_f73d191071a0\",\"period\":\"2025\",\"scope\":\"合并\",\"unit\":\"times\",\"value\":-6.6525504386956555}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "subject",
+        "selector": "financials.metrics.interest_coverage.latest@2025"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "71facb77bc9c537fa39a929815a290157f1f0cd0b1f2cb4fd22c81c58ce1372a",
+        "message": "指标 operations.capacity_utilization.latest@2023#单晶硅片·自有产能口径 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"\",\"evidenceId\":\"ev_c970821fd01c\",\"findingId\":\"find_7126b6fe9d50\",\"period\":\"2023\",\"scope\":\"单晶硅片·自有产能口径\",\"unit\":\"ratio\",\"value\":0.8696}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_c970821fd01c\",\"findingId\":\"find_21f710222406\",\"period\":\"2023\",\"scope\":\"单晶硅片·自有产能口径\",\"unit\":\"ratio\",\"value\":0.8696}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "operations",
+        "selector": "operations.capacity_utilization.latest@2023#单晶硅片·自有产能口径"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "5b024e563e5a97c19c88db30df3bc13427bd6d7e320c4c111fd711fa37aa50e3",
+        "message": "指标 operations.capacity_utilization.latest@2023#单晶组件·自有产能口径 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"\",\"evidenceId\":\"ev_c970821fd01c\",\"findingId\":\"find_7126b6fe9d50\",\"period\":\"2023\",\"scope\":\"单晶组件·自有产能口径\",\"unit\":\"ratio\",\"value\":0.722}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_c970821fd01c\",\"findingId\":\"find_21f710222406\",\"period\":\"2023\",\"scope\":\"单晶组件·自有产能口径\",\"unit\":\"ratio\",\"value\":0.722}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "operations",
+        "selector": "operations.capacity_utilization.latest@2023#单晶组件·自有产能口径"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "7a6e9bb4f3300c130725a03f67dcf3d250740ae80c8a7dbeb71c4fee103643eb",
+        "message": "指标 operations.capacity_utilization.latest@2024#单晶硅片·自有产能口径 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"\",\"evidenceId\":\"ev_c970821fd01c\",\"findingId\":\"find_7126b6fe9d50\",\"period\":\"2024\",\"scope\":\"单晶硅片·自有产能口径\",\"unit\":\"ratio\",\"value\":0.624}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_c970821fd01c\",\"findingId\":\"find_21f710222406\",\"period\":\"2024\",\"scope\":\"单晶硅片·自有产能口径\",\"unit\":\"ratio\",\"value\":0.624}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "operations",
+        "selector": "operations.capacity_utilization.latest@2024#单晶硅片·自有产能口径"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "a398034920d97faed43fe991dacbb4b9fa0674ed12663858376ced40b87718af",
+        "message": "指标 operations.capacity_utilization.latest@2024#单晶组件·自有产能口径 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"\",\"evidenceId\":\"ev_c970821fd01c\",\"findingId\":\"find_7126b6fe9d50\",\"period\":\"2024\",\"scope\":\"单晶组件·自有产能口径\",\"unit\":\"ratio\",\"value\":0.535}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_c970821fd01c\",\"findingId\":\"find_21f710222406\",\"period\":\"2024\",\"scope\":\"单晶组件·自有产能口径\",\"unit\":\"ratio\",\"value\":0.535}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "operations",
+        "selector": "operations.capacity_utilization.latest@2024#单晶组件·自有产能口径"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "1606c99e9102a4358c14f03c05609a94945526304de7b4513e1b16449c61b21d",
+        "message": "指标 operations.segment.gross_margin@2025#其他 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_4aabf027d608\",\"findingId\":\"find_660a14b6820a\",\"period\":\"2025\",\"scope\":\"其他\",\"unit\":\"ratio\",\"value\":0.1888815454965848}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_ab884b660bc7\",\"findingId\":\"find_c4a0ccaa7f59\",\"period\":\"2025\",\"scope\":\"其他\",\"unit\":\"percent\",\"value\":18.89}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "operations",
+        "selector": "operations.segment.gross_margin@2025#其他"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "785a24e93c658183dba4dd84e6e51f8a874d378455e2da539d8551ccaa0ea300",
+        "message": "指标 operations.segment.gross_margin@2025#电站业务 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_4aabf027d608\",\"findingId\":\"find_2b05ff03b4c5\",\"period\":\"2025\",\"scope\":\"电站业务\",\"unit\":\"ratio\",\"value\":0.22077990597937325}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_ab884b660bc7\",\"findingId\":\"find_c4a0ccaa7f59\",\"period\":\"2025\",\"scope\":\"电站业务\",\"unit\":\"percent\",\"value\":22.08}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "operations",
+        "selector": "operations.segment.gross_margin@2025#电站业务"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "64558158e609b9157b061c4566cf65c776bd71295d8c61c2852378bd1f397033",
+        "message": "指标 operations.segment.gross_margin@2025#硅片及硅棒 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_482ba721d136\",\"findingId\":\"find_76b4bae38b6c\",\"period\":\"2025\",\"scope\":\"硅片及硅棒\",\"unit\":\"ratio\",\"value\":-0.05295496360108299}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_ab884b660bc7\",\"findingId\":\"find_c4a0ccaa7f59\",\"period\":\"2025\",\"scope\":\"硅片及硅棒\",\"unit\":\"percent\",\"value\":-5.3}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "operations",
+        "selector": "operations.segment.gross_margin@2025#硅片及硅棒"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "81007599ba52316dd7e6a101a5623c7b722e4cc75e8429b31eee64873b9a28ba",
+        "message": "指标 operations.segment.gross_margin@2025#组件及电池 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_4aabf027d608\",\"findingId\":\"find_a4c2ab57c9bd\",\"period\":\"2025\",\"scope\":\"组件及电池\",\"unit\":\"ratio\",\"value\":0.001892798673579378}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_ab884b660bc7\",\"findingId\":\"find_c4a0ccaa7f59\",\"period\":\"2025\",\"scope\":\"组件及电池\",\"unit\":\"percent\",\"value\":0.19}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "operations",
+        "selector": "operations.segment.gross_margin@2025#组件及电池"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "f9685f465582fd4e31dd3de507faf6a6f4b502612e2881f6d80b5898602b1ec1",
+        "message": "指标 operations.segment.revenue_share@2025#其他 未核实：请在本章 finding 中绑定证据",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "operations",
+        "selector": "operations.segment.revenue_share@2025#其他"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "9e4a722ae123c8ed9ade5ec65ab948a415241e37bae31e238dd1ccc3971a5af1",
+        "message": "指标 operations.segment.revenue_share@2025#电站业务 未核实：请在本章 finding 中绑定证据",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "operations",
+        "selector": "operations.segment.revenue_share@2025#电站业务"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "f0d62f5b5b19acb05e5ad5e246b6526a849eaa10598829b84017a04459a1f6df",
+        "message": "指标 operations.segment.revenue_share@2025#硅片及硅棒 未核实：请在本章 finding 中绑定证据",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "operations",
+        "selector": "operations.segment.revenue_share@2025#硅片及硅棒"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "d4a050ced39aa8cb767e75e9f7bce4020a5b09e9eb4b7e876f379f272d2c622a",
+        "message": "指标 operations.segment.revenue_share@2025#组件及电池 未核实：请在本章 finding 中绑定证据",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "operations",
+        "selector": "operations.segment.revenue_share@2025#组件及电池"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "2a8326f0bc93e56f875e9504540d6fbd6a042bc19fcc2110e595609a5a5ff134",
+        "message": "指标 operations.supply_chain.logistics_cost_ratio@2024 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_418db56228df\",\"findingId\":\"find_dc1a0d64fd88\",\"period\":\"2024\",\"scope\":\"合并\",\"unit\":\"ratio\",\"value\":0.03487961891107444}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_ab884b660bc7\",\"findingId\":\"find_c4a0ccaa7f59\",\"period\":\"2024\",\"scope\":\"合并\",\"unit\":\"percent\",\"value\":3.49}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "operations",
+        "selector": "operations.supply_chain.logistics_cost_ratio@2024"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "77eeb083a626e8746a0145bfb2fcef3c36adec3bf4c82a459d693ccb68cab9b9",
+        "message": "指标 operations.supply_chain.logistics_cost_ratio@2025 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_4aabf027d608\",\"findingId\":\"find_774b7639736d\",\"period\":\"2025\",\"scope\":\"合并\",\"unit\":\"ratio\",\"value\":0.04023345413997831}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_ab884b660bc7\",\"findingId\":\"find_c4a0ccaa7f59\",\"period\":\"2025\",\"scope\":\"合并\",\"unit\":\"percent\",\"value\":4.02}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "operations",
+        "selector": "operations.supply_chain.logistics_cost_ratio@2025"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "e85999896675ba4c2df2179f990ec6c62337e4e1c9232618b0ef8b41d7c7b4d3",
+        "message": "指标 financials.cashflow.operating_net@2023 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共5项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_af0af04bb6d1\",\"findingId\":\"find_0c0d7f729c99\",\"period\":\"2023\",\"scope\":\"合并\",\"unit\":\"cny\",\"value\":8117363683.48}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_af0af04bb6d1\",\"findingId\":\"find_4734684dfb50\",\"period\":\"2023\",\"scope\":\"合并\",\"unit\":\"cny\",\"value\":8117363683.48}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_af0af04bb6d1\",\"findingId\":\"find_4c66886f1354\",\"period\":\"2023\",\"scope\":\"合并\",\"unit\":\"cny\",\"value\":8117363683.48}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_af0af04bb6d1\",\"findingId\":\"find_56a9485f7e03\",\"period\":\"2023\",\"scope\":\"合并\",\"unit\":\"cny\",\"value\":8117363683.48}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_f9ee47cb2e84\",\"findingId\":\"find_064b88b4cf45\",\"period\":\"2023\",\"scope\":\"合并\",\"unit\":\"cny\",\"value\":8117363700.0}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial",
+        "selector": "financials.cashflow.operating_net@2023"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "979b4cd7bbf688fbcbcd031914065b662b07a5be384ebef12616a780d15a0c2c",
+        "message": "指标 financials.metrics.asset_liability_ratio.latest@2024 未核实：请在本章 finding 中绑定证据",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial",
+        "selector": "financials.metrics.asset_liability_ratio.latest@2024"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "be7c486ab0ebaecca6b8617fb7d41ffc6d8a7e95c302a9c02511d8a0166b46bd",
+        "message": "指标 financials.metrics.asset_liability_ratio.latest@2025 未核实：请在本章 finding 中绑定证据",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial",
+        "selector": "financials.metrics.asset_liability_ratio.latest@2025"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "2a29a870ef8827d1f9eb06eb67682ce7298647d5584abb1a27d75e69b9e472a9",
+        "message": "指标 financials.metrics.interest_coverage.latest@2023 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_418db56228df\",\"findingId\":\"find_5c90d27c1f99\",\"period\":\"2023\",\"scope\":\"合并\",\"unit\":\"times\",\"value\":24.24067416299278}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_8d3bed0157f9\",\"findingId\":\"find_d31bb2b9257d\",\"period\":\"2023\",\"scope\":\"合并\",\"unit\":\"times\",\"value\":24.240676914726578}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial",
+        "selector": "financials.metrics.interest_coverage.latest@2023"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "173a36c7d1bf1e5414396b0b5b1312e31a556f0f958662febb2718d8a8916678",
+        "message": "指标 financials.metrics.ebitda_margin.latest@2025 未核实：请在本章 finding 中绑定证据",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "recommendation",
+        "selector": "financials.metrics.ebitda_margin.latest@2025"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "7d599141291abb25212a4993dfedae076a5ceeb03c0e5daf04a933caf656b8a1",
+        "message": "指标 financials.metrics.gross_margin.latest@2025 未核实：请在本章 finding 中绑定证据",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "recommendation",
+        "selector": "financials.metrics.gross_margin.latest@2025"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "af02e1458abeebfa5a907b8552d2efe87c74a2b0e261f1b0a3f29657797019b0",
+        "message": "指标 financials.metrics.interest_coverage.latest@2025 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_418db56228df\",\"findingId\":\"find_690c896c0a24\",\"period\":\"2025\",\"scope\":\"并表\",\"unit\":\"times\",\"value\":-6.6525504386956555}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_418db56228df\",\"findingId\":\"find_f73d191071a0\",\"period\":\"2025\",\"scope\":\"合并\",\"unit\":\"times\",\"value\":-6.6525504386956555}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "recommendation",
+        "selector": "financials.metrics.interest_coverage.latest@2025"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "8928d60c472a6bfc41c151ac34efc34254a32c5c89c48cd027a1f5695a150b1f",
+        "message": "指标 sensitivity.cashflow.operating_change 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_1d55caa0b101\",\"findingId\":\"find_c343d0107ca0\",\"period\":\"2025\",\"scope\":\"合并\",\"unit\":\"cny\",\"value\":435938275.5770001}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_418db56228df\",\"findingId\":\"find_a1818fc27eab\",\"period\":\"2025\",\"scope\":\"合并\",\"unit\":\"cny\",\"value\":871876551.1540002}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "sensitivity",
+        "selector": "sensitivity.cashflow.operating_change"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "b87c241bb52fb04a2b9acf6db4be6629bdc5f38be71439dc1c74d4db3c6baac4",
+        "message": "指标 sensitivity.logistics.additional_cost 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_418db56228df\",\"findingId\":\"find_504252374f5b\",\"period\":\"2025\",\"scope\":\"合并\",\"unit\":\"cny\",\"value\":697773995.8997}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_418db56228df\",\"findingId\":\"find_c762d895880f\",\"period\":\"2025\",\"scope\":\"合并\",\"unit\":\"cny\",\"value\":1395547991.7994}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "sensitivity",
+        "selector": "sensitivity.logistics.additional_cost"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "a6cfe1eeb52e032227d0bb8b7a535dc562aff63ca4048ca919841e292ec70181",
+        "message": "指标 sensitivity.margin.gross_profit_change 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_28bb58874087\",\"findingId\":\"find_13a0caf627b0\",\"period\":\"2025\",\"scope\":\"合并\",\"unit\":\"cny\",\"value\":599203759.5077}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_59f1c2a0f2f3\",\"findingId\":\"find_293b3b98fb5b\",\"period\":\"2025\",\"scope\":\"组件及电池\",\"unit\":\"cny\",\"value\":2996018797.5385}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "sensitivity",
+        "selector": "sensitivity.margin.gross_profit_change"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "d345a4610f44de7c03ba94ccc12cfb0352f06fb624c48cf5e1f3d3412bb9b6b6",
+        "message": "指标 sensitivity.price.gross_profit_change 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_4aabf027d608\",\"findingId\":\"find_7a6bbb8f5236\",\"period\":\"2025\",\"scope\":\"合并\",\"unit\":\"cny\",\"value\":-5992037595.077}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_ab884b660bc7\",\"findingId\":\"find_a0660361face\",\"period\":\"2025\",\"scope\":\"组件及电池\",\"unit\":\"cny\",\"value\":-5992037595.077}",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "sensitivity",
+        "selector": "sensitivity.price.gross_profit_change"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "SECTION_CONTENT_INVALID",
+        "dependencyDigest": "07cf687e271ce915162d937fc2b7a42dc621e179f2e16eca2c256c74726e3ea1",
+        "message": "正文包含未经核实的数字：0、0.19、1、11、111.56、12.17、13.15、136、15.62、2.65、22.87、3、3.81、316.57、36、37.4、4、46、47、48.57、5.2、5.30、510、59.67、6、60、60.62、66、80、86.58、90。请改用 {{claim:<metric>}} 引用已核实 claim，或在 allowedLiterals 中显式列出并说明用途",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "industry"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CHART_INVALID",
+        "dependencyDigest": "78a457e6c783a8796322f80315f49265003d7687d56c9bb84c187548065e0881",
+        "message": "正文包含未经核实的数字：60。请改用 {{claim:<metric>}} 引用已核实 claim，或在 allowedLiterals 中显式列出并说明用途",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "industry"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CHART_INVALID",
+        "dependencyDigest": "b204d2d4e40959b2fcb743ab30439254227ab79418ce69a4bc21052a9a7a8ee4",
+        "message": "正文包含未经核实的数字：2.65。请改用 {{claim:<metric>}} 引用已核实 claim，或在 allowedLiterals 中显式列出并说明用途",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "industry"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CHART_INVALID",
+        "dependencyDigest": "df464a0f118d7a01e5f8f1aeadcbd26768e13fa15ee8c7e6781913f8b67f2a84",
+        "field": "caption",
+        "message": "正文包含未经核实的数字：0.81、18.26、2.65。请改用 {{claim:<metric>}} 引用已核实 claim，或在 allowedLiterals 中显式列出并说明用途",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "SECTION_CONTENT_INVALID",
+        "dependencyDigest": "9f2fa5d6c810e16e9ea2c8e953cb0a2e40b10b4c3587db1dbacbbff3bd34f310",
+        "message": "正文包含未经核实的数字：0.07、0.97、1、1.1、10、12.17、13.15、15.62、3.81、3.91、30、4、8、8.36。请改用 {{claim:<metric>}} 引用已核实 claim，或在 allowedLiterals 中显式列出并说明用途",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "risk"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "SECTION_ANALYSIS_MISSING",
+        "dependencyDigest": "057c6f43f5595fe0d1703ed538afdf1612aea7b904a12ff120fd41b1e10fbd46",
+        "message": "章节 recommendation 的必答小节「贷后监控重点」缺少实质分析；资料不足也需说明缺口、对判断的影响和补证方式",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "recommendation"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CHART_INVALID",
+        "dependencyDigest": "095ecc7f6c40db1ac2fc8fadc83a1ddb6351909c474b6e93cf01674f213a7f33",
+        "message": "正文包含未经核实的数字：0.81、43.59。请改用 {{claim:<metric>}} 引用已核实 claim，或在 allowedLiterals 中显式列出并说明用途",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "sensitivity"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CHART_INVALID",
+        "dependencyDigest": "32a3225347592705d273092ef5db1f115da85f890ce982936a561d36e297c471",
+        "message": "正文包含未经核实的数字：10、59.92。请改用 {{claim:<metric>}} 引用已核实 claim，或在 allowedLiterals 中显式列出并说明用途",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "sensitivity"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CHART_INVALID",
+        "dependencyDigest": "e4cc449401df55b49514a91c0154f8d26f10bba3a8fb0f5e8e81616f51307f81",
+        "message": "正文包含未经核实的数字：30、57.35。请改用 {{claim:<metric>}} 引用已核实 claim，或在 allowedLiterals 中显式列出并说明用途",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "sensitivity"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CHART_INVALID",
+        "dependencyDigest": "9f33e300f184ca274c4cfc13fb3e806164679b05e4ed4c60af65ec09ed0ec1a2",
+        "message": "正文包含未经核实的数字：1、5.99。请改用 {{claim:<metric>}} 引用已核实 claim，或在 allowedLiterals 中显式列出并说明用途",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "sensitivity"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CHART_INVALID",
+        "dependencyDigest": "de00c99c101d6c049dddce8fd234d82cb25ad949c06ca17030ec399c1c0d1fe3",
+        "message": "正文包含未经核实的数字：10、4.36。请改用 {{claim:<metric>}} 引用已核实 claim，或在 allowedLiterals 中显式列出并说明用途",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "sensitivity"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "SECTION_CONTENT_INVALID",
+        "dependencyDigest": "a400259f20edb5b515bae999fce3ac1741d95be9205ad0c7fdfa8ba4c65d3288",
+        "message": "正文包含未经核实的数字：0、1、1.5、4416。请改用 {{claim:<metric>}} 引用已核实 claim，或在 allowedLiterals 中显式列出并说明用途",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "missing"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "40fc6f78ecd40b1db0f5c2b2b2f552211d867dbfa402ed2b27e67f286635a417",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_a4c2ab57c9bd",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "组件及电池",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "cd9e01e2f7819bd13480a802d48758e13f605f2980ec5b4a199c67fcd1c09c0b",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_2b05ff03b4c5",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "电站业务",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "bd9a6a622949f3e29600dfa47d3efbf7da5dd72943ad6e72283c43b7bc3afe5a",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_660a14b6820a",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "其他",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "10460326974460698bb6635ff91c170a5e709b0facf0e65106695ee08377de7b",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_76b4bae38b6c",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "硅片及硅棒",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "5e54a23fccbe61e72da5eb4705cbcec2abb3842cf0dd3126049469604d642d2e",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_ba5d07a77011",
+        "line": 16,
+        "message": "已确认指标 financials.income.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "financials.income.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "c5db4ce71ddc32c621012d3ab568185e95089a308ee5aa8fa3d40dfd8b5fa089",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_ba5d07a77011",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "f1b774595df2c006e06d0c2a6473358cbc912bf8194be7f5b2151eed7bf53a21",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_44aafa887c8f",
+        "line": 16,
+        "message": "已确认指标 financials.income.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "financials.income.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "d52521c762a501e1dec228dbf8a4d749022ef214c0aff08ba189b7deccabc513",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_44aafa887c8f",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "91097b60a973958555dab354966680761c9bc93b9d4c9333fbe2923e7d80da54",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_f0e0bcd0edc9",
+        "line": 16,
+        "message": "已确认指标 financials.income.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "financials.income.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "35bbefdd14780526b26a4aff6e6f4b859a9bd922f9f9a4e6fba087f8b5504cc4",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_f0e0bcd0edc9",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "cb5890f0a547a389c735b979d9275531c3462adefd4e467dbabab0cffd42e437",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_8f77042cbc3e",
+        "line": 16,
+        "message": "已确认指标 financials.income.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "financials.income.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "ce55eb3fbdd8a1b089d47dc2ff9c2c0924bc5bce8d8b185e7de0e48c18290190",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_8f77042cbc3e",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "b99a33ba0fc38a7db55b34fa0516cc1e8c5ef9d2728bffc0917e211421a9a92d",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_a9af329f03f1",
+        "line": 16,
+        "message": "已确认指标 financials.income.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "financials.income.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "b2aeb8760e6a0661610601bfa7a02b709b30fb8ce36367c5f7884c9025f286b7",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_cbc0659f4b6d",
+        "line": 16,
+        "message": "已确认指标 financials.income.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "financials.income.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "666c82900b6f29e56569f6d72eaa55b8be7b4eefc0af9bfe2062562e56f98aff",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_e5642f98b583",
+        "line": 16,
+        "message": "已确认指标 financials.income.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "financials.income.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "53917686606850edda5916e4693cdf811a95182750ec359bb32382ba32eefa48",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_e5642f98b583",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "befc7b2febe85c185988e5339d292d4f6d6c01b85f06940ccbbc5fbce322ac0c",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_f4cda4932325",
+        "line": 16,
+        "message": "已确认指标 financials.income.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "financials.income.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "b5a32bb1226a032cbdd1a7320368d4d601e3b7bd2d0889ba62d0444c261f4db7",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_f4cda4932325",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "5da1cf5b072a4344c07801e40cdea3cf94f9486db62a2542ad0b17165f35741b",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_f1065dda4fd9",
+        "line": 16,
+        "message": "已确认指标 financials.income.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "financials.income.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "364a0fe36fb1e25ffc86a6e0615887031a9c1befec0a9f6224fbd322fb2001ff",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_f1065dda4fd9",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "14bd45b2086c9b329f33a2c13f9ff74c8d1ba37941bb393f96eac5fc7417894f",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_38c19c31503d",
+        "line": 16,
+        "message": "已确认指标 financials.income.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "financials.income.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "efaf9a1c50ec42693a8b022fc7fdc5eb971d2b79b5ae45104876097ad9553e61",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_38c19c31503d",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "a2c92cc3e78d7a8993abd015b9142eb1cebcb7c1cc77de6893c78242765e592a",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_9059bf5d936e",
+        "line": 16,
+        "message": "已确认指标 financials.income.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "financials.income.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "c22b0b990b96f199c307bf73974b65ecf400b325171a9d951c2a93f6cd32a43b",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_9059bf5d936e",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "3cfc54c38c026dc9fdf70ffbe5f7dc8beb5d0cdb975c67b99c30cbbadef92a90",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_c4a0ccaa7f59",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "组件及电池",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "eb5179115512a7c36a6de4106c9236df72732637d27b88dc876c77c1a4ccd448",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_c4a0ccaa7f59",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "硅片及硅棒",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "21992de5adc626c94ac91ef1c44eece38269b8e8395b130b68bd8f4b26ef87ef",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_c4a0ccaa7f59",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "电站业务",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "713b1bc594fd9e71fe4ef08efc8309f268a9b90749bcdd6499cd2b68783eafe2",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_c4a0ccaa7f59",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "其他",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "dd8d12d2f87ade788757c49cdfc9b303b406073daaeb301e2cc9b38251e1a636",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_7ce572eb6dc7",
+        "line": 16,
+        "message": "已确认指标 financials.income.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "financials.income.revenue",
+        "period": "2024",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "a71e9e12430267def0411e2bc47fd657c7b7c7fae490fc4ec9b6ebe57d4d9b49",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_7ee5021556ab",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2023",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "组件及电池",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "c80dde814a7ab174d7460e0c69c88d93695a919910ffa5023c30517998179354",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_7ee5021556ab",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2023",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "硅片及硅棒",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "3b9e521d4a89cf6ba711a283e54e03d9babcf99a488402d92e445b5031129df0",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_7ee5021556ab",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2023",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "电站业务",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "41cb5d1496c0493ac88e0034fae8f041ff4774060d2a42106c623c8966b43f03",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_7ee5021556ab",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2023",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "其他",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "e396b8172246cb5a2e5f0b4d019765def9230de4523f0b54a771c7e7c6ff9d2f",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_7ee5021556ab",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2024",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "组件及电池",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "e7e1d42e445c77b957235df373c97a82b65bfff25e584917a4aa088800646100",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_7ee5021556ab",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2024",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "硅片及硅棒",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "46c7e6f8ae8f07f5b5130cf49ee0ab2b84f6ea1d0847da51b3610a22c881a212",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_7ee5021556ab",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2024",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "电站业务",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "ef26ae0abd776a2867b77d5c2c6c918f722e1cd9cdeb4f7c73238d008e00fe37",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_7ee5021556ab",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2024",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "其他",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "3b0210781f540882063a184f6b7f8ae226811b498a6841e6ffbc8ba17124af78",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_b3675408c3a8",
+        "line": 16,
+        "message": "已确认指标 financials.income.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "financials.income.revenue",
+        "period": "2023",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "05db2185ebe3f63eb061423442265c31fd46ef7a99a6a2c0fc43df87a8f4e4e9",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_4c391a7e2db2",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2023",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "组件及电池",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "7e0cc338d1ea16eaedcf66ecd2431dea9f65ea07d3b0a1b6a7f3a5b406540c72",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_4c391a7e2db2",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2023",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "硅片及硅棒",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "3c5f2649756e14eb56b857dd4e31f473db36d727ba5a76759f22fd17eddb50de",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_4c391a7e2db2",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2023",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "电站业务",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "4f208c1d5e8e6c2887a729faa9f53d2b14371da1a27f6857028fff30b4d7c9ab",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_4c391a7e2db2",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2023",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "其他",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "96170ef92ca2341ed34de3c88718c6593079372c8a277ab6dd44105636f271f8",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_4c391a7e2db2",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2024",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "组件及电池",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "ce2b14c6f742aa2c7318712dad65152049711e7132859134e7f09d3d450d08a0",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_4c391a7e2db2",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2024",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "硅片及硅棒",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "5c73b68cf131d767cecb10dbb92b536dcd852eddd7f553767d1ac377ccbe197c",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_4c391a7e2db2",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2024",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "电站业务",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "dependencyDigest": "1913c9fc2e85c638650442a87b1519bfb3635e7f42408610aa72b4380f7d7465",
+        "excerpt": "同业对比口径说明：公开渠道未取得同期同业逐家分产品毛利率与收入份额的完整可比样本，本报告不以估算值代替同业均值",
+        "findingId": "find_4c391a7e2db2",
+        "line": 16,
+        "message": "已确认指标 operations.segment.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "operations.segment.revenue",
+        "period": "2024",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "其他",
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "SENSITIVITY_RESULT_WRITTEN_AS_PENDING",
+        "dependencyDigest": "3c0f2b4032debb00db85216dce5546cab61798d95055276d699c15c1416608ca",
+        "excerpt": "本次评价未取得企业及实际控制人的央行征信报告、行内授信台账、担保登记与账期履约明细，因此不对“无逾期、无欠息、无展期”作肯定结论",
+        "findingId": "find_ce77228dde9d",
+        "line": 3,
+        "message": "已确认指标 sensitivity.assumptions.payables_days_reduction 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "sensitivity.assumptions.payables_days_reduction",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "合并",
+        "section": "risk"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "a42c841445531a594c648c3fab762ce710280c563aec1ee51c643c86a0a22360",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "资产负债率：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 3 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "financials.asset_liability_ratio.latest"
+        ],
+        "missingKnowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "obligationId": "OB-FIN-DEBT",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "a6649b79f067e536c398636be490f9d999e3871622c900aa016876170fed1e87",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "流动比率：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 3 个期间，正文实际覆盖 2\"]",
+        "metrics": [
+          "financials.metrics.current_ratio.latest"
+        ],
+        "missingKnowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "obligationId": "OB-FIN-CURRENT",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "30764561cace4f1e6e983fb20b2e3208e46b7e64867a9402f033d59556cdaa53",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "速动比率：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 3 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "financials.metrics.quick_ratio.latest"
+        ],
+        "missingKnowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "obligationId": "OB-FIN-QUICK",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "ad23acaf5ccd3452fc521b697a2c12c0a46bac04e8830ce02eaacfb7b8910c44",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "利润口径利息保障倍数：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 3 个期间，正文实际覆盖 2\"]",
+        "metrics": [
+          "financials.metrics.interest_coverage.latest"
+        ],
+        "missingKnowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "obligationId": "OB-FIN-INTEREST",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "84a1a7f1bc45b5825eae991af9cc6a30e9711e24f50652ea8c178ccc31362d78",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "合并净利润：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 3 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "financials.income.net_profit"
+        ],
+        "missingKnowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "obligationId": "OB-FIN-PROFIT",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "80bedcd0af70cf86880150c6cd8f9893899d6b63dc9c1c374a18a76d96db7943",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "经营活动现金流量净额：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 3 个期间，正文实际覆盖 2\"]",
+        "metrics": [
+          "financials.cashflow.operating_net"
+        ],
+        "missingKnowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "obligationId": "OB-FIN-CFO",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "a30294881489474fcb823e4c54e182f7f03251e1b81730216493127ea74ed7c1",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "自由现金流：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 3 个期间，正文实际覆盖 1\"]",
+        "metrics": [
+          "financials.metrics.free_cash_flow.latest"
+        ],
+        "missingKnowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "obligationId": "OB-FIN-FCF",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "905b956ef2254817f8a3bf2f5c60600217625bd882a45b0ba72d9fd5fe847a2d",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "现金利息覆盖（实际付息口径）：[\"已提交评估尚不满足所选状态的证据、适用性或原因要求；请核对本项冻结义务，不要重复提交相同评估\"]",
+        "metrics": [
+          "financials.metrics.cash_interest_coverage.disclosed",
+          "financials.metrics.cash_interest_paid_coverage.latest"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-FIN-CASHINTEREST",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "22dce440daed0a84ba64d8df5d399dc2da8188b58c5afa5625e7871bbb12fba3",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "分业务收入占比：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 3 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "operations.segment.revenue_share"
+        ],
+        "missingKnowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "obligationId": "OB-OPS-REVENUE",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "32ab35b96cc971f3a4f2f71c6819dc7968db11f8e53a939032ffe04cd22da840",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "分业务毛利率：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 3 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "operations.segment.gross_margin"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-OPS-MARGIN",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "3836cd3f4b7e25bdebd1a0e3c76a2444d4967b97a9a3a8528add32cf96839f8b",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "前五大供应商集中度：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 3 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "operations.supply_chain.top_supplier_concentration"
+        ],
+        "missingKnowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "obligationId": "OB-OPS-SUPPLIER",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "a9f4d6d3ccfcec5d96ccacf29a154bebe393b0e5bba4391f23e17386a8a56af8",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "应付账款周转天数：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 3 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "operations.supply_chain.accounts_payable_turnover_days"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-OPS-PAYABLE",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "c621b46f02c7730993dc30aa8227ad11679bcada789fc9e62580e6ede006a14a",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "履约成本占营业成本比重：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 3 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "operations.supply_chain.logistics_cost_ratio"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-OPS-LOGISTICS",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "f1f21c488fcf1e0776a715f2b242dade8bd7254384e4af865e639e17c7b079e3",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "售价下降压力情景：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 1 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "sensitivity.price.gross_profit_change"
+        ],
+        "missingKnowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "obligationId": "OB-SENS-PRICE",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "sensitivity"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "bb3d1cbdbc41fc29af4362a8522f97587a77c627ccd5304c88d2d1bd8feb5cdb",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "履约成本上行情景：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 1 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "sensitivity.logistics.additional_cost"
+        ],
+        "missingKnowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "obligationId": "OB-SENS-LOGISTICS",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "sensitivity"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "8166928984f2c8b7abfc0a92059553d573e721fd9fa78d5fb239c686be7e909e",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "产品毛利修复情景：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 1 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "sensitivity.margin.gross_profit_change"
+        ],
+        "missingKnowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "obligationId": "OB-SENS-MARGIN",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "sensitivity"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "06200bed612117ae98f7c355bd90fba5a5fc7cce3800072c2c00d8af699cae04",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "经营现金流改善情景：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 1 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "sensitivity.cashflow.operating_change"
+        ],
+        "missingKnowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "obligationId": "OB-SENS-CFO",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "sensitivity"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "f5b8ce0ec0d726f0c63036e33881aa5d095db0dd5bac7e92688da643bae78477",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-POL-PV-P02"
+        ],
+        "message": "已取得并网批复、消纳意见、土地、环评合规齐全项目：[\"所绑定结论缺少规定知识引用：[\\\"K-POL-PV-P02\\\"]；核对知识与证据后补充相应结论，不需重写正文\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [
+          "K-POL-PV-P02"
+        ],
+        "obligationId": "OB-K-POL-PV-P02",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "industry"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "60cd861c4117cf682d87171418cb48250a45d46358191684b112ba4b544184b0",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-POL-PV-P03"
+        ],
+        "message": "经营性现金流稳定、利用小时数达标、无限电风险的已投产项目：[\"所绑定结论缺少规定知识引用：[\\\"K-POL-PV-P03\\\"]；核对知识与证据后补充相应结论，不需重写正文\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [
+          "K-POL-PV-P03"
+        ],
+        "obligationId": "OB-K-POL-PV-P03",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "industry"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "e286cff79cadda48a84a95e8988f682c6ba6b3fa1d48e13fc8be3ddbf8771820",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-POL-PV-N02"
+        ],
+        "message": "无并网/无消纳、纯依赖补贴、消纳红色区域新建项目：[\"所绑定结论缺少规定知识引用：[\\\"K-POL-PV-N02\\\"]；核对知识与证据后补充相应结论，不需重写正文\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [
+          "K-POL-PV-N02"
+        ],
+        "obligationId": "OB-K-POL-PV-N02",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "industry"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "9f24475b16f92a1e5336bae49b6ccd2314a45c09fdfb49aef51bd6e6ac3fe795",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-POL-PV-N03"
+        ],
+        "message": "盲目扩产、跨界进入、无实际运营能力的主体：[\"所绑定结论缺少规定知识引用：[\\\"K-POL-PV-N03\\\"]；核对知识与证据后补充相应结论，不需重写正文\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [
+          "K-POL-PV-N03"
+        ],
+        "obligationId": "OB-K-POL-PV-N03",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "industry"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "3639ce29b248051566a3a28bc74da430c44888236c92aab1e3adfc103456bc94",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-POL-PV-N04"
+        ],
+        "message": "财务造假、环保处罚、涉诉风险较高企业：[\"所绑定结论缺少规定知识引用：[\\\"K-POL-PV-N04\\\"]；核对知识与证据后补充相应结论，不需重写正文\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [
+          "K-POL-PV-N04"
+        ],
+        "obligationId": "OB-K-POL-PV-N04",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "industry"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "8e4d53cbef078a5ed59d65fa0ea8f9c7a0c994a8f86b298d113dd4b6d51117ce",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-POL-PV-B03"
+        ],
+        "message": "项目必须四证齐全、并网消纳落实：[\"所绑定结论缺少规定知识引用：[\\\"K-POL-PV-B03\\\"]；核对知识与证据后补充相应结论，不需重写正文\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [
+          "K-POL-PV-B03"
+        ],
+        "obligationId": "OB-K-POL-PV-B03",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "industry"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "6f5a0f7d340da6703f17cf451e2178c4d232d0e5580af82c2f94e9d8663ef74e",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "资产负债率增长率：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 1 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "financials.metrics.leverage_growth.latest"
+        ],
+        "missingKnowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "obligationId": "OB-PV-METRIC-01",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "8d6b0e40e14a2d401e0aaa189488e20b9e7102f1e26d69b64183c9542cc45266",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "总资产增长率：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 1 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "financials.metrics.asset_growth.latest"
+        ],
+        "missingKnowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "obligationId": "OB-PV-METRIC-04",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "ced96157b1d62b50ea105d26a5c12698af7acd2e1e781e2cc8418e2f633d218d",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "毛利率增长率：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 1 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "financials.metrics.gross_margin_growth.latest"
+        ],
+        "missingKnowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "obligationId": "OB-PV-METRIC-05",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "0fd21dc7a6e52cce4414197767ef2a80cb0002c5989260982e4b03a11a2cc795",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "固定资产周转率：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 1 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "financials.metrics.fixed_asset_turnover.latest"
+        ],
+        "missingKnowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "obligationId": "OB-PV-METRIC-08",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "f6c863114c2111dcb69957d606b3dba117ccc45684a0b74e2aebd143bef21b93",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "应收账款周转率：[\"已有同主体同期间同口径输入，可执行 K-CALC-FIN-RECEIVABLE-TURNOVER、K-CALC-FIN-RECEIVABLE-TURNOVER，不得以缺资料替代计算\",\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 1 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "financials.metrics.receivable_turnover.latest"
+        ],
+        "missingKnowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "obligationId": "OB-PV-METRIC-09",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "46dadef11eaf83eb99052fb195fb911f5faadd320cb500a8afd7b3b9025b4e1e",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "资产现金回收率：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 1 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "financials.metrics.asset_cash_return.latest"
+        ],
+        "missingKnowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "obligationId": "OB-PV-METRIC-11",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "9c9a1b69297f57b32a1f7c8fec42971ceb4e464821bb655ee3fd737de515d9bc",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "资产负债率：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 1 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "financials.asset_liability_ratio.latest"
+        ],
+        "missingKnowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "obligationId": "OB-PV-METRIC-13",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "e1cbce22e9f68e46471a8129c4ea52977ed017cb6a0f86da94d400d4b0697319",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "速动比率：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 1 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "financials.metrics.quick_ratio.latest"
+        ],
+        "missingKnowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "obligationId": "OB-PV-METRIC-14",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "1ce49e69c47feb48e09d3fb63464a71b647ae4679f86b3412c3ff452d4653c5d",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "净利润增长率：[\"已提交评估尚不满足所选状态的证据、适用性或原因要求；请核对本项冻结义务，不要重复提交相同评估\"]",
+        "metrics": [
+          "financials.metrics.net_profit_growth.latest"
+        ],
+        "missingKnowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "obligationId": "OB-PV-METRIC-15",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "3991d27617a7877a39837228fee174b6466dbb2593201b5f8772405ab68d678c",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "销售收入增长率：[\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 1 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "financials.metrics.revenue_growth.latest"
+        ],
+        "missingKnowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "obligationId": "OB-PV-METRIC-16",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "fd41b7318672ffbe98efb1163e3b3c9d89da85a5433e22289ab3012536790920",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "现金流利息覆盖倍数：[\"需要同主体同口径至少 1 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "financials.metrics.cash_interest_paid_coverage.latest",
+          "financials.metrics.cash_interest_coverage.disclosed"
+        ],
+        "missingKnowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "obligationId": "OB-PV-METRIC-22",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "d37f947990dd97e0130815d81bcab22cd9250025434ce5792d33710c08187e08",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "存货周转率：[\"已有同主体同期间同口径输入，可执行 K-CALC-FIN-INVENTORY-TURNOVER，不得以缺资料替代计算\",\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 1 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "financials.metrics.inventory_turnover.latest"
+        ],
+        "missingKnowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "obligationId": "OB-PV-METRIC-25",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "9a95332432beb36033286de88a548425ca9f82561f840ffa65baa71fdb19a6ba",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "应收帐款占流动资产比重过60%：[\"已有同主体同期间同口径输入，可执行 K-CALC-FIN-RECEIVABLE-ASSET-SHARE，不得以缺资料替代计算\",\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\",\"需要同主体同口径至少 1 个期间，正文实际覆盖 0\"]",
+        "metrics": [
+          "financials.metrics.receivable_current_assets_share.latest"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-PV-EVENT-13",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "risk"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "DECISION_NOT_RESOLVED",
+        "decision": {
+          "conclusion": "",
+          "entity": "隆基绿能科技股份有限公司",
+          "incrementalLimitCny": null,
+          "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+          "period": "2025",
+          "policyRef": "K-PV-DECISION-RESOLUTION",
+          "scope": "consolidated",
+          "status": "conflicting_evidence",
+          "tests": [
+            {
+              "evidenceIds": [
+                "ev_418db56228df",
+                "ev_7e119a1b2579",
+                "ev_eaf2aa2c5b01"
+              ],
+              "exclusive": false,
+              "findingId": "find_f73d191071a0",
+              "gate": "利息保障倍数",
+              "metric": "financials.metrics.interest_coverage.latest",
+              "minimum": 1.5,
+              "period": "2025",
+              "status": "failed",
+              "unit": "times",
+              "value": -6.6525504386956555
+            },
+            {
+              "candidates": [
+                {
+                  "evidenceIds": [
+                    "ev_1d677109431c",
+                    "ev_f9ee47cb2e84"
+                  ],
+                  "findingId": "find_064b88b4cf45",
+                  "unit": "cny",
+                  "value": 8117363700.0
+                },
+                {
+                  "evidenceIds": [
+                    "ev_418db56228df",
+                    "ev_af0af04bb6d1"
+                  ],
+                  "findingId": "find_56a9485f7e03",
+                  "unit": "cny",
+                  "value": 8117363683.48
+                },
+                {
+                  "evidenceIds": [
+                    "ev_418db56228df",
+                    "ev_af0af04bb6d1"
+                  ],
+                  "findingId": "find_4c66886f1354",
+                  "unit": "cny",
+                  "value": 8117363683.48
+                },
+                {
+                  "evidenceIds": [
+                    "ev_418db56228df",
+                    "ev_af0af04bb6d1"
+                  ],
+                  "findingId": "find_4734684dfb50",
+                  "unit": "cny",
+                  "value": 8117363683.48
+                },
+                {
+                  "evidenceIds": [
+                    "ev_418db56228df",
+                    "ev_af0af04bb6d1"
+                  ],
+                  "findingId": "find_0c0d7f729c99",
+                  "unit": "cny",
+                  "value": 8117363683.48
+                }
+              ],
+              "gate": "经营现金流持续为正",
+              "metric": "financials.cashflow.operating_net",
+              "period": "2023",
+              "status": "conflicting_evidence"
+            },
+            {
+              "evidenceIds": [
+                "ev_418db56228df",
+                "ev_af0af04bb6d1"
+              ],
+              "exclusive": true,
+              "findingId": "find_b87d09bbfd9a",
+              "gate": "经营现金流持续为正",
+              "metric": "financials.cashflow.operating_net",
+              "minimum": 0.0,
+              "period": "2024",
+              "status": "failed",
+              "unit": "cny",
+              "value": -4724978931.84
+            },
+            {
+              "evidenceIds": [
+                "ev_418db56228df",
+                "ev_af0af04bb6d1"
+              ],
+              "exclusive": true,
+              "findingId": "find_1312651775e1",
+              "gate": "经营现金流持续为正",
+              "metric": "financials.cashflow.operating_net",
+              "minimum": 0.0,
+              "period": "2025",
+              "status": "passed",
+              "unit": "cny",
+              "value": 4359382755.77
+            }
+          ]
+        },
+        "dependencyDigest": "8dd66313c4f01c3adeb17769e3ff55391fa771393872fbd16e5377dbfd072004",
+        "message": "正式交付尚未形成可核验决策。按 decision.tests 定位具体门槛：缺输入先取证和计算；冲突值核查原文后用同一显式 finding 引用统一正文与决策。用户已授权的方法不需反复请求授权，真正无法取得的业务输入才询问用户。",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": null
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "af8b7c0d5c76ad669a9d51ab88ede70c9e3497511c9bd1363281da0eca6a86b4",
+        "code": "UNRESOLVED_REPORT_TEXT",
+        "dependencyDigest": "9f1d88ae4e00ee78b4e161268878261d6677195a40161e68d1e64773278b7ce9",
+        "message": "正式报告正文包含未闭环占位。先取证或询问用户；已触发否决时明确记录不授信及该项目对本次拒绝的适用范围，不可宣称未调查的事实已核实。",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "recommendation"
+      }
+    ],
+    "noProgressAttempts": 1,
+    "requirementVersion": 1,
+    "retryBudgetCharged": true,
+    "revisionId": "rev_8745716e7a0aae20",
+    "validationScope": "full_publication",
+    "validationVersion": 1
+  },
+  "historicalFrozenRevisionPreserved": true,
+  "modelInvoked": false,
+  "originalStatus": "ACTIVE",
+  "publishedAssuranceRecheck": null,
+  "publishedLanguageIssues": [],
+  "publishedReportId": null,
+  "reportCreated": false,
+  "scenarioRevisionId": "rev_8745716e7a0aae20",
+  "taskId": "task_fdbd890e1fd8"
+}

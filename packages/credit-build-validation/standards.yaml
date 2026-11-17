@@ -1,0 +1,22 @@
+- id: STD-LIQUIDITY
+  title: 同口径流动比率核验
+  section: liquidity
+  owner: financial-analyst
+  sourceRef: common-credit/rules/calculations.yaml / K-CALC-FIN-CURRENT
+  knowledgeRefs: [K-VALIDATION-LIQUIDITY]
+  metrics: [financials.metrics.current_ratio.latest]
+  instruction: 核对主体、期间、口径、货币单位和材料定位；引用 K-CALC-FIN-CURRENT 的输入及结果；解释与数值一致；方法不适用时说明输入依据，不生成虚假数值。
+- id: STD-SCORE-EXPERIMENT
+  title: 完整评分与准入（本轮排除）
+  section: score
+  owner: financial-analyst
+  sourceRef: photovoltaic-credit/knowledge/scorecard-completeness.md
+  knowledgeRefs: [K-PV-SCORE-COMPLETENESS]
+  instruction: 依统一确认的全量评分及准入口径验收；当前定义未统一，登记构建问题后排除。
+- id: STD-LIMIT-EXPERIMENT
+  title: 正式额度（依赖准入，本轮排除）
+  section: limit
+  owner: financial-analyst
+  sourceRef: photovoltaic-credit/knowledge/scorecard-completeness.md / 额度
+  knowledgeRefs: [K-PV-SCORE-COMPLETENESS]
+  instruction: 只有准入版本及参数授权明确后才可核验正式额度。

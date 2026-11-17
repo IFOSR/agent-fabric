@@ -44,6 +44,8 @@ pnpm dev:workbench                        # 可选：Vite 5173，代理 /api →
 真实模式还需要：
 
 - AF 服务主机能访问公网（`af.web_search` / `af.web_fetch` 由 AF 代理，Pi worker 不需要公网）；
+- 建议注入 `DEEPSEEK_API_KEY`，让 `af.web_search` 走 DeepSeek Search API（无 key 时回退
+  Sogou → 360 → Bing 的 HTML 抓取；`web.searchProvider` 可强制 `deepseek` / `scrape`）；
 - `web.*` 检索/抓取预算符合项目要求（默认每执行 15 次检索/10 次抓取）；
 - 如需内网 API，后续以受控工具代理接入，当前版本未实现。
 

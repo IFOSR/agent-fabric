@@ -157,11 +157,12 @@ pub fn upload(
 
 pub fn set_excluded(service: &ScenarioService, source_id: &str, excluded: bool) -> ApiResult<()> {
     let changed = service.db.write_api(|tx| {
-        tx.tx.execute(
-            "UPDATE scenario_sources SET excluded=?, updated_at=? WHERE id=?",
-            params![if excluded { 1 } else { 0 }, now_iso(), source_id],
-        )
-        .map_err(ApiError::from)
+        tx.tx
+            .execute(
+                "UPDATE scenario_sources SET excluded=?, updated_at=? WHERE id=?",
+                params![if excluded { 1 } else { 0 }, now_iso(), source_id],
+            )
+            .map_err(ApiError::from)
     })?;
     if changed == 0 {
         return Err(ApiError::not_found("source not found"));

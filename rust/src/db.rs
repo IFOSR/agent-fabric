@@ -246,9 +246,98 @@ CREATE TABLE IF NOT EXISTS execution_results (
   unresolved TEXT NOT NULL,
   review_state TEXT NOT NULL,
   review_record_id TEXT,
+  standard_digest TEXT,
+  finding_refs TEXT NOT NULL DEFAULT '[]',
+  content TEXT NOT NULL DEFAULT '{}',
+  frozen TEXT NOT NULL DEFAULT '{}',
+  revision_of TEXT,
+  superseded_by TEXT,
+  standard_responses TEXT NOT NULL DEFAULT '[]',
+  dependency_refs TEXT NOT NULL DEFAULT '[]',
+  delivery_mode TEXT NOT NULL DEFAULT 'DELEGATED',
+  plan_node_id TEXT,
   created_at TEXT NOT NULL,
   UNIQUE(execution_id, version)
 );
+
+/* One record per plan node: the scope, basis, inputs, output form and the
+ * versioned standards a delivery is judged against. Standards are frozen with
+ * the plan version so later edits create a new contract, not a retroactive one. */
+CREATE TABLE IF NOT EXISTS task_specs (
+  id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL,
+  plan_version INTEGER NOT NULL,
+  node_id TEXT NOT NULL,
+  module_id TEXT,
+  assignee TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  basis TEXT NOT NULL,
+  inputs TEXT NOT NULL,
+  expected_output TEXT NOT NULL,
+  standards TEXT NOT NULL,
+  standard_digest TEXT NOT NULL,
+  contract_id TEXT,
+  requirement_version INTEGER NOT NULL,
+  domain_revision_id TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE(task_id, plan_version, node_id)
+);
+
+/* Explicit, itemized acceptance history. Delegated results are accepted by the
+ * main Agent; self-executed results are verified by the same owner. The record
+ * keeps the standard version so it can never be reinterpreted by a newer one. */
+CREATE TABLE IF NOT EXISTS result_reviews (
+  id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL,
+  result_id TEXT NOT NULL,
+  reviewer_execution_id TEXT NOT NULL,
+  decision TEXT NOT NULL,
+  standard_digest TEXT NOT NULL,
+  standard_reviews TEXT NOT NULL,
+  rework_items TEXT NOT NULL,
+  feedback TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS result_reviews_result ON result_reviews(result_id);
+
+/* A delivery is the user-facing result of a task: an answer, calculation,
+ * material check, operation receipt or a document assembled from finalized
+ * modules. Its content is frozen; revisions create a new row. */
+CREATE TABLE IF NOT EXISTS deliverables (
+  id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL,
+  form TEXT NOT NULL,
+  status TEXT NOT NULL,
+  title TEXT NOT NULL,
+  content TEXT NOT NULL,
+  result_refs TEXT NOT NULL,
+  snapshot TEXT NOT NULL,
+  digest TEXT NOT NULL,
+  revision_of TEXT,
+  superseded_by TEXT,
+  review_reason TEXT,
+  artifact_version_id TEXT,
+  created_by_execution_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  delivered_at TEXT
+);
+CREATE INDEX IF NOT EXISTS deliverables_task ON deliverables(task_id);
+CREATE INDEX IF NOT EXISTS deliverables_digest ON deliverables(task_id,digest);
+CREATE TRIGGER IF NOT EXISTS deliverables_immutable
+BEFORE UPDATE OF form,title,content,result_refs,snapshot,digest ON deliverables
+BEGIN
+  SELECT RAISE(ABORT, 'deliverable content is immutable; create a revision');
+END;
+
+-- Confirmed result content is immutable. Review/state transitions may still
+-- update review_state and review records, but not the accepted payload.
+CREATE TRIGGER IF NOT EXISTS execution_result_content_immutable
+BEFORE UPDATE OF content,frozen,findings,evidence_refs,standard_responses,dependency_refs,task_contract_id,standard_digest ON execution_results
+WHEN OLD.review_state IN ('ACCEPTED','VERIFIED','SUPERSEDED','STALE','REWORK')
+BEGIN
+  SELECT RAISE(ABORT, 'confirmed result content is immutable; submit a new version');
+END;
 
 CREATE TABLE IF NOT EXISTS audit_events (
   record_id TEXT PRIMARY KEY,
@@ -353,6 +442,64 @@ CREATE TABLE IF NOT EXISTS idempotency_keys (
   created_at TEXT NOT NULL,
   PRIMARY KEY(scope, key)
 );
+
+-- Request-time context budget: config vs. target vs. actually sent output
+-- limit, with the input estimate used by the runtime. Kept out of the audit
+-- stream so ordinary requests do not flood it; only squeezes are audited.
+CREATE TABLE IF NOT EXISTS request_observations (
+  id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL,
+  execution_id TEXT NOT NULL,
+  request_seq INTEGER NOT NULL,
+  provider TEXT,
+  model TEXT,
+  api TEXT,
+  context_window INTEGER NOT NULL DEFAULT 0,
+  configured_max_tokens INTEGER NOT NULL DEFAULT 0,
+  target_output_tokens INTEGER NOT NULL DEFAULT 0,
+  sent_max_tokens INTEGER NOT NULL DEFAULT 0,
+  input_estimate INTEGER NOT NULL DEFAULT 0,
+  safety_margin INTEGER NOT NULL DEFAULT 0,
+  clamped INTEGER NOT NULL DEFAULT 0,
+  reason TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS request_observations_execution ON request_observations(execution_id, request_seq);
+
+-- One durable row per recovery attempt so retries are idempotent across
+-- restarts and the UI can show the strategy actually in flight.
+CREATE TABLE IF NOT EXISTS recovery_operations (
+  id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL,
+  execution_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  trigger_seq INTEGER NOT NULL DEFAULT 0,
+  strategy TEXT NOT NULL,
+  state TEXT NOT NULL,
+  attempt INTEGER NOT NULL DEFAULT 1,
+  reason TEXT,
+  detail TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(task_id, execution_id, kind, trigger_seq)
+);
+CREATE INDEX IF NOT EXISTS recovery_operations_execution ON recovery_operations(execution_id, updated_at);
+
+-- Durable working state used to rebuild a session or to answer a compaction
+-- without re-summarizing a full window with the model.
+CREATE TABLE IF NOT EXISTS execution_checkpoints (
+  id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL,
+  execution_id TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  trigger TEXT NOT NULL,
+  state TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  digest TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS execution_checkpoints_execution ON execution_checkpoints(execution_id, version);
 
 -- ------------------------------------------------------------------
 -- Scenario workspace (one immutable identity per data directory)
@@ -657,6 +804,81 @@ impl Db {
             ),
             (
                 "executions",
+                "task_spec_digest",
+                "ALTER TABLE executions ADD COLUMN task_spec_digest TEXT",
+            ),
+            (
+                "executions",
+                "task_contract_id",
+                "ALTER TABLE executions ADD COLUMN task_contract_id TEXT",
+            ),
+            (
+                "executions",
+                "delivery_mode",
+                "ALTER TABLE executions ADD COLUMN delivery_mode TEXT",
+            ),
+            (
+                "execution_results",
+                "standard_digest",
+                "ALTER TABLE execution_results ADD COLUMN standard_digest TEXT",
+            ),
+            (
+                "execution_results",
+                "standard_responses",
+                "ALTER TABLE execution_results ADD COLUMN standard_responses TEXT NOT NULL DEFAULT '[]'",
+            ),
+            (
+                "execution_results",
+                "dependency_refs",
+                "ALTER TABLE execution_results ADD COLUMN dependency_refs TEXT NOT NULL DEFAULT '[]'",
+            ),
+            (
+                "execution_results",
+                "delivery_mode",
+                "ALTER TABLE execution_results ADD COLUMN delivery_mode TEXT NOT NULL DEFAULT 'DELEGATED'",
+            ),
+            (
+                "execution_results",
+                "plan_node_id",
+                "ALTER TABLE execution_results ADD COLUMN plan_node_id TEXT",
+            ),
+            (
+                "execution_results",
+                "task_contract_id",
+                "ALTER TABLE execution_results ADD COLUMN task_contract_id TEXT",
+            ),
+            (
+                "execution_results",
+                "finding_refs",
+                "ALTER TABLE execution_results ADD COLUMN finding_refs TEXT NOT NULL DEFAULT '[]'",
+            ),
+            (
+                "execution_results",
+                "content",
+                "ALTER TABLE execution_results ADD COLUMN content TEXT NOT NULL DEFAULT '{}'",
+            ),
+            (
+                "execution_results",
+                "frozen",
+                "ALTER TABLE execution_results ADD COLUMN frozen TEXT NOT NULL DEFAULT '{}'",
+            ),
+            (
+                "execution_results",
+                "revision_of",
+                "ALTER TABLE execution_results ADD COLUMN revision_of TEXT",
+            ),
+            (
+                "execution_results",
+                "superseded_by",
+                "ALTER TABLE execution_results ADD COLUMN superseded_by TEXT",
+            ),
+            (
+                "task_specs",
+                "contract_id",
+                "ALTER TABLE task_specs ADD COLUMN contract_id TEXT",
+            ),
+            (
+                "executions",
                 "resolved_model",
                 "ALTER TABLE executions ADD COLUMN resolved_model TEXT",
             ),
@@ -720,7 +942,6 @@ impl Db {
                 "evaluation_id",
                 "ALTER TABLE findings ADD COLUMN evaluation_id TEXT",
             ),
-  
         ] {
             let exists: i64 = conn.query_row(
                 "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name=?",
@@ -731,6 +952,52 @@ impl Db {
                 conn.execute(decl, [])
                     .with_context(|| format!("add {}.{}", table, column))?;
             }
+        }
+        // Phase-three review: content digest and delivery lifecycle are
+        // separate. An old UNIQUE(task_id,digest) prevented recreating a
+        // previously superseded version. Rebuild that table once.
+        let legacy_unique: bool = conn
+            .query_row(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='deliverables'",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?
+            .map(|sql| sql.contains("UNIQUE(task_id, digest)"))
+            .unwrap_or(false);
+        if legacy_unique {
+            conn.execute_batch(
+                "ALTER TABLE deliverables RENAME TO deliverables_legacy;
+                 CREATE TABLE deliverables (
+                   id TEXT PRIMARY KEY,
+                   task_id TEXT NOT NULL,
+                   form TEXT NOT NULL,
+                   status TEXT NOT NULL,
+                   title TEXT NOT NULL,
+                   content TEXT NOT NULL,
+                   result_refs TEXT NOT NULL,
+                   snapshot TEXT NOT NULL,
+                   digest TEXT NOT NULL,
+                   revision_of TEXT,
+                   superseded_by TEXT,
+                   review_reason TEXT,
+                   artifact_version_id TEXT,
+                   created_by_execution_id TEXT NOT NULL,
+                   created_at TEXT NOT NULL,
+                   delivered_at TEXT
+                 );
+                 INSERT INTO deliverables SELECT * FROM deliverables_legacy;
+                 DROP TABLE deliverables_legacy;
+                 DROP TRIGGER IF EXISTS deliverables_immutable;
+                 CREATE TRIGGER deliverables_immutable
+                 BEFORE UPDATE OF form,title,content,result_refs,snapshot,digest ON deliverables
+                 BEGIN
+                   SELECT RAISE(ABORT, 'deliverable content is immutable; create a revision');
+                 END;
+                 CREATE INDEX IF NOT EXISTS deliverables_task ON deliverables(task_id);
+                 CREATE INDEX IF NOT EXISTS deliverables_digest ON deliverables(task_id,digest);",
+            )
+            .context("rebuild deliverables without content uniqueness")?;
         }
         let (hub, _) = broadcast::channel(4096);
         Ok(Self {
@@ -779,9 +1046,7 @@ impl Db {
         f: impl FnOnce(&mut TxCtx<'_>) -> crate::error::ApiResult<T>,
     ) -> crate::error::ApiResult<T> {
         let mut conn = self.lock();
-        let tx = conn
-            .transaction()
-            .map_err(crate::error::ApiError::from)?;
+        let tx = conn.transaction().map_err(crate::error::ApiError::from)?;
         let mut ctx = TxCtx {
             tx,
             events: Vec::new(),
@@ -911,10 +1176,8 @@ mod finding_gate_tests {
     /// and the statement in sync with `real::tool_finding_commit`.
     #[test]
     fn findings_accept_citations_and_verdicts() {
-        let dir = std::env::temp_dir().join(format!(
-            "af-db-findings-{}",
-            uuid::Uuid::new_v4().simple()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("af-db-findings-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&dir).unwrap();
         let db = Db::open(&dir.join("af.sqlite")).unwrap();
         db.write(|tx| {
@@ -948,7 +1211,10 @@ mod finding_gate_tests {
             })
             .unwrap()
             .expect("finding row");
-        assert!(row["citations"].as_str().unwrap().contains("K-RULE-MET-DEBT"));
+        assert!(row["citations"]
+            .as_str()
+            .unwrap()
+            .contains("K-RULE-MET-DEBT"));
         assert!(row["verdicts"].as_str().unwrap().contains("fail"));
         std::fs::remove_dir_all(&dir).ok();
     }

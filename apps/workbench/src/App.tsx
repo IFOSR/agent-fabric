@@ -23,10 +23,12 @@ import { ReportReviewPanel } from './ReportReviewPanel';
 import { AuthorityTag, ClaimContractCard, DomainBand } from './DomainBand';
 import { Markdown } from './Markdown';
 import { mergeMessages } from './conversation';
-import { GovernanceAudit, SourceRelations, materialTitle, sourceHost } from './Governance';
+import { DomainPackageOverview, GovernanceAudit, SourceRelations, materialTitle, sourceHost } from './Governance';
+import { Pager, usePaged } from './paging';
 import { Icon } from './settings/Icon';
 import {
   ArtifactList,
+  DeliverablesPanel,
   ThinkingPanel,
   AuditTimeline,
   ExecutionList,
@@ -34,6 +36,7 @@ import {
   PlanGraph,
   RequestCard,
   UsageBar,
+  dateTime,
   elapsedText,
   humanizeError,
   label,
@@ -458,7 +461,6 @@ export default function App() {
   const internalAttention = (snap?.executions ?? []).filter(
     (e) => e.role !== 'main' && ['AWAITING_REVIEW', 'FAILED', 'STALLED'].includes(e.stage),
   );
-  const materialCount = snap?.artifacts.filter((a) => a.kind === 'material').length ?? 0;
   const mentionRoles = new Set<string>(['main']);
   for (const role of snap?.scenario.roles ?? []) mentionRoles.add(role);
   for (const execution of snap?.executions ?? []) mentionRoles.add(execution.role);
@@ -560,6 +562,12 @@ export default function App() {
                     <span className="task-title">{task.title}</span>
                     <span className="task-meta">
                       <span className={`pill tone-${statusTone(task.status)}`}>{label(task.status)}</span>
+                      <span
+                        className="task-time"
+                        title={`创建于 ${new Date(task.createdAt).toLocaleString('zh-CN', { hour12: false })}`}
+                      >
+                        {dateTime(task.createdAt)}
+                      </span>
                     </span>
                   </button>
                   <button
@@ -636,7 +644,6 @@ export default function App() {
                 {TABS.map((item) => (
                   <button key={item.id} className={`workspace-tab ${tab === item.id ? 'active' : ''}`} onClick={() => setTab(item.id)}>
                     {item.name}
-                    {item.id === 'materials' && materialCount > 0 && <span className="tab-count">{materialCount}</span>}
                     {item.id === 'chat' && pendingRequests.length > 0 && <span className="tab-count warn">{pendingRequests.length}</span>}
                   </button>
                 ))}
@@ -808,7 +815,6 @@ export default function App() {
                         上传材料
                         <input type="file" multiple hidden disabled={!canOperate} onChange={(e) => void doUpload(e.target.files)} />
                       </label>
-                      {materialCount > 0 && <span className="hint material-count">材料 {materialCount}</span>}
                       <button className="btn primary" onClick={doSend} disabled={busy || !composer.trim() || !canOperate || Boolean(blockingCheckpoint)}>
                         发送
                       </button>
@@ -864,12 +870,13 @@ export default function App() {
                       <div className="tab-section-head">
                         <div>
                           <h2>依据与交付</h2>
-                          <p>每个 Agent 的产出、公开来源和可展开的依据链。</p>
+                          <p>先看本任务使用的领域知识，再追踪它如何作用于材料、结论和报告。</p>
                         </div>
                       </div>
-                      <DomainBand snap={snap} variant="evidence" />
+                      <DeliverablesPanel snap={snap} />
+                      <DomainPackageOverview snap={snap} />
                       <SourceRelations snap={snap} />
-                      <ArtifactList snap={snap} />
+                      <details className="secondary-detail"><summary>文件与归档记录</summary><ArtifactList snap={snap} />
                       {archives.length > 0 && (
                         <div className="archive-box">
                           <div className="panel-head"><h3>归档记录</h3></div>
@@ -887,8 +894,8 @@ export default function App() {
                           )}
                         </div>
                       )}
-                      <ClaimContractCard snap={snap} />
-                      <FindingsPanel snap={snap} />
+                      </details>
+                      <details className="secondary-detail"><summary>数字核对与结论明细 · {snap.findings.length} 条</summary><ClaimContractCard snap={snap} /><FindingsPanel snap={snap} /></details>
                     </>
                   )}
                   {tab === 'audit' && (
@@ -899,9 +906,8 @@ export default function App() {
                           <p>核验适用版本、执行边界、规则判定、例外处理与交付责任。</p>
                         </div>
                       </div>
-                      <DomainBand snap={snap} variant="audit" />
                       <GovernanceAudit snap={snap} />
-                      <AuditTimeline snap={snap} onExport={doExport} />
+                      <details className="secondary-detail"><summary>完整操作事件时间线</summary><AuditTimeline snap={snap} onExport={doExport} /></details>
                       {exportFiles && <div className="export-list">{exportFiles.map(file => <a className="link" key={file.path} href={file.url} download>{file.path}</a>)}</div>}
                     </>
                   )}
@@ -910,10 +916,9 @@ export default function App() {
                       <div className="tab-section-head">
                         <div>
                           <h2>材料</h2>
-                          <p>材料按版本保存；子 Agent 只能读取委派范围内的内容。</p>
+                          <p>查看材料被哪些结论采用、触发哪些领域规则，以及进入哪些交付章节。</p>
                         </div>
                       </div>
-                      <DomainBand snap={snap} variant="materials" />
                       <MaterialsPanel snap={snap} />
                     </>
                   )}
@@ -1048,7 +1053,9 @@ function InternalAttentionStrip({
   const mainPending = main?.stage === 'MAIN_PENDING' && openMainNodes.length > 0;
   const mainUnavailable = main?.stage === 'MAIN_UNAVAILABLE';
   const mainInterrupted = main && ['MAIN_PAUSED', 'MAIN_INTERRUPTED'].includes(main.stage);
-  if (attention.length === 0 && !mainPending && !mainUnavailable && !mainInterrupted && blocked.length === 0) return null;
+  const mainCompacting = main?.stage === 'COMPACTING';
+  const mainRecoveryBlocked = main?.stage === 'RECOVERY_BLOCKED';
+  if (attention.length === 0 && !mainPending && !mainUnavailable && !mainInterrupted && !mainCompacting && !mainRecoveryBlocked && blocked.length === 0) return null;
   const awaiting = attention.filter((e) => e.stage === 'AWAITING_REVIEW');
   const failed = attention.filter((e) => e.stage === 'FAILED');
   const stalled = attention.filter((e) => e.stage === 'STALLED');
@@ -1058,12 +1065,16 @@ function InternalAttentionStrip({
   if (stalled.length > 0) parts.push(`${stalled.length} 个子执行 AF 正在自动唤醒`);
   if (mainPending) parts.push(`${openMainNodes.length} 个计划节点等待主 Agent 完成`);
   if (mainUnavailable) parts.push('主 Agent 不可用，AF 正在后台恢复');
-  if (mainInterrupted) parts.push(main.error || (main.stage === 'MAIN_PAUSED' ? '自动续执行已暂停，请发送新的继续指令' : '主 Agent 输出被截断，AF 将有限重试'));
+  if (mainInterrupted) parts.push(main.error || (main.stage === 'MAIN_PAUSED' ? '自动续执行已暂停，请发送新的继续指令' : '主 Agent 输出被截断，AF 将按检查点继续'));
+  if (mainCompacting) parts.push(main.error || '正在压缩上下文并重算请求预算，完成后会自动继续');
+  if (mainRecoveryBlocked) parts.push(main.error || '连续恢复没有新进展，自动重试已停止；成果已保留，修复后可发送继续指令');
   if (blocked.length > 0) parts.push(blocked.some((e) => e.role === 'main') ? '主 Agent 模型调用失败，任务已暂停' : `${blocked.length} 个执行模型调用失败，已暂停`);
   const oldest = [
     ...attention.map((e) => e.stageSince),
     ...(mainPending && main ? [waitingSince(main)] : []),
     ...(mainUnavailable && main ? [main.stageSince] : []),
+    ...(mainCompacting && main ? [main.stageSince] : []),
+    ...(mainRecoveryBlocked && main ? [main.stageSince] : []),
     ...blocked.map((e) => e.stageSince),
   ].sort()[0];
   const blockedError = blocked.find((e) => e.error)?.error;
@@ -1131,22 +1142,21 @@ function NewTaskDialog({
 
 function MaterialsPanel({ snap }: { snap: Snapshot }) {
   const [preview, setPreview] = useState<{ artifact: Snapshot['artifacts'][number]; version: Snapshot['artifacts'][number]['versions'][number] } | null>(null);
-  const [expandedIntermediate, setExpandedIntermediate] = useState(false);
   const groups = [
     {
-      id: 'user',
+      id: 'user' as const,
       title: '用户上传',
       description: '你提供给 Agent 的原始材料，按版本保存。',
       items: snap.artifacts.filter((a) => a.kind === 'material'),
     },
     {
-      id: 'intermediate',
+      id: 'intermediate' as const,
       title: 'Agent 中间产物',
       description: '研究过程中抓取的公开资料和工作文件，可能仍在更新。',
       items: snap.artifacts.filter((a) => a.kind !== 'material' && a.kind !== 'report'),
     },
     {
-      id: 'final',
+      id: 'final' as const,
       title: '最终交付',
       description: '通过验收后生成的报告与可交付文件。',
       items: snap.artifacts.filter((a) => a.kind === 'report'),
@@ -1154,58 +1164,22 @@ function MaterialsPanel({ snap }: { snap: Snapshot }) {
   ];
   return (
     <div className="materials-view">
-      <div className="hint materials-summary">
-        共 {snap.artifacts.length} 个文件，分为用户上传、Agent 中间产物和最终交付。所有文件按版本保存并计算
-        SHA-256；等级 A/B/C 描述来源权威性，由服务端按域名与文件类型判定，不由 Agent 声明。
+      <div className="materials-overview">
+        <div><span className="eyebrow">材料在本任务中的作用</span><h3>从来源材料到业务结论与报告</h3>
+          <p>每份材料卡片会标出实际引用它的分析结论、应用的领域规则，以及关联的交付章节。版本和摘要用于追溯原件。</p></div>
+        <div className="materials-package-context"><strong>任务采用的领域 package</strong><span>{snap.domain?.packages.map(pkg => `${pkg.id} v${pkg.version}`).join(' · ') || '未记录冻结 package'}</span><small>冻结版本 {snap.domain?.revisionId?.slice(0, 12) || '未记录'}</small></div>
       </div>
       {snap.artifacts.length === 0 && <div className="empty">尚未上传材料，Agent 也还没有生成中间文件。</div>}
       {groups.map((group) => (
-        <section className={`material-group material-group-${group.id}`} key={group.id}>
-          <div className="material-group-head">
-            <div>
-              <h3>{group.title}<span className="material-group-count">{group.items.length}</span></h3>
-              <p className="hint">{group.description}</p>
-            </div>
-          </div>
-          {group.items.length === 0 ? (
-            <div className="empty small">{group.id === 'user' ? '还没有上传材料' : group.id === 'intermediate' ? '还没有生成中间产物' : '还没有生成最终报告'}</div>
-          ) : (
-            <>
-            <div className="material-grid">
-              {(group.id === 'intermediate' && !expandedIntermediate ? group.items.slice(0, 24) : group.items).map((artifact) => {
-                const version = artifact.versions[artifact.versions.length - 1];
-                if (!version) return null;
-                return (
-                  <div className="material clickable" key={artifact.id} role="button" tabIndex={0}
-                    onClick={() => setPreview({ artifact, version })}
-                    onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); setPreview({ artifact, version }); } }}>
-                    <div className="material-topline">
-                      <span className={`pill tone-${group.id === 'final' ? 'ok' : group.id === 'user' ? 'neutral' : 'info'}`}>{group.title}</span>
-                      <AuthorityTag level={artifact.authority} />
-                      <span className="hint">v{version.version}</span>
-                    </div>
-                    <div className="material-name" title={materialTitle(artifact)}>{materialTitle(artifact)}</div>
-                    {artifact.sourceUrl && <div className="material-origin">{sourceHost(artifact.sourceUrl)}</div>}
-                    <div className="hint material-meta">
-                      {formatBytes(version.size)} · {new Date(version.createdAt).toLocaleString('zh-CN')}
-                      {version.createdByRole ? ` · ${version.createdByRole === 'main' ? '主 Agent' : roleLabel(version.createdByRole)}` : ''}
-                    </div>
-                    <div className="material-actions">
-                      <span className="hint mono">{version.digest.slice(0, 12)}…</span>
-                      {artifact.kind === 'report' ? <ReportDownload taskId={snap.task.id} versionId={version.id} label="下载" /> : <a className="link" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`} onClick={(event) => event.stopPropagation()}>下载</a>}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            {group.id === 'intermediate' && group.items.length > 24 && (
-              <button className="btn material-expand" onClick={() => setExpandedIntermediate((value) => !value)}>
-                {expandedIntermediate ? '收起中间产物' : `显示全部 ${group.items.length} 个中间产物`}
-              </button>
-            )}
-            </>
-          )}
-        </section>
+        <MaterialGroup
+          key={group.id}
+          kind={group.id}
+          title={group.title}
+          description={group.description}
+          items={group.items}
+          snap={snap}
+          onPreview={setPreview}
+        />
       ))}
       {preview && <MaterialPreview snap={snap} artifact={preview.artifact} version={preview.version} onClose={() => setPreview(null)} />}
     </div>
@@ -1217,6 +1191,87 @@ function formatBytes(size: number) {
   if (size < 1024) return `${size} B`;
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
   return `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function MaterialGroup({
+  kind,
+  title,
+  description,
+  items,
+  snap,
+  onPreview,
+}: {
+  kind: 'user' | 'intermediate' | 'final';
+  title: string;
+  description: string;
+  items: Snapshot['artifacts'];
+  snap: Snapshot;
+  onPreview: (value: { artifact: Snapshot['artifacts'][number]; version: Snapshot['artifacts'][number]['versions'][number] }) => void;
+}) {
+  const anchor = useRef<HTMLDivElement>(null);
+  const pages = usePaged(items, 12);
+  return (
+    <section className={`material-group material-group-${kind}`}>
+      <div className="material-group-head" ref={anchor}>
+        <div>
+          <h3>{title}<span className="material-group-count">{items.length}</span></h3>
+          <p className="hint">{description}</p>
+        </div>
+      </div>
+      {items.length === 0 ? (
+        <div className="empty small">{kind === 'user' ? '还没有上传材料' : kind === 'intermediate' ? '还没有生成中间产物' : '还没有生成最终报告'}</div>
+      ) : (
+        <>
+          <div className="material-grid">
+            {pages.slice.map((artifact) => {
+              const version = artifact.versions[artifact.versions.length - 1];
+              if (!version) return null;
+              const linkedFindings = snap.findings.filter(f => f.evidence.some(e => e.materialVersionId === version.id));
+              const linkedRules = [...new Map(linkedFindings.flatMap(f => f.verdicts.filter(v => v.verdict !== 'not_applicable').map(v => {
+                const rule = snap.domain?.rules.find(r => r.id === v.ruleId);
+                return rule ? [rule.id, rule] as const : null;
+              }).filter((item): item is readonly [string, NonNullable<typeof snap.domain>['rules'][number]] => item !== null))).values()];
+              const linkedKnowledge = [...new Map(linkedFindings.flatMap(f => f.citations).map(id => {
+                const item = snap.domain?.knowledge.find(k => k.id === id);
+                return item ? [item.id, item] as const : null;
+              }).filter((item): item is readonly [string, NonNullable<typeof snap.domain>['knowledge'][number]] => item !== null)).values()];
+              const linkedSections = [...new Map(linkedFindings.flatMap(f => (snap.domain?.delivery?.sections ?? []).filter(section =>
+                section.bindFindings?.some(prefix => f.key.startsWith(prefix)) &&
+                (!section.bindRoles?.length || section.bindRoles.includes('all') || section.bindRoles.includes(f.role || ''))).map(section => [section.key, section] as const))).values()];
+              return (
+                <div className="material clickable" key={artifact.id} role="button" tabIndex={0}
+                  onClick={() => onPreview({ artifact, version })}
+                  onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onPreview({ artifact, version }); } }}>
+                  <div className="material-topline">
+                    <span className={`pill tone-${kind === 'final' ? 'ok' : kind === 'user' ? 'neutral' : 'info'}`}>{title}</span>
+                    <AuthorityTag level={artifact.authority} />
+                    <span className="hint">v{version.version}</span>
+                  </div>
+                  <div className="material-name" title={materialTitle(artifact)}>{materialTitle(artifact)}</div>
+                  {artifact.sourceUrl && <div className="material-origin">{sourceHost(artifact.sourceUrl)}</div>}
+                  <div className="material-business-link"><strong>领域关联</strong>{linkedFindings.length === 0 ? <span>尚无记录表明此版本支撑了分析结论</span> : <>
+                    <span>用于 {linkedFindings.length} 条结论：{linkedFindings.slice(0, 2).map(f => f.title).join('、')}{linkedFindings.length > 2 ? ` 等 ${linkedFindings.length} 条` : ''}</span>
+                    {linkedRules.length > 0 && <span>适用规则：{linkedRules.slice(0, 3).map(rule => `${rule.packageId} · ${rule.businessMeaning || rule.id}`).join('；')}</span>}
+                    {linkedKnowledge.length > 0 && <span>专家知识：{linkedKnowledge.slice(0, 2).map(item => `${item.packageId} · ${item.title || item.id}`).join('；')}</span>}
+                    {linkedSections.length > 0 && <span>报告章节：{linkedSections.map(section => section.title).join('、')}</span>}
+                  </>}</div>
+                  <div className="hint material-meta">
+                    {formatBytes(version.size)} · {new Date(version.createdAt).toLocaleString('zh-CN')}
+                    {version.createdByRole ? ` · ${version.createdByRole === 'main' ? '主 Agent' : roleLabel(version.createdByRole)}` : ''}
+                  </div>
+                  <div className="material-actions">
+                    <span className="hint mono">{version.digest.slice(0, 12)}…</span>
+                    {artifact.kind === 'report' ? <ReportDownload taskId={snap.task.id} versionId={version.id} label="下载" /> : <a className="link" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`} onClick={(event) => event.stopPropagation()}>下载</a>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <Pager page={pages.page} pages={pages.pages} total={pages.total} pageSize={pages.pageSize} onPage={pages.setPage} anchor={anchor} unit="个文件" />
+        </>
+      )}
+    </section>
+  );
 }
 
 function MaterialPreview({ snap, artifact, version, onClose }: {

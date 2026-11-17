@@ -1,0 +1,72 @@
+{
+  "base": "http://127.0.0.1:18930",
+  "user": "phase4credit",
+  "title": "第四阶段信贷问答｜流动比率",
+  "form": "answer",
+  "material": "/Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/phase-four/cases/credit/financial-summary-2025.txt",
+  "requirement": "请只回答华东精密制造有限公司2025-12-31合并口径的流动比率是多少，并说明分子分母、单位和材料位置。不要生成报告，不要扩展为完整信用评价，不要使用未提供的假设。材料已齐全，请直接执行。",
+  "startedAt": "2026-11-17T09:18:04.095Z",
+  "actions": [
+    "login via UI",
+    "created task via UI",
+    "uploaded material via UI: financial-summary-2025.txt",
+    "sent requirement via UI"
+  ],
+  "taskId": "task_462830d0eb52",
+  "observedState": "DELIVERED",
+  "lastTaskStatus": "DELIVERED",
+  "deliverables": [
+    {
+      "id": "dlv_eee5e7b72f6b",
+      "form": "answer",
+      "status": "DELIVERED",
+      "title": "华东精密制造有限公司 2025-12-31 合并口径流动比率",
+      "resultRefs": []
+    }
+  ],
+  "plan": [],
+  "executions": [
+    {
+      "id": "exec_547f20327f7f",
+      "role": "main",
+      "stage": "MAIN_BUSY",
+      "runState": "RUNNING"
+    }
+  ],
+  "results": [],
+  "completion": {
+    "artifactVersionId": null,
+    "deliverableId": "dlv_eee5e7b72f6b",
+    "form": "answer",
+    "state": "DELIVERED",
+    "taskStatus": "DELIVERED",
+    "title": "华东精密制造有限公司 2025-12-31 合并口径流动比率"
+  },
+  "artifacts": [
+    {
+      "id": "art_bafdb7c0aae0",
+      "kind": "material",
+      "versions": [
+        {
+          "id": "artv_3c2a05caca60",
+          "version": 1,
+          "digest": "ddf717d1a3e3e48111a0ede780cc5373aa46c231eac89439a90c4a736b8e6e3f",
+          "meta": {
+            "clientMaterialId": "financial-summary-2025.txt:1067:1794907061054",
+            "docType": null,
+            "mime": "text/plain",
+            "originUrl": null,
+            "uploadedBy": "user_00314818df83",
+            "uploadedByActor": {
+              "id": "user_00314818df83",
+              "type": "user"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "elapsedSeconds": 20.592,
+  "pageErrors": [],
+  "finishedAt": "2026-11-17T09:18:24.687Z"
+}

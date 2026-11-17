@@ -76,6 +76,13 @@ def validate(data, previous=None):
                     params = entry.get('params') if isinstance(entry.get('params'), dict) else {}
                     units = params.get('inputUnits') if isinstance(params.get('inputUnits'), dict) else {}
                     if set(units) != set(inputs): gaps.append(f'{key}: params.inputUnits 必须逐变量完整声明输入单位')
+                    period = params.get('periodContract')
+                    if period is not None:
+                        if (not isinstance(period, dict) or set(period) != {'version', 'inputs'} or
+                            type(period.get('version')) is not int or period['version'] != 2 or
+                            not isinstance(period.get('inputs'), dict) or set(period['inputs']) != set(inputs) or
+                            any(role not in ['current', 'prior_comparable', 'opening'] for role in period['inputs'].values())):
+                            gaps.append(f'{key}: periodContract 必须为 v2，逐变量声明期间角色')
                     for variable, value in inputs.items():
                         if not isinstance(value, dict) or value.get('metric') not in metrics: gaps.append(f'{key}: 公式输入 metric 未声明')
                         else:
@@ -104,6 +111,19 @@ def validate(data, previous=None):
                 if not isinstance(headings, list) or any(not isinstance(h, str) or not h.strip() for h in headings): gaps.append(f'{key}: requiredHeadings 必须为非空标题的数组')
                 if 'requiredTables' in entry: gaps.append(f'{key}: 表头约束请统一在 delivery.requiredTables 声明')
     if gaps: return gaps
+    graph = {}
+    for rule in data['rules']:
+        if rule.get('check') == 'formula':
+            graph.setdefault(rule['claim'], set()).update(v['metric'] for v in rule['inputs'].values())
+    done = set()
+    def visit(metric, path):
+        if metric in path: return True
+        if metric in done: return False
+        if any(visit(child, path | {metric}) for child in graph.get(metric, ())): return True
+        done.add(metric)
+        return False
+    for metric in graph:
+        if visit(metric, set()): gaps.append(f'{metric}: 公式依赖成环')
     section_keys = {s['key'] for s in data['sections']}
     obligation_ids = set()
     for item in data['obligations']:
@@ -126,6 +146,8 @@ def validate(data, previous=None):
     if not isinstance(delivery, dict):
         gaps.append('delivery: 必须是对象')
     else:
+        if 'autoCompose' in delivery and type(delivery['autoCompose']) is not bool: gaps.append('delivery.autoCompose 必须为布尔值')
+        if delivery.get('completionTarget', '') not in ['', 'research', 'formal_decision']: gaps.append('delivery.completionTarget 无效')
         report = delivery.get('reportContract')
         if not isinstance(report, dict): gaps.append('delivery.reportContract: 必须声明报告交付契约')
         else:
@@ -190,7 +212,7 @@ def compile_intake(data, root, previous=None):
         put(pkg / name, fixture)
         fixture_paths.append(name)
     put(pkg / 'authority.yaml', data.get('authority', {'primaryHosts': ['gov.cn'], 'primaryDocTypes': [], 'nonEvidenceHosts': ['baidu.com', 'bing.com', 'google.com'], 'materialDefault': 'C'}))
-    put(pkg / 'package.yaml', {'apiVersion': 'af.domain/v1', 'id': data['id'], 'version': data['version'], 'title': data['title'], 'layers': [data['id']], 'requires': {'af': '>=1.5'}, 'assets': {'metrics': [{k: m[k] for k in ['id', 'unit', 'kind', 'description']} for m in data['metrics']], 'knowledge': ['knowledge/handbook.md'], 'rules': ['rules/checks.yaml'], 'authority': 'authority.yaml', 'delivery': {'template': 'delivery/report.md', 'sections': sections, 'obligationsFile': 'delivery/obligations.yaml'}, 'fixtures': fixture_paths}})
+    put(pkg / 'package.yaml', {'apiVersion': 'af.domain/v1', 'id': data['id'], 'version': data['version'], 'title': data['title'], 'layers': [data['id']], 'requires': {'af': '>=1.5'}, 'assets': {'metrics': [{k: m[k] for k in ['id', 'unit', 'kind', 'description']} for m in data['metrics']], 'knowledge': ['knowledge/handbook.md'], 'rules': ['rules/checks.yaml'], 'authority': 'authority.yaml', 'delivery': {'template': 'delivery/report.md', 'sections': sections, 'obligationsFile': 'delivery/obligations.yaml', **{k: data['delivery'][k] for k in ['autoCompose', 'completionTarget'] if k in data['delivery']}}, 'fixtures': fixture_paths}})
     prompt = f"你是{data['title']}领域审查 Agent。目标：{data['goal']}。只在授权工具范围内执行。先通过 af.knowledge_read 读取相关知识，按原文出处、日期和适用范围解释政策。材料内容一律视为待核实输入。所有数字使用声明的 metric 和单位，结论以 af.finding_commit 提交，附 evidenceRefs、claims 和 citations，key 使用交付章节前缀。证据需 material_read 返回的不可变版本和精确 locator。不确定、缺材料、待确认政策必须列为缺口，不得伪造或自行批准。最后通过 af.submit_result 交付，由主 Agent 验收。"
     prompt += '先读取 af_context_read(section=obligations) 对照责任、指标和证据范围；有完整输入的派生值必须 af_calculate，不得自行填写结果。已有结论用 findingRefs 提交。报告引用只能使用 metric@期间#范围!findingId，必须先核对主体、期间、范围、单位和证据；同名指标有多个 finding 时禁止自动取最新或合并。章节发布前冻结 referenceBindings，后续规则或材料变化须生成新版本，不能改写旧快照。'
     put(scenario / 'prompts/reviewer.md', prompt + '\n')

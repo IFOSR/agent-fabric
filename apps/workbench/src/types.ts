@@ -24,7 +24,82 @@ export interface Meta {
 
 export interface Session {
   user: { id: string; name: string; permissions: string[] };
-  tasks: Array<{ id: string; title: string; status: string; updatedAt: string; ownerId: string; scenarioId: string; hidden: boolean }>;
+  tasks: Array<{ id: string; title: string; status: string; createdAt: string; updatedAt: string; ownerId: string; scenarioId: string; hidden: boolean }>;
+}
+
+export interface TaskStandard {
+  id: string;
+  requirement: string;
+  detail?: string;
+  required: boolean;
+  source?: string;
+}
+
+export interface TaskSpec {
+  nodeId: string;
+  moduleId: string | null;
+  assignee: string;
+  mode: 'self' | 'delegate';
+  scope: string;
+  basis: any;
+  inputs: any;
+  expectedOutput: string;
+  standards: TaskStandard[];
+  standardDigest: string;
+  requirementVersion: number;
+  domainRevisionId: string;
+}
+
+export interface StandardResponse {
+  standardId: string;
+  status: 'met' | 'not_met' | 'not_applicable';
+  location?: string;
+  evidenceRefs?: string[];
+  note?: string;
+}
+
+export interface StandardReview {
+  standardId: string;
+  verdict: 'pass' | 'fail';
+  basis?: string;
+  note?: string;
+}
+
+export interface ReworkItem {
+  standardId: string;
+  location: string;
+  issue: string;
+  expectedChange: string;
+  keep?: string;
+}
+
+export interface Deliverable {
+  id: string;
+  form: 'answer' | 'calculation' | 'material_check' | 'operation' | 'document' | 'report';
+  status: 'READY' | 'DELIVERED' | 'NEEDS_REVIEW' | 'SUPERSEDED';
+  title: string;
+  content: any;
+  resultRefs: Array<{
+    resultId: string;
+    nodeId: string;
+    title?: string;
+    version: number;
+    deliveryMode: 'SELF' | 'DELEGATED';
+    standardDigest: string;
+    contractId: string;
+    reviewState: string;
+    evidenceCount?: number;
+    claimCount?: number;
+  }>;
+  snapshot: any;
+  digest: string;
+  revisionOf: string | null;
+  supersededBy: string | null;
+  reviewReason: string | null;
+  artifactVersionId: string | null;
+  createdByExecutionId: string;
+  createdAt: string;
+  deliveredAt: string | null;
 }
 
 export interface Snapshot {
@@ -43,7 +118,18 @@ export interface Snapshot {
     updatedAt: string;
   };
   scenario: { id: string; version: string; digest: string; roles: string[] };
-  plan: null | { version: number; nodes: Array<{ nodeId: string; title: string; assignee: string; status: string; deps: string[]; executionId: string | null }> };
+  plan: null | {
+    version: number;
+    nodes: Array<{
+      nodeId: string;
+      title: string;
+      assignee: string;
+      status: string;
+      deps: string[];
+      executionId: string | null;
+      spec?: null | TaskSpec;
+    }>;
+  };
   executions: Array<{
     id: string;
     role: string;
@@ -61,7 +147,28 @@ export interface Snapshot {
     findings: number;
     error: string | null;
     pendingResultId: string | null;
+    successorExecutionId?: string | null;
     activity: Array<{ toolId: string; state: string; at: string; error: string | null; preview: string | null }>;
+    budget?: null | {
+      context_window: number;
+      input_estimate: number;
+      configured_max_tokens: number;
+      target_output_tokens: number;
+      sent_max_tokens: number;
+      safety_margin: number;
+      clamped: number;
+      reason: string | null;
+      created_at: string;
+    };
+    recovery?: null | {
+      type: string;
+      at: string;
+      reason?: string | null;
+      attempts?: number | null;
+      strategy?: string | null;
+      checkpointVersion?: number | null;
+      preserved?: null | { acceptedResults?: number; findings?: number; reportSections?: number; doneNodes?: number };
+    };
     createdAt: string;
     updatedAt: string;
     deadline: string | null;
@@ -79,6 +186,13 @@ export interface Snapshot {
     actionId: string | null;
     isCheckpoint: boolean;
     checkpointId: string | null;
+    validationDecision?: null | {
+      summary: string;
+      affectedSections: string[];
+      decisionImpact: 'none' | 'local' | 'formal_decision';
+      recommendedAction: string;
+      issues: Array<{ code: string; message: string; section?: string }>;
+    };
     expiresAt: string;
     createdAt: string;
     answer: null | { value?: string; decision?: string; note?: string };
@@ -149,6 +263,15 @@ export interface Snapshot {
     evaluationId: string | null;
     evidence: Array<{ id: string; materialVersionId?: string; materialName: string; locator: any; quote: string; digest: string; authority: string; sourceUrl: string }>;
   }>;
+  deliverables: Deliverable[];
+  completion: {
+    state: 'IN_PROGRESS' | 'AWAITING_USER_REVIEW' | 'DELIVERED' | 'NEEDS_REVIEW';
+    deliverableId: string | null;
+    form?: string;
+    title?: string;
+    artifactVersionId?: string | null;
+    taskStatus?: string;
+  };
   results: Array<{
     id: string;
     executionId: string;
@@ -158,6 +281,21 @@ export interface Snapshot {
     unresolved: string[];
     createdAt: string;
     role: string | null;
+    standardDigest?: string | null;
+    standardResponses?: StandardResponse[];
+    dependencyRefs?: Array<{ nodeId: string; resultId: string; version: number; reviewState: string }>;
+    deliveryMode?: 'DELEGATED' | 'SELF';
+    planNodeId?: string | null;
+    review?: null | {
+      id: string;
+      reviewerExecutionId: string;
+      decision: 'accept' | 'rework' | 'self_verify';
+      standardDigest: string;
+      standardReviews: StandardReview[];
+      reworkItems: ReworkItem[];
+      feedback: string;
+      createdAt: string;
+    };
   }>;
   usage: { modelCalls: number; inputTokens: number; outputTokens: number; cost: number; toolCalls: number; limits: Record<string, number | null> };
   audit: Array<{ recordId: string; seq: number; executionId: string | null; actor: { type: string; id: string; role?: string }; type: string; occurredAt: string; payload: any }>;
@@ -314,6 +452,7 @@ export interface ScenarioWorkspaceState {
 }
 
 export interface ScenarioPreview {
+  build?: DomainBuild | null;
   draftId: string;
   draftSeq: number;
   baseRevisionId: string | null;
@@ -389,7 +528,24 @@ export interface DomainRule {
   packageId?: string;
 }
 
+export interface DomainBuild {
+  plan: {
+    version: string;
+    scope: string;
+    authorization: string;
+    packageId: string;
+    sourceFile: string;
+    issues: Array<{ id: string; message: string; sources: string[]; assetRefs: string[]; modules: string[]; status: string; resolution: string }>;
+  };
+  retainedModules: Array<{ id: string; title: string; roles: string[]; requiresIndependentReview?: boolean; outputs: string[]; ruleRefs: string[]; knowledgeRefs: string[]; standardRefs: string[]; dependsOn: string[] }>;
+  excludedModules: Record<string, string>;
+  omittedAssets: Array<{ kind: string; reason: string; asset: { id: string; sourceRef?: string; packageId?: string } }>;
+  catalogDigest: string;
+  effectiveDigest: string;
+}
+
 export interface DomainView {
+  build?: DomainBuild | null;
   revisionId: string;
   scenarioId: string;
   packages: Array<{ id: string; version: string; digest: string; layers: string[] }>;

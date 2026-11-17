@@ -3,6 +3,7 @@ import { confirmDomainItems, getDomain, setDomainPolicy } from './api';
 import { Markdown } from './Markdown';
 import type { DomainView } from './types';
 import { roleLabel } from './components';
+import { DomainBuildPanel } from './DomainBuildPanel';
 
 const KIND_LABEL: Record<string, string> = {
   metric: '指标口径',
@@ -32,7 +33,7 @@ function AuthorityBadge({ level }: { level: string }) {
 export function DomainKnowledge({ canManage }: { canManage: boolean }) {
   const [data, setData] = useState<DomainView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'all' | 'knowledge' | 'rule' | 'policy'>('all');
+  const [filter, setFilter] = useState<'all' | 'knowledge' | 'rule' | 'policy'>('knowledge');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
@@ -190,16 +191,22 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
 
   return (
     <div className="domain-page">
-      <div className="domain-stats">
-        <div className="domain-stat">
-          <span>生效版本</span>
-          <strong>{data.revisionId.slice(0, 12)}</strong>
-          <em>{data.packages.map((p) => p.id).join(' · ') || '未安装领域包'}</em>
+      <header className="domain-overview">
+        <div className="domain-overview-main">
+          <span className="domain-overview-eyebrow">当前业务场景</span>
+          <h2>领域资产</h2>
+          <p>查看当前任务会使用的知识、规则与政策。调整后只影响新建任务。</p>
+          <div className="domain-overview-version">
+            <span>生效版本</span>
+            <code>{data.revisionId.slice(0, 12)}</code>
+            <span className="domain-overview-packages">{data.packages.map((p) => `${p.id} ${p.version}`).join(' · ') || '未安装领域包'}</span>
+          </div>
         </div>
+        <div className="domain-stats">
         <div className="domain-stat">
           <span>知识</span>
           <strong>{data.counts.knowledge}</strong>
-          <em>按角色注入 + 可检索</em>
+          <em>可检索与追溯</em>
         </div>
         <div className="domain-stat">
           <span>规则</span>
@@ -214,12 +221,15 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
         <div className="domain-stat">
           <span>待确认</span>
           <strong>{data.counts.pendingConfirmations}</strong>
-          <em>B/A 级未签字只提示</em>
+          <em>需要管理员复核</em>
         </div>
-      </div>
+        </div>
+      </header>
 
-      <details className="domain-explainer" open>
-        <summary>A / B / C 等级是怎么判定的（点开/收起）</summary>
+      <DomainBuildPanel build={data.build} packages={data.packages.map(p => p.id)} canManage={canManage} onApplied={load} />
+
+      <details className="domain-explainer">
+        <summary>A / B / C 来源等级说明与管理员权限</summary>
         <p className="domain-explainer-lead">
           等级描述的是「这条信息能不能被独立复核」，不是「文件重不重要」。判定由服务端按来源自动完成，
           并随任务快照冻结；升级领域包不会改变已创建任务的等级。
@@ -294,13 +304,9 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
       </details>
 
       {canManage && (
-        <div className="domain-admin">
-          <div>
-            <strong>管理员操作</strong>
-            <span className="hint">
-              已选 {selectedIds.length} 条。确认后 B 级规则才会阻断；退回则只提示。
-            </span>
-          </div>
+        <details className="domain-admin">
+          <summary><strong>管理员复核</strong><span className="hint">已选 {selectedIds.length} 条 · 确认后 B 级规则才会阻断</span></summary>
+          <div className="domain-admin-body">
           <div className="domain-admin-actions">
             <button className="btn" disabled={busy || !selectedIds.length} onClick={() => void confirm('confirmed')}>
               标记为已确认
@@ -330,7 +336,8 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
               刷新
             </button>
           </div>
-        </div>
+          </div>
+        </details>
       )}
       {notice && <div className="banner info">{notice}</div>}
 
@@ -396,16 +403,17 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
       )}
 
       <div className="domain-toolbar">
-        {(['all', 'knowledge', 'rule', 'policy'] as const).map((item) => (
+        {(['knowledge', 'rule', 'policy', 'all'] as const).map((item) => (
           <button
             key={item}
             className={`domain-filter ${filter === item ? 'active' : ''}`}
             onClick={() => setFilter(item)}
           >
-            {item === 'all' ? '全部' : item === 'knowledge' ? '知识与口径' : item === 'rule' ? '规则' : '政策条款'}
+            {item === 'knowledge' ? '知识与口径' : item === 'rule' ? '规则' : item === 'policy' ? '政策条款' : '全部资产'}
           </button>
         ))}
         <input
+          aria-label="搜索领域资产"
           className="domain-search"
           placeholder="搜索 ID / 标题 / 指标 / 来源"
           value={query}
@@ -414,10 +422,12 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
       </div>
 
       {knowledgeGroups.map(([kind, items]) => (
-        <section className="domain-section" key={kind}>
-          <h3>
-            {KIND_LABEL[kind] ?? kind} <span className="hint">{items.length} 条</span>
-          </h3>
+        <details className="domain-group" key={kind}>
+          <summary>
+            <span>{KIND_LABEL[kind] ?? kind}</span>
+            <span className="domain-group-count">{items.length} 条</span>
+            <span className="domain-group-hint">展开查看内容</span>
+          </summary>
           <div className="domain-cards">
             {items.map((item) => (
               <details className="domain-card" key={item.id}>
@@ -428,34 +438,8 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
                     {item.status === 'confirmed' ? '已确认' : '待确认'}
                   </span>
                   <code className="domain-id">{item.id}</code>
-                  {canManage && (
-                    <select
-                      className="domain-select inline"
-                      value={item.authority}
-                      disabled={busy}
-                      onClick={(event) => event.stopPropagation()}
-                      onChange={(event) =>
-                        void setAuthority([item.id], event.target.value as 'A' | 'B' | 'C')
-                      }
-                    >
-                      <option value="A">A</option>
-                      <option value="B">B</option>
-                      <option value="C">C</option>
-                    </select>
-                  )}
                   {item.roles.length > 0 && (
                     <span className="hint">{item.roles.map((role) => roleLabel(role)).join('、')}</span>
-                  )}
-                  {canManage && (
-                    <input
-                      type="checkbox"
-                      className="domain-check"
-                      checked={Boolean(selected[item.id])}
-                      onClick={(event) => event.stopPropagation()}
-                      onChange={(event) =>
-                        setSelected((prev) => ({ ...prev, [item.id]: event.target.checked }))
-                      }
-                    />
                   )}
                 </summary>
                 <div className="domain-card-text">
@@ -467,17 +451,19 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
                   {item.packageId && <span>包：{item.packageId}</span>}
                   <span>{item.chars} 字</span>
                 </div>
+                {canManage && <div className="domain-card-admin">
+                  <label><input type="checkbox" checked={Boolean(selected[item.id])} onChange={(event) => setSelected((prev) => ({ ...prev, [item.id]: event.target.checked }))} /> 加入批量复核</label>
+                  <label>来源等级<select className="domain-select" value={item.authority} disabled={busy} onChange={(event) => void setAuthority([item.id], event.target.value as 'A' | 'B' | 'C')}><option value="A">A 级</option><option value="B">B 级</option><option value="C">C 级</option></select></label>
+                </div>}
               </details>
             ))}
           </div>
-        </section>
+        </details>
       ))}
 
       {policies.length > 0 && (
-        <section className="domain-section">
-          <h3>
-            政策条款 <span className="hint">{policies.length} 条</span>
-          </h3>
+        <details className="domain-group">
+          <summary><span>政策条款</span><span className="domain-group-count">{policies.length} 条</span><span className="domain-group-hint">展开查看内容</span></summary>
           <div className="domain-cards">
             {policies.map((item) => (
               <details className="domain-card" key={item.id}>
@@ -488,32 +474,6 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
                     {item.status === 'confirmed' ? '已确认' : '待确认'}
                   </span>
                   <code className="domain-id">{item.id}</code>
-                  {canManage && (
-                    <select
-                      className="domain-select inline"
-                      value={item.authority}
-                      disabled={busy}
-                      onClick={(event) => event.stopPropagation()}
-                      onChange={(event) =>
-                        void setAuthority([item.id], event.target.value as 'A' | 'B' | 'C')
-                      }
-                    >
-                      <option value="A">A</option>
-                      <option value="B">B</option>
-                      <option value="C">C</option>
-                    </select>
-                  )}
-                  {canManage && (
-                    <input
-                      type="checkbox"
-                      className="domain-check"
-                      checked={Boolean(selected[item.id])}
-                      onClick={(event) => event.stopPropagation()}
-                      onChange={(event) =>
-                        setSelected((prev) => ({ ...prev, [item.id]: event.target.checked }))
-                      }
-                    />
-                  )}
                 </summary>
                 <div className="domain-card-text">
                   <Markdown text={item.text} />
@@ -522,13 +482,19 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
                   <span>来源：{item.sourceRef || '未标注'}</span>
                   {item.packageId && <span>包：{item.packageId}</span>}
                 </div>
+                {canManage && <div className="domain-card-admin">
+                  <label><input type="checkbox" checked={Boolean(selected[item.id])} onChange={(event) => setSelected((prev) => ({ ...prev, [item.id]: event.target.checked }))} /> 加入批量复核</label>
+                  <label>来源等级<select className="domain-select" value={item.authority} disabled={busy} onChange={(event) => void setAuthority([item.id], event.target.value as 'A' | 'B' | 'C')}><option value="A">A 级</option><option value="B">B 级</option><option value="C">C 级</option></select></label>
+                </div>}
               </details>
             ))}
           </div>
-        </section>
+        </details>
       )}
 
-      {data.skills.length > 0 && (
+      {data.skills.length > 0 && <details className="domain-technical">
+        <summary>技能 <span>{data.skills.length} 项 · 按角色绑定</span></summary>
+      {
         <section className="domain-section">
           <h3>
             技能 <span className="hint">{data.skills.length} 个 · 与角色绑定，构建期确定，此处只读</span>
@@ -561,13 +527,12 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
             ))}
           </div>
         </section>
-      )}
+      }
+      </details>}
 
       {rules.length > 0 && (
-        <section className="domain-section">
-          <h3>
-            规则 <span className="hint">{rules.length} 条，其中可阻断 {rules.filter((r) => r.effectiveSeverity === 'error').length} 条</span>
-          </h3>
+        <details className="domain-group">
+          <summary><span>规则清单</span><span className="domain-group-count">{rules.length} 条 · {rules.filter((r) => r.effectiveSeverity === 'error').length} 条可阻断</span><span className="domain-group-hint">展开查看检查条件</span></summary>
           <div className="domain-table-wrap">
             <table className="domain-table">
               <thead>
@@ -635,9 +600,11 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
               </tbody>
             </table>
           </div>
-        </section>
+        </details>
       )}
 
+      {(data.sections.length > 0 || data.packages.length > 0) && <details className="domain-technical">
+      <summary>交付与版本 <span>报告章节与已安装领域包</span></summary>
       <section className="domain-section">
         <h3>
           交付契约 <span className="hint">报告章节由这里决定，服务端强制必答项</span>
@@ -668,6 +635,7 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
           ))}
         </div>
       </section>
+      </details>}
     </div>
   );
 }

@@ -1,0 +1,68 @@
+version: 1.0.0
+scope: 仅验证流动性指标的知识解释、单指标计算、材料核查和可选短文档；不承诺完整评分、准入、正式额度及标准信用报告。
+authorization: 用户授权依据为 docs/agent-module-delivery-and-acceptance-plan-v4.md 第1.3、3.3、10节，以及2026-11-17实施第一阶段的请求。
+modules:
+  - id: liquidity
+    title: 流动性指标
+    roles: [main, financial-analyst]
+    outputs: [answer, calculation, material_check, document]
+    knowledgeRefs: [K-VALIDATION-LIQUIDITY]
+    ruleRefs: [K-CALC-FIN-CURRENT]
+    standardRefs: [STD-LIQUIDITY]
+    template: |
+      ## 流动性指标 {#liquidity}
+      按 STD-LIQUIDITY 展示核验结果、输入与来源。
+  - id: score
+    title: 完整评分与准入
+    roles: [financial-analyst]
+    outputs: [analysis, document]
+    knowledgeRefs: [K-PV-SCORE-COMPLETENESS]
+    ruleRefs: []
+    standardRefs: [STD-SCORE-EXPERIMENT]
+    template: |
+      ## 完整评分与准入 {#score}
+      按 STD-SCORE-EXPERIMENT 交付。
+  - id: limit
+    title: 正式额度
+    roles: [financial-analyst]
+    outputs: [analysis, document]
+    dependsOn: [score]
+    knowledgeRefs: [K-PV-SCORE-COMPLETENESS]
+    ruleRefs: []
+    standardRefs: [STD-LIMIT-EXPERIMENT]
+    template: |
+      ## 正式额度 {#limit}
+      按 STD-LIMIT-EXPERIMENT 交付。
+issues:
+  - id: EXP-ADMISSION-VERSION
+    message: 准入原件70/85/86与源码75/90存在未裁决版本差异，不能由执行智能体临时选择。
+    sources:
+      - photovoltaic-credit/knowledge/scorecard-completeness.md / 准入
+      - photovoltaic-credit/knowledge/reference-rulebook.md
+      - photovoltaic-credit/sources/inventory.json
+    assetRefs: [K-PV-SCORE-COMPLETENESS]
+    modules: [score]
+    status: excluded
+    resolution: 按实验授权排除完整评分与准入；正式额度依赖同步排除，保留原件，不推定替代阈值。
+  - id: EXP-SCORE-BOUNDARIES
+    message: 分档端点、周转率百分号、负基值增长率、事件累计与互斥口径尚未统一。
+    sources:
+      - photovoltaic-credit/knowledge/scorecard-completeness.md / 财务
+      - photovoltaic-credit/knowledge/reference-rulebook.md
+    assetRefs: [K-PV-SCORE-COMPLETENESS]
+    modules: [score]
+    status: excluded
+    resolution: 本轮不启用完整评分与事件扣分，保留清晰的流动比率公式验证通用机制。
+  - id: EXP-LIMIT-AUTHORIZATION
+    message: 理论测算参数不等于正式额度授权；行业时点、C/M参数定义和银行适用范围尚不清晰。
+    sources:
+      - photovoltaic-credit/knowledge/scorecard-completeness.md / 额度
+      - photovoltaic-credit/rules/pv-limit.yaml
+    assetRefs: [K-PV-SCORE-COMPLETENESS]
+    modules: [limit]
+    status: excluded
+    resolution: 本轮排除正式额度模块及依赖标准和模板，不默认C/M参数。
+rolePrompts:
+  main: 先理解用户目标，只使用当前有效构建中的知识与标准。可自行完成适合的任务，也可把独立专业工作交给允许角色；委派必须说明范围、依据与标准并审核结果。文档仅在用户需要时生成。不要启用排除的评分、准入、额度或补写完整信用报告。
+  financial-analyst: 根据任务范围读取 K-VALIDATION-LIQUIDITY 和 STD-LIQUIDITY，使用冻结公式及原始证据。交付同主体同期间同口径的计算与解释。不能修改规则或把未确认事项写成已完成；不要承担被排除的完整评分与额度。
+instructions: 当前能力和完成标准以构建模块及其引用为准；只执行用户需要的能力。文档任务按有效模板引用结果，不扩展为完整信用报告。知识与公式不得在执行中改写。

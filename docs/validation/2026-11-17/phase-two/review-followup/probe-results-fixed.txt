@@ -1,0 +1,85 @@
+   --> src/scenario/builder.rs:116:4
+    |
+116 | fn latest_user_texts(state: &AppState, task_id: &str) -> Vec<String> {
+    |    ^^^^^^^^^^^^^^^^^
+
+warning: function `assistant_message` is never used
+   --> src/scenario/builder.rs:132:8
+    |
+132 | pub fn assistant_message(state: &AppState, task_id: &str, content: &str) -> ApiResult<()> {
+    |        ^^^^^^^^^^^^^^^^^
+
+warning: function `bullet` is never used
+   --> src/scenario/builder.rs:176:4
+    |
+176 | fn bullet(items: &[String]) -> String {
+    |    ^^^^^^
+
+warning: function `understanding_reply` is never used
+   --> src/scenario/builder.rs:476:4
+    |
+476 | fn understanding_reply(editable: &EditableScenario, draft_seq: i64, applied: bool) -> String {
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: method `runtime_scenario` is never used
+    --> src/scenario/service.rs:2942:12
+     |
+  58 | impl ScenarioService {
+     | -------------------- method in this implementation
+...
+2942 |     pub fn runtime_scenario(&self, task_id: &str) -> ApiResult<Option<Scenario>> {
+     |            ^^^^^^^^^^^^^^^^
+
+warning: function `sync_knowledge` is never used
+   --> src/scenario/sources.rs:176:8
+    |
+176 | pub fn sync_knowledge(service: &ScenarioService, editable: &mut EditableScenario) -> ApiResult<()> {
+    |        ^^^^^^^^^^^^^^
+
+warning: method `enabled_roles` is never used
+   --> src/settings.rs:668:12
+    |
+ 13 | impl SettingsService {
+    | -------------------- method in this implementation
+...
+668 |     pub fn enabled_roles(&self) -> Vec<String> {
+    |            ^^^^^^^^^^^^^
+
+warning: field `max_fetch_chars` is never read
+   --> src/web.rs:120:9
+    |
+116 | pub struct WebOptions {
+    |            ---------- field in this struct
+...
+120 |     pub max_fetch_chars: usize,
+    |         ^^^^^^^^^^^^^^^
+    |
+    = note: `WebOptions` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: function `excerpt` is never used
+    --> src/web.rs:1057:8
+     |
+1057 | pub fn excerpt(text: &str, query: &str, max_chars: usize) -> String {
+     |        ^^^^^^^
+
+warning: function `query_from_brief` is never used
+    --> src/web.rs:1080:8
+     |
+1080 | pub fn query_from_brief(brief: &str) -> String {
+     |        ^^^^^^^^^^^^^^^^
+
+warning: `af-server` (bin "af-server" test) generated 28 warnings (run `cargo fix --bin "af-server" -p af-server --tests` to apply 3 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.70s
+     Running unittests src/main.rs (rust/target/debug/deps/af_server-1b3444af881a8c57)
+
+running 7 tests
+test real::phase_two_tests::followup_probes::followup_resubmission_can_reuse_unchanged_confirmed_findings ... ok
+test real::phase_two_tests::followup_probes::followup_replaced_execution_must_not_submit_or_be_accepted ... ok
+test real::phase_two_tests::followup_probes::followup_scope_wide_requirement_change_must_include_self_work ... ok
+test real::phase_two_tests::followup_probes::followup_metric_claim_must_match_contract_input_scope ... ok
+test real::phase_two_tests::followup_probes::followup_self_revision_must_invalidate_pending_downstream ... ok
+test real::phase_two_tests::followup_probes::followup_per_standard_findings_must_participate_in_invalidation ... ok
+test real::phase_two_tests::followup_probes::followup_replan_must_invalidate_transitive_completed_dependency ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 263 filtered out; finished in 0.59s
+

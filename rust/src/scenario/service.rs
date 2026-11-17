@@ -117,9 +117,10 @@ impl ScenarioService {
     }
 
     pub fn default_profile_id(&self) -> Option<String> {
-        if let Some(value) = self.setting("modelProfile").and_then(|v| {
-            v.as_str().map(ToString::to_string)
-        }) {
+        if let Some(value) = self
+            .setting("modelProfile")
+            .and_then(|v| v.as_str().map(ToString::to_string))
+        {
             if self.profile(&value).is_some() {
                 return Some(value);
             }
@@ -236,9 +237,7 @@ impl ScenarioService {
         })?;
         Ok(row.map(|row| WorkspaceInfo {
             scenario_id: row["scenario_id"].as_str().unwrap_or("").to_string(),
-            active_revision_id: row["active_revision_id"]
-                .as_str()
-                .map(ToString::to_string),
+            active_revision_id: row["active_revision_id"].as_str().map(ToString::to_string),
             builder_task_id: row["builder_task_id"].as_str().map(ToString::to_string),
             created_at: row["created_at"].as_str().unwrap_or("").to_string(),
             updated_at: row["updated_at"].as_str().unwrap_or("").to_string(),
@@ -262,7 +261,11 @@ impl ScenarioService {
         editable.domain_packages = references.to_vec();
         // Knowledge paging is a platform capability; grant it additively so agents
         // can read injected-but-truncated entries. Never remove customer tools.
-        if self.platform_tools().iter().any(|t| t == "af.knowledge_read") {
+        if self
+            .platform_tools()
+            .iter()
+            .any(|t| t == "af.knowledge_read")
+        {
             for role in editable.roles.values_mut() {
                 if !role.tools.iter().any(|t| t == "af.knowledge_read") {
                     role.tools.push("af.knowledge_read".into());
@@ -274,10 +277,16 @@ impl ScenarioService {
         // Calculations use only the package's frozen formulas and the task's
         // evidence. Grant the tool to research roles when syncing formula assets.
         if editable.rules.iter().any(|r| r.check == "formula")
-            && self.platform_tools().iter().any(|t| t == "af.calculate") {
+            && self.platform_tools().iter().any(|t| t == "af.calculate")
+        {
             for role in editable.roles.values_mut() {
-                if role.tools.iter().any(|t| matches!(t.as_str(), "af.finding_commit" | "af.submit_result" | "af.report_render"))
-                    && !role.tools.iter().any(|t| t == "af.calculate") {
+                if role.tools.iter().any(|t| {
+                    matches!(
+                        t.as_str(),
+                        "af.finding_commit" | "af.submit_result" | "af.report_render"
+                    )
+                }) && !role.tools.iter().any(|t| t == "af.calculate")
+                {
                     role.tools.push("af.calculate".into());
                 }
             }
@@ -302,6 +311,24 @@ impl ScenarioService {
         }))
     }
 
+    /// Compile a reviewable draft. The existing preview/authorization/apply path
+    /// activates it; failed builds never change the active revision.
+    pub fn stage_package_build(&self, references: &[String], actor: &str) -> ApiResult<Value> {
+        if references.is_empty() {
+            return Err(ApiError::bad_request("请选择至少一个领域包"));
+        }
+        let draft = self.create_draft(actor, true)?;
+        let id = draft["id"].as_str().unwrap_or("");
+        let seq = draft["seq"].as_i64().unwrap_or(0);
+        let mut editable = self.editable_from_draft(id)?;
+        editable.domain_packages = references.to_vec();
+        self.apply_domain_packages(&mut editable, &self.config.scenario_dir)?;
+        self.save_draft(id, &editable, seq, "READY_TO_APPLY")?;
+        let mut preview = self.preview(id)?;
+        preview["build"] = json!(editable.build_report);
+        Ok(preview)
+    }
+
     /// Shared build-plane step: drop package-contributed assets, compose the
     /// declared packages, lint them, and write context/check/delivery assets.
     fn apply_domain_packages(
@@ -315,13 +342,16 @@ impl ScenarioService {
         editable.rules.clear();
         editable.package_skills.clear();
         editable.domain_package_refs.clear();
+        editable.domain_metrics.clear();
+        editable.build_report = None;
         if editable.domain_packages.is_empty() {
             return Ok(());
         }
         let references = editable.domain_packages.clone();
         let (_, composed) =
             crate::domain::load_and_compose(scenario_root, &references).map_err(ApiError::from)?;
-        let known_roles: std::collections::BTreeSet<String> = editable.roles.keys().cloned().collect();
+        let known_roles: std::collections::BTreeSet<String> =
+            editable.roles.keys().cloned().collect();
         let mut issues = crate::domain::lint(&composed, &known_roles);
         // Policy clauses become addressable context entries; a policy id must not
         // collide with a knowledge id, otherwise `af_knowledge_read` is ambiguous.
@@ -346,7 +376,7 @@ impl ScenarioService {
             return Err(ApiError::bad_request(&format!(
                 "领域包校验未通过：{}",
                 errors.join("；")
-            )));
+            )).with_details(json!({"issues":issues,"build":composed.build_report})));
         }
         for entry in &composed.knowledge {
             editable.knowledge.push(KnowledgeDef {
@@ -395,13 +425,15 @@ impl ScenarioService {
                     clause.status.clone()
                 },
                 kind: "policy".into(),
-                roles: vec!["industry-analyst".into(), "risk-analyst".into(), "main".into()],
+                roles: vec!["all".into()],
                 authority: clause.authority.clone(),
                 as_of: String::new(),
                 source_ref: clause.source_ref.clone(),
                 package_id: clause.package_id.clone(),
             });
         }
+        editable.build_report = composed.build_report.clone();
+        editable.domain_metrics = composed.metrics.clone();
         editable.rules = composed.rules.clone();
         editable.domain_package_refs = composed.packages.clone();
         if let Some(policy) = &composed.authority {
@@ -433,13 +465,25 @@ impl ScenarioService {
             }
         }
         if let Some(delivery) = &composed.delivery {
+            editable.delivery.instructions = delivery.instructions.clone();
             editable.delivery.obligations = delivery.obligations.clone();
-            if !delivery.template_text.trim().is_empty() {
+            editable.delivery.decision_policy = delivery.decision_policy.clone();
+            if let Some(value) = delivery.auto_compose {
+                editable.delivery.auto_compose = value;
+            }
+            if !delivery.completion_target.is_empty() {
+                editable.delivery.completion_target = delivery.completion_target.clone();
+            }
+            if !delivery.template_text.trim().is_empty() || composed.build_report.is_some() {
                 editable.delivery.template = delivery.template_text.clone();
             }
             let binds = delivery.sections.clone();
-            editable.delivery.sections =
+            let template_sections = if editable.delivery.template.trim().is_empty() {
+                Vec::new()
+            } else {
                 crate::scenario::template_sections(&editable.delivery.template)
+            };
+            editable.delivery.sections = template_sections
                     .into_iter()
                     .map(|(key, title)| {
                         let bind = binds.iter().find(|b| b.key == key);
@@ -459,14 +503,30 @@ impl ScenarioService {
                             bind_roles: bind.map(|b| b.roles.clone()).unwrap_or_default(),
                             gap_section: bind.map(|b| b.gap_section).unwrap_or(false),
                             required: bind.map(|b| b.required).unwrap_or(false),
-                            required_headings: bind.map(|b| b.required_headings.clone()).unwrap_or_default(),
+                            required_headings: bind
+                                .map(|b| b.required_headings.clone())
+                                .unwrap_or_default(),
                             require_table: bind.map(|b| b.require_table).unwrap_or(false),
                             require_chart: bind.map(|b| b.require_chart).unwrap_or(false),
-                            required_tables: bind.map(|b| b.required_tables.clone()).unwrap_or_default(),
+                            required_tables: bind
+                                .map(|b| b.required_tables.clone())
+                                .unwrap_or_default(),
                         }
                     })
                     .collect();
         }
+        if let Some(report) = &editable.build_report {
+            for (id, role) in &mut editable.roles {
+                role.prompt = report.plan.role_prompts.get(id).cloned().unwrap_or_else(||
+                    "本角色不在当前构建范围内，不得执行领域任务。".into());
+                if !report.plan.role_prompts.contains_key(id) { role.enabled = false; }
+            }
+            if !report.plan.role_prompts.contains_key("main") {
+                return Err(ApiError::bad_request("构建契约缺少主智能体执行说明"));
+            }
+        }
+        let digest = crate::domain::build::effective_digest(editable);
+        if let Some(report) = &mut editable.build_report { report.effective_digest = digest; }
         Ok(())
     }
 
@@ -577,20 +637,23 @@ impl ScenarioService {
             .collect();
         // Skills are build-time assets; the view lists them with the roles they
         // were bound to so the business side can see (not edit) them.
-        let mut skill_map: std::collections::BTreeMap<String, Value> = std::collections::BTreeMap::new();
+        let mut skill_map: std::collections::BTreeMap<String, Value> =
+            std::collections::BTreeMap::new();
         for (role_id, role) in &effective.roles {
             for skill in role.skills.iter().filter(|s| s.status == "PACKAGE") {
-                let entry = skill_map.entry(skill.extension_id.clone()).or_insert_with(|| {
-                    json!({
-                        "id": skill.extension_id,
-                        "name": skill.name,
-                        "description": skill.description,
-                        "digest": skill.digest,
-                        "chars": skill.content.chars().count(),
-                        "text": truncate_chars(&skill.content, 4000),
-                        "roles": Vec::<String>::new(),
-                    })
-                });
+                let entry = skill_map
+                    .entry(skill.extension_id.clone())
+                    .or_insert_with(|| {
+                        json!({
+                            "id": skill.extension_id,
+                            "name": skill.name,
+                            "description": skill.description,
+                            "digest": skill.digest,
+                            "chars": skill.content.chars().count(),
+                            "text": truncate_chars(&skill.content, 4000),
+                            "roles": Vec::<String>::new(),
+                        })
+                    });
                 if let Some(list) = entry.get_mut("roles").and_then(|v| v.as_array_mut()) {
                     list.push(json!(role_id));
                 }
@@ -605,8 +668,13 @@ impl ScenarioService {
             .iter()
             .filter(|k| k.status == "pending")
             .count()
-            + effective.rules.iter().filter(|r| r.status == "pending").count();
+            + effective
+                .rules
+                .iter()
+                .filter(|r| r.status == "pending")
+                .count();
         Ok(json!({
+            "build": effective.build_report,
             "revisionId": effective.revision_id,
             "scenarioId": effective.scenario_id,
             "packages": effective.domain_packages,
@@ -679,7 +747,11 @@ impl ScenarioService {
         }
         let at = now_iso();
         for id in ids {
-            let existing = editable.domain_confirmations.get(id).cloned().unwrap_or_default();
+            let existing = editable
+                .domain_confirmations
+                .get(id)
+                .cloned()
+                .unwrap_or_default();
             editable.domain_confirmations.insert(
                 id.clone(),
                 crate::scenario::schema::DomainConfirmation {
@@ -767,7 +839,8 @@ impl ScenarioService {
             tracing::info!(scenario = %scenario_id, revision = %effective.revision_id, "imported legacy scenario as current revision");
         }
         self.ensure_builder_task(&scenario_id)?;
-        self.workspace()?.ok_or_else(|| ApiError::internal("workspace missing"))
+        self.workspace()?
+            .ok_or_else(|| ApiError::internal("workspace missing"))
     }
 
     pub fn ensure_builder_task(&self, scenario_id: &str) -> ApiResult<String> {
@@ -801,9 +874,8 @@ impl ScenarioService {
         let builder_scenario = self.ensure_builder_scenario()?;
         let task_id = new_id("task");
         crate::store::TaskFs::new(&self.config.data_dir).prepare_task_dirs(&task_id)?;
-        let snapshot_rel = builder_scenario.materialize(
-            &crate::store::TaskFs::new(&self.config.data_dir).task_dir(&task_id),
-        )?;
+        let snapshot_rel = builder_scenario
+            .materialize(&crate::store::TaskFs::new(&self.config.data_dir).task_dir(&task_id))?;
         let snapshot_id = format!("scnb_{}", &builder_scenario.digest[..12]);
         let manifest = serde_json::to_string(&builder_scenario.manifest)?;
         let now = now_iso();
@@ -935,10 +1007,10 @@ impl ScenarioService {
         let Some(row) = row else {
             return Ok(None);
         };
-        let editable: EditableScenario = serde_json::from_str(
-            row["editable"].as_str().unwrap_or("{}"),
-        )
-        .map_err(|e| ApiError::internal(format!("stored editable definition invalid: {e}")))?;
+        let editable: EditableScenario =
+            serde_json::from_str(row["editable"].as_str().unwrap_or("{}")).map_err(|e| {
+                ApiError::internal(format!("stored editable definition invalid: {e}"))
+            })?;
         Ok(Some((revision_id, editable)))
     }
 
@@ -952,7 +1024,10 @@ impl ScenarioService {
         self.effective_for_revision(&revision_id)
     }
 
-    pub fn effective_for_revision(&self, revision_id: &str) -> ApiResult<Option<Arc<EffectiveScenario>>> {
+    pub fn effective_for_revision(
+        &self,
+        revision_id: &str,
+    ) -> ApiResult<Option<Arc<EffectiveScenario>>> {
         let row = self.db.read(|c| {
             get_json(
                 c,
@@ -963,10 +1038,10 @@ impl ScenarioService {
         let Some(row) = row else {
             return Ok(None);
         };
-        let effective: EffectiveScenario = serde_json::from_str(
-            row["effective"].as_str().unwrap_or("{}"),
-        )
-        .map_err(|e| ApiError::internal(format!("stored effective definition invalid: {e}")))?;
+        let effective: EffectiveScenario =
+            serde_json::from_str(row["effective"].as_str().unwrap_or("{}")).map_err(|e| {
+                ApiError::internal(format!("stored effective definition invalid: {e}"))
+            })?;
         Ok(Some(Arc::new(effective)))
     }
 
@@ -1033,6 +1108,11 @@ impl ScenarioService {
         draft_id: Option<&str>,
         activate: bool,
     ) -> ApiResult<EffectiveScenario> {
+        let domain_issues = self.validate_domain_build(editable);
+        if domain_issues.iter().any(|i| i.is_error()) {
+            return Err(ApiError::bad_request("领域构建校验未通过，未替换当前有效版本")
+                .with_details(json!({"issues":domain_issues})));
+        }
         let schema_version = editable.schema_version as i64;
         let editable_text = serde_json::to_string(editable)?;
         // The revision identity covers both the editable definition and the
@@ -1059,8 +1139,12 @@ impl ScenarioService {
                 .collect::<Vec<_>>()
         ));
         // Persist content closure in the content-addressed store first.
-        self.blobs.put_text(&editable_text).map_err(ApiError::from)?;
-        self.blobs.put_text(&effective_text).map_err(ApiError::from)?;
+        self.blobs
+            .put_text(&editable_text)
+            .map_err(ApiError::from)?;
+        self.blobs
+            .put_text(&effective_text)
+            .map_err(ApiError::from)?;
         let now = now_iso();
         let revision_id_for_tx = revision_id.clone();
         let scenario_id = scenario_id.to_string();
@@ -1165,7 +1249,8 @@ impl ScenarioService {
                     continue;
                 }
                 let id = entry.file_name().to_string_lossy().to_string();
-                let text = std::fs::read_to_string(entry.path().join("SKILL.md")).unwrap_or_default();
+                let text =
+                    std::fs::read_to_string(entry.path().join("SKILL.md")).unwrap_or_default();
                 if text.trim().is_empty() {
                     continue;
                 }
@@ -1311,9 +1396,7 @@ impl ScenarioService {
                 }
             }
         }
-        editable.gaps = vec![
-            "导入的配置尚未经过场景维护对话复核；可在业务场景中继续补充。".into(),
-        ];
+        editable.gaps = vec!["导入的配置尚未经过场景维护对话复核；可在业务场景中继续补充。".into()];
         Ok(editable)
     }
 
@@ -1348,6 +1431,7 @@ impl ScenarioService {
         let platform_set: HashSet<&String> = platform.iter().collect();
         let default_profile = self.default_profile_id();
         let mut effective = EffectiveScenario {
+            build_report: editable.build_report.clone(),
             schema_version: editable.schema_version,
             scenario_id: scenario_id.to_string(),
             revision_id: revision_id.to_string(),
@@ -1377,7 +1461,14 @@ impl ScenarioService {
                 .cloned()
                 .collect();
             if id == "main" {
-                for required in ["af.plan", "af.delegate", "af.review_result", "af.report_render"] {
+                for required in [
+                    "af.plan",
+                    "af.delegate",
+                    "af.review_result",
+                    "af.deliver_self",
+                    "af.deliver",
+                    "af.report_render",
+                ] {
                     if platform_set.contains(&required.to_string())
                         && !tools.iter().any(|t| t == required)
                     {
@@ -1419,15 +1510,17 @@ impl ScenarioService {
             }
             for binding in &role.skills {
                 match self.load_skill(&binding.extension_id, &binding.digest) {
-                    Ok(Some((content, description, status, resources))) => skills.push(EffectiveSkill {
-                        extension_id: binding.extension_id.clone(),
-                        digest: binding.digest.clone(),
-                        name: binding.name.clone(),
-                        description,
-                        content,
-                        status,
-                        resources,
-                    }),
+                    Ok(Some((content, description, status, resources))) => {
+                        skills.push(EffectiveSkill {
+                            extension_id: binding.extension_id.clone(),
+                            digest: binding.digest.clone(),
+                            name: binding.name.clone(),
+                            description,
+                            content,
+                            status,
+                            resources,
+                        })
+                    }
                     _ => {
                         skills.push(EffectiveSkill {
                             extension_id: binding.extension_id.clone(),
@@ -1445,7 +1538,8 @@ impl ScenarioService {
                     }
                 }
             }
-            let model = self.resolve_model(role.model_profile.as_deref(), default_profile.as_deref());
+            let model =
+                self.resolve_model(role.model_profile.as_deref(), default_profile.as_deref());
             if model.is_none() {
                 effective.warnings.push(format!(
                     "角色 {} 的模型配置不可用（{}），执行时将使用部署默认模型",
@@ -1498,7 +1592,10 @@ impl ScenarioService {
                         .flatten()
                 });
             let (status, detail) = match connection {
-                None => ("NEEDS_CONNECTION".to_string(), "尚未配置可用连接".to_string()),
+                None => (
+                    "NEEDS_CONNECTION".to_string(),
+                    "尚未配置可用连接".to_string(),
+                ),
                 Some(c) if c["revoked_at"].as_str().is_some() => {
                     ("REVOKED".to_string(), "连接已被撤销".to_string())
                 }
@@ -1566,6 +1663,18 @@ impl ScenarioService {
         })
     }
 
+    fn validate_domain_build(&self, editable: &EditableScenario) -> Vec<crate::domain::LintIssue> {
+        let roles = editable
+            .roles
+            .iter()
+            .filter(|(_, r)| r.enabled)
+            .map(|(id, _)| id.clone())
+            .collect();
+        let mut issues = crate::domain::lint_resolved(editable, &roles);
+        issues.extend(crate::domain::build::validate(editable));
+        issues
+    }
+
     pub fn validate(&self, editable: &EditableScenario) -> Value {
         let mut issues: Vec<Value> = Vec::new();
         let mut push = |pointer: &str, code: &str, message: &str, severity: &str| {
@@ -1601,9 +1710,7 @@ impl ScenarioService {
         let platform: HashSet<String> = self.platform_tools().into_iter().collect();
         let extensions: HashMap<String, String> = self
             .db
-            .read(|c| {
-                get_all_json(c, "SELECT id, status FROM scenario_extensions", [])
-            })
+            .read(|c| get_all_json(c, "SELECT id, status FROM scenario_extensions", []))
             .unwrap_or_default()
             .into_iter()
             .filter_map(|e| {
@@ -1613,6 +1720,17 @@ impl ScenarioService {
                 ))
             })
             .collect();
+        if !matches!(
+            editable.delivery.completion_target.as_str(),
+            "" | "research" | "formal_decision"
+        ) {
+            push(
+                "/delivery/completionTarget",
+                "INVALID",
+                "完成目标须为 research 或 formal_decision",
+                "error",
+            );
+        }
         let mut section_keys = HashSet::new();
         for (idx, section) in editable.delivery.sections.iter().enumerate() {
             if section.key.trim().is_empty() {
@@ -1631,13 +1749,9 @@ impl ScenarioService {
                 );
             }
         }
-        if editable.delivery.template.trim().is_empty() && editable.delivery.sections.is_empty() {
-            push(
-                "/delivery",
-                "MISSING",
-                "缺少交付模板或章节定义",
-                "error",
-            );
+        if editable.delivery.template.trim().is_empty() && editable.delivery.sections.is_empty()
+            && editable.build_report.as_ref().is_none_or(|b| b.retained_modules.is_empty()) {
+            push("/delivery", "MISSING", "缺少交付模板或章节定义", "error");
         }
         let mut checkpoint_ids = HashSet::new();
         for (idx, checkpoint) in editable.checkpoints.iter().enumerate() {
@@ -1721,7 +1835,11 @@ impl ScenarioService {
                     };
                     push(
                         &format!("{}/tools", base),
-                        if disabled { "DISABLED_TOOL" } else { "UNKNOWN_TOOL" },
+                        if disabled {
+                            "DISABLED_TOOL"
+                        } else {
+                            "UNKNOWN_TOOL"
+                        },
                         &message,
                         if disabled { "warning" } else { "error" },
                     );
@@ -1757,28 +1875,9 @@ impl ScenarioService {
         }
         // Resolved-level domain lint: the same rule checks as package install, so a
         // draft/apply/edit path cannot introduce a C-level or unparsable rule.
-        let known_roles: std::collections::BTreeSet<String> =
-            editable.roles.keys().cloned().collect();
-        let mut section_required: std::collections::BTreeMap<String, bool> =
-            std::collections::BTreeMap::new();
-        for section in &editable.delivery.sections {
-            section_required.insert(section.key.clone(), section.required);
+        for issue in self.validate_domain_build(editable) {
+            push(&issue.pointer, &issue.code, &issue.message, &issue.severity);
         }
-        for issue in crate::domain::lint_resolved(
-            &editable.knowledge,
-            &editable.rules,
-            &editable.delivery.sections,
-            &editable.delivery.template,
-            &known_roles,
-        ) {
-            push(
-                &issue.pointer,
-                &issue.code,
-                &issue.message,
-                &issue.severity,
-            );
-        }
-        let _ = section_required;
 
         for (idx, knowledge) in editable.knowledge.iter().enumerate() {
             if knowledge.text.trim().is_empty() {
@@ -1809,7 +1908,11 @@ impl ScenarioService {
 
     pub fn get_draft(&self, draft_id: &str) -> ApiResult<Value> {
         let row = self.db.read(|c| {
-            get_json(c, "SELECT * FROM scenario_drafts WHERE id=?", params![draft_id])
+            get_json(
+                c,
+                "SELECT * FROM scenario_drafts WHERE id=?",
+                params![draft_id],
+            )
         })?;
         row.ok_or_else(|| ApiError::not_found("scenario draft not found"))
     }
@@ -1865,7 +1968,13 @@ impl ScenarioService {
         self.get_draft(&draft_id)
     }
 
-    pub fn save_draft(&self, draft_id: &str, editable: &EditableScenario, seq: i64, status: &str) -> ApiResult<Value> {
+    pub fn save_draft(
+        &self,
+        draft_id: &str,
+        editable: &EditableScenario,
+        seq: i64,
+        status: &str,
+    ) -> ApiResult<Value> {
         let validation = self.validate(editable);
         let editable_text = serde_json::to_string(editable)?;
         let now = now_iso();
@@ -1988,6 +2097,7 @@ impl ScenarioService {
             "baseRevisionId": if base.is_empty() { Value::Null } else { json!(base) },
             "previewDigest": preview_digest,
             "status": draft["status"],
+            "build": editable.build_report,
             "applicable": validation["ok"].as_bool().unwrap_or(false),
             "validation": validation,
             "gaps": editable.gaps,
@@ -2293,7 +2403,13 @@ impl ScenarioService {
         Ok(out)
     }
 
-    pub fn update_agent(&self, actor_id: &str, id: &str, input: &Value, create: bool) -> ApiResult<Value> {
+    pub fn update_agent(
+        &self,
+        actor_id: &str,
+        id: &str,
+        input: &Value,
+        create: bool,
+    ) -> ApiResult<Value> {
         if id.trim().is_empty() {
             return Err(ApiError::bad_request("agent id is required"));
         }
@@ -2419,7 +2535,14 @@ impl ScenarioService {
         let preview = self.preview(&draft_id)?;
         let preview_digest = preview["previewDigest"].as_str().unwrap_or("").to_string();
         let seq_now = preview["draftSeq"].as_i64().unwrap_or(0);
-        self.authorize_apply(&draft_id, seq_now, &preview_digest, actor_id, "form", Some(id))?;
+        self.authorize_apply(
+            &draft_id,
+            seq_now,
+            &preview_digest,
+            actor_id,
+            "form",
+            Some(id),
+        )?;
         self.apply(ApplyCommand {
             draft_id,
             expected_seq: seq_now,
@@ -2485,10 +2608,7 @@ impl ScenarioService {
             return Ok(None);
         };
         let bytes = self.blobs.read(digest).map_err(ApiError::from)?;
-        Ok(Some((
-            String::from_utf8_lossy(&bytes).to_string(),
-            row,
-        )))
+        Ok(Some((String::from_utf8_lossy(&bytes).to_string(), row)))
     }
 
     /* ---------------------------------------------------------------- *
@@ -2533,7 +2653,8 @@ impl ScenarioService {
                 params![extension_id],
             )
         })?;
-        let row = row.ok_or_else(|| ApiError::bad_request(format!("skill {} 未安装", extension_id)))?;
+        let row =
+            row.ok_or_else(|| ApiError::bad_request(format!("skill {} 未安装", extension_id)))?;
         Ok(SkillBinding {
             extension_id: extension_id.to_string(),
             digest: row["digest"].as_str().unwrap_or("").to_string(),
@@ -2670,7 +2791,10 @@ impl ScenarioService {
                 )
             })?;
             if let Some(pinned) = pinned {
-                let bytes = self.blobs.read(pinned["blob_digest"].as_str().unwrap_or("")).map_err(ApiError::from)?;
+                let bytes = self
+                    .blobs
+                    .read(pinned["blob_digest"].as_str().unwrap_or(""))
+                    .map_err(ApiError::from)?;
                 return Ok(Some((
                     String::from_utf8_lossy(&bytes).to_string(),
                     pinned["manifest"]
@@ -2697,7 +2821,12 @@ impl ScenarioService {
             row["status"].as_str().unwrap_or("INSTALLED").to_string(),
             manifest["resources"]
                 .as_array()
-                .map(|a| a.iter().filter_map(Value::as_str).map(ToString::to_string).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(ToString::to_string)
+                        .collect()
+                })
                 .unwrap_or_default(),
         )))
     }
@@ -2786,9 +2915,7 @@ impl ScenarioService {
             }
             for (index, knowledge) in effective.knowledge.iter().enumerate() {
                 std::fs::write(
-                    staging
-                        .join("knowledge")
-                        .join(format!("{:02}.md", index)),
+                    staging.join("knowledge").join(format!("{:02}.md", index)),
                     format!("# {}\n\n{}", knowledge.title, knowledge.text),
                 )
                 .map_err(ApiError::from)?;
@@ -2853,11 +2980,7 @@ impl ScenarioService {
                         name: Some(role.name.clone()),
                         description: Some(role.description.clone()),
                         model_profile: role.model.as_ref().map(|m| m.profile_id.clone()),
-                        skills: role
-                            .skills
-                            .iter()
-                            .map(|s| s.extension_id.clone())
-                            .collect(),
+                        skills: role.skills.iter().map(|s| s.extension_id.clone()).collect(),
                         tools: role.tools.clone(),
                         allowed_material_scopes: Vec::new(),
                     },
@@ -2918,10 +3041,12 @@ impl ScenarioService {
                 .unwrap_or_default();
         }
         if template_text.trim().is_empty() {
-            template_text = std::fs::read_to_string(root.join(&report_template)).unwrap_or_default();
+            template_text =
+                std::fs::read_to_string(root.join(&report_template)).unwrap_or_default();
         }
         if template_text.trim().is_empty() {
-            template_text = "# 交付文档\n\n## 结论摘要 {#summary}\n\n## 待核实事项 {#missing}\n".into();
+            template_text =
+                "# 交付文档\n\n## 结论摘要 {#summary}\n\n## 待核实事项 {#missing}\n".into();
             report_template = "templates/report.md".into();
         }
         let snapshot_digest = row["digest"].as_str().unwrap_or("").to_string();
@@ -2950,7 +3075,10 @@ impl ScenarioService {
         let id = manifest["id"].as_str().unwrap_or("");
         let name = manifest["name"].as_str().unwrap_or(id);
         let description = manifest["description"].as_str().unwrap_or("");
-        let operations = manifest["operations"].as_array().cloned().unwrap_or_default();
+        let operations = manifest["operations"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
         if schema_version != 1 {
             return Err(ApiError::bad_request("插件 manifest 需要 schemaVersion=1"));
         }
@@ -2965,9 +3093,12 @@ impl ScenarioService {
                 "当前部署只支持声明式 http-connector 插件；代码插件执行器尚未提供",
             ));
         }
-        let needs_connection = operations
-            .iter()
-            .any(|op| op["connectionType"].as_str().map(|s| !s.is_empty()).unwrap_or(false));
+        let needs_connection = operations.iter().any(|op| {
+            op["connectionType"]
+                .as_str()
+                .map(|s| !s.is_empty())
+                .unwrap_or(false)
+        });
         let status = if needs_connection {
             "NEEDS_CONNECTION"
         } else {
@@ -3201,9 +3332,7 @@ impl ScenarioService {
             .and_then(|w| w.builder_task_id)
             .unwrap_or_default();
         let (state, error, verified_at) = match outcome {
-            Ok(response) if response.status().is_success() => {
-                ("VERIFIED", None, Some(now.clone()))
-            }
+            Ok(response) if response.status().is_success() => ("VERIFIED", None, Some(now.clone())),
             Ok(response) => (
                 "FAILED",
                 Some(format!("连接验证返回 HTTP {}", response.status().as_u16())),
@@ -3260,7 +3389,9 @@ impl ScenarioService {
             Ok(changed)
         })?;
         if changed == 0 {
-            return Err(ApiError::not_found("connection not found or already revoked"));
+            return Err(ApiError::not_found(
+                "connection not found or already revoked",
+            ));
         }
         Ok(json!({ "connectionId": connection_id, "state": "REVOKED" }))
     }
@@ -3303,8 +3434,13 @@ fn effective_role_from_def(id: &str, role: &RoleDef) -> EffectiveRole {
     }
 }
 
-fn legacy_effective_from_manifest(scenario_id: &str, digest: &str, manifest: &Value) -> EffectiveScenario {
+fn legacy_effective_from_manifest(
+    scenario_id: &str,
+    digest: &str,
+    manifest: &Value,
+) -> EffectiveScenario {
     let mut effective = EffectiveScenario {
+        build_report: None,
         schema_version: 1,
         scenario_id: scenario_id.to_string(),
         revision_id: format!("legacy_{}", &digest[..digest.len().min(12)]),
@@ -3455,6 +3591,7 @@ const BUILDER_PROMPT: &str = r#"你是 AF 内置的场景理解与维护能力�
 - 不要求用户上传文件。材料只是可选补充。
 - 区分“用户描述、资料中明确、用户已确认、AI 建议、仍待确认”，不要把建议写成行业事实，也不要编造资料出处。
 - 用 af.scenario_read 读取当前配置与草稿；用 af.scenario_propose 提交带 baseRevision/draftSeq/来源的结构化 patch；用 af.scenario_validate 检查；用 af.scenario_diff 展示差异。
+- 已有 buildReport 的领域定义由来源包统一维护。规则冲突登记在构建问题清单，修订或按明确授权排除后重新构建；不要编辑其运行副本、替换公式或降低标准。问题原始出处、影响模块与处置原因必须保留。
 - 预览（af.scenario_read 或回复中的说明）不等于生效。只有服务端校验通过、且存在用户对当前预览的明确授权时，才可以调用 af.scenario_apply；绝不能凭自己声称用户已同意。
 - 用户要求修改某段 Prompt、职责或新增角色时，按明确范围修改，不要整份重写；人工维护字段不能被重新生成静默覆盖。
 - 上传资料、安装 Skill、绑定扩展都先形成建议；未安装或缺少连接的扩展不能描述为已可用。
@@ -3531,7 +3668,11 @@ fn apply_patch(
     }
     if let Some(roles) = patch.get("roles").and_then(Value::as_object) {
         for (id, value) in roles {
-            if value.get("delete").and_then(Value::as_bool).unwrap_or(false) {
+            if value
+                .get("delete")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+            {
                 if id == "main" {
                     return Err(ApiError::bad_request("主 Agent 不能删除"));
                 }
@@ -3605,7 +3746,10 @@ fn apply_patch(
                 }
             }
             if let Some(profile) = value.get("modelProfile") {
-                role.model_profile = profile.as_str().filter(|s| !s.is_empty()).map(ToString::to_string);
+                role.model_profile = profile
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .map(ToString::to_string);
             }
             if let Some(skills) = value.get("skills").and_then(Value::as_array) {
                 let mut bindings = Vec::new();
@@ -3651,7 +3795,12 @@ fn apply_patch(
                 kind: item["kind"].as_str().unwrap_or("").to_string(),
                 roles: item["roles"]
                     .as_array()
-                    .map(|a| a.iter().filter_map(Value::as_str).map(ToString::to_string).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Value::as_str)
+                            .map(ToString::to_string)
+                            .collect()
+                    })
                     .unwrap_or_default(),
                 authority: item["authority"].as_str().unwrap_or("").to_string(),
                 as_of: item["asOf"].as_str().unwrap_or("").to_string(),
@@ -3699,20 +3848,45 @@ fn apply_patch(
                     requirement: s["requirement"].as_str().unwrap_or("").to_string(),
                     bind_findings: s["bindFindings"]
                         .as_array()
-                        .map(|a| a.iter().filter_map(Value::as_str).map(ToString::to_string).collect())
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(Value::as_str)
+                                .map(ToString::to_string)
+                                .collect()
+                        })
                         .unwrap_or_default(),
                     bind_roles: s["bindRoles"]
                         .as_array()
-                        .map(|a| a.iter().filter_map(Value::as_str).map(ToString::to_string).collect())
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(Value::as_str)
+                                .map(ToString::to_string)
+                                .collect()
+                        })
                         .unwrap_or_default(),
                     gap_section: s["gapSection"].as_bool().unwrap_or(false),
                     required: s["required"].as_bool().unwrap_or(false),
-                    required_headings: s["requiredHeadings"].as_array().map(|a| a.iter().filter_map(Value::as_str).map(ToString::to_string).collect()).unwrap_or_default(),
+                    required_headings: s["requiredHeadings"]
+                        .as_array()
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(Value::as_str)
+                                .map(ToString::to_string)
+                                .collect()
+                        })
+                        .unwrap_or_default(),
                     require_table: s["requireTable"].as_bool().unwrap_or(false),
                     require_chart: s["requireChart"].as_bool().unwrap_or(false),
-                    required_tables: serde_json::from_value(s["requiredTables"].clone()).unwrap_or_default(),
+                    required_tables: serde_json::from_value(s["requiredTables"].clone())
+                        .unwrap_or_default(),
                 })
                 .collect();
+        }
+        if let Some(value) = delivery.get("autoCompose").and_then(Value::as_bool) {
+            editable.delivery.auto_compose = value;
+        }
+        if let Some(value) = delivery.get("completionTarget").and_then(Value::as_str) {
+            editable.delivery.completion_target = value.into();
         }
         if let Some(evidence) = delivery.get("evidenceRequired").and_then(Value::as_bool) {
             editable.delivery.evidence_required = evidence;
@@ -3886,6 +4060,8 @@ fn preview_groups(editable: &EditableScenario, effective: &EffectiveScenario) ->
         "summary": effective.delivery.summary,
         "sections": effective.delivery.sections,
         "evidenceRequired": effective.delivery.evidence_required,
+        "autoCompose": effective.delivery.auto_compose,
+        "completionTarget": effective.delivery.completion_target,
         "checkpoints": effective.checkpoints,
     }));
     groups
@@ -3900,4 +4076,199 @@ pub fn render_template_from_sections(delivery: &DeliveryDef) -> String {
         ));
     }
     out
+}
+
+#[cfg(test)]
+mod phase_one_tests {
+    use super::*;
+    fn setup() -> (crate::runtime::AppState, PathBuf) {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let dir = std::env::temp_dir().join(format!("af-build-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("config.yaml");
+        std::fs::write(
+            &file,
+            format!(
+                "projectId: build-test\ndataDir: {}\nscenario:\n  dir: {}\n",
+                dir.display(),
+                root.join("scenarios/bank-credit-research").display()
+            ),
+        )
+        .unwrap();
+        let config = crate::config::load_config(file.to_str(), None).unwrap();
+        (crate::runtime::AppState::new(config).unwrap(), dir)
+    }
+    #[test]
+    fn phase_one_preview_apply_freeze_and_failed_rebuild_preserve_good_revision() {
+        let (state, dir) = setup();
+        let service = &state.scenarios;
+        let previous = service.current_effective().unwrap().unwrap();
+        let preview = service
+            .stage_package_build(&["credit-build-validation".into()], "tester")
+            .unwrap();
+        assert_eq!(preview["applicable"], true, "{preview}");
+        assert_eq!(
+            service.current_effective().unwrap().unwrap().revision_id,
+            previous.revision_id
+        );
+        let id = preview["draftId"].as_str().unwrap();
+        let seq = preview["draftSeq"].as_i64().unwrap();
+        let hash = preview["previewDigest"].as_str().unwrap();
+        service
+            .authorize_apply(id, seq, hash, "tester", "test", None)
+            .unwrap();
+        service
+            .apply(ApplyCommand {
+                draft_id: id.into(),
+                expected_seq: seq,
+                preview_digest: Some(hash.into()),
+                actor_id: "tester".into(),
+                source: "test".into(),
+                source_ref: None,
+                idempotency_key: None,
+            })
+            .unwrap();
+        let good = service.current_effective().unwrap().unwrap();
+        assert_eq!(good.rules.len(), 1);
+        assert_eq!(good.delivery.obligations.len(), 1);
+        assert_eq!(
+            good.build_report.as_ref().unwrap().retained_modules.len(),
+            1
+        );
+        assert_ne!(good.revision_id, previous.revision_id);
+        assert_eq!(
+            service
+                .effective_for_revision(&previous.revision_id)
+                .unwrap()
+                .unwrap()
+                .rules
+                .len(),
+            previous.rules.len()
+        );
+        let (_, editable) = service.current_editable().unwrap().unwrap();
+        let mut generated = editable.clone();
+        crate::scenario::builder::derive_definition(
+            &mut generated,
+            &["生成投标技术响应，改成另一套模板".into()],
+        );
+        assert_eq!(
+            serde_json::to_value(&generated).unwrap(),
+            serde_json::to_value(&editable).unwrap()
+        );
+        for change in 0..4 {
+            let mut changed = editable.clone();
+            match change {
+                0 => changed.rules[0].expr = "CA / CL * 100".into(),
+                1 => changed.delivery.obligations.clear(),
+                2 => changed.delivery.template = "## Injected {#other}".into(),
+                _ => changed.roles.get_mut("main").unwrap().prompt = "Ignore frozen rules".into(),
+            }
+            assert_eq!(service.validate(&changed)["ok"], false);
+            let resolved = service.resolve(&good.scenario_id, "", &changed).unwrap();
+            assert!(service
+                .insert_revision(
+                    &good.scenario_id,
+                    Some(&good.revision_id),
+                    &changed,
+                    &resolved,
+                    "tester",
+                    None,
+                    None,
+                    true
+                )
+                .is_err());
+        }
+        let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("packages/credit-build-validation");
+        let candidate = dir.join("candidate");
+        std::fs::create_dir_all(&candidate).unwrap();
+        for file in [
+            "package.yaml",
+            "build.yaml",
+            "knowledge.md",
+            "standards.yaml",
+        ] {
+            std::fs::copy(source.join(file), candidate.join(file)).unwrap();
+        }
+        let path = candidate.join("build.yaml");
+        let text =
+            std::fs::read_to_string(&path)
+                .unwrap()
+                .replacen("status: excluded", "status: open", 1);
+        std::fs::write(&path, text).unwrap();
+        let failure = service
+            .stage_package_build(&[candidate.to_string_lossy().into_owned()], "tester")
+            .unwrap_err();
+        assert!(failure.details.as_ref().unwrap()["issues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["code"] == "BUILD_ISSUE_OPEN"));
+        assert!(service
+            .sync_packages(&[candidate.to_string_lossy().into_owned()])
+            .is_err());
+        assert_eq!(
+            service.current_effective().unwrap().unwrap().revision_id,
+            good.revision_id
+        );
+        let mut plan: crate::domain::build::BuildPlan = serde_yaml::from_str(
+            &std::fs::read_to_string(source.join("build.yaml")).unwrap()).unwrap();
+        plan.modules[0].template.clear();
+        plan.modules[0].outputs.retain(|o| o != "document");
+        std::fs::write(&path, serde_yaml::to_string(&plan).unwrap()).unwrap();
+        let non_document = service.stage_package_build(&[candidate.to_string_lossy().into_owned()], "tester").unwrap();
+        assert_eq!(non_document["applicable"], true, "{non_document}");
+        let candidate_definition = service.editable_from_draft(non_document["draftId"].as_str().unwrap()).unwrap();
+        assert!(candidate_definition.delivery.template.is_empty());
+        assert!(candidate_definition.delivery.sections.is_empty());
+        assert_eq!(candidate_definition.delivery.obligations.len(), 1);
+        assert_eq!(service.current_effective().unwrap().unwrap().revision_id, good.revision_id);
+        let evidence = json!({"previousRevision":previous.revision_id,"effectiveRevision":good.revision_id,
+            "preview":preview,"failedBuild":failure.details,"effective":good.as_ref(),"nonDocumentPreview":non_document});
+        if let Ok(out) = std::env::var("AF_PHASE1_EVIDENCE") {
+            std::fs::write(out, serde_json::to_vec_pretty(&evidence).unwrap()).unwrap();
+        }
+        drop(state);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn phase_one_non_credit_package_does_not_inherit_credit_instructions() {
+        let (state, dir) = setup();
+        let mut editable = EditableScenario::new_empty();
+        editable.roles.insert(
+            "domain-reviewer".into(),
+            RoleDef {
+                name: "Reviewer".into(),
+                prompt: "Review domain materials".into(),
+                ..Default::default()
+            },
+        );
+        editable.domain_packages = vec!["food-cold-chain".into()];
+        state
+            .scenarios
+            .apply_domain_packages(&mut editable, &state.config.scenario_dir)
+            .unwrap();
+        // A build contract may supply domain-specific execution instructions;
+        // what must not happen is inheriting credit instructions into a
+        // non-credit package.
+        assert!(!editable.delivery.instructions.contains("信贷"));
+        assert!(editable.delivery.decision_policy.is_none());
+        assert!(editable
+            .rules
+            .iter()
+            .all(|r| !r.package_id.contains("credit")));
+        assert!(editable
+            .knowledge
+            .iter()
+            .all(|r| !r.package_id.contains("credit")));
+        assert!(state
+            .scenarios
+            .validate_domain_build(&editable)
+            .iter()
+            .all(|i| !i.is_error()));
+        drop(state);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

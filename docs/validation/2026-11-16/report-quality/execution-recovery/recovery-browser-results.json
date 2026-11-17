@@ -1,0 +1,69 @@
+{
+  "result": "PASS",
+  "scope": "isolated historical-task execution recovery exhaustion fault handoff and browser response; not fresh report acceptance",
+  "taskId": "task_fdbd890e1fd8",
+  "requestId": "req_0a68ac7dbf2a",
+  "login": true,
+  "desktop": true,
+  "mobile": true,
+  "answered": true,
+  "requestStatus": "ANSWERED",
+  "executions": [
+    {
+      "id": "exec_d0ccce9f981e",
+      "role": "main",
+      "runState": "RUNNING",
+      "stage": "MAIN_BUSY"
+    },
+    {
+      "id": "exec_e7b6e580932f",
+      "role": "financial-analyst",
+      "runState": "IDLE",
+      "stage": "COMPLETED"
+    },
+    {
+      "id": "exec_2c50e68cd35f",
+      "role": "company-analyst",
+      "runState": "IDLE",
+      "stage": "COMPLETED"
+    },
+    {
+      "id": "exec_98e100a78fd2",
+      "role": "industry-analyst",
+      "runState": "IDLE",
+      "stage": "COMPLETED"
+    },
+    {
+      "id": "exec_321e34b309af",
+      "role": "operations-analyst",
+      "runState": "IDLE",
+      "stage": "COMPLETED"
+    },
+    {
+      "id": "exec_fba10294fd09",
+      "role": "risk-analyst",
+      "runState": "IDLE",
+      "stage": "COMPLETED"
+    },
+    {
+      "id": "exec_be00281f2630",
+      "role": "operations-analyst",
+      "runState": "IDLE",
+      "stage": "REWORKED"
+    },
+    {
+      "id": "exec_d99b8a664c0c",
+      "role": "financial-analyst",
+      "runState": "IDLE",
+      "stage": "COMPLETED"
+    },
+    {
+      "id": "exec_6a82121c0a43",
+      "role": "operations-analyst",
+      "runState": "IDLE",
+      "stage": "COMPLETED"
+    }
+  ],
+  "pageErrors": [],
+  "observedAt": "2026-11-16T09:19:49.836Z"
+}

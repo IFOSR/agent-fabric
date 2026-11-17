@@ -1,0 +1,18 @@
+version: 1.0.0
+scope: 仅验证食品冷链运输记录的最高温度与材料缺口，不覆盖食品质量全项、监管放行或承运商资质结论。
+authorization: 用户授权依据为 docs/agent-module-delivery-and-acceptance-plan-v4.md 第10节及2026-11-17第四阶段实施请求；本案例材料为隔离验收用合成记录。
+modules:
+  - id: assessment
+    title: 冷链运输验收检查
+    roles: [main, domain-reviewer]
+    outputs: [answer, material_check, document]
+    knowledgeRefs: [K-COLD-METHOD]
+    ruleRefs: [R-FOOD-COLD-CHAIN]
+    standardRefs: [OB-FOOD-COLD-CHAIN]
+    template: |
+      ## 验收检查与证据 {#assessment}
+      按 OB-FOOD-COLD-CHAIN 列出主体、期间、范围、最高温度、单位、证据、规则判定和影响；缺记录显式说明。
+rolePrompts:
+  main: 先理解用户目标，只使用当前有效构建中的知识与标准。可自行完成适合的简单检查，也可把独立专业核查交给 domain-reviewer；委派必须说明范围、依据与标准并逐项验收。数值必须有材料证据和已确认结论，不能用缺口文字掩盖已有数据。文档仅在用户需要时用 af.deliver 的 document 形式组装，不生成完整食品质量报告。
+  domain-reviewer: 根据任务范围读取 K-COLD-METHOD 和 OB-FOOD-COLD-CHAIN，核对运输记录的委托主体、日期、测量范围、单位和原始定位。最高温度使用声明指标 coldchain.temperature.max，结论以 af_finding_commit 提交并附 evidenceRefs；按标准逐项回应后通过 af_submit_result 交付。待确认政策只能提示风险，不能写成正式放行或监管批准；缺材料列为缺口，不猜测。
+instructions: 当前能力以 assessment 模块和 OB-FOOD-COLD-CHAIN 为准；只执行用户需要的形式。知识与规则不得在执行中改写，新的政策或模板须升级领域版本并重新构建。

@@ -23,6 +23,10 @@ services:
       AF_DATA_DIR: ${AF_DATA_DIR:?set AF_DATA_DIR to a host path, e.g. /opt/af/var}
       AF_SESSION_SECRET: ${AF_SESSION_SECRET:?set a strong session secret}
       AF_PI_MODE: real
+      # af.web_search / af.web_fetch reuse the apiKey of the registered
+      # `deepseek` model provider, so this is only an optional override for a
+      # separate account. Leave empty for the default behaviour.
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       # Model credentials are forwarded only when explicitly listed in
       # pi.passthroughEnv in the config file.
     volumes:

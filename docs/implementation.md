@@ -18,7 +18,8 @@
 - **主场景**：`scenarios/bank-credit-research`，单人信贷研究：真实公网检索 + 4 个专业子 Agent
   + 主编汇总/验收/修订；`scenarios/bank-credit` 是旧审批链路，保留作治理回归。
 - **公网研究**：`af.web_search` / `af.web_fetch`，由 AF 代理访问公开网页/公告/年报（HTML/PDF），
-  带 SSRF 防护、响应限制、检索/抓取预算和不可变 `web_source` 证据。
+  默认走 DeepSeek Search API（`POST /v1/tools/search`），无 key 或失败时回退
+  Sogou → 360 → Bing；带 SSRF 防护、响应限制、检索/抓取预算和不可变 `web_source` 证据。
 - **部署**：`deploy/`，单机 Docker/本地两种运行后端、compose、备份与恢复演练脚本。
 
 关键路径全部经过**真实边界**：用户 HTTP/SSE → AF 事务 → JSONL RPC → Pi 进程 → AF 内部工具
@@ -68,16 +69,39 @@ AF Core（单 Node 进程）
 ### 公网研究工具
 
 ```text
-af.web_search({query, limit?})           -> 标题/URL/摘要（发现线索，不是证据）
-af.web_fetch({url, focus?, maxChars?})   -> 正文摘录 + evidenceId + URL/行号 + 原文
+af.web_search({query, limit?, oriQuestion?})  -> engine + 标题/URL/摘要/长摘要/日期/权威度/排序分（线索，不是证据）
+af.web_fetch({url, focus?, maxChars?})       -> engine + 正文（Markdown/纯文本）+ evidenceId + URL/行号 + 原文
 ```
 
+检索/抓取后端（`web.searchProvider` / `web.fetchProvider`，环境变量
+`AF_WEB_SEARCH_PROVIDER` / `AF_WEB_FETCH_PROVIDER`）：
+
+| 值 | 行为 |
+| --- | --- |
+| `auto`（默认） | 已登记 DeepSeek provider 时用 DeepSeek，否则/失败时用本地实现 |
+| `deepseek` | 只用 DeepSeek API；`scrapeFallback: true` 时才回退 |
+| `scrape` | 检索用 Sogou → 360 → Bing；抓取用 AF 自带的 charset-aware HTTP 抓取 |
+
+**凭据复用**：DeepSeek Search/Fetch 与模型调用是同一个账号，因此 key 不从新配置项读取，
+而是从 AF 已登记的 provider 解析（优先任务模型 profile 对应的 provider，其次任意
+`deepseek` provider 的 `apiKey`/`baseUrl`），即 Pi 子进程 `models.json` 里的那把 key。
+`web.deepseekApiKey` / `DEEPSEEK_API_KEY` 仅在需要单独账号或计费时才覆盖。
+
+- DeepSeek `POST /v1/tools/search`（Bearer 鉴权，按成功请求计费，无结果不计费）：
+  返回 `rerank_score`（0–3）、`summary`（600–800 字长摘要）、`site_name`、`date`、
+  `authority`（0–4），并支持 `site:`/`lang:`/`after:`/`before:` 等搜索语法；
+  `oriQuestion` 缺省时用任务 `goal` 作为原始问题提示重排；
+- DeepSeek `POST /v1/tools/fetch` 返回服务端抽取的 Markdown，可绕开部分站点的反爬/JS 壳；
+  408/429/5xx 自动重试一次；403/404 与超时不计费，直接回退本地抓取；
+- PDF 不走 DeepSeek Fetch（它只返回 HTML 正文），由 AF 本地下载后用 `pdf-extract` 抽文本，
+  所以 `.pdf` URL 直接走本地路径；扫描件 OCR 不在首版；
+- 检索/抓取结果显式标注 `engine`（`deepseek` / `http` / `sogou` / `360` / `bing`）与
+  `degraded`/`fallbacks`，回退时模型知道自己拿到的是降级结果；
 - AF 进程代理公网访问，Pi 容器不需要公网；
-- SSRF 防护（仅 http/https、拒绝私网/loopback/云元数据、逐跳重定向校验）；
+- SSRF 防护在任何 provider 之前生效（仅 http/https、拒绝私网/loopback/云元数据、逐跳重定向校验）；
 - 响应大小、超时、重定向、检索/抓取预算限制；超限返回可解释错误并留痕；
 - 网页正文按内容寻址保存为 `web_source` 版本，同一 URL+内容复用以避免重复来源；
-- 证据定位 `{type:'web', url, title, startLine, endLine}`，报告附录可直接回到 URL 和原文；
-- PDF 使用 `pdf-parse` 抽取文本；扫描件 OCR 不在首版。
+- 证据定位 `{type:'web', url, title, startLine, endLine}`，报告附录可直接回到 URL 和原文。
 
 ### 人工卡点与失败恢复
 
@@ -151,6 +175,14 @@ af.web_fetch({url, focus?, maxChars?})   -> 正文摘录 + evidenceId + URL/行�
 - ContextBrief 与实际注入文本同源；`context_snapshots` 记录版本与 digest。
 
 ### 3.5 委派、提交与验收
+
+> 第三阶段更新（2026-11-17）：已验收模块带 `content/frozen` 定稿；`af.deliver` 支持问答、计算、检查、操作回执和仅采用定稿模块的文档交付；非文档任务不再要求发布报告。详见 [结果确认与多形式交付](agent-module-phase-three-delivery.md)。
+>
+> 第二阶段更新（2026-11-17）：规划时冻结每个节点的范围、依据、输入、依赖和逐项标准；
+> 派发、提交、验收共同绑定同一 `standard_digest`。提交必须逐项回应必需标准，验收必须逐项记录
+> 结论，退回必须给出标准、位置、问题与预期修改。主 Agent 自做通过 `af.deliver_self` 记录核验，
+> 不冒充独立审核。详见 [任务标准与验收机制](agent-module-phase-two-task-acceptance.md)。
+> 以下为原有机制说明，仍然适用。
 
 - `af.delegate` 在事务内校验：主角色、当前 plan 节点、依赖完成、并行上限（含等待验收/回收中的
   执行），立即返回 `executionId`，不阻塞主会话。
@@ -249,7 +281,7 @@ AF 工具（Pi 侧工具名把 `.` 换成 `_`）：
 ```text
 af.plan  af.plan_update  af.delegate  af.update_assignment
 af.context_read  af.context_commit  af.progress
-af.ask_user  af.submit_result  af.review_result
+af.ask_user  af.submit_result  af.review_result  af.deliver_self  af.deliver
 af.material_list  af.material_read  af.table_parse
 af.web_search  af.web_fetch
 af.finding_commit  af.report_render  af.archive_report(旧场景)
@@ -311,33 +343,43 @@ AF 取消的是**平台配额**（工具调用次数、模型调用次数、累�
 - **context window**：模型单次请求能容纳的输入 + 输出 token 上限；
 - **max output tokens**：模型单次响应的最大输出预算。
 
-这里的正确机制是 **Pi 的自动压缩（compaction）**，不是限制输出，也不是新开会话：
+运行时在发送请求前按 `max(4096, 15% × 输入)` 扣安全余量再压缩输出上限。若 Pi 仍按默认
+`reserveTokens=16384` 触发压缩，输入接近窗口时输出会被静默压到几十 token（
+`task_2bf5f4d3d017` 的 69-token 事件）。因此 AF 不再依赖手工修改本机
+`~/.pi/agent/settings.json`，而是：
 
-- Pi 在每次请求/回合前检查上下文；当
-  `contextTokens > contextWindow - reserveTokens` 时，自动总结旧消息并保留最近内容。
-- `reserveTokens` 必须至少覆盖模型的输出预算。否则 Pi 会以为输入还装得下，
-  但服务商按 `输入 + 最大输出` 校验时仍然超限。
-- DeepSeek `deepseek-flash` 的默认最大输出是 384k，因此本机在
-  `~/.pi/agent/settings.json` 中配置：
+1. **派生压缩预留**（`SettingsService::compaction_reserve_tokens`）：
+   解 `window - input - max(4096, 0.15×input) ≥ 目标输出`，把结果写入 AF 自己的
+   `<dataDir>/pi-agent/settings.json` 的 `compaction.modelOverrides`。`maxTokens=8192`、
+   `contextWindow=128000` 时预留 24,844，压缩阈值 103,156，输出预算不再被挤占。
+2. **请求观测**（`request_observations`）：扩展在每个请求前记录配置上限、目标预算、实际发送上限、
+   输入估算与安全余量；被压缩到可执行下限以下时写入 `execution.request_budget_squeezed`。
+3. **请求前守卫**：扩展在 `turn_end` 计算下一请求预算；不足时用 AF 检查点摘要做边界压缩
+   （`compaction.boundary_guard`），再继续同一回合。AF 在发送监督提示前也会复检预算，
+   不足则先请求运行时压缩（`recovery.compaction_requested`）。
+4. **AF 提供压缩摘要**（`session_before_compact`）：摘要由持久化业务状态生成（目标、需求、
+   计划、已验收结果、结论与指标、草稿、下一步），不再让模型总结一个已经装满的窗口——那正是
+   压缩失败的根因。摘要完整落库后才更新有效检查点。
+5. **不伪造配置**：不得虚增 `contextWindow`，也不在没有能力依据时提高 `maxTokens`；
+   无法达到目标预算时升级为恢复/重建，并给出具体原因。
 
-```json
-{
-  "compaction": {
-    "enabled": true,
-    "modelOverrides": {
-      "deepseek/deepseek-flash": {
-        "reserveTokens": 400000,
-        "keepRecentTokens": 20000
-      }
-    }
-  }
-}
-```
+### 模型截断与恢复
 
-- 不要为了“塞得下”而把模型 `maxTokens` 改成 8k。那会限制模型能写多长，属于错误修复。
-- 主执行的 Pi session ID 记录在 `agent_sessions.pi_session_id`，恢复时通过 `--session-id` 继续同一 Pi transcript；由 compaction 清理历史，而不是新开 Pi。
-- **不要裁剪 finding / evidence**：`af.context_read` 返回完整的结论与证据原文；
-  上下文增长由 Pi compaction 处理，而不是靠少给模型信息来规避。
+详见 [模型截断与长任务持续执行](./model-truncation-recovery-design.md)。实现要点：
+
+- **主子统一恢复**：巡检覆盖所有持有未完成工作的执行，子执行不再依赖主执行空闲；
+  子执行独立从自己的检查点恢复，主执行不会因等待子执行而进入等待闭环。
+- **取消累计截断暂停**：不再按用户请求窗口内累计两次截断暂停。以“连续无进展恢复次数”
+  判断空转（新增结论/结果/草稿/计划更新才算进展），有进展即重置；任务费用单独累计。
+- **策略升级**：继续执行（限定下一步）→ 压缩上下文后继续 → 从持久化检查点重建会话；
+  达到 `maxStalledAttempts` 后写入 `recovery.blocked`，展示原因、尝试过的策略与已保留成果。
+- **检查点**（`execution_checkpoints`）：目标、需求版本、计划、子结果、结论（含指标索引）、
+  报告草稿、下一步；截断、压缩、重建时保存。失败或截断的摘要不覆盖上一份有效检查点。
+- **持久化与幂等**（`recovery_operations`）：恢复动作有持久化状态与尝试次数；服务重启后
+  仍在 `RUNNING` 的记录会被收敛为 `IDLE`（进程不会存活），由巡检按检查点续接；
+  压缩在途时 AF 不重复发送提示或启动新会话。
+- **观测**：`compaction.started/completed/failed`、`recovery.*`、`execution.session_rebuilt`
+  均落审计；快照暴露 `budget` 与最近恢复事件，界面显示“正在压缩上下文 / 恢复受阻”和具体原因。
 
 ## 5. 验收对照（PRD 第 8 节）
 

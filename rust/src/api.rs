@@ -8,8 +8,8 @@ use crate::materials;
 use crate::models::{
     Actor, AgentInput, AnswerInput, CreateTaskInput, MessageInput, SettingsUpdateInput, User,
 };
-use crate::scenario::digest_text;
 use crate::runtime::{self, AppState};
+use crate::scenario::digest_text;
 use crate::snapshot::build_snapshot;
 use axum::body::Body;
 use axum::extract::{Multipart, Path, Query, State};
@@ -133,6 +133,41 @@ async fn internal_tool(
     Ok(Json(json!({ "ok": true, "result": result })))
 }
 
+async fn internal_request_observation(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> ApiResult<Json<Value>> {
+    let identity = crate::real::authenticate(&state, &headers)?;
+    let result = crate::real::record_request_observation(&state, &identity, &body)?;
+    Ok(Json(json!({ "ok": true, "result": result })))
+}
+
+async fn internal_compaction(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(phase): Path<String>,
+    Json(body): Json<Value>,
+) -> ApiResult<Json<Value>> {
+    let identity = crate::real::authenticate(&state, &headers)?;
+    let result = if phase == "summary" {
+        crate::real::compaction_summary(&state, &identity, &body)?
+    } else {
+        crate::real::record_compaction_event(&state, &identity, &phase, &body)?
+    };
+    Ok(Json(json!({ "ok": true, "result": result })))
+}
+
+async fn internal_budget_guard(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> ApiResult<Json<Value>> {
+    let identity = crate::real::authenticate(&state, &headers)?;
+    let result = crate::real::record_compaction_event(&state, &identity, "boundary", &body)?;
+    Ok(Json(json!({ "ok": true, "result": result })))
+}
+
 async fn health(State(state): State<AppState>) -> ApiResult<Json<Value>> {
     let tasks: i64 = state
         .db
@@ -239,6 +274,7 @@ async fn session(
                 "id": t["id"],
                 "title": t["title"],
                 "status": t["status"],
+                "createdAt": t["created_at"],
                 "updatedAt": t["updated_at"],
                 "ownerId": t["owner_id"],
                 "scenarioId": t["scenario_id"],
@@ -894,7 +930,7 @@ async fn create_task(
         .scenarios
         .current_effective()?
         .ok_or_else(|| ApiError::conflict("SCENARIO_NOT_READY", "尚未有生效的业务场景配置"))?)
-        .clone();
+    .clone();
     // Project-default models are resolved at task creation; role-specific
     // models stay frozen. Existing tasks never read a newer global default.
     if let Some(project_model) = state.scenarios.resolve_project_model() {
@@ -1213,12 +1249,7 @@ async fn add_message(
         )?;
         Ok(())
     })?;
-    runtime::handle_user_message_with_target(
-        &state,
-        &task_id,
-        &body.content,
-        Some(&target_role),
-    )?;
+    runtime::handle_user_message_with_target(&state, &task_id, &body.content, Some(&target_role))?;
     let cursor = state
         .db
         .get_task(&task_id)?
@@ -1372,11 +1403,14 @@ async fn answer_request(
         "note": body.note,
     });
     let answered_at = now_iso();
-    state.db.write(|tx| {
-        tx.tx.execute(
+    state.db.write_api(|tx| {
+        let changed = tx.tx.execute(
             "UPDATE human_requests SET status='ANSWERED', answer=?, answered_by=?, answered_at=? WHERE id=? AND status='PENDING'",
             params![serde_json::to_string(&answer)?, user.id, answered_at, request_id],
         )?;
+        if changed == 0 {
+            return Err(ApiError::conflict("STATE_CONFLICT", "request is no longer pending"));
+        }
         tx.audit(
             &task_id,
             request["execution_id"].as_str(),
@@ -1623,9 +1657,7 @@ async fn confirm_report(
             "请指定要确认的报告版本，并刷新页面后重试",
         ));
     }
-    if let Err(err) =
-        runtime::confirm_report(&state, &task_id, &user.id, &body.report_version_id)
-    {
+    if let Err(err) = runtime::confirm_report(&state, &task_id, &user.id, &body.report_version_id) {
         let message = err.to_string();
         let code = if message.contains("版本") {
             "VERSION_CONFLICT"
@@ -2003,18 +2035,28 @@ async fn context(
  * router
  * ------------------------------------------------------------------ */
 
-
 /* ------------------------------------------------------------------ *
  * scenario workspace API
  * ------------------------------------------------------------------ */
 
-async fn get_domain(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-) -> ApiResult<Json<Value>> {
+async fn get_domain(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
     ensure_origin(&headers)?;
     let _user = require_user(&state, &headers)?;
     Ok(Json(state.scenarios.domain_view()?))
+}
+
+#[derive(Deserialize)]
+struct DomainBuildInput {
+    packages: Vec<String>,
+}
+
+async fn stage_domain_build(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<DomainBuildInput>,
+) -> ApiResult<Json<Value>> {
+    let user = require_settings_user(&state, &headers)?;
+    Ok(Json(state.scenarios.stage_package_build(&body.packages, &user.id)?))
 }
 
 #[derive(Deserialize)]
@@ -2096,7 +2138,9 @@ async fn set_domain_policy(
             .filter(|v| crate::source::level_of(v).is_some())
             .unwrap_or(fallback.material_default),
     };
-    Ok(Json(state.scenarios.set_authority_policy(policy, &user.id)?))
+    Ok(Json(
+        state.scenarios.set_authority_policy(policy, &user.id)?,
+    ))
 }
 
 fn require_settings_user(state: &AppState, headers: &HeaderMap) -> ApiResult<User> {
@@ -2238,12 +2282,7 @@ fn scenario_state(state: &AppState) -> ApiResult<Value> {
         .and_then(|row| row["run_state"].as_str())
         .unwrap_or("");
     let live = !execution_id.is_empty() && state.real.is_alive(execution_id);
-    let (building, stalled) = builder_activity(
-        pending_request,
-        status,
-        run_state,
-        live,
-    );
+    let (building, stalled) = builder_activity(pending_request, status, run_state, live);
     Ok(json!({
         "workspace": {
             "scenarioId": workspace.scenario_id,
@@ -2427,25 +2466,25 @@ async fn post_scenario_message(
     // exact current draft preview. The model still cannot fabricate this
     // authorization; af_scenario_apply consumes the server-side record.
     if crate::scenario::builder::is_apply_intent(&content) {
-            if let Ok(draft) = state.scenarios.create_draft(&user.id, true) {
-                let draft_id = draft["id"].as_str().unwrap_or("");
-                if let Ok(preview) = state.scenarios.preview(draft_id) {
-                    let seq = preview["draftSeq"].as_i64().unwrap_or(0);
-                    if preview["applicable"].as_bool().unwrap_or(false) {
-                        if let Some(digest) = preview["previewDigest"].as_str() {
-                            let _ = state.scenarios.authorize_apply(
-                                draft_id,
-                                seq,
-                                digest,
-                                &user.id,
-                                "message",
-                                Some(&message_id),
-                            );
-                        }
+        if let Ok(draft) = state.scenarios.create_draft(&user.id, true) {
+            let draft_id = draft["id"].as_str().unwrap_or("");
+            if let Ok(preview) = state.scenarios.preview(draft_id) {
+                let seq = preview["draftSeq"].as_i64().unwrap_or(0);
+                if preview["applicable"].as_bool().unwrap_or(false) {
+                    if let Some(digest) = preview["previewDigest"].as_str() {
+                        let _ = state.scenarios.authorize_apply(
+                            draft_id,
+                            seq,
+                            digest,
+                            &user.id,
+                            "message",
+                            Some(&message_id),
+                        );
                     }
                 }
             }
         }
+    }
     crate::real::handle_user_message(&state, &task_id, &content, Some("main"))
         .map_err(ApiError::from)?;
     Ok(Json(json!({
@@ -2607,7 +2646,11 @@ async fn recover_scenario(
             )
         })?
         .and_then(|row| row["id"].as_str().map(ToString::to_string));
-    if latest.as_deref().map(|id| state.real.is_alive(id)).unwrap_or(false) {
+    if latest
+        .as_deref()
+        .map(|id| state.real.is_alive(id))
+        .unwrap_or(false)
+    {
         return Ok(Json(scenario_state(&state)?));
     }
     let last_answer_row: Option<Value> = state.db.read(|c| {
@@ -2641,8 +2684,12 @@ async fn recover_scenario(
         .as_ref()
         .and_then(|row| row["title"].as_str())
         .unwrap_or("");
-    if (last_title.contains("生效") || last_title.contains("写入") || last_fact_key.contains("apply"))
-        && (answer_text.contains("确认") || answer_text.contains("写入") || answer_text.contains("生效"))
+    if (last_title.contains("生效")
+        || last_title.contains("写入")
+        || last_fact_key.contains("apply"))
+        && (answer_text.contains("确认")
+            || answer_text.contains("写入")
+            || answer_text.contains("生效"))
     {
         if let Ok(draft) = state.scenarios.create_draft("af-core", true) {
             let draft_id = draft["id"].as_str().unwrap_or("");
@@ -2786,7 +2833,9 @@ async fn exclude_scenario_source(
 ) -> ApiResult<Json<Value>> {
     let _user = require_settings_user(&state, &headers)?;
     crate::scenario::sources::set_excluded(&state.scenarios, &source_id, body.excluded)?;
-    Ok(Json(json!({ "ok": true, "sources": state.scenarios.source_list()? })))
+    Ok(Json(
+        json!({ "ok": true, "sources": state.scenarios.source_list()? }),
+    ))
 }
 
 async fn create_scenario_draft(
@@ -2977,7 +3026,9 @@ async fn upload_scenario_extension(
     if lower.ends_with(".json") {
         let manifest: Value = serde_json::from_str(&text)
             .map_err(|e| ApiError::bad_request(format!("插件 manifest 不是合法 JSON: {e}")))?;
-        let installed = state.scenarios.install_plugin_manifest(&manifest, &user.id)?;
+        let installed = state
+            .scenarios
+            .install_plugin_manifest(&manifest, &user.id)?;
         return Ok(Json(installed));
     }
     let fallback_id = std::path::Path::new(&filename)
@@ -3062,7 +3113,9 @@ async fn revoke_scenario_connection(
 ) -> ApiResult<Json<Value>> {
     let user = require_settings_user(&state, &headers)?;
     Ok(Json(
-        state.scenarios.revoke_connection(&connection_id, &user.id)?,
+        state
+            .scenarios
+            .revoke_connection(&connection_id, &user.id)?,
     ))
 }
 
@@ -3148,6 +3201,15 @@ pub fn router(state: AppState) -> Router {
         .route("/internal/health", get(internal_health))
         .route("/internal/credentials/renew", post(internal_renew))
         .route("/internal/tools/{tool_name}", post(internal_tool))
+        .route(
+            "/internal/observations/request",
+            post(internal_request_observation),
+        )
+        .route("/internal/compaction/{phase}", post(internal_compaction))
+        .route(
+            "/internal/recovery/budget-guard",
+            post(internal_budget_guard),
+        )
         .route("/api/health", get(health))
         .route("/api/meta", get(meta))
         .route("/api/session", get(session))
@@ -3172,32 +3234,80 @@ pub fn router(state: AppState) -> Router {
             put(update_agent).delete(delete_agent),
         )
         .route("/api/domain", get(get_domain))
+        .route("/api/domain/build", post(stage_domain_build))
         .route("/api/domain/confirm", post(confirm_domain))
         .route("/api/domain/policy", post(set_domain_policy))
         .route("/api/scenario", get(get_scenario))
         .route("/api/scenario/events", get(scenario_events))
         .route("/api/scenario/session", post(create_scenario_session))
         .route("/api/scenario/messages", post(post_scenario_message))
-        .route("/api/scenario/requests/{request_id}/answer", post(answer_scenario_request))
+        .route(
+            "/api/scenario/requests/{request_id}/answer",
+            post(answer_scenario_request),
+        )
         .route("/api/scenario/recover", post(recover_scenario))
-        .route("/api/scenario/sources", get(list_scenario_sources).post(upload_scenario_source))
-        .route("/api/scenario/sources/{source_id}", get(read_scenario_source))
-        .route("/api/scenario/sources/{source_id}/exclude", post(exclude_scenario_source))
+        .route(
+            "/api/scenario/sources",
+            get(list_scenario_sources)
+                .post(upload_scenario_source)
+                .layer(axum::extract::DefaultBodyLimit::max(32 * 1024 * 1024)),
+        )
+        .route(
+            "/api/scenario/sources/{source_id}",
+            get(read_scenario_source),
+        )
+        .route(
+            "/api/scenario/sources/{source_id}/exclude",
+            post(exclude_scenario_source),
+        )
         .route("/api/scenario/drafts", post(create_scenario_draft))
-        .route("/api/scenario/drafts/{draft_id}", get(get_scenario_draft).patch(patch_scenario_draft))
-        .route("/api/scenario/drafts/{draft_id}/preview", get(preview_scenario_draft))
-        .route("/api/scenario/drafts/{draft_id}/validate", post(validate_scenario_draft))
-        .route("/api/scenario/drafts/{draft_id}/diff", get(diff_scenario_draft))
-        .route("/api/scenario/drafts/{draft_id}/apply", post(apply_scenario_draft))
-        .route("/api/scenario/extensions", get(list_scenario_extensions).post(upload_scenario_extension))
-        .route("/api/scenario/connections", post(create_scenario_connection))
-        .route("/api/scenario/connections/{connection_id}/verify", post(verify_scenario_connection))
-        .route("/api/scenario/connections/{connection_id}/revoke", post(revoke_scenario_connection))
+        .route(
+            "/api/scenario/drafts/{draft_id}",
+            get(get_scenario_draft).patch(patch_scenario_draft),
+        )
+        .route(
+            "/api/scenario/drafts/{draft_id}/preview",
+            get(preview_scenario_draft),
+        )
+        .route(
+            "/api/scenario/drafts/{draft_id}/validate",
+            post(validate_scenario_draft),
+        )
+        .route(
+            "/api/scenario/drafts/{draft_id}/diff",
+            get(diff_scenario_draft),
+        )
+        .route(
+            "/api/scenario/drafts/{draft_id}/apply",
+            post(apply_scenario_draft),
+        )
+        .route(
+            "/api/scenario/extensions",
+            get(list_scenario_extensions).post(upload_scenario_extension),
+        )
+        .route(
+            "/api/scenario/connections",
+            post(create_scenario_connection),
+        )
+        .route(
+            "/api/scenario/connections/{connection_id}/verify",
+            post(verify_scenario_connection),
+        )
+        .route(
+            "/api/scenario/connections/{connection_id}/revoke",
+            post(revoke_scenario_connection),
+        )
         .route("/api/scenario/export", get(export_scenario))
-        .route("/api/settings/profiles/{profile_id}/verify", post(verify_model_profile))
+        .route(
+            "/api/settings/profiles/{profile_id}/verify",
+            post(verify_model_profile),
+        )
         .route("/api/tasks", post(create_task))
         .route("/api/tasks/{task_id}", get(get_task))
-        .route("/api/tasks/{task_id}/materials", post(upload_material))
+        .route(
+            "/api/tasks/{task_id}/materials",
+            post(upload_material).layer(axum::extract::DefaultBodyLimit::max(32 * 1024 * 1024)),
+        )
         .route("/api/tasks/{task_id}/messages", post(add_message))
         .route("/api/tasks/{task_id}/rework", post(rework_task))
         .route(
@@ -3256,28 +3366,39 @@ pub fn router(state: AppState) -> Router {
     }
 }
 
-
 #[cfg(test)]
 mod builder_activity_tests {
     use super::builder_activity;
 
     #[test]
     fn idle_live_process_is_not_reported_as_working() {
-        assert_eq!(builder_activity(false, "ACTIVE", "IDLE", true), (false, false));
+        assert_eq!(
+            builder_activity(false, "ACTIVE", "IDLE", true),
+            (false, false)
+        );
     }
 
     #[test]
     fn running_live_process_is_working() {
-        assert_eq!(builder_activity(false, "ACTIVE", "RUNNING", true), (true, false));
+        assert_eq!(
+            builder_activity(false, "ACTIVE", "RUNNING", true),
+            (true, false)
+        );
     }
 
     #[test]
     fn running_without_process_is_stalled() {
-        assert_eq!(builder_activity(false, "ACTIVE", "RUNNING", false), (false, true));
+        assert_eq!(
+            builder_activity(false, "ACTIVE", "RUNNING", false),
+            (false, true)
+        );
     }
 
     #[test]
     fn pending_question_is_working_even_without_process() {
-        assert_eq!(builder_activity(true, "ACTIVE", "WAITING_USER", false), (true, false));
+        assert_eq!(
+            builder_activity(true, "ACTIVE", "WAITING_USER", false),
+            (true, false)
+        );
     }
 }

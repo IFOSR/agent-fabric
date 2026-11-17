@@ -1,0 +1,809 @@
+{
+  "diagnostics": {
+    "acceptedResultIds": [
+      "res_0cac82817e8c",
+      "res_252c9a50b6d4",
+      "res_30310a640a62",
+      "res_5eeebae2205f",
+      "res_86124b230ff6"
+    ],
+    "automaticRetryBlocked": false,
+    "canPublish": false,
+    "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+    "diagnosticsSeq": 17838,
+    "issues": [
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "UNBOUND_NUMERIC_LITERAL",
+        "dependencyDigest": "49c91748b94c954b66627033ed038c9a66dbe91cc9d2123429ab8f221e9f6d0f",
+        "message": "业务报告不能将纯数值 70% 加入 allowedLiterals；事实和情景参数须绑定 claim，编号/政策文本须使用完整字面量并说明出处",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "UNBOUND_NUMERIC_LITERAL",
+        "dependencyDigest": "5a43a2b1a82a348710a0f5c52bf4271bad961b30a9d68b8b1b090f8b0e853d26",
+        "message": "业务报告不能将纯数值 115.21% 加入 allowedLiterals；事实和情景参数须绑定 claim，编号/政策文本须使用完整字面量并说明出处",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "UNBOUND_NUMERIC_LITERAL",
+        "dependencyDigest": "25c81e77387080e204523919249620750f78eb1747afeb0f5825930db28c7522",
+        "message": "业务报告不能将纯数值 141.83% 加入 allowedLiterals；事实和情景参数须绑定 claim，编号/政策文本须使用完整字面量并说明出处",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "UNBOUND_NUMERIC_LITERAL",
+        "dependencyDigest": "be3a01424ad6c76d75cbdf9c237dfef719ee172d2c7e52830c828d88305f0841",
+        "message": "业务报告不能将纯数值 0.9 加入 allowedLiterals；事实和情景参数须绑定 claim，编号/政策文本须使用完整字面量并说明出处",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "UNBOUND_NUMERIC_LITERAL",
+        "dependencyDigest": "3b8bfd5585c531086e4d324308284065d667d5614cabbe14ab05958f76ac2e32",
+        "message": "业务报告不能将纯数值 0.6 加入 allowedLiterals；事实和情景参数须绑定 claim，编号/政策文本须使用完整字面量并说明出处",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "UNBOUND_NUMERIC_LITERAL",
+        "dependencyDigest": "57d3677af8a4879bfdd18856500e8113741665b496842ac1f69a25a2b324b41b",
+        "message": "业务报告不能将纯数值 2% 加入 allowedLiterals；事实和情景参数须绑定 claim，编号/政策文本须使用完整字面量并说明出处",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "UNBOUND_NUMERIC_LITERAL",
+        "dependencyDigest": "51013d1225ff20b0cec7088a8ed34afe4043e392adcd7336f185fd5f6b57015f",
+        "message": "业务报告不能将纯数值 5% 加入 allowedLiterals；事实和情景参数须绑定 claim，编号/政策文本须使用完整字面量并说明出处",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "UNBOUND_NUMERIC_LITERAL",
+        "dependencyDigest": "37afa208cdaaac4be73e8357803f823002700f34b6a2e012fcb27450bf621907",
+        "message": "业务报告不能将纯数值 10% 加入 allowedLiterals；事实和情景参数须绑定 claim，编号/政策文本须使用完整字面量并说明出处",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "UNBOUND_NUMERIC_LITERAL",
+        "dependencyDigest": "497ac01200773386424b7575fef0e57ea99d39f7f4ac3733a989d75a03d0125e",
+        "message": "业务报告不能将纯数值 20% 加入 allowedLiterals；事实和情景参数须绑定 claim，编号/政策文本须使用完整字面量并说明出处",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "UNBOUND_NUMERIC_LITERAL",
+        "dependencyDigest": "7059c8dc5f5e2beb68d363f6fdcf2a9e6bfc14edecf5da9fb99289d7014cf84c",
+        "message": "业务报告不能将纯数值 4% 加入 allowedLiterals；事实和情景参数须绑定 claim，编号/政策文本须使用完整字面量并说明出处",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "UNBOUND_NUMERIC_LITERAL",
+        "dependencyDigest": "ea4fc9ba9d121b41ac12368646ec17a12762e1e87e26c56ac9575c651ef8b6c5",
+        "message": "业务报告不能将纯数值 6.5% 加入 allowedLiterals；事实和情景参数须绑定 claim，编号/政策文本须使用完整字面量并说明出处",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "CLAIM_BINDING_INVALID",
+        "dependencyDigest": "1acc6a77f532c8e245865e14e273644f91afdddceba218a1f968b76ae73e824d",
+        "message": "指标 financials.metrics.interest_coverage.latest@2025#合并 未核实：请在本章 finding 中绑定证据",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "sensitivity",
+        "selector": "financials.metrics.interest_coverage.latest@2025#合并"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "SECTION_CONTENT_INVALID",
+        "dependencyDigest": "1696be7463ac3f746baf677a357bd006fe37925e516ee9a10413979699d998fc",
+        "message": "正文包含未经核实的数字：1、2、4。请改用 {{claim:<metric>}} 引用已核实 claim，或在 allowedLiterals 中显式列出并说明用途",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "SECTION_CONTENT_INVALID",
+        "dependencyDigest": "a90439e8432f61ae02794bd0e4a7e6b39b6a7be11a936e83bbac3c43dbf5e5e4",
+        "message": "正文包含未经核实的数字：0。请改用 {{claim:<metric>}} 引用已核实 claim，或在 allowedLiterals 中显式列出并说明用途",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "recommendation"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "SECTION_ANALYSIS_MISSING",
+        "dependencyDigest": "d850c95793ed3eba19a00eafea060fc4d73348e98f5597a5019568385f24f503",
+        "message": "章节 recommendation 的必答小节「风险缓释与审批条件」缺少实质分析；资料不足也需说明缺口、对判断的影响和补证方式",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "recommendation"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "SECTION_CONTENT_INVALID",
+        "dependencyDigest": "8284794107bb7c8f9380b4d0f24bd6f421c267db2ff358ac1c1c7b2da7ffb1f2",
+        "message": "正文包含未经核实的数字：1、1.5。请改用 {{claim:<metric>}} 引用已核实 claim，或在 allowedLiterals 中显式列出并说明用途",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "missing"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "eb3ef7a30b05749debd8bdea7c678980699a3829046f6686a554cbe0857b9c58",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-EVD-01"
+        ],
+        "message": "信用行为及授权征信：[\"拒绝结论不能关闭尚无事实依据或未经确认的不适用事项；先完成调查，无法取得时提出具体业务请求，受限研究结果不能代替完整报告\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-CREDIT",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "risk"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "REPORT_METRIC_COVERAGE_MISSING",
+        "dependencyDigest": "da3c4f4d5cdfadabbc82b5219da223e73932af553a97a14d2372747d821768ca",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "EBITDA利润率：[\"拒绝结论不豁免报告分析：本章仍须引用 financials.metrics.ebitda_margin.latest 的 2025、2024、2023 年度同主体同口径已核验值；缺原值先取证，无法取得时提交具体用户请求，不能以定性分析或不影响拒绝结论替代\"]",
+        "metrics": [
+          "financials.metrics.ebitda_margin.latest"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-FIN-EBITDA",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "REPORT_METRIC_COVERAGE_MISSING",
+        "dependencyDigest": "a65baa538fbeea0da9a374222cf857c50e2f03d35cd03a4dbfd3306f7504ae7a",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "现金利息覆盖（实际付息口径）：[\"拒绝结论不豁免报告分析：本章仍须引用 financials.metrics.cash_interest_coverage.disclosed / financials.metrics.cash_interest_paid_coverage.latest 的 2025、2024、2023 年度同主体同口径已核验值；缺原值先取证，无法取得时提交具体用户请求，不能以定性分析或不影响拒绝结论替代\"]",
+        "metrics": [
+          "financials.metrics.cash_interest_coverage.disclosed",
+          "financials.metrics.cash_interest_paid_coverage.latest"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-FIN-CASHINTEREST",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "REPORT_METRIC_COVERAGE_MISSING",
+        "dependencyDigest": "7a1992ebc76b92508767b9c40c96ec5bd16ab233f3964eef16c8e2ecb5244560",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "分业务收入占比：[\"拒绝结论不豁免报告分析：本章仍须引用 operations.segment.revenue_share 的 2025、2024、2023 年度同主体同口径已核验值；缺原值先取证，无法取得时提交具体用户请求，不能以定性分析或不影响拒绝结论替代\",\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\"]",
+        "metrics": [
+          "operations.segment.revenue_share"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-OPS-REVENUE",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "REPORT_METRIC_COVERAGE_MISSING",
+        "dependencyDigest": "1e8c92ed72a559c45d0138391f0d137c4641915f74092188622ad68d47b8e732",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "分业务毛利率：[\"拒绝结论不豁免报告分析：本章仍须引用 operations.segment.gross_margin 的 2025、2024、2023 年度同主体同口径已核验值；缺原值先取证，无法取得时提交具体用户请求，不能以定性分析或不影响拒绝结论替代\"]",
+        "metrics": [
+          "operations.segment.gross_margin"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-OPS-MARGIN",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "REPORT_METRIC_COVERAGE_MISSING",
+        "dependencyDigest": "317ae1f3cdfc234c4c5a5dfa2d0690343cadfaaa3cbffd64d8341f57990aa92c",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "前五大供应商集中度：[\"拒绝结论不豁免报告分析：本章仍须引用 operations.supply_chain.top_supplier_concentration 的 2025、2024、2023 年度同主体同口径已核验值；缺原值先取证，无法取得时提交具体用户请求，不能以定性分析或不影响拒绝结论替代\"]",
+        "metrics": [
+          "operations.supply_chain.top_supplier_concentration"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-OPS-SUPPLIER",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "REPORT_METRIC_COVERAGE_MISSING",
+        "dependencyDigest": "64a9b49780b7471f1c0a6a59a00ff961897ad02fd4eb3ff2bac5ca62d80946fd",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "应付账款周转天数：[\"拒绝结论不豁免报告分析：本章仍须引用 operations.supply_chain.accounts_payable_turnover_days 的 2025、2024、2023 年度同主体同口径已核验值；缺原值先取证，无法取得时提交具体用户请求，不能以定性分析或不影响拒绝结论替代\",\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\"]",
+        "metrics": [
+          "operations.supply_chain.accounts_payable_turnover_days"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-OPS-PAYABLE",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "REPORT_METRIC_COVERAGE_MISSING",
+        "dependencyDigest": "b00f3b49d86d0e062f67bcf02e359973f8467b77e8a68b19166f984462e516ba",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01"
+        ],
+        "message": "履约成本占营业成本比重：[\"拒绝结论不豁免报告分析：本章仍须引用 operations.supply_chain.logistics_cost_ratio 的 2025、2024、2023 年度同主体同口径已核验值；缺原值先取证，无法取得时提交具体用户请求，不能以定性分析或不影响拒绝结论替代\"]",
+        "metrics": [
+          "operations.supply_chain.logistics_cost_ratio"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-OPS-LOGISTICS",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025",
+          "2024",
+          "2023"
+        ],
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "ed5c3e6631a4a3ce658ff819a0ab49ca5e9b7dcac5c85281a740e0dc90ec7dce",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-POL-PV-P02"
+        ],
+        "message": "已取得并网批复、消纳意见、土地、环评合规齐全项目：[\"拒绝结论不能关闭尚无事实依据或未经确认的不适用事项；先完成调查，无法取得时提出具体业务请求，受限研究结果不能代替完整报告\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-K-POL-PV-P02",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "industry"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "a2a04b077f1a3e612a4d516806b85d1f25d08239371522d864209e8cf1b6f135",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-POL-PV-P03"
+        ],
+        "message": "经营性现金流稳定、利用小时数达标、无限电风险的已投产项目：[\"拒绝结论不能关闭尚无事实依据或未经确认的不适用事项；先完成调查，无法取得时提出具体业务请求，受限研究结果不能代替完整报告\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-K-POL-PV-P03",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "industry"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "d11aa76738a2c9db1195473ecb518377ccb8fa977eae88b8fb7a6cbf52d7e142",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-POL-PV-N02"
+        ],
+        "message": "无并网/无消纳、纯依赖补贴、消纳红色区域新建项目：[\"拒绝结论不能关闭尚无事实依据或未经确认的不适用事项；先完成调查，无法取得时提出具体业务请求，受限研究结果不能代替完整报告\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-K-POL-PV-N02",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "industry"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "15378fc62f6ced97f2773c1b943edc31413df2f2c008872cd8404c28fe3841e3",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-POL-PV-N03"
+        ],
+        "message": "盲目扩产、跨界进入、无实际运营能力的主体：[\"拒绝结论不能关闭尚无事实依据或未经确认的不适用事项；先完成调查，无法取得时提出具体业务请求，受限研究结果不能代替完整报告\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-K-POL-PV-N03",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "industry"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "4a5be1478491e9b04c8654b26f32b90e4e258d044d3bf9c664dd5c3043b8c792",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-POL-PV-N04"
+        ],
+        "message": "财务造假、环保处罚、涉诉风险较高企业：[\"拒绝结论不能关闭尚无事实依据或未经确认的不适用事项；先完成调查，无法取得时提出具体业务请求，受限研究结果不能代替完整报告\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-K-POL-PV-N04",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "industry"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "a36491a9d60561d7b69a6289ff08c521ce84100c1b6ba884d839d8500551cd69",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-POL-PV-B03"
+        ],
+        "message": "项目必须四证齐全、并网消纳落实：[\"拒绝结论不能关闭尚无事实依据或未经确认的不适用事项；先完成调查，无法取得时提出具体业务请求，受限研究结果不能代替完整报告\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-K-POL-PV-B03",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "industry"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "ecddaacfb260f033c1d97e28991de7e839f707c62d537a86a2921e3373a69ee6",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-REF-RANKING"
+        ],
+        "message": "经营板块排名、权重与经营维度：[\"拒绝结论不能关闭尚无事实依据或未经确认的不适用事项；先完成调查，无法取得时提出具体业务请求，受限研究结果不能代替完整报告\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-PV-RANK",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "operations"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "2e8534c5555b05ea79e6431207972a989b1c874f7b6dfaa995b19c792dfd6119",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-REF-FINANCIAL",
+          "K-PV-FIN-COVERAGE"
+        ],
+        "message": "财务全指标、事件清单与累计口径：[\"拒绝结论不能关闭尚无事实依据或未经确认的不适用事项；先完成调查，无法取得时提出具体业务请求，受限研究结果不能代替完整报告\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-PV-FIN",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "d900f361c4eaae8149a6f3bdc62c7cbf64067e412f05b3ecddf04d5c533aec57",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "现金流动负债比率：[\"已有同主体同期间同口径输入，可执行 K-CALC-FIN-CASH-CURRENT，不得以缺资料替代计算\"]",
+        "metrics": [
+          "financials.metrics.cash_current_liabilities_ratio.latest"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-PV-METRIC-06",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "REPORT_METRIC_COVERAGE_MISSING",
+        "dependencyDigest": "22876adabf4e903d9d8e359d5cdb2c97da6432de1193a52bcad1972c981bd631",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "带息负债比率增长率：[\"拒绝结论不豁免报告分析：本章仍须引用 financials.metrics.interest_bearing_debt_ratio_growth.latest 的 2025 年度同主体同口径已核验值；缺原值先取证，无法取得时提交具体用户请求，不能以定性分析或不影响拒绝结论替代\"]",
+        "metrics": [
+          "financials.metrics.interest_bearing_debt_ratio_growth.latest"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-PV-METRIC-07",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "b3e41e42a64f957cf4ab2db8c7dbbc50568fb146f17bf9b19803d506cd590992",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "经营利润有息净债务覆盖率：[\"拒绝结论不能关闭尚无事实依据或未经确认的不适用事项；先完成调查，无法取得时提出具体业务请求，受限研究结果不能代替完整报告\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "obligationId": "OB-PV-METRIC-10",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "REPORT_METRIC_COVERAGE_MISSING",
+        "dependencyDigest": "a187bd455e7e0823a39a5fe269b5b9fecf7f9fa20cfa52d49754a9d9bc3f3409",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "净利润增长率：[\"拒绝结论不豁免报告分析：本章仍须引用 financials.metrics.net_profit_growth.latest 的 2025 年度同主体同口径已核验值；缺原值先取证，无法取得时提交具体用户请求，不能以定性分析或不影响拒绝结论替代\"]",
+        "metrics": [
+          "financials.metrics.net_profit_growth.latest"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-PV-METRIC-15",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "REPORT_METRIC_COVERAGE_MISSING",
+        "dependencyDigest": "169bea4cfd512ccdf1e79d2b3a1d07fa139169232d69c513f137d52fea6e8d8a",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "现金流利息覆盖倍数：[\"拒绝结论不豁免报告分析：本章仍须引用 financials.metrics.cash_interest_paid_coverage.latest / financials.metrics.cash_interest_coverage.disclosed 的 2025 年度同主体同口径已核验值；缺原值先取证，无法取得时提交具体用户请求，不能以定性分析或不影响拒绝结论替代\"]",
+        "metrics": [
+          "financials.metrics.cash_interest_paid_coverage.latest",
+          "financials.metrics.cash_interest_coverage.disclosed"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-PV-METRIC-22",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "1ecb7c645474065d55495af7c44594875f5a36e626885c9ce3537780e385f4fa",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "经营活动净现金流占比：[\"拒绝结论不能关闭尚无事实依据或未经确认的不适用事项；先完成调查，无法取得时提出具体业务请求，受限研究结果不能代替完整报告\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "obligationId": "OB-PV-METRIC-23",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "OBLIGATION_INCOMPLETE",
+        "dependencyDigest": "f3b021510dc467b99403e8a4d3cd1a56cc4a2885400b7f4a9d6b037ba723c6fa",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "应收款坏账率：[\"拒绝结论不能关闭尚无事实依据或未经确认的不适用事项；先完成调查，无法取得时提出具体业务请求，受限研究结果不能代替完整报告\"]",
+        "metrics": [],
+        "missingKnowledgeRefs": [
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "obligationId": "OB-PV-METRIC-24",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "financial"
+      },
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "candidateDigest": "89d77f3bbda7810ad3ee7689b076aca7b633838b66175cb817f4adc04b405133",
+        "code": "REPORT_METRIC_COVERAGE_MISSING",
+        "dependencyDigest": "f1fb4abf993ef950bc3c5055d73370b725fdac8ad3dd149fb1750e4eb08d7a57",
+        "invalidFindingIds": [],
+        "knowledgeRefs": [
+          "K-PV-REF-FINANCIAL"
+        ],
+        "message": "应收帐款占流动资产比重过60%：[\"拒绝结论不豁免报告分析：本章仍须引用 financials.metrics.receivable_current_assets_share.latest 的 2025 年度同主体同口径已核验值；缺原值先取证，无法取得时提交具体用户请求，不能以定性分析或不影响拒绝结论替代\",\"已核实指标未充分写入本章；应引用已有结果而不是登记缺口\"]",
+        "metrics": [
+          "financials.metrics.receivable_current_assets_share.latest"
+        ],
+        "missingKnowledgeRefs": [],
+        "obligationId": "OB-PV-EVENT-13",
+        "repairAction": "按 obligationId 修复本项评估、知识或证据绑定；用 stage=true 逐项补交，无需重写本章正文",
+        "requiredPeriods": [
+          "2025"
+        ],
+        "section": "risk"
+      }
+    ],
+    "noProgressAttempts": 2,
+    "requirementVersion": 1,
+    "revisionId": "rev_8745716e7a0aae20",
+    "validationScope": "full_publication",
+    "validationVersion": 1
+  },
+  "historicalFrozenRevisionPreserved": true,
+  "modelInvoked": false,
+  "originalStatus": "ACTIVE",
+  "publishedAssuranceRecheck": null,
+  "publishedLanguageIssues": [],
+  "publishedReportId": null,
+  "reportCreated": false,
+  "scenarioRevisionId": "rev_8745716e7a0aae20",
+  "taskId": "task_fdbd890e1fd8"
+}

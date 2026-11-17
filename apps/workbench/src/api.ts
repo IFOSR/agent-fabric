@@ -23,7 +23,7 @@ export function clientId(prefix = 'id'): string {
 export class ApiError extends Error {
   status: number;
   code?: string;
-  constructor(status: number, message: string, code?: string) {
+  constructor(status: number, message: string, code?: string, public details?: unknown) {
     super(message);
     this.status = status;
     this.code = code;
@@ -50,7 +50,7 @@ export async function api<T = any>(path: string, init: RequestInit & { json?: un
     body: json !== undefined ? JSON.stringify(json) : rest.body,
   });
   const data = await parse(res);
-  if (!res.ok) throw new ApiError(res.status, data?.message ?? `HTTP ${res.status}`, data?.code);
+  if (!res.ok) throw new ApiError(res.status, data?.message ?? `HTTP ${res.status}`, data?.code, data?.details);
   return data as T;
 }
 
@@ -208,6 +208,8 @@ export const revokeScenarioConnection = (id: string) =>
 
 
 export const getDomain = () => api<import('./types').DomainView>('/api/domain');
+export const stageDomainBuild = (packages: string[]) =>
+  api<import('./types').ScenarioPreview>('/api/domain/build', { method: 'POST', json: { packages } });
 export const confirmDomainItems = (
   ids: string[],
   patch: { status?: 'confirmed' | 'pending'; authority?: 'A' | 'B' | 'C'; note?: string },

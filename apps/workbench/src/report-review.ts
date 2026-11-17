@@ -31,7 +31,8 @@ export function reviewGraphNodes(snap: Snapshot) {
   const current = currentReport(snap);
   if (!current) return nodes;
   const linked = current.state === 'superseded' ? [] : [...new Set(reviewSections(snap).flatMap((section) => section.nodes.map((node) => node.nodeId)))];
-  nodes.push({ nodeId: REPORT_REVIEW_NODE, title: current.state === 'superseded' ? '修订后重新复核报告' : `用户复核报告 v${current.version.version}`,
+  const noun = current.version.meta?.moduleAssembly === true ? '交付' : '报告';
+  nodes.push({ nodeId: REPORT_REVIEW_NODE, title: current.state === 'superseded' ? `修订后重新复核${noun}` : `用户复核${noun} v${current.version.version}`,
     assignee: 'user', status: current.state === 'confirmed' ? 'DONE' : current.state === 'superseded' ? 'PENDING' : 'WAITING', deps: linked, executionId: null });
   return nodes;
 }
