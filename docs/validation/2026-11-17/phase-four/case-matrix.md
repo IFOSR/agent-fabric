@@ -6,14 +6,14 @@
 
 | 编号 | 领域 | 交付形式 | 任务 ID | 结果 | 主要证据 |
 |---|---|---|---|---|---|
-| C1 | 信贷限定（liquidity） | 问答 | `task_462830d0eb52` | DELIVERED，1.21 倍 | [cases/credit/answer](cases/credit/answer/) |
-| C2 | 信贷限定 | 单指标计算 | `task_fbc95f08d863` | DELIVERED，1.21 倍，SELF | [cases/credit/calculation](cases/credit/calculation/) |
-| C3 | 信贷限定 | 材料检查 | `task_41b02dfa5c97` | DELIVERED | [cases/credit/material-check](cases/credit/material-check/) |
-| C4 | 信贷限定 | 文档（最终） | `task_9ec02dbf6f3d` | DELIVERED；1 次返工；委派验收 + 主 Agent 组装 | [cases/credit/document-v3](cases/credit/document-v3/) |
+| C1 | 信贷限定（liquidity） | 问答（修复后） | `task_28638557010f` | DELIVERED，1.21 倍 | [cases/credit/answer-fixed](cases/credit/answer-fixed/) |
+| C2 | 信贷限定 | 单指标计算（修复后） | `task_da0128156dc1` | DELIVERED，1.21 倍，SELF | [cases/credit/calculation-fixed](cases/credit/calculation-fixed/) |
+| C3 | 信贷限定 | 材料检查（修复后） | `task_ade8815a1760` | DELIVERED | [cases/credit/material-check-fixed](cases/credit/material-check-fixed/) |
+| C4 | 信贷限定 | 文档（修复后） | `task_764a20b16afe` | DELIVERED；模板/数值检查通过 | [cases/credit/document-fixed](cases/credit/document-fixed/) |
 | C5 | 信贷限定 | 文档前置试验 | `task_61c672b3ebee` | 早期返工/占位符问题证据，不纳入最终 | [cases/credit/document](cases/credit/document/) |
-| F1 | 食品冷链 | 材料检查 | `task_6b4664c22fbb` | DELIVERED，9.1°C > 8°C | [cases/food/material-check](cases/food/material-check/) |
+| F1 | 食品冷链 | 材料检查（修复后） | `task_4bb8327fc08e` | DELIVERED，9.1°C > 8°C | [cases/food/material-check-fixed](cases/food/material-check-fixed/) |
 | F2 | 食品冷链 | 材料检查（委派） | `task_339db5aed708` | DELIVERED，domain-reviewer ACCEPTED | [cases/food/material-check-delegated](cases/food/material-check-delegated/) |
-| F3 | 食品冷链 | 文档（最终） | `task_55365898c71f` | DELIVERED，9.1°C，规则 fail；阈值以规则编号引用 | [cases/food/document-v3](cases/food/document-v3/) |
+| F3 | 食品冷链 | 文档（修复后） | `task_5e64b3fa86bb` | DELIVERED，9.1°C，模板小节/表格检查通过 | [cases/food/document-fixed](cases/food/document-fixed/) |
 | F4 | 食品冷链 | 文档 + 显式接管 | `task_1b9b8117e2a4` | DELIVERED，计划 v2 记录接管原因 | [cases/food/document](cases/food/document/) |
 
 ## 2. 方案第 10 节反例覆盖

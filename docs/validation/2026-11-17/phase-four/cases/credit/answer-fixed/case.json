@@ -1,0 +1,95 @@
+{
+  "base": "http://127.0.0.1:18930",
+  "user": "phase4credit",
+  "title": "修复后信贷问答｜流动比率",
+  "form": "answer",
+  "material": "/Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/phase-four/cases/credit/financial-summary-2025.txt",
+  "requirement": "请只回答华东精密制造有限公司2025-12-31合并口径的流动比率是多少，并说明分子分母、单位和材料位置。不要生成报告，不要扩展为完整信用评价，不要使用未提供的假设。材料已齐全，请直接执行。",
+  "startedAt": "2026-11-17T11:43:47.836Z",
+  "actions": [
+    "login via UI",
+    "created task via UI",
+    "uploaded material via UI: financial-summary-2025.txt",
+    "sent requirement via UI"
+  ],
+  "taskId": "task_28638557010f",
+  "observedState": "DELIVERED",
+  "lastTaskStatus": "DELIVERED",
+  "deliverables": [
+    {
+      "id": "dlv_53b7f7115ea9",
+      "form": "answer",
+      "status": "DELIVERED",
+      "title": "华东精密制造有限公司 2025-12-31 合并口径流动比率",
+      "resultRefs": []
+    }
+  ],
+  "plan": [],
+  "executions": [
+    {
+      "id": "exec_381ba75c4cff",
+      "role": "main",
+      "stage": "MAIN_BUSY",
+      "runState": "RUNNING"
+    }
+  ],
+  "results": [
+    {
+      "resultId": "res_c510761b2825",
+      "role": "main",
+      "status": "VERIFIED",
+      "deliveryMode": "SELF",
+      "contractId": "ct_5b32703c69389a01acca",
+      "summary": "按冻结规则 K-CALC-FIN-CURRENT（expr: CA / CL，单位 times，约束 CL > 0）计算：分子为流动资产合计 121,000.00 万元（financial-summary-2025.txt 第 8 行，“流动资产合计：121,000.00”），分母为流动负债合计 100,000.00 万元（第 10 行，“流动负债合计：100,000.00”），两者同为合并口径、2025-12-31 期末数、人民币万元，故比值不带单位。af_calculate 复算结果流动比率 = 1.21 倍（1.21 times，find_9351129ed5ba，verdict pass，容差 0）。材料为第四阶段隔离验收合成数据，非审计报告。",
+      "review": {
+        "createdAt": "2026-11-17T11:44:10.091Z",
+        "decision": "self_verify",
+        "feedback": "核对项：1) 主体与口径——材料标题“2025 年度财务摘要（合并口径）”（ev_d1d9b7bef16b）、报表日“2025-12-31”（ev_a5f687423cee）、口径说明“合并口径、人民币万元；流动资产和流动负债均取 2025-12-31 期末数”（ev_4718d4a9bb47）；2) 分子分母原值逐字比对材料第 8、10 行（ev_85dba73ae370、ev_c790eff5a495），单位取表头“货币单位：人民币万元”（ev_d48f3722df06），af_calculate 已按万元倍率校验；3) 公式与约束与 K-CALC-FIN-CURRENT 一致，CL=100,000.00 > 0 满足前提；4) 1.21 为 af_calculate 冻结公式输出，未自行填写；5) 未引入任何未提供的假设或外部数据。",
+        "id": "review_49fbc21e769f",
+        "reviewerExecutionId": "exec_381ba75c4cff",
+        "reworkItems": [],
+        "standardDigest": "bf65da9fc483e2991dbf40981e6caaf23707ec85037cc6f57b08cc9a43eaa238",
+        "standardReviews": []
+      },
+      "standardResponses": [],
+      "findingRefs": [
+        "find_9351129ed5ba"
+      ]
+    }
+  ],
+  "completion": {
+    "artifactVersionId": null,
+    "deliverableId": "dlv_53b7f7115ea9",
+    "form": "answer",
+    "state": "DELIVERED",
+    "taskStatus": "DELIVERED",
+    "title": "华东精密制造有限公司 2025-12-31 合并口径流动比率"
+  },
+  "artifacts": [
+    {
+      "id": "art_5791aecae5b2",
+      "kind": "material",
+      "versions": [
+        {
+          "id": "artv_08678e8f9c5b",
+          "version": 1,
+          "digest": "ddf717d1a3e3e48111a0ede780cc5373aa46c231eac89439a90c4a736b8e6e3f",
+          "meta": {
+            "clientMaterialId": "financial-summary-2025.txt:1067:1794907061054",
+            "docType": null,
+            "mime": "text/plain",
+            "originUrl": null,
+            "uploadedBy": "user_00314818df83",
+            "uploadedByActor": {
+              "id": "user_00314818df83",
+              "type": "user"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "elapsedSeconds": 30.2,
+  "pageErrors": [],
+  "finishedAt": "2026-11-17T11:44:18.036Z"
+}

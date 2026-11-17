@@ -4806,6 +4806,13 @@ fn resolve_content_claims(state: &AppState, task_id: &str, content: &Value) -> R
                 Ok(())
             }
             Value::Object(object) => {
+                if object.len() == 1 {
+                    if let Some(selector) = object.get("claim").and_then(Value::as_str) {
+                        let claim = crate::report::resolve_claim(selector, claims)?;
+                        *value = claim["value"].clone();
+                        return Ok(());
+                    }
+                }
                 for item in object.values_mut() {
                     walk(item, claims)?;
                 }
@@ -8619,6 +8626,14 @@ fn tool_deliver_self(state: &AppState, id: &ExecIdentity, args: &Value) -> Resul
              VALUES (?,?,?,?,?,?,?, '[]', ?, ?, 'VERIFIED', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SELF', ?, ?)",
             params![result_id, id.task_id, id.execution_id, version, requirement, summary, serde_json::to_string(&findings)?, serde_json::to_string(&evidence_refs)?, serde_json::to_string(&unresolved)?, review_id, standard_digest, contract_id, serde_json::to_string(&all_finding_refs)?, content.to_string(), frozen.to_string(), revision_of, serde_json::to_string(&standard_responses)?, serde_json::to_string(&dependency_refs)?, if node_id.is_empty() { None } else { Some(node_id) }, now()],
         )?;
+        let final_requirement: i64 = tx.tx.query_row(
+            "SELECT requirement_version FROM tasks WHERE id=?",
+            params![id.task_id],
+            |row| row.get(0),
+        )?;
+        if final_requirement != requirement {
+            bail!("需求在自做结果写入期间已变化，请按当前需求重新提交");
+        }
         tx.tx.execute(
             "INSERT INTO result_reviews (id,task_id,result_id,reviewer_execution_id,decision,standard_digest,standard_reviews,rework_items,feedback,created_at)
              VALUES (?,?,?,?, 'self_verify', ?, ?, '[]', ?, ?)",
@@ -9158,6 +9173,14 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
              VALUES (?,?,?,?,?,?,?, '[]', ?, ?, 'PENDING', NULL, ?, ?, ?, ?, ?, ?, ?, ?, 'DELEGATED', ?, ?)",
             params![result_id, id.task_id, id.execution_id, version, requirement, summary, serde_json::to_string(&finding_ids)?, serde_json::to_string(&evidence_refs)?, serde_json::to_string(&unresolved)?, standard_digest, contract_id, serde_json::to_string(&all_finding_refs)?, content.to_string(), frozen.to_string(), revision_of, serde_json::to_string(&standard_responses)?, serde_json::to_string(&dependency_refs)?, execution.as_ref().and_then(|e| e["plan_node_id"].as_str()), now()],
         )?;
+        let final_requirement: i64 = tx.tx.query_row(
+            "SELECT requirement_version FROM tasks WHERE id=?",
+            params![id.task_id],
+            |row| row.get(0),
+        )?;
+        if final_requirement != requirement {
+            bail!("需求在结果写入期间已变化，请按当前需求重新提交");
+        }
         tx.tx.execute("UPDATE executions SET status='SUBMITTED', run_state='IDLE', updated_at=? WHERE id=?", params![now(), id.execution_id])?;
         // A new delivery for the same node replaces the applicability of older
         // versions; their records and reviews remain for audit.
@@ -18193,6 +18216,30 @@ mod phase_two_tests {
             assert_eq!(task_row(&state.db, &id.task_id).unwrap()["status"], "REVIEWING");
             let snap = crate::snapshot::build_snapshot(&state.db, &id.task_id, "user_test", vec![]).unwrap();
             assert_eq!(snap["completion"]["state"], "AWAITING_USER_REVIEW");
+        }
+
+        #[test]
+        fn review_concurrent_requirement_change_blocks_result_write() {
+            let (state, id) = setup("credit-build-validation", "sr_fix_concurrent");
+            main_execution(&state, &id);
+            tool_plan(&state, &id, &json!({"nodes":[task_node("a")]})).unwrap();
+            let digest = node_standard(&state, &id.task_id, "a");
+            child_execution(&state, &id.task_id, "child_concurrent", "financial-analyst", "a", &digest);
+            let child = ExecIdentity { execution_id: "child_concurrent".into(), role: "financial-analyst".into(), ..id.clone() };
+            state.db.write(|tx| {
+                tx.tx.execute(
+                    "CREATE TRIGGER sr_bump_requirement BEFORE INSERT ON execution_results
+                     BEGIN UPDATE tasks SET requirement_version=requirement_version+1 WHERE id=NEW.task_id; END",
+                    [],
+                )?;
+                Ok(())
+            }).unwrap();
+            let mut submission = quote_submission("完整的已核验业务正文");
+            submission["content"] = json!({"body":"完整的已核验业务正文"});
+            let error = tool_submit_result(&state, &child, &submission).unwrap_err();
+            assert!(error.to_string().contains("需求在结果写入期间已变化"), "{error}");
+            let count: i64 = state.db.read(|c| c.query_row("SELECT COUNT(*) FROM execution_results WHERE task_id=?", params![id.task_id], |r| r.get(0))).unwrap();
+            assert_eq!(count, 0, "the whole result write must roll back");
         }
 
         #[test]

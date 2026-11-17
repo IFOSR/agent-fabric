@@ -7,7 +7,7 @@
 - 原始复核：17 passed（17 个缺陷均复现）
 - 修复后：[probe-results-fixed.txt](probe-results-fixed.txt) **0 passed / 17 failed**
 - 这里的 `failed` 表示原断言不再成立，即缺陷不再复现，不是测试失败未处理。
-- 常规回归：**294 passed / 0 failed / 8 ignored**
+- 常规回归：**295 passed / 0 failed / 8 ignored**
 
 ## P1 修复
 
@@ -36,7 +36,7 @@
 | A03 | 已修复 | 新文档组装按冻结交付章节检查 `required_headings` 和 `requiredTables`（含必需列）；缺少模板小节/表格时拒绝交付。回归：`review_document_must_satisfy_frozen_template`。旧案例需按新模板重跑。 |
 | A04 | 已修复 | `adopted_result` 优先使用 `frozen.findings` 的 claims 和 `frozen.evidence`，live findings 只用于判断是否仍适用；提交内联确认 findings、顶层 evidenceRefs 和标准 evidenceRefs 均补入 frozen 集合。 |
 | A05 | 已修复 | Pi `af_deliver` 删除未使用的 `data`，补 `allowedLiterals`、回执 `effect`，描述改为“有模块时不得省略 resultIds”；计算结果显示指标表/键值，材料检查显示检查项表，不再直接展示原始 JSON。 |
-| A06 | 部分修复 | `af_deliver_self`/`af_submit_result` 的写事务内已重查当前契约、依赖、需求版本和 finding 有效性；尚未做可控屏障并发测试，不宣称并发安全。 |
+| A06 | 已修复屏障检查 | `af_deliver_self`/`af_submit_result` 的写事务内重查当前契约、依赖、需求版本、finding 有效性和写入后的需求版本；新增 `review_concurrent_requirement_change_blocks_result_write` 用触发器制造写入期间需求变化，验证结果整体回滚。仍未做生产并发压测，不宣称所有并发路径已验证。 |
 
 ## 第四阶段证据缺口
 

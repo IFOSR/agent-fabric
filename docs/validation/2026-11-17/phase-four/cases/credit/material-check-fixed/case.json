@@ -1,0 +1,297 @@
+{
+  "base": "http://127.0.0.1:18930",
+  "user": "phase4credit",
+  "title": "修复后信贷材料检查",
+  "form": "material_check",
+  "material": "/Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/phase-four/cases/credit/financial-summary-2025.txt",
+  "requirement": "请检查这份材料是否足以支持华东精密制造有限公司2025-12-31合并口径流动比率核验，逐项列出已有项目、缺失项目和需要补证的内容；不要生成报告，不要替材料补齐未提供的数据。checks 中的数值只能使用已登记 claim 支持的值；其他数字如需列示必须先登记 claim，不能写未经确认的数字。材料已齐全，请直接执行。",
+  "startedAt": "2026-11-17T11:45:50.217Z",
+  "actions": [
+    "login via UI",
+    "created task via UI",
+    "uploaded material via UI: financial-summary-2025.txt",
+    "sent requirement via UI"
+  ],
+  "taskId": "task_ade8815a1760",
+  "observedState": "DELIVERED",
+  "lastTaskStatus": "DELIVERED",
+  "deliverables": [
+    {
+      "id": "dlv_56e483e4e1f1",
+      "form": "material_check",
+      "status": "DELIVERED",
+      "title": "华东精密制造 2025-12-31 合并口径流动比率：材料充分性检查",
+      "resultRefs": [
+        {
+          "claimCount": 5,
+          "contentDigest": "43b51ccf8c026a0d35cbcd3dbeb9a0b48682d72d8ec2a3931c9bb5b289bdab11",
+          "contractId": "ct_3e7d40308c60fb7701b1",
+          "deliveryMode": "SELF",
+          "evidenceCount": 6,
+          "evidenceIds": [
+            "ev_43c4e81713b9",
+            "ev_4403fffbdba4",
+            "ev_493c661f5d5c",
+            "ev_504bf8d5a803",
+            "ev_87ef7b69e05d",
+            "ev_e19da4316109"
+          ],
+          "findingIds": [
+            "find_0f0a88343e3b",
+            "find_601f1e36ceba",
+            "find_b5f823720291"
+          ],
+          "nodeId": "n1",
+          "resultId": "res_1cc44d9c33b6",
+          "reviewState": "VERIFIED",
+          "standardDigest": "e6eb8776925cc281954664983990b404cf15a0351e99ac7ebf146aff09d6c02b",
+          "title": "核对 material 是否提供同一主体、同一报告期、同一合并口径、同一货币单位的流动资产与流动负债；用 K-CALC-FIN-CURRENT 复算并比对；逐项列示已有项目、缺失项目与需补证内容；不生成报告，不补齐未提供数据。",
+          "version": 2
+        }
+      ]
+    }
+  ],
+  "plan": [
+    {
+      "nodeId": "n1",
+      "title": "流动比率材料充分性检查（华东精密制造 2025-12-31 合并口径）",
+      "assignee": "main",
+      "mode": "self",
+      "status": "DONE",
+      "spec": {
+        "contractId": "ct_3e7d40308c60fb7701b1",
+        "standards": [
+          {
+            "detail": "核对主体、期间、口径、货币单位和材料定位；引用 K-CALC-FIN-CURRENT 的输入及结果；解释与数值一致；方法不适用时说明输入依据，不生成虚假数值。",
+            "id": "STD-LIQUIDITY",
+            "knowledgeRefs": [
+              "K-VALIDATION-LIQUIDITY"
+            ],
+            "metrics": [
+              "financials.metrics.current_ratio.latest"
+            ],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "同口径流动比率核验",
+            "source": "module:liquidity"
+          },
+          {
+            "detail": "",
+            "id": "STD-MC-01",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "仅使用材料原文与已登记 claim 支持的数值，缺失项显式标注为缺失/待补证，不补齐、不推断未提供的数据",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "STD-MC-02",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "对流动比率核验输入逐项核对主体、报告期、口径、货币单位四项一致性与 CL>0 前提，并给出是否充分的结论",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "STD-MC-03",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "逐项列示已有项目、缺失项目和需补证内容，每项可追溯到 evidenceId 或 findingId",
+            "source": "task"
+          }
+        ],
+        "expectedOutput": "材料检查交付：已有/缺失/需补证三类的逐项清单（含 evidenceId 与 claim 引用），不产出报告章节。"
+      }
+    }
+  ],
+  "executions": [
+    {
+      "id": "exec_c4e5b98fa9db",
+      "role": "main",
+      "stage": "MAIN_BUSY",
+      "runState": "RUNNING"
+    }
+  ],
+  "results": [
+    {
+      "resultId": "res_26e120823b75",
+      "role": "main",
+      "status": "VERIFIED",
+      "deliveryMode": "SELF",
+      "contractId": "ct_a16bc2b7d842e7f98b6e",
+      "summary": "对 financial-summary-2025.txt 做流动比率核验的材料充分性检查（主体：华东精密制造有限公司，2025-12-31，合并口径，人民币万元）。结论：计算前提齐备——同一材料、同一主体、同一报告期、同一合并口径、同一货币单位下同时提供流动资产合计与流动负债合计，且流动负债大于零，满足冻结规则 K-CALC-FIN-CURRENT；据此测算的流动比率已由规则核验通过（见 find_b5f823720291）。缺口集中在趋势比较、数据可靠性与明细勾稽三项，已列为补证事项，不补齐、不推断。",
+      "review": {
+        "createdAt": "2026-11-17T11:47:01.475Z",
+        "decision": "self_verify",
+        "feedback": "核验方式：逐行读取材料原文并绑定 evidenceId；对每项输入核对主体、报告期、口径、货币单位是否一致；用 K-CALC-FIN-CURRENT 复算流动比率并比对（pass，容差 0）；对缺失项仅描述缺口，不写入任何未提供的数值。",
+        "id": "review_a343248eef30",
+        "reviewerExecutionId": "exec_c4e5b98fa9db",
+        "reworkItems": [],
+        "standardDigest": "6d0024b72d4b2f31cfeb800a31aafe4d600066b4622de549eec210806f63eee1",
+        "standardReviews": []
+      },
+      "standardResponses": [],
+      "findingRefs": [
+        "find_b5f823720291",
+        "find_0f0a88343e3b",
+        "find_601f1e36ceba"
+      ]
+    },
+    {
+      "resultId": "res_1cc44d9c33b6",
+      "nodeId": "n1",
+      "role": "main",
+      "status": "VERIFIED",
+      "deliveryMode": "SELF",
+      "contractId": "ct_3e7d40308c60fb7701b1",
+      "summary": "对 financial-summary-2025.txt 做流动比率核验的材料充分性检查（华东精密制造有限公司，2025-12-31，合并口径，人民币万元）。计算前提齐备：同一材料、同一主体、同一报告期、同一合并口径、同一货币单位下同时提供流动资产合计与流动负债合计，且流动负债为正，满足 K-CALC-FIN-CURRENT；按规则复算的流动比率校验通过（find_b5f823720291）。缺口为上年同期数、审计/鉴证报告、科目明细勾稽、附注与合并范围说明四项，均列为待补证事项，不补齐、不推断。",
+      "review": {
+        "createdAt": "2026-11-17T11:47:55.766Z",
+        "decision": "self_verify",
+        "feedback": "逐行读取材料并绑定 evidenceId；核对主体/报告期/口径/货币单位四项一致性；用 K-CALC-FIN-CURRENT 复算流动比率并比对（在容差内通过）；逐项标注已有、缺失、需补证；未写入任何材料未提供的数值。本次为主 Agent 自做核验，非独立审核。",
+        "id": "review_e1ad9974f970",
+        "reviewerExecutionId": "exec_c4e5b98fa9db",
+        "reworkItems": [],
+        "standardDigest": "e6eb8776925cc281954664983990b404cf15a0351e99ac7ebf146aff09d6c02b",
+        "standardReviews": [
+          {
+            "basis": "checks 前六项与公式前提项；find_b5f823720291 的 CA/CL 输入与流动比率 claim",
+            "note": "",
+            "standardId": "STD-LIQUIDITY",
+            "verdict": "pass"
+          },
+          {
+            "basis": "checks 全部条目与 find_601f1e36ceba",
+            "note": "",
+            "standardId": "STD-MC-01",
+            "verdict": "pass"
+          },
+          {
+            "basis": "checks 前六项与总结论",
+            "note": "",
+            "standardId": "STD-MC-02",
+            "verdict": "pass"
+          },
+          {
+            "basis": "checks 各条目的 evidenceId / findingId 字段",
+            "note": "",
+            "standardId": "STD-MC-03",
+            "verdict": "pass"
+          }
+        ]
+      },
+      "standardResponses": [
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [],
+          "findingRefs": [
+            "find_b5f823720291"
+          ],
+          "location": "checks 前六项与公式前提项；find_b5f823720291 的 CA/CL 输入与流动比率 claim",
+          "note": "",
+          "quote": "材料 financial-summary-2025.txt 对华东精密制造有限公司 2025-12-31 合并口径流动比率的单期核验是充分的",
+          "standardId": "STD-LIQUIDITY",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_87ef7b69e05d",
+            "ev_4403fffbdba4",
+            "ev_e19da4316109"
+          ],
+          "findingRefs": [
+            "find_601f1e36ceba"
+          ],
+          "location": "checks 全部条目与 find_601f1e36ceba",
+          "note": "",
+          "quote": "缺口不影响该单期比率本身，但限制趋势比较、数据可靠性确认与明细勾稽，均列为待补证事项",
+          "standardId": "STD-MC-01",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_493c661f5d5c",
+            "ev_504bf8d5a803",
+            "ev_43c4e81713b9"
+          ],
+          "findingRefs": [
+            "find_0f0a88343e3b"
+          ],
+          "location": "checks 前六项与总结论",
+          "note": "",
+          "quote": "流动资产合计与流动负债合计在同一材料、同一主体、同一报告期、同一合并口径与同一货币单位下同时可得",
+          "standardId": "STD-MC-02",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_493c661f5d5c",
+            "ev_504bf8d5a803",
+            "ev_43c4e81713b9",
+            "ev_87ef7b69e05d",
+            "ev_4403fffbdba4",
+            "ev_e19da4316109"
+          ],
+          "findingRefs": [
+            "find_b5f823720291",
+            "find_601f1e36ceba"
+          ],
+          "location": "checks 各条目的 evidenceId / findingId 字段",
+          "note": "",
+          "quote": "缺口不影响该单期比率本身，但限制趋势比较、数据可靠性确认与明细勾稽，均列为待补证事项。",
+          "standardId": "STD-MC-03",
+          "status": "met"
+        }
+      ],
+      "findingRefs": [
+        "find_b5f823720291",
+        "find_0f0a88343e3b",
+        "find_601f1e36ceba"
+      ]
+    }
+  ],
+  "completion": {
+    "artifactVersionId": null,
+    "deliverableId": "dlv_56e483e4e1f1",
+    "form": "material_check",
+    "state": "DELIVERED",
+    "taskStatus": "DELIVERED",
+    "title": "华东精密制造 2025-12-31 合并口径流动比率：材料充分性检查"
+  },
+  "artifacts": [
+    {
+      "id": "art_4da5530670a7",
+      "kind": "material",
+      "versions": [
+        {
+          "id": "artv_cdd7a2be97f7",
+          "version": 1,
+          "digest": "ddf717d1a3e3e48111a0ede780cc5373aa46c231eac89439a90c4a736b8e6e3f",
+          "meta": {
+            "clientMaterialId": "financial-summary-2025.txt:1067:1794907061054",
+            "docType": null,
+            "mime": "text/plain",
+            "originUrl": null,
+            "uploadedBy": "user_00314818df83",
+            "uploadedByActor": {
+              "id": "user_00314818df83",
+              "type": "user"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "elapsedSeconds": 136.409,
+  "pageErrors": [],
+  "finishedAt": "2026-11-17T11:48:06.626Z"
+}

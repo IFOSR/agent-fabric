@@ -50,7 +50,7 @@
 
 ## 回归基线
 
-- 常规 Rust：**294 passed / 0 failed / 8 ignored**（[rust-tests.txt](rust-tests.txt)）
+- 常规 Rust：**295 passed / 0 failed / 8 ignored**（[rust-tests.txt](rust-tests.txt)）
 - 第三阶段复核反例：**10/10**（[edge/phase-three-review.txt](edge/phase-three-review.txt)）
 - 第三阶段启动前核对：**3/3**（[edge/phase-three-entry.txt](edge/phase-three-entry.txt)）
 - 定向边界测试：**20/20**（[edge/targeted-tests.txt](edge/targeted-tests.txt)）

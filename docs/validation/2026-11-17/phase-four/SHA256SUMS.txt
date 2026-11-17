@@ -1,4 +1,4 @@
-2c4dbdd43ae4ef31969789e7a9ab8a5f23cc0394e853b8ea809760f606cbcde5  rust/src/real.rs
+1b1ab116fff96677fdc58b430c68e7d4dc53dfea05051e0197c93c63aa1274f9  rust/src/real.rs
 e761aaf7d71e4181608d5538c8e34620b5f4910b5dca2365a72afee2725528f7  rust/src/delivery.rs
 c915a490d63234259fe52a824634ac9fdf0e6c0647c4d09d8df9a15108d8da56  rust/src/task_contract.rs
 f5c9fe88957f73717883946d88de40a5b5020a4d2dbc2be6803f0c1e32563d94  rust/src/report.rs
@@ -12,7 +12,7 @@ df7782a09ec881bd1732f613487d5b34382c6a5be99f7b69d939ec346853d8e6  rust/pi-extens
 661bb2d7eef10a927e27d01dbc46a2b5d2353f6223a25ae5dc9a2908ca3b7c7c  packages/food-cold-chain/build.yaml
 ddf717d1a3e3e48111a0ede780cc5373aa46c231eac89439a90c4a736b8e6e3f  docs/validation/2026-11-17/phase-four/cases/credit/financial-summary-2025.txt
 bc34699effb8817c36471ebb9eaeb2e69657614b579afdf44f368e22eb244933  docs/validation/2026-11-17/phase-four/cases/food/transport-record-2026-11-10.csv
-1e044a825a5a7a5d0278e9208ffc82ecb87449c32ac35a22d8bfa957c44c1958  docs/validation/2026-11-17/phase-four/cases/credit/document-v3/deliverable.md
-98c26440064b51c382c2887634ab0ec5196f82c1c7acb3d5f8115e440bcc4944  docs/validation/2026-11-17/phase-four/cases/credit/document-v3/deliverable.pdf
-7e04181f391b96ca7e2a02b66965d0e81efd582b210ea162808ba7029c41db19  docs/validation/2026-11-17/phase-four/cases/food/document-v3/deliverable.md
-4913528beee90f3d42af1143c64a9e23b1129aa03043aac9084bbcb200e9126b  docs/validation/2026-11-17/phase-four/cases/food/document-v3/deliverable.pdf
+401c15dd985ea644581b45189975a53766093b595d042f4fc35d48f462989f09  docs/validation/2026-11-17/phase-four/cases/credit/document-fixed/deliverable.md
+0e20879cc7d86aebfc16f9271f3caaa00a49999c05f95f817def33512b7fb7f0  docs/validation/2026-11-17/phase-four/cases/credit/document-fixed/deliverable.pdf
+41e819a6ba14286e2a5fed55d5e043a7350d1aef2e9b41fb042fbc6821b0af8e  docs/validation/2026-11-17/phase-four/cases/food/document-fixed/deliverable.md
+149b85cda270ec462dee031abfc690ad4a6d336dc7e2103beb08b9f557dfb0b3  docs/validation/2026-11-17/phase-four/cases/food/document-fixed/deliverable.pdf

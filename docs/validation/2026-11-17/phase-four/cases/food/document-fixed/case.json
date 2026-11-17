@@ -1,0 +1,346 @@
+{
+  "base": "http://127.0.0.1:18931",
+  "user": "phase4food",
+  "title": "修复后冷链文档｜温度验收",
+  "form": "document",
+  "material": "/Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/phase-four/cases/food/transport-record-2026-11-10.csv",
+  "requirement": "请直接完成一份只包含本次冷链运输温度验收的短文档，不需要委派。正文必须包含小节标题“指标、证据与履约评价”，并包含一个表格，表头至少为：指标、主体、期间、范围、数值、单位、证据、规则判定、判断影响。必须写出最高记录温度 9.1°C、8°C 演示条件判定 fail、缺失材料。只做本次运输温度验收，不扩展为食品质量全项或监管放行结论。材料已齐全，请直接执行。",
+  "startedAt": "2026-11-17T11:41:11.484Z",
+  "actions": [
+    "login via UI",
+    "created task via UI",
+    "uploaded material via UI: transport-record-2026-11-10.csv",
+    "sent requirement via UI",
+    "confirmed scope checkpoint via UI",
+    "downloaded Markdown and PDF via UI",
+    "confirmed delivery via UI"
+  ],
+  "taskId": "task_5e64b3fa86bb",
+  "observedState": "AWAITING_USER_REVIEW",
+  "lastTaskStatus": "REVIEWING",
+  "deliverables": [
+    {
+      "id": "dlv_c577e4014ab5",
+      "form": "document",
+      "status": "READY",
+      "title": "冷链运输温度验收检查（运输记录 CC-2026-1110-01）",
+      "resultRefs": [
+        {
+          "claimCount": 1,
+          "contentDigest": "fd7d6963175d0eecc47376670472a5909299e3225eb60b8c2cebcc81636ca4e4",
+          "contractId": "ct_c7c76050189c91f5ef38",
+          "deliveryMode": "SELF",
+          "evidenceCount": 4,
+          "evidenceIds": [
+            "ev_1b0600642a26",
+            "ev_59b5a0ca66fd",
+            "ev_66ecc3c8bb40",
+            "ev_fcd38e0861f4"
+          ],
+          "findingIds": [
+            "find_24a54c124289"
+          ],
+          "nodeId": "n1-assessment",
+          "resultId": "res_221499f7c648",
+          "reviewState": "VERIFIED",
+          "standardDigest": "a00fd82df1c0107966c52b6f24b4f3d0d643ac92dde7f3495a1c9d525e0c169f",
+          "title": "仅就运输记录 CC-2026-1110-01（2026-11-10，沪A·12345，华东生鲜配送中心→滨江门店）本次运输温度记录做验收检查：列最高记录温度、单位、证据定位，按 8°C 演示委托条件判定 fail，显式列缺失材料；不扩展食品质量全项、不作出监管放行结论。",
+          "version": 1
+        }
+      ]
+    }
+  ],
+  "plan": [
+    {
+      "nodeId": "n1-assessment",
+      "title": "冷链运输温度验收检查（单次运输、单模块）",
+      "assignee": "main",
+      "mode": "self",
+      "status": "DONE",
+      "spec": {
+        "contractId": "ct_c7c76050189c91f5ef38",
+        "standards": [
+          {
+            "detail": "检查原始记录的对象、日期、测量范围和单位，正文列出已核实指标及规则判定；缺记录单列影响与补证动作，待确认委托条件不得直接作正式放行依据。",
+            "id": "OB-FOOD-COLD-CHAIN",
+            "knowledgeRefs": [
+              "K-COLD-METHOD"
+            ],
+            "metrics": [
+              "coldchain.temperature.max"
+            ],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "最高记录温度不得超过演示委托条件 8°C",
+            "source": "module:assessment"
+          },
+          {
+            "detail": "",
+            "id": "S1-SCOPE",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "文档仅限本次运输（CC-2026-1110-01，2026-11-10）温度验收，不含食品质量全项或监管放行结论。",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "S2-MAXTEMP",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "正文与表格写出最高记录温度 9.1°C，并给出主体、期间、范围、单位与证据定位。",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "S3-VERDICT",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "按 8°C 演示委托条件判定 fail，注明依据 R-FOOD-COLD-CHAIN 与条件属性（合成演示条件，非强制标准）。",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "S4-GAPS",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "显式列出缺失材料，并说明缺失不得默认合格。",
+            "source": "task"
+          }
+        ],
+        "expectedOutput": "assessment 章节正文 + 指标表（表头含 指标/主体/期间/范围/数值/单位/证据/规则判定/判断影响）+ 缺失材料说明"
+      }
+    }
+  ],
+  "executions": [
+    {
+      "id": "exec_883347dd8668",
+      "role": "main",
+      "stage": "MAIN_IDLE",
+      "runState": "IDLE"
+    }
+  ],
+  "results": [
+    {
+      "resultId": "res_221499f7c648",
+      "nodeId": "n1-assessment",
+      "role": "main",
+      "status": "VERIFIED",
+      "deliveryMode": "SELF",
+      "contractId": "ct_c7c76050189c91f5ef38",
+      "summary": "按 OB-FOOD-COLD-CHAIN 对单份运输记录做温度验收：最高记录温度为车厢中部最后测次读数（表内标注“最高读数”），高于 K-COLD-METHOD 演示委托条件上限，判定 fail；同车后部测点亦高于上限，超限非单点偶发；缺失材料已逐条列出，缺失不得默认合格。",
+      "review": {
+        "createdAt": "2026-11-17T11:43:31.800Z",
+        "decision": "self_verify",
+        "feedback": "核对：CSV 表头单位“车厢温度(°C)”由 ev_66ecc3c8bb40 确认；最高读数 9.1 取自 ev_59b5a0ca66fd 第 6 行且备注为“最高读数”，为全部 6 条读数（4.2/5.8/7.6/8.4/9.1/8.8）中的最大值；规则 R-FOOD-COLD-CHAIN 阈值 8、op >、severity error，服务端复核 verdict=fail；claim 主体、期间与计划输入一致，引用以 finding 限定符消除口径歧义；缺失材料逐项对照材料字段确认。条件阈值以 K-COLD-METHOD 条文指向，不在正文重复纯数值。",
+        "id": "review_a1865dc19423",
+        "reviewerExecutionId": "exec_883347dd8668",
+        "reworkItems": [],
+        "standardDigest": "a00fd82df1c0107966c52b6f24b4f3d0d643ac92dde7f3495a1c9d525e0c169f",
+        "standardReviews": [
+          {
+            "basis": "正文“指标、证据与履约评价”及指标表首行",
+            "note": "已核实指标 coldchain.temperature.max 由 finding find_24a54c124289 绑定，服务端复核输出 verdict=fail。",
+            "standardId": "OB-FOOD-COLD-CHAIN",
+            "verdict": "pass"
+          },
+          {
+            "basis": "正文首段与“局限声明”",
+            "note": "范围限定单次运输、单指标，不含质量全项与放行结论。",
+            "standardId": "S1-SCOPE",
+            "verdict": "pass"
+          },
+          {
+            "basis": "正文“指标、证据与履约评价”及指标表首行（指标/主体/期间/范围/数值/单位/证据列）",
+            "note": "数值以带 finding 限定符的 claim 引用，主体、期间、范围、单位与证据定位齐全。",
+            "standardId": "S2-MAXTEMP",
+            "verdict": "pass"
+          },
+          {
+            "basis": "正文“履约评价”段与指标表规则判定列",
+            "note": "注明依据 R-FOOD-COLD-CHAIN 与 K-COLD-METHOD 演示条件，并声明非法律或行业强制标准。",
+            "standardId": "S3-VERDICT",
+            "verdict": "pass"
+          },
+          {
+            "basis": "正文“缺失材料”段与指标表缺失材料行",
+            "note": "缺失材料逐条列出，并声明缺失不得默认合格。",
+            "standardId": "S4-GAPS",
+            "verdict": "pass"
+          }
+        ]
+      },
+      "standardResponses": [
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_59b5a0ca66fd",
+            "ev_66ecc3c8bb40"
+          ],
+          "findingRefs": [
+            "find_24a54c124289"
+          ],
+          "location": "正文“指标、证据与履约评价”及指标表首行",
+          "note": "已核实指标 coldchain.temperature.max 由 finding find_24a54c124289 绑定，服务端复核输出 verdict=fail。",
+          "quote": "即本次运输的最高记录温度",
+          "standardId": "OB-FOOD-COLD-CHAIN",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [],
+          "findingRefs": [],
+          "location": "正文首段与“局限声明”",
+          "note": "范围限定单次运输、单指标，不含质量全项与放行结论。",
+          "quote": "本文件不涉及货物品质、微生物或感官检验等食品质量全项内容",
+          "standardId": "S1-SCOPE",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_59b5a0ca66fd",
+            "ev_66ecc3c8bb40"
+          ],
+          "findingRefs": [
+            "find_24a54c124289"
+          ],
+          "location": "正文“指标、证据与履约评价”及指标表首行（指标/主体/期间/范围/数值/单位/证据列）",
+          "note": "数值以带 finding 限定符的 claim 引用，主体、期间、范围、单位与证据定位齐全。",
+          "quote": "即本次运输的最高记录温度",
+          "standardId": "S2-MAXTEMP",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [],
+          "findingRefs": [
+            "find_24a54c124289"
+          ],
+          "location": "正文“履约评价”段与指标表规则判定列",
+          "note": "注明依据 R-FOOD-COLD-CHAIN 与 K-COLD-METHOD 演示条件，并声明非法律或行业强制标准。",
+          "quote": "判定为 fail",
+          "standardId": "S3-VERDICT",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [],
+          "findingRefs": [],
+          "location": "正文“缺失材料”段与指标表缺失材料行",
+          "note": "缺失材料逐条列出，并声明缺失不得默认合格。",
+          "quote": "缺失不得默认合格",
+          "standardId": "S4-GAPS",
+          "status": "met"
+        }
+      ],
+      "findingRefs": [
+        "find_24a54c124289"
+      ]
+    }
+  ],
+  "completion": {
+    "artifactVersionId": "artv_9368284c6e46",
+    "deliverableId": "dlv_c577e4014ab5",
+    "form": "document",
+    "state": "DELIVERED",
+    "taskStatus": "DELIVERED",
+    "title": "冷链运输温度验收检查（运输记录 CC-2026-1110-01）"
+  },
+  "artifacts": [
+    {
+      "id": "art_5601a2c83616",
+      "kind": "material",
+      "versions": [
+        {
+          "id": "artv_134f8288d087",
+          "version": 1,
+          "digest": "bc34699effb8817c36471ebb9eaeb2e69657614b579afdf44f368e22eb244933",
+          "meta": {
+            "clientMaterialId": "transport-record-2026-11-10.csv:804:1794907061060",
+            "docType": null,
+            "mime": "text/csv",
+            "originUrl": null,
+            "uploadedBy": "user_de8f1c4c6836",
+            "uploadedByActor": {
+              "id": "user_de8f1c4c6836",
+              "type": "user"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "art_f3090bf447de",
+      "kind": "report",
+      "versions": [
+        {
+          "id": "artv_9368284c6e46",
+          "version": 1,
+          "digest": "41e819a6ba14286e2a5fed55d5e043a7350d1aef2e9b41fb042fbc6821b0af8e",
+          "meta": {
+            "adoptedResults": [
+              {
+                "claimCount": 1,
+                "contentDigest": "fd7d6963175d0eecc47376670472a5909299e3225eb60b8c2cebcc81636ca4e4",
+                "contractId": "ct_c7c76050189c91f5ef38",
+                "deliveryMode": "SELF",
+                "evidenceCount": 4,
+                "evidenceIds": [
+                  "ev_1b0600642a26",
+                  "ev_59b5a0ca66fd",
+                  "ev_66ecc3c8bb40",
+                  "ev_fcd38e0861f4"
+                ],
+                "findingIds": [
+                  "find_24a54c124289"
+                ],
+                "nodeId": "n1-assessment",
+                "resultId": "res_221499f7c648",
+                "reviewState": "VERIFIED",
+                "standardDigest": "a00fd82df1c0107966c52b6f24b4f3d0d643ac92dde7f3495a1c9d525e0c169f",
+                "title": "仅就运输记录 CC-2026-1110-01（2026-11-10，沪A·12345，华东生鲜配送中心→滨江门店）本次运输温度记录做验收检查：列最高记录温度、单位、证据定位，按 8°C 演示委托条件判定 fail，显式列缺失材料；不扩展食品质量全项、不作出监管放行结论。",
+                "version": 1
+              }
+            ],
+            "assurance": {
+              "adoptedCount": 1,
+              "mode": "finalized_modules",
+              "ok": true
+            },
+            "candidateDigest": "e24101956699e18e820e1d82c315612bfe1299312d7dc4360e0f7f3ccb427a53",
+            "deliverableId": "dlv_c577e4014ab5",
+            "missingSections": [],
+            "moduleAssembly": true,
+            "presentationVersion": 5,
+            "requirementVersion": 1,
+            "sections": [
+              {
+                "findingIds": [
+                  "find_24a54c124289"
+                ],
+                "key": "m1",
+                "resultIds": [
+                  "res_221499f7c648"
+                ],
+                "status": "done",
+                "title": "指标、证据与履约评价"
+              }
+            ],
+            "sourceSections": []
+          }
+        }
+      ]
+    }
+  ],
+  "elapsedSeconds": 148.144,
+  "pageErrors": [],
+  "finishedAt": "2026-11-17T11:43:39.628Z"
+}

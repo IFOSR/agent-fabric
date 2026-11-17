@@ -6,7 +6,7 @@
 
 **第四阶段限定案例通过；整体升级尚未完成。**
 
-> 2026-11-17 系统复核见 [system-review/resolution.md](../system-review/resolution.md)：R01—R13 已修复并加入常规回归（294 passed），原始 17 个反例均不再复现；新模块化入口、A02 通用文案和 A03 模板执行已收口；A04/A05/A06 仍有部分项，第四阶段证据缺口也未关闭。**本页的真实案例证据采集于系统复核修复前**；R05/R07 收紧了结构化数据和数值检查，冻结前必须在修复后的候选版本上重跑案例，不能把本页当作当前代码的最终认证。
+> 2026-11-17 系统复核见 [system-review/resolution.md](../system-review/resolution.md)：R01—R13 已修复并加入常规回归（295 passed），原始 17 个反例均不再复现；A01—A05 已收口或基本收口，A06 已加屏障检查和写入后复核，但仍未做生产并发压测。**下表 C1—C4、F1、F3 已在修复后的代码上重跑**；F2/F4 的委派/接管证据采集于修复前，仍需按最终代码重跑或明确标注为过程证据。
 
 同一套通用框架分别在两个隔离环境运行：
 
@@ -22,7 +22,7 @@
 - 候选代码 HEAD：`f3594a9b6140e0c6fd6f195eef63300f7da5aafc`
 - 工作区有 119 个未提交文件；**代码尚未冻结**。
 - 关键文件哈希、领域 revision/摘要、模型和配置：[baseline.md](baseline.md)、[SHA256SUMS.txt](SHA256SUMS.txt)。
-- 常规 Rust：**294 passed / 0 failed / 8 ignored**（[rust-tests.txt](rust-tests.txt)）。
+- 常规 Rust：**295 passed / 0 failed / 8 ignored**（[rust-tests.txt](rust-tests.txt)）。
 - 第三阶段复核反例 **10/10**，启动前核对 **3/3**：见 [edge/](edge/)。
 - 定向边界测试 **20/20**：[edge/targeted-tests.txt](edge/targeted-tests.txt)。
 - 第二阶段、第三阶段浏览器验收在本次代码上重跑通过：见 [env/phase-two-server.log](env/phase-two-server.log)、[env/phase-three-server.log](env/phase-three-server.log)。
@@ -45,13 +45,13 @@
 
 | 案例 | 任务 | 形式 | 结果 | 耗时(s) | 关键证据 |
 |---|---|---|---:|---:|---|
-| C1 信贷问答 | `task_462830d0eb52` | answer | DELIVERED，1.21 倍，无报告 | 16.5 | [cases/credit/answer](cases/credit/answer/) |
-| C2 信贷计算 | `task_fbc95f08d863` | calculation | DELIVERED，SELF，合同 `ct_13e8…` | 50.6 | [cases/credit/calculation](cases/credit/calculation/) |
-| C3 信贷材料检查 | `task_41b02dfa5c97` | material_check | DELIVERED，无报告 | 97.6 | [cases/credit/material-check](cases/credit/material-check/) |
-| C4 信贷文档（最终） | `task_9ec02dbf6f3d` | document | DELIVERED；1 次返工；委派 + 组装 | 858.1 | [cases/credit/document-v3](cases/credit/document-v3/) |
-| F1 冷链材料检查 | `task_6b4664c22fbb` | material_check | DELIVERED，9.1°C > 8°C | 90.6 | [cases/food/material-check](cases/food/material-check/) |
+| C1 信贷问答 | `task_28638557010f` | answer | DELIVERED，1.21 倍，无报告 | 30 | [cases/credit/answer-fixed](cases/credit/answer-fixed/) |
+| C2 信贷计算 | `task_da0128156dc1` | calculation | DELIVERED，SELF | 71 | [cases/credit/calculation-fixed](cases/credit/calculation-fixed/) |
+| C3 信贷材料检查 | `task_ade8815a1760` | material_check | DELIVERED，无报告 | 136 | [cases/credit/material-check-fixed](cases/credit/material-check-fixed/) |
+| C4 信贷文档（最终） | `task_764a20b16afe` | document | DELIVERED；模板/数值检查通过 | 302 | [cases/credit/document-fixed](cases/credit/document-fixed/) |
+| F1 冷链材料检查 | `task_4bb8327fc08e` | material_check | DELIVERED，9.1°C > 8°C | 176 | [cases/food/material-check-fixed](cases/food/material-check-fixed/) |
 | F2 冷链委派材料检查 | `task_339db5aed708` | material_check | DELIVERED；domain-reviewer ACCEPTED | 347.4 | [cases/food/material-check-delegated](cases/food/material-check-delegated/) |
-| F3 冷链文档（最终） | `task_55365898c71f` | report/document | DELIVERED，9.1°C，规则 fail | 230.7 | [cases/food/document-v3](cases/food/document-v3/) |
+| F3 冷链文档（最终） | `task_5e64b3fa86bb` | document | DELIVERED，9.1°C，模板小节/表格通过 | 148 | [cases/food/document-fixed](cases/food/document-fixed/) |
 | F4 冷链文档 + 显式接管 | `task_1b9b8117e2a4` | document | DELIVERED；计划 v2 记录接管理由 | 480.6 | [cases/food/document](cases/food/document/) |
 
 耗时口径见 [timing.md](timing.md)；C4 的 858 秒包含一次双单位冲突返工，不能当作无返工性能数据。
@@ -149,7 +149,7 @@
 - 真实案例中审核偏宽（P4-7）。
 - 基线未提交（P4-8）。
 
-修复后：294 项常规测试、第三阶段 10/10、启动核对 3/3、20 项定向测试、两个浏览器验收全部通过。
+修复后：295 项常规测试、第三阶段 10/10、启动核对 3/3、20 项定向测试、两个浏览器验收全部通过。
 
 ## 十一、耗时与成本
 

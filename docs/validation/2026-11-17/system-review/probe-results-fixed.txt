@@ -15,80 +15,80 @@ warning: function `query_from_brief` is never used
      |        ^^^^^^^^^^^^^^^^
 
 warning: `af-server` (bin "af-server" test) generated 29 warnings (run `cargo fix --bin "af-server" -p af-server --tests` to apply 4 suggestions)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 12.71s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 12.05s
      Running unittests src/main.rs (rust/target/debug/deps/af_server-1b3444af881a8c57)
 
 running 17 tests
 
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr10_chart_definition_is_rendered_as_label_only' (150210380) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:119:9:
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr10_chart_definition_is_rendered_as_label_only' (150250216) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:119:9:
 assertion `left == right` failed
   left: "> 图：趋势图（指标：ratio）\n\n| 系列 | 序号 | 值 |\n| --- | ---: | ---: |\n| 比率 | 1 | 1.21 |\n| 比率 | 2 | 2.34 |"
  right: "> 图：趋势图（指标：ratio）"
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 test real::phase_two_tests::phase_three_delivery::system_review::sr10_chart_definition_is_rendered_as_label_only ... FAILED
 
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr08_renaming_standard_avoids_independent_review_constraint' (150210378) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:95:206:
-called `Result::unwrap()` on an `Err` value: 节点 liq：当前构建包含独立复核模块，主 Agent 不能用自定义标准替代模块能力；请使用 moduleId 选择模块，或委派给允许的专业角色
-test real::phase_two_tests::phase_three_delivery::system_review::sr08_renaming_standard_avoids_independent_review_constraint ... FAILED
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr05_omitting_adoption_bypasses_checks_and_invalidation' (150250211) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:61:100:
+called `Result::unwrap()` on an `Err` value: 任务已有 1 个当前有效模块结果；本次 answer 交付不能省略 resultIds，必须采用已验收模块或明确按模块修订后重新交付
+test real::phase_two_tests::phase_three_delivery::system_review::sr05_omitting_adoption_bypasses_checks_and_invalidation ... FAILED
 
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr14_conflict_checker_ignores_unit_and_rejects_equivalent_units' (150210402) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:156:9:
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr14_conflict_checker_ignores_unit_and_rejects_equivalent_units' (150250224) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:156:9:
 assertion failed: crate::delivery::claim_conflicts(&[("a".into(), vec![c(1.0,"cny")]),
                     ("b".into(), vec![c(1.0,"cny_10k")])]).is_empty()
 test real::phase_two_tests::phase_three_delivery::system_review::sr14_conflict_checker_ignores_unit_and_rejects_equivalent_units ... FAILED
 
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr03_calculation_publishes_unverified_data' (150210373) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:9:122:
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr03_calculation_publishes_unverified_data' (150250209) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:9:122:
 called `Result::unwrap()` on an `Err` value: 模块正文/表格包含未经确认的数字：999。请引用已确认 claim 的值，或把确有出处的日期/编号加入 content.allowedLiterals
-
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr11_multi_metric_requirement_accepts_only_one_metric' (150210381) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:128:220:
-called `Result::unwrap()` on an `Err` value: 标准 BOTH 要求 ["financials.metrics.current_ratio.latest", "financials.revenue"] 的已确认结果（至少 1 个期间，范围 未声明），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足
 test real::phase_two_tests::phase_three_delivery::system_review::sr03_calculation_publishes_unverified_data ... FAILED
 
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr04_numeric_checker_loses_sign_units_and_metric_identity' (150210374) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:9:122:
-called `Result::unwrap()` on an `Err` value: 模块正文/表格包含未经确认的数字：-1.21%、1.21元。请引用已确认 claim 的值，或把确有出处的日期/编号加入 content.allowedLiterals
-test real::phase_two_tests::phase_three_delivery::system_review::sr11_multi_metric_requirement_accepts_only_one_metric ... FAILED
-test real::phase_two_tests::phase_three_delivery::system_review::sr04_numeric_checker_loses_sign_units_and_metric_identity ... FAILED
-
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr06_title_injects_new_business_body_and_fakes_metric_coverage' (150210376) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:72:185:
-called `Result::unwrap()` on an `Err` value: 交付标题必须是单行纯文本（不超过 200 字符），不能插入 Markdown 标题或业务正文
-
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr02_material_check_publishes_unverified_structured_values' (150210372) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:9:122:
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr02_material_check_publishes_unverified_structured_values' (150250208) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:9:122:
 called `Result::unwrap()` on an `Err` value: 模块正文/表格包含未经确认的数字：999。请引用已确认 claim 的值，或把确有出处的日期/编号加入 content.allowedLiterals
-
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr12_direct_answer_cannot_apply_requirement_change_without_plan' (150210382) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:136:78:
-called `Result::unwrap_err()` on an `Ok` value: Object {"affectedNodes": Array [], "planVersion": Number(0), "requirementVersion": Number(2), "roles": Array []}
-test real::phase_two_tests::phase_three_delivery::system_review::sr06_title_injects_new_business_body_and_fakes_metric_coverage ... FAILED
-
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr09_replan_removing_pending_result_leaves_unreviewable_global_blocker' (150210379) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:111:9:
-任务已有 1 个当前有效模块结果；本次 answer 交付不能省略 resultIds，必须采用已验收模块或明确按模块修订后重新交付
-
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr13_pending_business_question_does_not_block_delivery' (150210383) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:148:103:
-called `Result::unwrap()` on an `Err` value: 仍有 1 个待答复的业务问题/审批，不能确认交付
 test real::phase_two_tests::phase_three_delivery::system_review::sr02_material_check_publishes_unverified_structured_values ... FAILED
 
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr07_frozen_module_dependency_is_not_enforced' (150210377) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:85:98:
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr04_numeric_checker_loses_sign_units_and_metric_identity' (150250210) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:9:122:
+called `Result::unwrap()` on an `Err` value: 模块正文/表格包含未经确认的数字：-1.21%、1.21元。请引用已确认 claim 的值，或把确有出处的日期/编号加入 content.allowedLiterals
+
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr08_renaming_standard_avoids_independent_review_constraint' (150250214) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:95:206:
+called `Result::unwrap()` on an `Err` value: 节点 liq：当前构建包含独立复核模块，主 Agent 不能用自定义标准替代模块能力；请使用 moduleId 选择模块，或委派给允许的专业角色
+test real::phase_two_tests::phase_three_delivery::system_review::sr04_numeric_checker_loses_sign_units_and_metric_identity ... FAILED
+test real::phase_two_tests::phase_three_delivery::system_review::sr08_renaming_standard_avoids_independent_review_constraint ... FAILED
+
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr11_multi_metric_requirement_accepts_only_one_metric' (150250217) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:128:220:
+called `Result::unwrap()` on an `Err` value: 标准 BOTH 要求 ["financials.metrics.current_ratio.latest", "financials.revenue"] 的已确认结果（至少 1 个期间，范围 未声明），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足
+
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr13_pending_business_question_does_not_block_delivery' (150250219) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:148:103:
+called `Result::unwrap()` on an `Err` value: 仍有 1 个待答复的业务问题/审批，不能确认交付
+
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr07_frozen_module_dependency_is_not_enforced' (150250213) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:85:98:
 called `Result::unwrap()` on an `Err` value: 节点 liq 选择的模块声明了前置模块 ["upstream"]；计划节点必须显式声明对应依赖
+test real::phase_two_tests::phase_three_delivery::system_review::sr11_multi_metric_requirement_accepts_only_one_metric ... FAILED
 
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr05_omitting_adoption_bypasses_checks_and_invalidation' (150210375) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:61:100:
-called `Result::unwrap()` on an `Err` value: 任务已有 1 个当前有效模块结果；本次 answer 交付不能省略 resultIds，必须采用已验收模块或明确按模块修订后重新交付
-test real::phase_two_tests::phase_three_delivery::system_review::sr12_direct_answer_cannot_apply_requirement_change_without_plan ... FAILED
-
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr01_confirm_ignores_new_unfinished_required_node' (150210371) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:25:115:
-called `Result::unwrap()` on an `Err` value: 任务仍有未完成模块：new_required。当前内容可作为对话进展，但不能作为已交付任务；请先完成并验收
-test real::phase_two_tests::phase_three_delivery::system_review::sr09_replan_removing_pending_result_leaves_unreviewable_global_blocker ... FAILED
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr06_title_injects_new_business_body_and_fakes_metric_coverage' (150250212) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:72:185:
+called `Result::unwrap()` on an `Err` value: 交付标题必须是单行纯文本（不超过 200 字符），不能插入 Markdown 标题或业务正文
 test real::phase_two_tests::phase_three_delivery::system_review::sr13_pending_business_question_does_not_block_delivery ... FAILED
 test real::phase_two_tests::phase_three_delivery::system_review::sr07_frozen_module_dependency_is_not_enforced ... FAILED
-test real::phase_two_tests::phase_three_delivery::system_review::sr05_omitting_adoption_bypasses_checks_and_invalidation ... FAILED
-test real::phase_two_tests::phase_three_delivery::system_review::sr01_confirm_ignores_new_unfinished_required_node ... FAILED
+test real::phase_two_tests::phase_three_delivery::system_review::sr06_title_injects_new_business_body_and_fakes_metric_coverage ... FAILED
 
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr15_document_waiting_confirmation_can_be_masked_by_answer' (150210403) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:166:90:
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr01_confirm_ignores_new_unfinished_required_node' (150250207) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:25:115:
+called `Result::unwrap()` on an `Err` value: 任务仍有未完成模块：new_required。当前内容可作为对话进展，但不能作为已交付任务；请先完成并验收
+
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr12_direct_answer_cannot_apply_requirement_change_without_plan' (150250218) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:136:78:
+called `Result::unwrap_err()` on an `Ok` value: Object {"affectedNodes": Array [], "planVersion": Number(0), "requirementVersion": Number(2), "roles": Array []}
+test real::phase_two_tests::phase_three_delivery::system_review::sr01_confirm_ignores_new_unfinished_required_node ... FAILED
+test real::phase_two_tests::phase_three_delivery::system_review::sr12_direct_answer_cannot_apply_requirement_change_without_plan ... FAILED
+
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr09_replan_removing_pending_result_leaves_unreviewable_global_blocker' (150250215) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:111:9:
+任务已有 1 个当前有效模块结果；本次 answer 交付不能省略 resultIds，必须采用已验收模块或明确按模块修订后重新交付
+test real::phase_two_tests::phase_three_delivery::system_review::sr09_replan_removing_pending_result_leaves_unreviewable_global_blocker ... FAILED
+
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr15_document_waiting_confirmation_can_be_masked_by_answer' (150250225) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:166:90:
 called `Result::unwrap()` on an `Err` value: 任务已有 1 个当前有效模块结果；本次 answer 交付不能省略 resultIds，必须采用已验收模块或明确按模块修订后重新交付
 test real::phase_two_tests::phase_three_delivery::system_review::sr15_document_waiting_confirmation_can_be_masked_by_answer ... FAILED
 
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr16_replacing_source_material_does_not_invalidate_delivery' (150210407) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:185:115:
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr16_replacing_source_material_does_not_invalidate_delivery' (150250226) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:185:115:
 called `Result::unwrap()` on an `Err` value: 任务仍有未完成模块：流动性核验。当前内容可作为对话进展，但不能作为已交付任务；请先完成并验收
 test real::phase_two_tests::phase_three_delivery::system_review::sr16_replacing_source_material_does_not_invalidate_delivery ... FAILED
 
-thread 'real::phase_two_tests::phase_three_delivery::system_review::sr17_rework_revalidates_before_changing_result_and_leaves_delivered_status' (150210408) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:203:9:
+thread 'real::phase_two_tests::phase_three_delivery::system_review::sr17_rework_revalidates_before_changing_result_and_leaves_delivered_status' (150250227) panicked at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/system-review/probes.rs:203:9:
 assertion `left == right` failed
   left: "NEEDS_REVIEW"
  right: "DELIVERED"
@@ -115,6 +115,6 @@ failures:
     real::phase_two_tests::phase_three_delivery::system_review::sr16_replacing_source_material_does_not_invalidate_delivery
     real::phase_two_tests::phase_three_delivery::system_review::sr17_rework_revalidates_before_changing_result_and_leaves_delivered_status
 
-test result: FAILED. 0 passed; 17 failed; 0 ignored; 0 measured; 302 filtered out; finished in 1.32s
+test result: FAILED. 0 passed; 17 failed; 0 ignored; 0 measured; 303 filtered out; finished in 1.26s
 
 error: test failed, to rerun pass `--bin af-server`

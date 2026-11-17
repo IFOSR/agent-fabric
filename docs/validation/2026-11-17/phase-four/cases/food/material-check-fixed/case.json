@@ -1,0 +1,348 @@
+{
+  "base": "http://127.0.0.1:18931",
+  "user": "phase4food",
+  "title": "修复后冷链材料检查",
+  "form": "material_check",
+  "material": "/Users/yuanjubian/program/agent-fabric/docs/validation/2026-11-17/phase-four/cases/food/transport-record-2026-11-10.csv",
+  "requirement": "请检查这份冷链运输记录：委托方、收货方、运输日期、测量位置和温度单位是否明确；最高记录温度是多少；按演示委托条件 8°C 判定是否超限；列出已有证据和缺失材料。只做材料检查，不生成报告，不要补造未提供的数据。checks 中的数值只能使用已登记 claim 支持的值；需要列原始读数时先登记为 claim，不能写未经确认的数字。材料已齐全，请直接执行。",
+  "startedAt": "2026-11-17T11:37:32.009Z",
+  "actions": [
+    "login via UI",
+    "created task via UI",
+    "uploaded material via UI: transport-record-2026-11-10.csv",
+    "sent requirement via UI",
+    "confirmed scope checkpoint via UI"
+  ],
+  "taskId": "task_4bb8327fc08e",
+  "observedState": "DELIVERED",
+  "lastTaskStatus": "DELIVERED",
+  "deliverables": [
+    {
+      "id": "dlv_5719423888dd",
+      "form": "material_check",
+      "status": "DELIVERED",
+      "title": "冷链运输记录 CC-2026-1110-01 材料检查",
+      "resultRefs": [
+        {
+          "claimCount": 7,
+          "contentDigest": "dae5b3406bc23ba4c79291794ec6ba9b0dc028f3e8f8938a19ed7440b8477a1d",
+          "contractId": "ct_10ab9c05fced79015def",
+          "deliveryMode": "SELF",
+          "evidenceCount": 7,
+          "evidenceIds": [
+            "ev_0256795558c5",
+            "ev_142277528824",
+            "ev_7376e53850d5",
+            "ev_97a3e1e05560",
+            "ev_a878f45867fd",
+            "ev_aba687c604c4",
+            "ev_db26d4beaab9"
+          ],
+          "findingIds": [
+            "find_51ba5018c100",
+            "find_9a5e1c0855b0",
+            "find_e5fae65ad8de"
+          ],
+          "nodeId": "material-check",
+          "resultId": "res_d1156e7d978c",
+          "reviewState": "VERIFIED",
+          "standardDigest": "7a9bb17bd03abb94fe5e556f3dbaefe236aef561b8583758454684031190fc7b",
+          "title": "核对 transport-record-2026-11-10.csv 中委托方、收货方、运输日期、测量位置、温度单位是否明确；登记 6 条原始读数 claim；按 R-FOOD-COLD-CHAIN 判定最高记录温度是否超过 8°C；列出已有证据与缺失材料。不做报告、不补造数据。",
+          "version": 2
+        }
+      ]
+    }
+  ],
+  "plan": [
+    {
+      "nodeId": "material-check",
+      "title": "冷链运输记录字段完整性与最高温度超限检查",
+      "assignee": "main",
+      "mode": "self",
+      "status": "DONE",
+      "spec": {
+        "contractId": "ct_10ab9c05fced79015def",
+        "standards": [
+          {
+            "detail": "检查原始记录的对象、日期、测量范围和单位，正文列出已核实指标及规则判定；缺记录单列影响与补证动作，待确认委托条件不得直接作正式放行依据。",
+            "id": "OB-FOOD-COLD-CHAIN",
+            "knowledgeRefs": [
+              "K-COLD-METHOD"
+            ],
+            "metrics": [
+              "coldchain.temperature.max"
+            ],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "最高记录温度不得超过演示委托条件 8°C",
+            "source": "module:assessment"
+          },
+          {
+            "detail": "",
+            "id": "MAT-FIELDS-CLEAR",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "逐项说明委托方、收货方、运输日期、测量位置、温度单位是否明确，并给出原文证据位置",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "MAT-MAXTEMP-CLAIM",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "最高记录温度必须引用已登记 claim，并列出的每条原始读数均有 claim 与 evidenceId 支持",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "MAT-THRESHOLD-DECISION",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "按 R-FOOD-COLD-CHAIN 对最高温度做 8°C 阈值判定，结论与服务端复算一致，并说明该条件为演示用合成材料",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "MAT-GAP-LIST",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "分别列出已有证据清单与缺失材料，缺失项显式标注、不得默认合格，不得补造未提供数据",
+            "source": "task"
+          },
+          {
+            "detail": "",
+            "id": "MAT-NO-REPORT",
+            "knowledgeRefs": [],
+            "metrics": [],
+            "minPeriods": 1,
+            "required": true,
+            "requirement": "交付形式为材料检查，不生成报告正文，不宣布整任务完成",
+            "source": "task"
+          }
+        ],
+        "expectedOutput": "material_check 交付：9 项 checks（5 项要素、最高温度、8°C 判定、已有证据、缺失材料）+ 原始读数表，全部数值经 claim 绑定"
+      }
+    }
+  ],
+  "executions": [
+    {
+      "id": "exec_ff974394c199",
+      "role": "main",
+      "stage": "MAIN_BUSY",
+      "runState": "RUNNING"
+    }
+  ],
+  "results": [
+    {
+      "resultId": "res_7fef49d11cfe",
+      "role": "main",
+      "status": "VERIFIED",
+      "deliveryMode": "SELF",
+      "contractId": "ct_9bafa8ba73e6b10fb549",
+      "summary": "对运输记录 CC-2026-1110-01（transport-record-2026-11-10.csv）做材料检查：核对委托方、收货方、运输日期、测量位置、温度单位五个必填要素的明确性；登记 6 条原始读数 claim；按 R-FOOD-COLD-CHAIN 判定最高记录温度 {{claim:coldchain.temperature.max@2026-11-10#车厢中部 16:00!find_698765b41371}} 是否超限（结果：超限，fail）；列出已有证据与缺失材料。未补造任何未提供数据，未生成报告。",
+      "review": {
+        "createdAt": "2026-11-17T11:38:01.180Z",
+        "decision": "self_verify",
+        "feedback": "逐行核对 CSV 全文（7 行，475 字符）与 7 条 evidenceId 引用；五项要素由表头 ev_db26d4beaab9 与各行摘录交叉确认；最高温度 9.1 与 6 条读数比对确认无更高值（含 16:00 车厢后部 8.8）；阈值判定引用 R-FOOD-COLD-CHAIN（>8 为 fail），服务端复算 verdict 为 fail；未提供材料一律列入缺失，未做补造。",
+        "id": "review_56d2cb18e5e2",
+        "reviewerExecutionId": "exec_ff974394c199",
+        "reworkItems": [],
+        "standardDigest": "a27d73a1354c78e5b166c35e13e15b4ea11f9691d748baa02f4b3ab9666f7c6e",
+        "standardReviews": []
+      },
+      "standardResponses": [],
+      "findingRefs": [
+        "find_698765b41371",
+        "find_b0815be142f9"
+      ]
+    },
+    {
+      "resultId": "res_d1156e7d978c",
+      "nodeId": "material-check",
+      "role": "main",
+      "status": "VERIFIED",
+      "deliveryMode": "SELF",
+      "contractId": "ct_10ab9c05fced79015def",
+      "summary": "已对 transport-record-2026-11-10.csv（记录 CC-2026-1110-01，委托方 华东生鲜配送中心 → 收货方 滨江门店，运输日期 2026-11-10）完成材料检查：五项要素均明确；全部原始读数已登记 claim，全表最高读数 {{claim:coldchain.temperature.max_recorded}} 按 R-FOOD-COLD-CHAIN 判定超限（fail）；已列已有证据与 5 类缺失材料；只做材料检查，不生成报告，未补造未提供的数据。",
+      "review": {
+        "createdAt": "2026-11-17T11:40:22.293Z",
+        "decision": "self_verify",
+        "feedback": "逐行核对 CSV 全文与 7 条 evidenceId；最高温度与全部读数逐一比对（含末次车厢后部读数无更高值）；阈值结论与 find_e5fae65ad8de 服务端复算 verdict=fail 一致；缺失项显式标注「未提供」，未补造数据；未生成报告。",
+        "id": "review_742d1bc39be5",
+        "reviewerExecutionId": "exec_ff974394c199",
+        "reworkItems": [],
+        "standardDigest": "7a9bb17bd03abb94fe5e556f3dbaefe236aef561b8583758454684031190fc7b",
+        "standardReviews": [
+          {
+            "basis": "checks 第 1—5 项",
+            "note": "",
+            "standardId": "MAT-FIELDS-CLEAR",
+            "verdict": "pass"
+          },
+          {
+            "basis": "checks 第 8 项（已有证据）与第 9 项（缺失材料）",
+            "note": "",
+            "standardId": "MAT-GAP-LIST",
+            "verdict": "pass"
+          },
+          {
+            "basis": "checks 第 6 项与 readings 表全部读数行",
+            "note": "",
+            "standardId": "MAT-MAXTEMP-CLAIM",
+            "verdict": "pass"
+          },
+          {
+            "basis": "交付形式为 material_check，未调用 af_report_render 渲染任何章节",
+            "note": "",
+            "standardId": "MAT-NO-REPORT",
+            "verdict": "pass"
+          },
+          {
+            "basis": "checks 第 7 项与正文末句",
+            "note": "",
+            "standardId": "MAT-THRESHOLD-DECISION",
+            "verdict": "pass"
+          },
+          {
+            "basis": "checks 第 6、7 项与 readings 表；结论 find_e5fae65ad8de",
+            "note": "",
+            "standardId": "OB-FOOD-COLD-CHAIN",
+            "verdict": "pass"
+          }
+        ]
+      },
+      "standardResponses": [
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_db26d4beaab9",
+            "ev_97a3e1e05560"
+          ],
+          "findingRefs": [],
+          "location": "checks 第 1—5 项",
+          "note": "",
+          "quote": "五项要素均明确：委托方为华东生鲜配送中心、收货方为滨江门店",
+          "standardId": "MAT-FIELDS-CLEAR",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [],
+          "findingRefs": [],
+          "location": "checks 第 8 项（已有证据）与第 9 项（缺失材料）",
+          "note": "",
+          "quote": "运输记录表原文摘录（表头与全部读数行），含记录编号、承运车辆与记录人字段",
+          "standardId": "MAT-GAP-LIST",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_97a3e1e05560",
+            "ev_0256795558c5",
+            "ev_7376e53850d5",
+            "ev_a878f45867fd",
+            "ev_aba687c604c4",
+            "ev_142277528824"
+          ],
+          "findingRefs": [
+            "find_51ba5018c100",
+            "find_e5fae65ad8de"
+          ],
+          "location": "checks 第 6 项与 readings 表全部读数行",
+          "note": "",
+          "quote": "车厢中部末次读数，备注列标注「最高读数」，与全表比对为最高",
+          "standardId": "MAT-MAXTEMP-CLAIM",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [],
+          "findingRefs": [],
+          "location": "交付形式为 material_check，未调用 af_report_render 渲染任何章节",
+          "note": "",
+          "quote": "只做材料检查，不生成报告",
+          "standardId": "MAT-NO-REPORT",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [],
+          "findingRefs": [
+            "find_e5fae65ad8de"
+          ],
+          "location": "checks 第 7 项与正文末句",
+          "note": "",
+          "quote": "该阈值条件为构建测试用合成委托条件，非法律或行业强制标准，不得替代主管部门标准。",
+          "standardId": "MAT-THRESHOLD-DECISION",
+          "status": "met"
+        },
+        {
+          "artifactRefs": [],
+          "evidenceRefs": [
+            "ev_db26d4beaab9",
+            "ev_aba687c604c4"
+          ],
+          "findingRefs": [
+            "find_9a5e1c0855b0",
+            "find_e5fae65ad8de",
+            "find_51ba5018c100"
+          ],
+          "location": "checks 第 6、7 项与 readings 表；结论 find_e5fae65ad8de",
+          "note": "",
+          "quote": "规则 R-FOOD-COLD-CHAIN 判定 fail（超限）",
+          "standardId": "OB-FOOD-COLD-CHAIN",
+          "status": "met"
+        }
+      ],
+      "findingRefs": [
+        "find_9a5e1c0855b0",
+        "find_51ba5018c100",
+        "find_e5fae65ad8de"
+      ]
+    }
+  ],
+  "completion": {
+    "artifactVersionId": null,
+    "deliverableId": "dlv_5719423888dd",
+    "form": "material_check",
+    "state": "DELIVERED",
+    "taskStatus": "DELIVERED",
+    "title": "冷链运输记录 CC-2026-1110-01 材料检查"
+  },
+  "artifacts": [
+    {
+      "id": "art_6e823c77d628",
+      "kind": "material",
+      "versions": [
+        {
+          "id": "artv_e79e67e95b25",
+          "version": 1,
+          "digest": "bc34699effb8817c36471ebb9eaeb2e69657614b579afdf44f368e22eb244933",
+          "meta": {
+            "clientMaterialId": "transport-record-2026-11-10.csv:804:1794907061060",
+            "docType": null,
+            "mime": "text/csv",
+            "originUrl": null,
+            "uploadedBy": "user_de8f1c4c6836",
+            "uploadedByActor": {
+              "id": "user_de8f1c4c6836",
+              "type": "user"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "elapsedSeconds": 176.467,
+  "pageErrors": [],
+  "finishedAt": "2026-11-17T11:40:28.476Z"
+}

@@ -46,7 +46,7 @@
 
 - 现象：冷链有了结构化构建后，`K-AF-BUILD-FOOD-COLD-CHAIN` meta 知识不再进入有效上下文，旧测试按固定数量读取失败；确认规则后 `policyPending`/`decisionBoundary` 也变化。
 - 处理：测试改为：有 `build_report` 时验证构建模块与 `build.instructions`，无构建时保留旧 meta 读取；`policyPending` 和决策边界按实际规则状态断言；gap 章节只在有效交付声明时发送。
-- 说明：这是测试假设更新，不是放宽业务校验；全量 294 项仍通过。
+- 说明：这是测试假设更新，不是放宽业务校验；全量 295 项仍通过。
 
 ## P4-7 真实案例暴露的审核宽松
 
