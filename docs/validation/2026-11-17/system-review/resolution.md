@@ -36,7 +36,7 @@
 | A03 | 未完成 | 新文档组装记录 templateDigest，但未逐项执行 required_headings/requiredTables；当前主要依赖模块内容和标准检查。 |
 | A04 | 部分修复 | `adopted_result` 优先使用 `frozen.findings` 的 claims 和 `frozen.evidence`，live findings 只用于判断是否仍适用；提交内联 findings 的完整冻结仍需继续审计。 |
 | A05 | 部分修复 | Pi `af_deliver` 删除未使用的 `data`，补 `allowedLiterals`、回执 `effect`，描述改为“有模块时不得省略 resultIds”；结果展示仍以 JSON 为主。 |
-| A06 | 未完成 | 事务外读取、事务内写入的并发间隙未做屏障测试；列为待验证风险，不宣称并发安全。 |
+| A06 | 部分修复 | `af_deliver_self`/`af_submit_result` 的写事务内已重查当前契约、依赖、需求版本和 finding 有效性；尚未做可控屏障并发测试，不宣称并发安全。 |
 
 ## 第四阶段证据缺口
 

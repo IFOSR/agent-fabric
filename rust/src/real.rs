@@ -8517,6 +8517,38 @@ fn tool_deliver_self(state: &AppState, id: &ExecIdentity, args: &Value) -> Resul
         .collect();
     let verification_note = args["verificationNote"].as_str().unwrap_or(summary);
     state.db.write(|tx| {
+        // Re-check the mutable preconditions inside the same write transaction.
+        if let Some(spec) = &spec {
+            require_current_contract(
+                &tx.tx,
+                &id.task_id,
+                &spec.node_id,
+                &spec.contract_id,
+                &spec.standard_digest,
+                "本次自做结果",
+            )?;
+            if let Some(blocker) = dependency_blocker(&tx.tx, &id.task_id, &spec.node_id)? {
+                bail!("不能完成 {}：{}", spec.node_id, blocker);
+            }
+        }
+        let live_requirement: i64 = tx.tx.query_row(
+            "SELECT requirement_version FROM tasks WHERE id=?",
+            params![id.task_id],
+            |row| row.get(0),
+        )?;
+        if live_requirement != requirement {
+            bail!("需求在自做核验过程中已变化，请按当前需求重新提交");
+        }
+        for fid in &all_finding_refs {
+            let count: i64 = tx.tx.query_row(
+                "SELECT COUNT(*) FROM findings WHERE id=? AND task_id=? AND execution_id=? AND state='CONFIRMED'",
+                params![fid, id.task_id, id.execution_id],
+                |row| row.get(0),
+            )?;
+            if count == 0 {
+                bail!("findingRefs {} 在写入前已失效或被其他操作改变", fid);
+            }
+        }
         let version: i64 = tx.tx.query_row(
             "SELECT COALESCE(MAX(version),0)+1 FROM execution_results WHERE execution_id=?",
             params![id.execution_id],
@@ -9015,6 +9047,35 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         &content,
     )?;
     state.db.write(|tx| {
+        if let Some(spec) = &spec {
+            require_current_contract(
+                &tx.tx,
+                &id.task_id,
+                &spec.node_id,
+                &spec.contract_id,
+                &spec.standard_digest,
+                "本次提交",
+            )?;
+            verify_dependency_refs(&tx.tx, &id.task_id, &dependency_refs)?;
+        }
+        let live_requirement: i64 = tx.tx.query_row(
+            "SELECT requirement_version FROM tasks WHERE id=?",
+            params![id.task_id],
+            |row| row.get(0),
+        )?;
+        if live_requirement != requirement {
+            bail!("需求在提交过程中已变化，请按当前需求重新提交");
+        }
+        for fid in &all_finding_refs {
+            let count: i64 = tx.tx.query_row(
+                "SELECT COUNT(*) FROM findings WHERE id=? AND task_id=? AND execution_id=? AND state='CONFIRMED'",
+                params![fid, id.task_id, id.execution_id],
+                |row| row.get(0),
+            )?;
+            if count == 0 {
+                bail!("findingRefs {} 在写入前已失效或被其他操作改变", fid);
+            }
+        }
         let version: i64 = tx.tx.query_row("SELECT COALESCE(MAX(version),0)+1 FROM execution_results WHERE execution_id=?", params![id.execution_id], |row| row.get(0))?;
         tx.tx.execute(
             "INSERT INTO execution_results (id,task_id,execution_id,version,requirement_version,summary,findings,artifact_refs,evidence_refs,unresolved,review_state,review_record_id,standard_digest,task_contract_id,finding_refs,content,frozen,revision_of,standard_responses,dependency_refs,delivery_mode,plan_node_id,created_at)
