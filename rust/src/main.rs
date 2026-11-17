@@ -4,7 +4,7 @@ mod audit;
 mod auth;
 mod calculation;
 mod config;
-mod credit_decision;
+mod decision;
 mod db;
 mod delivery;
 mod domain;

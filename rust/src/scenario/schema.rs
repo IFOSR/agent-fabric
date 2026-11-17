@@ -170,7 +170,7 @@ pub struct DeliveryDef {
     #[serde(default)]
     pub instructions: String,
     #[serde(default)]
-    pub decision_policy: Option<crate::credit_decision::DecisionPolicy>,
+    pub decision_policy: Option<crate::decision::DecisionPolicy>,
     /// Explicit authorization for supervisor composition; legacy tasks stay manual.
     #[serde(default)]
     pub auto_compose: bool,

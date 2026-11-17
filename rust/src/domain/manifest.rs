@@ -136,7 +136,7 @@ pub struct DeliveryAsset {
     #[serde(default)]
     pub instructions: String,
     #[serde(default)]
-    pub decision_policy: Option<crate::credit_decision::DecisionPolicy>,
+    pub decision_policy: Option<crate::decision::DecisionPolicy>,
     #[serde(default)]
     pub auto_compose: Option<bool>,
     #[serde(default)]
@@ -304,7 +304,7 @@ pub struct ComposedKnowledge {
 #[derive(Debug, Clone, Default)]
 pub struct ComposedDelivery {
     pub instructions: String,
-    pub decision_policy: Option<crate::credit_decision::DecisionPolicy>,
+    pub decision_policy: Option<crate::decision::DecisionPolicy>,
     pub auto_compose: Option<bool>,
     pub completion_target: String,
     pub obligations: Vec<crate::assurance::Obligation>,

@@ -32,7 +32,7 @@
 | 编号 | 状态 | 说明 |
 |---|---|---|
 | A01 | 模块化任务已收口 | 模块化任务的旧报告确认路径已停用；`af_report_render` 对带模块契约的任务直接拒绝，必须走 `af_deliver` 与“依据与交付”。纯旧任务保留读取/兼容写入，不能宣称历史路径已迁移。 |
-| A02 | 未完成 | `assurance.rs`、旧恢复提示、Pi 旧报告工具描述仍有信贷语义；本阶段未迁移。 |
+| A02 | 部分修复 | 通用决策引擎由 `credit_decision` 更名为 `decision`，核心不再引用信贷命名的模块；`assurance.rs`、旧恢复提示、Pi 旧报告工具描述仍有信贷语义，完整迁移未完成。 |
 | A03 | 未完成 | 新文档组装记录 templateDigest，但未逐项执行 required_headings/requiredTables；当前主要依赖模块内容和标准检查。 |
 | A04 | 部分修复 | `adopted_result` 优先使用 `frozen.findings` 的 claims 和 `frozen.evidence`，live findings 只用于判断是否仍适用；提交内联且确认的 findings 已补入 frozen 引用集合。 |
 | A05 | 部分修复 | Pi `af_deliver` 删除未使用的 `data`，补 `allowedLiterals`、回执 `effect`，描述改为“有模块时不得省略 resultIds”；结果展示仍以 JSON 为主。 |

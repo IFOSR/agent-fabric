@@ -273,7 +273,7 @@ pub fn assess(
         .filter(|f| f["state"] == "CONFIRMED")
         .collect();
     let all_claims = crate::report::claims(&confirmed);
-    let decision = crate::credit_decision::resolve(effective, findings, sections);
+    let decision = crate::decision::resolve(effective, findings, sections);
     let declined = decision["status"] == "declined";
     let mut errors = Vec::<String>::new();
     let mut rows = Vec::new();
@@ -826,8 +826,8 @@ mod tests {
             {"metric":"prior_profit","value":-80,"unit":"cny","entity":"company","period":"2025","scope":"合并","evidenceId":"ev"},
             {"metric":"gate","value":-1,"unit":"times","entity":"company","period":"2025","scope":"合并","evidenceId":"ev"}
         ]);
-        e.delivery.decision_policy=Some(crate::credit_decision::DecisionPolicy {
-            knowledge_ref:"policy".into(),gates:vec![crate::credit_decision::Gate {
+        e.delivery.decision_policy=Some(crate::decision::DecisionPolicy {
+            knowledge_ref:"policy".into(),gates:vec![crate::decision::Gate {
                 id:"interest".into(),metric:"gate".into(),unit:"times".into(),minimum:1.5,exclusive:false,years:1,
             }],..Default::default()
         });
@@ -898,9 +898,9 @@ mod tests {
     #[test]
     fn refusal_keeps_required_years_subject_scope_and_industry_context_separate() {
         let (mut e, mut f, mut s) = fixture();
-        e.delivery.decision_policy = Some(crate::credit_decision::DecisionPolicy {
+        e.delivery.decision_policy = Some(crate::decision::DecisionPolicy {
             knowledge_ref: "policy".into(),
-            gates: vec![crate::credit_decision::Gate {
+            gates: vec![crate::decision::Gate {
                 id: "interest".into(),
                 metric: "gate".into(),
                 unit: "times".into(),

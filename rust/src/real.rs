@@ -11053,7 +11053,7 @@ fn render_report_candidate(state: &AppState, id: &ExecIdentity, args: &Value) ->
                 "## 阅读说明",
                 &format!(
                     "{}## 阅读说明",
-                    crate::credit_decision::markdown(&assurance["decision"])
+                    crate::decision::markdown(&assurance["decision"])
                 ),
                 1,
             );

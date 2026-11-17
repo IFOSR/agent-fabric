@@ -2417,9 +2417,9 @@ fn refusal_cannot_bypass_full_report_and_can_publish_only_its_satisfied_contract
     let mut e = (*state.scenarios.for_task(&id.task_id).unwrap().unwrap()).clone();
     e.delivery.completion_target = "formal_decision".into();
     e.delivery.auto_compose = true;
-    e.delivery.decision_policy = Some(crate::credit_decision::DecisionPolicy {
+    e.delivery.decision_policy = Some(crate::decision::DecisionPolicy {
         knowledge_ref: "K-PV-DECISION-RESOLUTION".into(),
-        gates: vec![crate::credit_decision::Gate {
+        gates: vec![crate::decision::Gate {
             id: "cash".into(),
             metric: "financials.cashflow.operating_net".into(),
             unit: "cny".into(),
