@@ -9019,6 +9019,17 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
     for f in &findings {
         committed.push(commit_finding(state, id, f, Some(&result_id), false)?);
     }
+    // Inline findings created by this submission are part of the frozen fact
+    // payload too, not only findings referenced before the write.
+    for item in &committed {
+        if item["state"].as_str() == Some("CONFIRMED") {
+            if let Some(fid) = item["findingId"].as_str() {
+                if !all_finding_refs.iter().any(|existing| existing == fid) {
+                    all_finding_refs.push(fid.to_string());
+                }
+            }
+        }
+    }
     let revision_of = {
         let node = execution
             .as_ref()
@@ -10028,6 +10039,22 @@ fn selected_report_findings<'a>(
 }
 
 fn tool_report_render(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
+    // New module-contract tasks complete through af_deliver. Keep the legacy
+    // report renderer read-only for historical tasks; do not let it become a
+    // second, unchecked publication/confirmation path for new tasks.
+    let modular: i64 = state.db.read(|c| {
+        c.query_row(
+            "SELECT (SELECT COUNT(*) FROM task_specs WHERE task_id=? AND module_id IS NOT NULL)
+                  + (SELECT COUNT(*) FROM deliverables WHERE task_id=?)",
+            params![id.task_id, id.task_id],
+            |row| row.get(0),
+        )
+    })?;
+    if modular > 0 {
+        bail!(
+            "该任务已使用模块化契约；af_report_render 旧写入路径已停用，请用 af_deliver 交付已验收模块并在“依据与交付”确认"
+        );
+    }
     report_validation::render(state, id, &normalize_report_section_args(args)?)
 }
 
@@ -18062,6 +18089,8 @@ mod phase_two_tests {
             tool_plan(&state, &id, &json!({"nodes":[metric_node("main")]})).unwrap();
             let fid = confirmed_metric(&state, &id.task_id, &id.execution_id, "f", "e", "financials.metrics.current_ratio.latest");
             let result = tool_deliver_self(&state, &id, &json!({"nodeId":"liq","summary":"完成","content":{"body":"流动比率 1.21 倍"},"standardResponses":[{"standardId":"STD-LIQUIDITY","status":"met","findingRefs":[fid]}]})).unwrap();
+            let legacy = tool_report_render(&state, &id, &json!({"title":"旧报告","sections":[]})).unwrap_err();
+            assert!(legacy.to_string().contains("模块化契约"), "{legacy}");
             assert!(tool_deliver(&state, &id, &json!({"form":"document","title":"标题\n## 注入","resultIds":[result["resultId"]]})).is_err());
 
             let node = json!({"nodeId":"both","title":"两指标","assignee":"main","standards":[{"id":"BOTH","requirement":"必须提供两个指标","metrics":["financials.metrics.current_ratio.latest","financials.revenue"]}]});
