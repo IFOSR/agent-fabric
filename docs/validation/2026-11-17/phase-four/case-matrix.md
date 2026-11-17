@@ -12,7 +12,7 @@
 | C4 | 信贷限定 | 文档（修复后） | `task_764a20b16afe` | DELIVERED；模板/数值检查通过 | [cases/credit/document-fixed](cases/credit/document-fixed/) |
 | C5 | 信贷限定 | 文档前置试验 | `task_61c672b3ebee` | 早期返工/占位符问题证据，不纳入最终 | [cases/credit/document](cases/credit/document/) |
 | F1 | 食品冷链 | 材料检查（修复后） | `task_4bb8327fc08e` | DELIVERED，9.1°C > 8°C | [cases/food/material-check-fixed](cases/food/material-check-fixed/) |
-| F2 | 食品冷链 | 材料检查（委派） | `task_339db5aed708` | DELIVERED，domain-reviewer ACCEPTED | [cases/food/material-check-delegated](cases/food/material-check-delegated/) |
+| F2 | 食品冷链 | 材料检查（委派，修复后） | `task_b57ea4e6784d` | DELIVERED；domain-reviewer 一次返工后 ACCEPTED | [cases/food/material-check-delegated-fixed](cases/food/material-check-delegated-fixed/) |
 | F3 | 食品冷链 | 文档（修复后） | `task_5e64b3fa86bb` | DELIVERED，9.1°C，模板小节/表格检查通过 | [cases/food/document-fixed](cases/food/document-fixed/) |
 | F4 | 食品冷链 | 文档 + 显式接管 | `task_1b9b8117e2a4` | DELIVERED，计划 v2 记录接管原因 | [cases/food/document](cases/food/document/) |
 

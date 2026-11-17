@@ -6,7 +6,7 @@
 
 **第四阶段限定案例通过；整体升级尚未完成。**
 
-> 2026-11-17 系统复核见 [system-review/resolution.md](../system-review/resolution.md)：R01—R13 已修复并加入常规回归（295 passed），原始 17 个反例均不再复现；A01—A05 已收口或基本收口，A06 已加屏障检查和写入后复核，但仍未做生产并发压测。**下表 C1—C4、F1、F3 已在修复后的代码上重跑**；F2/F4 的委派/接管证据采集于修复前，仍需按最终代码重跑或明确标注为过程证据。
+> 2026-11-17 系统复核见 [system-review/resolution.md](../system-review/resolution.md)：R01—R13 已修复并加入常规回归（295 passed），原始 17 个反例均不再复现；A01—A05 已收口或基本收口，A06 已加屏障检查和写入后复核，但仍未做生产并发压测。**下表 C1—C4、F1—F3 已在修复后的代码上重跑**；F4 的接管证据采集于修复前，作为过程证据保留，尚需最终代码下的接管案例。
 
 同一套通用框架分别在两个隔离环境运行：
 
@@ -50,7 +50,7 @@
 | C3 信贷材料检查 | `task_ade8815a1760` | material_check | DELIVERED，无报告 | 136 | [cases/credit/material-check-fixed](cases/credit/material-check-fixed/) |
 | C4 信贷文档（最终） | `task_764a20b16afe` | document | DELIVERED；模板/数值检查通过 | 302 | [cases/credit/document-fixed](cases/credit/document-fixed/) |
 | F1 冷链材料检查 | `task_4bb8327fc08e` | material_check | DELIVERED，9.1°C > 8°C | 176 | [cases/food/material-check-fixed](cases/food/material-check-fixed/) |
-| F2 冷链委派材料检查 | `task_339db5aed708` | material_check | DELIVERED；domain-reviewer ACCEPTED | 347.4 | [cases/food/material-check-delegated](cases/food/material-check-delegated/) |
+| F2 冷链委派材料检查 | `task_b57ea4e6784d` | material_check | DELIVERED；domain-reviewer 一次返工后 ACCEPTED | 796 | [cases/food/material-check-delegated-fixed](cases/food/material-check-delegated-fixed/) |
 | F3 冷链文档（最终） | `task_5e64b3fa86bb` | document | DELIVERED，9.1°C，模板小节/表格通过 | 148 | [cases/food/document-fixed](cases/food/document-fixed/) |
 | F4 冷链文档 + 显式接管 | `task_1b9b8117e2a4` | document | DELIVERED；计划 v2 记录接管理由 | 480.6 | [cases/food/document](cases/food/document/) |
 
