@@ -3,16 +3,16 @@
   "documentTask": "task_phase3_ui",
   "answerTask": "task_phase3_answer",
   "completionBefore": {
-    "artifactVersionId": "artv_772d086cc4ec",
-    "deliverableId": "dlv_8de7566c7f6a",
+    "artifactVersionId": "artv_d9de4a4dab74",
+    "deliverableId": "dlv_8d2262eb1517",
     "form": "document",
     "state": "AWAITING_USER_REVIEW",
     "taskStatus": "REVIEWING",
     "title": "流动性交付文档"
   },
   "completionAfter": {
-    "artifactVersionId": "artv_772d086cc4ec",
-    "deliverableId": "dlv_8de7566c7f6a",
+    "artifactVersionId": "artv_d9de4a4dab74",
+    "deliverableId": "dlv_8d2262eb1517",
     "form": "document",
     "state": "DELIVERED",
     "taskStatus": "DELIVERED",
@@ -21,23 +21,23 @@
   "adoptions": [
     {
       "nodeId": "liq",
-      "resultId": "res_29c6f70a82bc",
+      "resultId": "res_1682e8518598",
       "version": 1,
       "deliveryMode": "SELF",
-      "standardDigest": "b75dd8fd270d91ecdd182fcefe7a23d5bfb32265ef2500e76aabf2a8cbb31fc2"
+      "standardDigest": "2019e0131dd3e4330e01bcb310a7601bddeef8f4a1aa3b142de85df2c0a83220"
     },
     {
       "nodeId": "summary",
-      "resultId": "res_5361d1be1562",
+      "resultId": "res_863556216281",
       "version": 2,
       "deliveryMode": "SELF",
-      "standardDigest": "cec1041b042f39b0c109967aa88bf503a065b4339a20172f7205a7a69db9a44f"
+      "standardDigest": "3467b461342458205166e9edc9da28a6051b51a7505b87cc2c49275e77d6cfd7"
     }
   ],
-  "artifactDigest": "71d39b5e96bb2a8cc6699d6f983717e430d22dfa1890647b0e0a97f8b25306f2",
+  "artifactDigest": "125d870e4e373c2757fcae7ea9485860e75bf0f6e363deaf6f9f6b85cf597f5e",
   "answerDelivery": {
     "artifactVersionId": null,
-    "deliverableId": "dlv_24155af2576e",
+    "deliverableId": "dlv_b318b4d1afb9",
     "form": "answer",
     "state": "DELIVERED",
     "taskStatus": "DELIVERED",
