@@ -1149,11 +1149,40 @@ export function DeliverablesPanel({ snap }: { snap: Snapshot }) {
           </div>
           {item.reviewReason && <div className="deliverable-review">需要复核：{item.reviewReason}</div>}
           {item.form === 'answer' && item.content?.text && <div className="deliverable-body">{String(item.content.text)}</div>}
-          {item.form === 'calculation' && item.content?.data && (
-            <details className="deliverable-detail"><summary>结构化结果</summary><pre>{JSON.stringify(item.content.data, null, 2)}</pre></details>
-          )}
+          {item.form === 'calculation' && item.content?.data && (() => {
+            const data = item.content.data as Record<string, unknown>;
+            const metrics = Array.isArray(data.metrics) ? data.metrics as Array<Record<string, unknown>> : [];
+            const scalars = Object.entries(data).filter(([key, value]) => key !== 'metrics' && (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'));
+            return (
+              <div className="deliverable-detail">
+                {metrics.length > 0 && (
+                  <table className="deliverable-table">
+                    <thead><tr><th>指标</th><th>数值</th><th>单位</th><th>期间</th><th>口径</th></tr></thead>
+                    <tbody>{metrics.map((metric, index) => (
+                      <tr key={index}>
+                        <td>{String(metric.metric ?? '')}</td>
+                        <td className="mono">{String(metric.value ?? '')}</td>
+                        <td>{String(metric.unit ?? '')}</td>
+                        <td>{String(metric.period ?? '')}</td>
+                        <td>{String(metric.scope ?? '')}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                )}
+                {scalars.length > 0 && <dl className="deliverable-kv">{scalars.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{String(value)}</dd></div>)}</dl>}
+              </div>
+            );
+          })()}
           {item.form === 'material_check' && Array.isArray(item.content?.checks) && item.content.checks.length > 0 && (
-            <ul className="deliverable-checks">{item.content.checks.map((check: any, index: number) => <li key={index}>{typeof check === 'string' ? check : JSON.stringify(check)}</li>)}</ul>
+            <table className="deliverable-table">
+              <thead><tr><th>检查项</th><th>结论</th><th>说明</th></tr></thead>
+              <tbody>{item.content.checks.map((check: any, index: number) => {
+                if (typeof check === 'string') return <tr key={index}><td colSpan={3}>{check}</td></tr>;
+                const conclusion = check.value ?? check.result ?? check.status ?? '';
+                const detail = check.note ?? check.detail ?? (check.conclusion && check.conclusion !== conclusion ? check.conclusion : '');
+                return <tr key={index}><td>{String(check.item ?? check.name ?? '检查项')}</td><td>{String(conclusion)}</td><td>{String(detail)}</td></tr>;
+              })}</tbody>
+            </table>
           )}
           {item.form === 'operation' && item.content?.receipt && (
             <div className="hint mono">操作回执：{item.content.receipt.toolCallId} · {item.content.receipt.state} · {item.content.receipt.operationId}</div>

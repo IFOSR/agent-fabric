@@ -8545,6 +8545,7 @@ fn tool_deliver_self(state: &AppState, id: &ExecIdentity, args: &Value) -> Resul
         &standard_responses,
         &dependency_refs,
         &all_finding_refs,
+        &evidence_refs,
         &content,
     )?;
     let revision_of = if node_id.is_empty() {
@@ -8688,6 +8689,7 @@ fn build_result_frozen(
     responses: &[Value],
     dependency_refs: &[Value],
     finding_ids: &[String],
+    direct_evidence: &[String],
     content: &Value,
 ) -> Result<Value> {
     let task = task_row(&state.db, task_id)?;
@@ -8736,6 +8738,9 @@ fn build_result_frozen(
             "state": row["state"],
             "claims": claims.iter().map(|c| json!({"metric": c["metric"], "value": c["value"], "unit": c["unit"], "period": c["period"], "scope": c["scope"], "entity": c["entity"]})).collect::<Vec<_>>(),
         }));
+    }
+    for eid in direct_evidence {
+        evidence_ids.insert(eid.to_string());
     }
     for response in responses {
         for eid in response["evidenceRefs"].as_array().into_iter().flatten().filter_map(Value::as_str) {
@@ -9114,6 +9119,7 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         &standard_responses,
         &dependency_refs,
         &all_finding_refs,
+        &evidence_refs,
         &content,
     )?;
     state.db.write(|tx| {

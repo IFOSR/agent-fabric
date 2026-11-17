@@ -1363,6 +1363,10 @@ button:disabled { cursor: not-allowed; }
 .deliverable-body { font-size: 12px; white-space: pre-wrap; line-height: 1.7; }
 .deliverable-detail pre { max-height: 240px; overflow: auto; font-size: 11px; background: var(--panel-soft, #f8fafc); padding: 8px; border-radius: 6px; }
 .deliverable-checks { margin: 0; padding-left: 18px; font-size: 11.5px; }
+.deliverable-kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 6px 0 0; font-size: 11.5px; }
+.deliverable-kv div { display: contents; }
+.deliverable-kv dt { color: var(--muted, #64748b); }
+.deliverable-kv dd { margin: 0; overflow-wrap: anywhere; }
 .deliverable-adopted { display: grid; gap: 4px; }
 .deliverable-table { border-collapse: collapse; width: 100%; font-size: 11px; }
 .deliverable-table th, .deliverable-table td { border-bottom: 1px solid var(--border); padding: 4px 6px; text-align: left; overflow-wrap: anywhere; }
