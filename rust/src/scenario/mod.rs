@@ -22,6 +22,10 @@ pub struct RoleDecl {
     pub name: Option<String>,
     #[serde(default)]
     pub description: Option<String>,
+    /// When this role should be delegated to. Read from the scenario asset so the
+    /// runtime catalog carries a reviewable responsibility list.
+    #[serde(default)]
+    pub when_to_use: Option<String>,
     #[serde(default)]
     pub model_profile: Option<String>,
     #[serde(default)]

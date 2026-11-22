@@ -539,11 +539,11 @@
       "absolute": 1e-08,
       "relative": 1e-08
     },
-    "claim": "financials.metrics.ebitda.latest",
+    "claim": "financials.metrics.ebitda.disclosed_four",
     "unit": "cny",
     "category": "calculation",
     "severity": "error",
-    "businessMeaning": "四项完整披露口径EBITDA；有额外摊销时须用完整公式",
+    "businessMeaning": "四项披露范围 EBITDA，单独列示；不得替代完整口径 EBITDA 或用于其利润率",
     "affects": [
       "financial",
       "operations",
@@ -1204,6 +1204,11 @@
       }
     },
     "params": {
+      "scopeContract": {
+        "version": 1,
+        "inputs": {"S": "segment", "R": "consolidated"},
+        "outputFrom": "S"
+      },
       "inputUnits": {
         "S": "cny",
         "R": "cny"
@@ -1211,7 +1216,8 @@
     },
     "constraints": [
       "R > 0",
-      "S >= 0"
+      "S >= 0",
+      "S <= R"
     ],
     "tolerance": {
       "absolute": 1e-08,

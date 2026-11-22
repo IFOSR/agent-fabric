@@ -18,7 +18,7 @@ pub fn view(rules: &[RuleDef], obligations: &[crate::assurance::Obligation]) -> 
         metrics.extend(o.metrics.clone());
     }
     metrics.into_iter().map(|metric|json!({"metric":metric,
-        "methods":rules.iter().filter(|r|r.claim==metric).map(|r|json!({"ruleId":r.id,"packageId":r.package_id,"sourceRef":r.source_ref,"unit":r.unit,"inputs":r.inputs,"inputUnits":r.params.get("inputUnits"),"inputSources":r.params.get("inputSources"),"periodContract":r.params.get("periodContract"),"authority":r.authority,"status":r.status})).collect::<Vec<_>>(),
+        "methods":rules.iter().filter(|r|r.claim==metric).map(|r|json!({"ruleId":r.id,"packageId":r.package_id,"sourceRef":r.source_ref,"unit":r.unit,"inputs":r.inputs,"inputUnits":r.params.get("inputUnits"),"inputSources":r.params.get("inputSources"),"periodContract":r.params.get("periodContract"),"scopeContract":r.params.get("scopeContract"),"authority":r.authority,"status":r.status})).collect::<Vec<_>>(),
         "obligationIds":obligations.iter().filter(|o|o.metrics.contains(&metric)).map(|o|&o.id).collect::<Vec<_>>()})).collect()
 }
 
@@ -37,29 +37,47 @@ pub fn lint(package: &ComposedPackage, check_units: bool) -> Vec<LintIssue> {
         .iter()
         .filter(|r| r.check == "formula" && !r.claim.is_empty())
         .collect();
-    // Two independently named definitions in the same input/applicability scope
-    // may not disagree about the calculation. Report both sources; never choose
-    // whichever definition happens to be iterated last.
+    // An output metric has one definition. Different input sets also conflict:
+    // they may both be present in a case and yield incompatible values.
+    // Alternative measurement scopes must use distinct output metric IDs.
     for (index, left) in formulas.iter().enumerate() {
         for right in formulas.iter().skip(index + 1) {
             if left.claim == right.claim
-                && serde_json::to_value(&left.inputs).ok() == serde_json::to_value(&right.inputs).ok()
-                && left.constraints == right.constraints
-                && left.params.get("periodContract") == right.params.get("periodContract")
-                && (left.expr.split_whitespace().collect::<String>() != right.expr.split_whitespace().collect::<String>()
+                && (serde_json::to_value(&left.inputs).ok()
+                    != serde_json::to_value(&right.inputs).ok()
+                    || left.constraints != right.constraints
+                    || left.params.get("periodContract") != right.params.get("periodContract")
+                    || left.params.get("scopeContract") != right.params.get("scopeContract")
+                    || left.expr.split_whitespace().collect::<String>()
+                    != right.expr.split_whitespace().collect::<String>()
                     || left.unit != right.unit
                     || left.params.get("cases") != right.params.get("cases"))
             {
-                push("FORMULA_DEFINITION_CONFLICT", left, format!(
-                    "同一输出 {} 的定义冲突：{} [{}] = {} ({})；{} [{}] = {} ({})",
-                    left.claim, left.id, left.source_ref, left.expr, left.unit,
-                    right.id, right.source_ref, right.expr, right.unit));
+                push(
+                    "FORMULA_DEFINITION_CONFLICT",
+                    left,
+                    format!(
+                        "同一输出 {} 的定义冲突：{} [{}] = {} ({})；{} [{}] = {} ({})",
+                        left.claim,
+                        left.id,
+                        left.source_ref,
+                        left.expr,
+                        left.unit,
+                        right.id,
+                        right.source_ref,
+                        right.expr,
+                        right.unit
+                    ),
+                );
             }
         }
     }
     for rule in &formulas {
         if let Err(e) = crate::calculation::period_contract(rule) {
             push("PERIOD_CONTRACT_INVALID", rule, e.to_string());
+        }
+        if let Err(e) = crate::calculation::scope_contract(rule) {
+            push("SCOPE_CONTRACT_INVALID", rule, e.to_string());
         }
         match crate::calculation::input_sources::contracts(rule) {
             Err(e) => push("INPUT_SOURCE_INVALID", rule, e.to_string()),
@@ -170,6 +188,15 @@ mod tests {
     use super::*;
     fn formula(id: &str, output: &str, inputs: &[&str]) -> RuleDef {
         serde_json::from_value(json!({"id":id,"check":"formula","claim":output,"expr":"A","unit":"cny","inputs":inputs.iter().enumerate().map(|(n,m)|(format!("V{n}"),json!({"metric":m}))).collect::<BTreeMap<_,_>>(),"params":{"inputUnits":inputs.iter().enumerate().map(|(n,_)|(format!("V{n}"),"cny")).collect::<BTreeMap<_,_>>()}})).unwrap()
+    }
+    #[test]
+    fn different_input_scopes_cannot_overwrite_the_same_metric() {
+        let mut p = ComposedPackage::default();
+        p.rules = vec![formula("complete", "ebitda", &["complete_da"]),
+            formula("four_only", "ebitda", &["four_da"])];
+        assert!(lint(&p, true).iter().any(|i| i.code == "FORMULA_DEFINITION_CONFLICT"));
+        p.rules[1].claim = "ebitda.disclosed_four".into();
+        assert!(!lint(&p, true).iter().any(|i| i.code == "FORMULA_DEFINITION_CONFLICT"));
     }
     #[test]
     fn parameter_sources_reject_cached_company_facts_and_broken_source_contracts() {

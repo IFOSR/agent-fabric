@@ -1,4 +1,4 @@
-// Existing-account check of report exports and the fixed Agent selector.
+// Existing-account check of report exports and Agent conversation panes.
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -28,13 +28,19 @@ try {
     }
     await page.locator('.chat-layout').waitFor();
     await page.getByRole('button', {name: '按 Agent 分块'}).click();
-    const focus = page.getByRole('group', {name: '聚焦 Agent'});
+    const focus = page.getByRole('group', {name: '协作视图'});
     const top = await focus.evaluate(node => node.getBoundingClientRect().top);
     await page.locator('.chat-scroll').evaluate(node => { node.scrollTop = Math.min(800, node.scrollHeight); });
     assert.equal(await focus.evaluate(node => node.getBoundingClientRect().top), top);
     assert.ok(await focus.isVisible());
-    await focus.locator('button').nth(1).click();
-    assert.equal(await page.locator('.agent-conversation').count(), 1);
+    const panes = page.locator('.agent-conversation');
+    await panes.first().waitFor();
+    assert.ok(await panes.count() > 1);
+    await panes.first().locator('.agent-pane-toggle').click();
+    assert.equal(await page.locator('.agent-conversation:visible').count(), 1);
+    await panes.first().locator('.agent-pane-toggle').click();
+    assert.ok(await page.locator('.agent-conversation:visible').count() > 1);
+    await page.getByRole('button', {name: '时序瀑布', exact: true}).click();
     await page.getByRole('button', {name: '下载报告', exact: true}).last().click();
     const dialog = page.getByRole('dialog', {name: '选择报告下载格式'});
     await dialog.waitFor();
@@ -101,8 +107,8 @@ try {
     assert.equal(await page.locator('.preview-backdrop').count(), 1, 'Escape closes format chooser before report preview');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
-    results.push({width, fixedAgentSelector: true, markdownDigest: true, refreshPreservesDigests:true, actualDownloads: ['md', 'pdf'], reportPreview: {mode:actual?'actual task report':'controlled response fixture',charts: expectedCharts, tables: expectedTables}, pageErrors: errors});
-    console.log(`PASS ${width}px: fixed Agent selector, MD/PDF downloads, ${expectedCharts} charts, ${expectedTables} tables, no browser errors`);
+    results.push({width, fixedViewSwitcher: true, agentPaneExpansion: true, markdownDigest: true, refreshPreservesDigests:true, actualDownloads: ['md', 'pdf'], reportPreview: {mode:actual?'actual task report':'controlled response fixture',charts: expectedCharts, tables: expectedTables}, pageErrors: errors});
+    console.log(`PASS ${width}px: Agent panes, MD/PDF downloads, ${expectedCharts} charts, ${expectedTables} tables, no browser errors`);
     await context.close();
   }
   if (output) fs.writeFileSync(`${output}/browser-results.json`, JSON.stringify(results, null, 2));

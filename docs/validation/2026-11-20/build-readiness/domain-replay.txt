@@ -1,0 +1,26 @@
+case longi-2025: 12 passed, 0 failed ✔
+case tongwei-2025: 7 passed, 0 failed ✔
+case synthetic-supplier-boundary50: 2 passed, 0 failed ✔
+case synthetic-supplier-boundary80: 2 passed, 0 failed ✔
+case synthetic-supplier-high: 2 passed, 0 failed ✔
+case synthetic-ebitda-low: 2 passed, 0 failed ✔
+case synthetic-ebitda-boundary: 1 passed, 0 failed ✔
+case synthetic-industry-boundary: 1 passed, 0 failed ✔
+case synthetic-industry-low: 2 passed, 0 failed ✔
+case synthetic-ranking-top: 2 passed, 0 failed ✔
+case build-financial-operations-normal: 82 passed, 0 failed ✔
+case build-sensitivity-normal: 18 passed, 0 failed ✔
+case build-industry-normal: 12 passed, 0 failed ✔
+case build-limit-normal: 2 passed, 0 failed ✔
+case build-score-segment-1: 44 passed, 0 failed ✔
+case build-score-segment-2: 44 passed, 0 failed ✔
+case build-score-segment-3: 42 passed, 0 failed ✔
+case build-score-segment-4: 40 passed, 0 failed ✔
+case build-score-segment-5: 2 passed, 0 failed ✔
+case build-score-open-boundary-1: 19 passed, 0 failed ✔
+case build-score-open-boundary-2: 19 passed, 0 failed ✔
+case build-score-open-boundary-3: 19 passed, 0 failed ✔
+case build-all-inputs-missing: 89 passed, 0 failed ✔
+case build-threshold-evidence-pass: 10 passed, 0 failed ✔
+case build-threshold-evidence-fail: 10 passed, 0 failed ✔
+domain replay OK

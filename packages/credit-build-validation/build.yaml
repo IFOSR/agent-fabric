@@ -1,8 +1,9 @@
 version: 1.0.0
 scope: 仅验证流动性指标的知识解释、单指标计算、材料核查和可选短文档；不承诺完整评分、准入、正式额度及标准信用报告。
-authorization: 用户授权依据为 docs/agent-module-delivery-and-acceptance-plan-v4.md 第1.3、3.3、10节，以及2026-11-17实施第一阶段的请求。
+authorization: 用户于2026-11-17提出的第一阶段实施请求。
 modules:
   - id: liquidity
+    sectionKey: liquidity
     title: 流动性指标
     roles: [main, financial-analyst]
     outputs: [answer, calculation, material_check, document]
@@ -13,6 +14,7 @@ modules:
       ## 流动性指标 {#liquidity}
       按 STD-LIQUIDITY 展示核验结果、输入与来源。
   - id: score
+    sectionKey: score
     title: 完整评分与准入
     roles: [financial-analyst]
     outputs: [analysis, document]
@@ -23,6 +25,7 @@ modules:
       ## 完整评分与准入 {#score}
       按 STD-SCORE-EXPERIMENT 交付。
   - id: limit
+    sectionKey: limit
     title: 正式额度
     roles: [financial-analyst]
     outputs: [analysis, document]

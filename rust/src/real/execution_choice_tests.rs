@@ -4,13 +4,17 @@
 fn execution_choice_reason_round_trips_without_invalidating_completed_work() {
     let (state, id) = setup("credit-build-validation", "task_choice_reason");
     main_execution(&state, &id);
-    let mut node = json!({"nodeId":"own","title":"整理输入材料","assignee":"main","deps":[]});
+    let mut node = json!({"nodeId":"own","title":"整理输入材料","assignee":"main","deps":[],"deliveryRequired":false,"ownerBasis":"no-specialist","decisionReason":"主 Agent 已有材料读取工具，范围明确"});
     tool_plan(&state, &id, &json!({"nodes":[node.clone()]})).unwrap();
     let original = crate::task_contract::load_spec(&state.db.read_conn(), &id.task_id, "own")
         .unwrap()
         .unwrap();
-    assert!(original.basis.get("decisionReason").is_none());
-    let delivered = tool_deliver_self(
+    assert_eq!(
+        original.basis["decisionReason"],
+        "主 Agent 已有材料读取工具，范围明确"
+    );
+    assert_eq!(original.basis["assignment"]["ownerBasis"], "no-specialist");
+    let delivered = seed_legacy_self_result(
         &state,
         &id,
         &json!({
@@ -60,7 +64,7 @@ fn execution_choice_reason_round_trips_without_invalidating_completed_work() {
 #[test]
 fn execution_choice_invalid_reason_does_not_replace_existing_plan() {
     let (state, id) = setup("credit-build-validation", "task_choice_invalid");
-    let mut node = json!({"nodeId":"own","title":"简单整理","assignee":"main"});
+    let mut node = json!({"nodeId":"own","title":"简单整理","assignee":"main","ownerBasis":"no-specialist","decisionReason":"简单整理不属专业分析"});
     let first = tool_plan(&state, &id, &json!({"nodes":[node.clone()]})).unwrap();
     for reason in [json!("  "), json!(null), json!(123), json!({"self":true})] {
         node["decisionReason"] = reason;
@@ -85,20 +89,82 @@ fn execution_choice_reason_cannot_override_frozen_role_or_independent_review() {
     let error = crate::task_contract::build_spec(&effective, &id.task_id, &node, 1).unwrap_err();
     assert!(error.to_string().contains("允许承担角色"), "{error}");
 
-    // Main is allowed to execute only when independent review is not required.
+    // Main is allowed to execute only when independent review is not required,
+    // and only with an explicit takeover record naming the skipped specialist.
     effective.build_report.as_mut().unwrap().retained_modules[0]
         .roles
         .push("main".into());
+    let error = crate::task_contract::build_spec(&effective, &id.task_id, &node, 1).unwrap_err();
+    assert!(
+        error.to_string().contains("必须显式给出分工记录"),
+        "{error}"
+    );
+    node["ownerBasis"] = json!("no-specialist");
+    let error = crate::task_contract::build_spec(&effective, &id.task_id, &node, 1).unwrap_err();
+    assert!(
+        error.to_string().contains("ownerBasis 不能写 no-specialist"),
+        "{error}"
+    );
+    node["ownerBasis"] = json!("takeover");
+    let error = crate::task_contract::build_spec(&effective, &id.task_id, &node, 1).unwrap_err();
+    assert!(
+        error.to_string().contains("必须附带 takeover 记录"),
+        "{error}"
+    );
+    // A takeover needs a prior owner with real evidence; free text is not enough.
+    let prior = format!("exec_priority_{}", uuid::Uuid::new_v4().simple());
+    state
+        .db
+        .write(|tx| {
+            tx.tx.execute(
+                "INSERT INTO executions (id,task_id,session_id,role,status,run_state,cleanup_state,generation,allowed_tools,created_at,updated_at)
+                 VALUES (?,?,'sess_main','financial-analyst','FAILED','STOPPED','PRESENT',1,'[]',?,?)",
+                params![prior, id.task_id, now(), now()],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    node["takeover"] = json!({
+        "previousOwner":"financial-analyst",
+        "reason":"failed",
+        "attempts":"af.recover_execution 重派 1 次仍失败",
+        "fromExecutionId": prior
+    });
+    let error = crate::task_contract::build_spec(&effective, &id.task_id, &node, 1).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("必须把 financial-analyst 列入 candidateRoles"),
+        "{error}"
+    );
+    node["candidateRoles"] = json!([{
+        "role":"financial-analyst",
+        "fit":"fit",
+        "note":"本次为契约回归，固定主 Agent 执行"
+    }]);
     let self_spec = crate::task_contract::build_spec(&effective, &id.task_id, &node, 1).unwrap();
     assert_eq!(self_spec.mode, "self");
+    assert_eq!(self_spec.basis["assignment"]["ownerBasis"], "takeover");
     effective.build_report.as_mut().unwrap().retained_modules[0].requires_independent_review = true;
     let error = crate::task_contract::build_spec(&effective, &id.task_id, &node, 1).unwrap_err();
     assert!(error.to_string().contains("独立复核"), "{error}");
 
     node["assignee"] = json!("financial-analyst");
     node["decisionReason"] = json!("财务核验可独立交付，主 Agent 负责独立验收");
+    // A takeover record contradicts a delegated assignment and is rejected.
+    let contradictory = crate::task_contract::build_spec(&effective, &id.task_id, &node, 1).unwrap_err();
+    let message = contradictory.to_string();
+    assert!(
+        message.contains("takeover 只适用于主 Agent 自做")
+            || message.contains("ownerBasis 应为 specialist"),
+        "{message}"
+    );
+    node.as_object_mut().unwrap().remove("ownerBasis");
+    node.as_object_mut().unwrap().remove("candidateRoles");
+    node.as_object_mut().unwrap().remove("takeover");
     let delegated = crate::task_contract::build_spec(&effective, &id.task_id, &node, 1).unwrap();
     assert_eq!(delegated.mode, "delegate");
+    assert_eq!(delegated.basis["assignment"]["ownerBasis"], "specialist");
     assert_eq!(delegated.basis["requiresIndependentReview"], true);
     assert!(crate::task_contract::delegation_brief(&delegated)
         .contains(node["decisionReason"].as_str().unwrap()));

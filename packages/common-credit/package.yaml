@@ -1,6 +1,6 @@
 apiVersion: af.domain/v1
 id: common-credit
-version: 1.4.1
+version: 1.4.5
 title: 通用信贷（所有行业共用）
 layers: [common-credit]
 requires:
@@ -11,7 +11,7 @@ assets:
       file: skills/financial-verification.md
       name: 财务交叉核验方法
       description: 三表勾稽、同业校验与异常项识别，提交数字前的固定动作。
-      roles: [financial-analyst]
+      roles: [financial-analyst, credit-generalist]
     - id: SKILL-EVIDENCE-CITE
       file: skills/evidence-citation.md
       name: 证据引用规范
@@ -108,6 +108,7 @@ assets:
     - {"id": "sensitivity.profit.pretax_change", "unit": "cny", "kind": "amount"}
     - { id: financials.cashflow.other_depreciation_amortization, unit: cny, kind: amount }
     - { id: financials.metrics.depreciation_amortization.disclosed_four, unit: cny, kind: amount }
+    - { id: financials.metrics.ebitda.disclosed_four, unit: cny, kind: amount }
     - { id: financials.metrics.roe_weighted.disclosed, unit: percent, kind: point }
     - { id: financials.metrics.cash_current_liabilities_ratio.latest, unit: ratio, kind: ratio }
     - { id: financials.metrics.inventory_turnover.latest, unit: times, kind: ratio }

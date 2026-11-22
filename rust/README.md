@@ -58,33 +58,6 @@ Environment overrides:
 `AF_PI_MODE`, `AF_PI_COMMAND`, `AF_PI_EXTENSION`, `AF_MODEL_PROVIDER`,
 `AF_MODEL_NAME`, `AF_SESSION_SECRET`, `AF_CHROME`.
 
-## Model truncation and context budget
-
-See `docs/model-truncation-recovery-design.md` for the design and validation
-record. Operational notes:
-
-- AF derives Pi's `compaction.reserveTokens` from the profile (window, maxTokens,
-  4k/15% safety margin) and writes `<data-dir>/pi-agent/settings.json`. Do not hand
-  edit `~/.pi/agent/settings.json` and do not inflate `contextWindow`.
-- The extension reports every request budget to
-  `/internal/observations/request` and supplies compaction summaries from the
-  durable checkpoint (`session_before_compact` → `/internal/compaction/summary`).
-  A compaction therefore does not depend on the model summarizing a full window.
-- Truncations are classified as `request_budget_squeezed`,
-  `output_budget_exhausted` or `provider_truncated`; recovery escalates
-  continue → compact → rebuild-from-checkpoint and stops with
-  `recovery.blocked` after `recovery.maxStalledAttempts` attempts without new
-  evidence. All thresholds live in the `recovery` block of `deploy/af.config.yaml`.
-- After a restart, executions left in `RUNNING` are reconciled to `IDLE` and
-  rebuilt from their checkpoint (`execution.runtime_lost`).
-
-Live recovery observation against a running server and a real task:
-
-```bash
-AF_BASE_URL=http://127.0.0.1:8901 AF_TASK_ID=task_xxx AF_E2E_WAIT=60 \
-  node rust/e2e/truncation_recovery_browser_check.mjs
-```
-
 ## What is implemented
 
 | Area | Rust module | Notes |

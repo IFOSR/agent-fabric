@@ -13,7 +13,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f",
-    "instruction": "企业名称、统一代码、行业分类、控制权、合并范围、授信用途与借款主体分别核实，附工商/年报定位；不得用集团事实替代借款主体。"
+    "instruction": "企业名称、统一代码、行业分类、控制权、合并范围、授信用途与借款主体分别核实，附工商/年报定位；不得用集团事实替代借款主体。",
+    "rejectIf": [
+      "主体信息缺少登记/授权材料，或与合同、报表主体不一致"
+    ],
+    "notApplicable": [
+      "经书面说明该主体信息不适用，且已用其他登记材料完成识别"
+    ]
   },
   {
     "id": "OB-INDUSTRY",
@@ -29,7 +35,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f",
-    "instruction": "按样板说明需求、供给、价格、政策与技术如何传导至收入、利润和现金流；趋势图必须有同期可比数据，不能伪造预测线。"
+    "instruction": "按样板说明需求、供给、价格、政策与技术如何传导至收入、利润和现金流；趋势图必须有同期可比数据，不能伪造预测线。",
+    "rejectIf": [
+      "行业结论缺少可定位的行业来源，或企业实际业务与所选行业口径不一致"
+    ],
+    "notApplicable": [
+      "经书面材料确认企业不属于该行业细分，且不影响本节行业风险结论"
+    ]
   },
   {
     "id": "OB-PEERS",
@@ -45,7 +57,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f",
-    "instruction": "逐指标给样本名单、样本数、期间、产品及合并口径、均值方法和排除项；不能把本企业单一样本称为行业均值。"
+    "instruction": "逐指标给样本名单、样本数、期间、产品及合并口径、均值方法和排除项；不能把本企业单一样本称为行业均值。",
+    "rejectIf": [
+      "财务数据与审计报告/报表原件不一致，或主体、期间、口径、单位无法对齐"
+    ],
+    "notApplicable": [
+      "经书面说明该科目无发生额或企业不适用该口径，且已给出替代指标与结论"
+    ]
   },
   {
     "id": "OB-CREDIT",
@@ -61,7 +79,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f",
-    "instruction": "核查主体及控制人的征信授权、债务履约、逾期欠息、担保和银行敞口；公开搜索未发现不等于无违约。"
+    "instruction": "核查主体及控制人的征信授权、债务履约、逾期欠息、担保和银行敞口；公开搜索未发现不等于无违约。",
+    "rejectIf": [
+      "风险事项缺少可定位证据，或把待确认政策、传闻、未裁决口径写成既成事实"
+    ],
+    "notApplicable": [
+      "经书面确认相关风险事项不存在或不适用于该主体，且已说明核查范围"
+    ]
   },
   {
     "id": "OB-RISK",
@@ -77,13 +101,19 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f",
-    "instruction": "按样板给风险事实、信用影响、缓释措施、审批前置条件、触发动作和责任人；区分研究建议与已批准条款。"
+    "instruction": "按样板给风险事实、信用影响、缓释措施、审批前置条件、触发动作和责任人；区分研究建议与已批准条款。",
+    "rejectIf": [
+      "风险事项缺少可定位证据，或把待确认政策、传闻、未裁决口径写成既成事实"
+    ],
+    "notApplicable": [
+      "经书面确认相关风险事项不存在或不适用于该主体，且已说明核查范围"
+    ]
   },
   {
     "id": "OB-TERMS",
     "title": "授信金额、期限、定价、用途及担保",
     "section": "recommendation",
-    "owner": "main",
+    "owner": "credit-generalist",
     "knowledgeRefs": [
       "K-ADM-03"
     ],
@@ -93,13 +123,19 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f",
-    "instruction": "各要素分别给依据与条件；模型测算额度不等于批准额度，无政策参数不得默认期限、利率或担保覆盖。"
+    "instruction": "各要素分别给依据与条件；模型测算额度不等于批准额度，无政策参数不得默认期限、利率或担保覆盖。",
+    "rejectIf": [
+      "授信方案缺少授权依据、额度测算或管理条件，或与风险结论相互矛盾"
+    ],
+    "notApplicable": [
+      "经书面说明本次不涉及该授信安排，且已说明原因与后续条件"
+    ]
   },
   {
     "id": "OB-MONITOR",
     "title": "贷前、贷中、贷后监控与触发处置",
     "section": "recommendation",
-    "owner": "main",
+    "owner": "credit-generalist",
     "knowledgeRefs": [
       "K-RPT-03"
     ],
@@ -109,7 +145,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f",
-    "instruction": "按样板分别列频率、监控指标、依据、责任人和触发动作；关注现金回款、库存账龄、海外风险、担保物重估。"
+    "instruction": "按样板分别列频率、监控指标、依据、责任人和触发动作；关注现金回款、库存账龄、海外风险、担保物重估。",
+    "rejectIf": [
+      "授信方案缺少授权依据、额度测算或管理条件，或与风险结论相互矛盾"
+    ],
+    "notApplicable": [
+      "经书面说明本次不涉及该授信安排，且已说明原因与后续条件"
+    ]
   },
   {
     "id": "OB-FIN-DEBT",
@@ -127,7 +169,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 偿债、盈利、现金流分析（第5—7页）",
-    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。"
+    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
+    "rejectIf": [
+      "财务数据与审计报告/报表原件不一致，或主体、期间、口径、单位无法对齐"
+    ],
+    "notApplicable": [
+      "经书面说明该科目无发生额或企业不适用该口径，且已给出替代指标与结论"
+    ]
   },
   {
     "id": "OB-FIN-CURRENT",
@@ -145,7 +193,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 偿债、盈利、现金流分析（第5—7页）",
-    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。"
+    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
+    "rejectIf": [
+      "财务数据与审计报告/报表原件不一致，或主体、期间、口径、单位无法对齐"
+    ],
+    "notApplicable": [
+      "经书面说明该科目无发生额或企业不适用该口径，且已给出替代指标与结论"
+    ]
   },
   {
     "id": "OB-FIN-QUICK",
@@ -163,7 +217,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 偿债、盈利、现金流分析（第5—7页）",
-    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。"
+    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
+    "rejectIf": [
+      "财务数据与审计报告/报表原件不一致，或主体、期间、口径、单位无法对齐"
+    ],
+    "notApplicable": [
+      "经书面说明该科目无发生额或企业不适用该口径，且已给出替代指标与结论"
+    ]
   },
   {
     "id": "OB-FIN-INTEREST",
@@ -181,7 +241,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 偿债、盈利、现金流分析（第5—7页）",
-    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。"
+    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
+    "rejectIf": [
+      "财务数据与审计报告/报表原件不一致，或主体、期间、口径、单位无法对齐"
+    ],
+    "notApplicable": [
+      "经书面说明该科目无发生额或企业不适用该口径，且已给出替代指标与结论"
+    ]
   },
   {
     "id": "OB-FIN-GROSS",
@@ -199,7 +265,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 偿债、盈利、现金流分析（第5—7页）",
-    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。"
+    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
+    "rejectIf": [
+      "财务数据与审计报告/报表原件不一致，或主体、期间、口径、单位无法对齐"
+    ],
+    "notApplicable": [
+      "经书面说明该科目无发生额或企业不适用该口径，且已给出替代指标与结论"
+    ]
   },
   {
     "id": "OB-FIN-NET",
@@ -217,7 +289,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 偿债、盈利、现金流分析（第5—7页）",
-    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。"
+    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
+    "rejectIf": [
+      "财务数据与审计报告/报表原件不一致，或主体、期间、口径、单位无法对齐"
+    ],
+    "notApplicable": [
+      "经书面说明该科目无发生额或企业不适用该口径，且已给出替代指标与结论"
+    ]
   },
   {
     "id": "OB-FIN-ROE",
@@ -236,7 +314,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 偿债、盈利、现金流分析（第5—7页）",
-    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。"
+    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
+    "rejectIf": [
+      "财务数据与审计报告/报表原件不一致，或主体、期间、口径、单位无法对齐"
+    ],
+    "notApplicable": [
+      "经书面说明该科目无发生额或企业不适用该口径，且已给出替代指标与结论"
+    ]
   },
   {
     "id": "OB-FIN-EBITDA",
@@ -254,7 +338,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 偿债、盈利、现金流分析（第5—7页）",
-    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。"
+    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
+    "rejectIf": [
+      "财务数据与审计报告/报表原件不一致，或主体、期间、口径、单位无法对齐"
+    ],
+    "notApplicable": [
+      "经书面说明该科目无发生额或企业不适用该口径，且已给出替代指标与结论"
+    ]
   },
   {
     "id": "OB-FIN-PROFIT",
@@ -272,7 +362,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 偿债、盈利、现金流分析（第5—7页）",
-    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。"
+    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
+    "rejectIf": [
+      "财务数据与审计报告/报表原件不一致，或主体、期间、口径、单位无法对齐"
+    ],
+    "notApplicable": [
+      "经书面说明该科目无发生额或企业不适用该口径，且已给出替代指标与结论"
+    ]
   },
   {
     "id": "OB-FIN-CFO",
@@ -290,7 +386,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 偿债、盈利、现金流分析（第5—7页）",
-    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。"
+    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
+    "rejectIf": [
+      "财务数据与审计报告/报表原件不一致，或主体、期间、口径、单位无法对齐"
+    ],
+    "notApplicable": [
+      "经书面说明该科目无发生额或企业不适用该口径，且已给出替代指标与结论"
+    ]
   },
   {
     "id": "OB-FIN-FCF",
@@ -308,7 +410,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 偿债、盈利、现金流分析（第5—7页）",
-    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。"
+    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
+    "rejectIf": [
+      "财务数据与审计报告/报表原件不一致，或主体、期间、口径、单位无法对齐"
+    ],
+    "notApplicable": [
+      "经书面说明该科目无发生额或企业不适用该口径，且已给出替代指标与结论"
+    ]
   },
   {
     "id": "OB-FIN-CASHINTEREST",
@@ -319,21 +427,26 @@
       "K-CALC-CONTRACT-01"
     ],
     "metrics": [
-      "financials.metrics.cash_interest_coverage.disclosed",
-      "financials.metrics.cash_interest_paid_coverage.latest"
+      "financials.metrics.cash_interest_coverage.disclosed"
     ],
     "minPeriods": 3,
     "dimension": "财务健康度",
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 偿债、盈利、现金流分析（第5—7页）",
-    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。"
+    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
+    "rejectIf": [
+      "财务数据与审计报告/报表原件不一致，或主体、期间、口径、单位无法对齐"
+    ],
+    "notApplicable": [
+      "经书面说明该科目无发生额或企业不适用该口径，且已给出替代指标与结论"
+    ]
   },
   {
     "id": "OB-OPS-REVENUE",
     "title": "分业务收入占比",
     "section": "operations",
-    "owner": "industry-analyst",
+    "owner": "operations-analyst",
     "knowledgeRefs": [
       "K-CALC-CONTRACT-01"
     ],
@@ -346,13 +459,19 @@
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 企业经营及供应链（第4、8页）",
     "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
-    "requireAllScopes": true
+    "requireAllScopes": true,
+    "rejectIf": [
+      "经营数据缺少原始凭证，或产能、产量、销量、价格的主体/期间/口径不一致"
+    ],
+    "notApplicable": [
+      "经书面说明该经营环节不存在或已停止，且已披露对现金流与偿债的影响"
+    ]
   },
   {
     "id": "OB-OPS-MARGIN",
     "title": "分业务毛利率",
     "section": "operations",
-    "owner": "industry-analyst",
+    "owner": "operations-analyst",
     "knowledgeRefs": [
       "K-CALC-CONTRACT-01"
     ],
@@ -365,13 +484,19 @@
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 企业经营及供应链（第4、8页）",
     "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
-    "requireAllScopes": true
+    "requireAllScopes": true,
+    "rejectIf": [
+      "经营数据缺少原始凭证，或产能、产量、销量、价格的主体/期间/口径不一致"
+    ],
+    "notApplicable": [
+      "经书面说明该经营环节不存在或已停止，且已披露对现金流与偿债的影响"
+    ]
   },
   {
     "id": "OB-OPS-SUPPLIER",
     "title": "前五大供应商集中度",
     "section": "operations",
-    "owner": "industry-analyst",
+    "owner": "operations-analyst",
     "knowledgeRefs": [
       "K-CALC-CONTRACT-01"
     ],
@@ -383,13 +508,19 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 企业经营及供应链（第4、8页）",
-    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。"
+    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
+    "rejectIf": [
+      "经营数据缺少原始凭证，或产能、产量、销量、价格的主体/期间/口径不一致"
+    ],
+    "notApplicable": [
+      "经书面说明该经营环节不存在或已停止，且已披露对现金流与偿债的影响"
+    ]
   },
   {
     "id": "OB-OPS-PAYABLE",
     "title": "应付账款周转天数",
     "section": "operations",
-    "owner": "industry-analyst",
+    "owner": "operations-analyst",
     "knowledgeRefs": [
       "K-CALC-CONTRACT-01"
     ],
@@ -401,13 +532,19 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 企业经营及供应链（第4、8页）",
-    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。"
+    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
+    "rejectIf": [
+      "经营数据缺少原始凭证，或产能、产量、销量、价格的主体/期间/口径不一致"
+    ],
+    "notApplicable": [
+      "经书面说明该经营环节不存在或已停止，且已披露对现金流与偿债的影响"
+    ]
   },
   {
     "id": "OB-OPS-LOGISTICS",
     "title": "履约成本占营业成本比重",
     "section": "operations",
-    "owner": "industry-analyst",
+    "owner": "operations-analyst",
     "knowledgeRefs": [
       "K-CALC-CONTRACT-01"
     ],
@@ -419,7 +556,13 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 企业经营及供应链（第4、8页）",
-    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。"
+    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
+    "rejectIf": [
+      "经营数据缺少原始凭证，或产能、产量、销量、价格的主体/期间/口径不一致"
+    ],
+    "notApplicable": [
+      "经书面说明该经营环节不存在或已停止，且已披露对现金流与偿债的影响"
+    ]
   },
   {
     "id": "OB-SENS-PRICE",
@@ -437,7 +580,13 @@
     "policyRequired": false,
     "decisionCritical": false,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 敏感性与机会情景（第13—14页）",
-    "instruction": "明确基期、主体、独立假设、公式、适用局限和管理动作。不得把毛利变化直接当净利润变化，或把利润变化直接当现金流变化；税率、税盾、回款及采购联动未定义时单列缺口。"
+    "instruction": "明确基期、主体、独立假设、公式、适用局限和管理动作。不得把毛利变化直接当净利润变化，或把利润变化直接当现金流变化；税率、税盾、回款及采购联动未定义时单列缺口。",
+    "rejectIf": [
+      "情景假设缺少依据，或敏感性结果不能由已核实指标复算"
+    ],
+    "notApplicable": [
+      "经书面说明该情景不适用于当前授信结构，且已说明替代压力测试"
+    ]
   },
   {
     "id": "OB-SENS-LOGISTICS",
@@ -455,7 +604,13 @@
     "policyRequired": false,
     "decisionCritical": false,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 敏感性与机会情景（第13—14页）",
-    "instruction": "明确基期、主体、独立假设、公式、适用局限和管理动作。不得把毛利变化直接当净利润变化，或把利润变化直接当现金流变化；税率、税盾、回款及采购联动未定义时单列缺口。"
+    "instruction": "明确基期、主体、独立假设、公式、适用局限和管理动作。不得把毛利变化直接当净利润变化，或把利润变化直接当现金流变化；税率、税盾、回款及采购联动未定义时单列缺口。",
+    "rejectIf": [
+      "情景假设缺少依据，或敏感性结果不能由已核实指标复算"
+    ],
+    "notApplicable": [
+      "经书面说明该情景不适用于当前授信结构，且已说明替代压力测试"
+    ]
   },
   {
     "id": "OB-SENS-PAYABLE",
@@ -473,7 +628,13 @@
     "policyRequired": false,
     "decisionCritical": false,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 敏感性与机会情景（第13—14页）",
-    "instruction": "明确基期、主体、独立假设、公式、适用局限和管理动作。不得把毛利变化直接当净利润变化，或把利润变化直接当现金流变化；税率、税盾、回款及采购联动未定义时单列缺口。"
+    "instruction": "明确基期、主体、独立假设、公式、适用局限和管理动作。不得把毛利变化直接当净利润变化，或把利润变化直接当现金流变化；税率、税盾、回款及采购联动未定义时单列缺口。",
+    "rejectIf": [
+      "情景假设缺少依据，或敏感性结果不能由已核实指标复算"
+    ],
+    "notApplicable": [
+      "经书面说明该情景不适用于当前授信结构，且已说明替代压力测试"
+    ]
   },
   {
     "id": "OB-SENS-MARGIN",
@@ -491,7 +652,13 @@
     "policyRequired": false,
     "decisionCritical": false,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 敏感性与机会情景（第13—14页）",
-    "instruction": "明确基期、主体、独立假设、公式、适用局限和管理动作。不得把毛利变化直接当净利润变化，或把利润变化直接当现金流变化；税率、税盾、回款及采购联动未定义时单列缺口。"
+    "instruction": "明确基期、主体、独立假设、公式、适用局限和管理动作。不得把毛利变化直接当净利润变化，或把利润变化直接当现金流变化；税率、税盾、回款及采购联动未定义时单列缺口。",
+    "rejectIf": [
+      "情景假设缺少依据，或敏感性结果不能由已核实指标复算"
+    ],
+    "notApplicable": [
+      "经书面说明该情景不适用于当前授信结构，且已说明替代压力测试"
+    ]
   },
   {
     "id": "OB-SENS-CFO",
@@ -509,12 +676,18 @@
     "policyRequired": false,
     "decisionCritical": false,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f / 敏感性与机会情景（第13—14页）",
-    "instruction": "明确基期、主体、独立假设、公式、适用局限和管理动作。不得把毛利变化直接当净利润变化，或把利润变化直接当现金流变化；税率、税盾、回款及采购联动未定义时单列缺口。"
+    "instruction": "明确基期、主体、独立假设、公式、适用局限和管理动作。不得把毛利变化直接当净利润变化，或把利润变化直接当现金流变化；税率、税盾、回款及采购联动未定义时单列缺口。",
+    "rejectIf": [
+      "情景假设缺少依据，或敏感性结果不能由已核实指标复算"
+    ],
+    "notApplicable": [
+      "经书面说明该情景不适用于当前授信结构，且已说明替代压力测试"
+    ]
   },
   {
     "id": "OB-NA",
     "title": "有效净资产",
-    "section": "recommendation",
+    "section": "financial",
     "owner": "financial-analyst",
     "knowledgeRefs": [
       "K-CALC-CONTRACT-01"
@@ -527,6 +700,60 @@
     "policyRequired": false,
     "decisionCritical": true,
     "sourceRef": "用户报告样板 SHA-256 00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f",
-    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。"
+    "instruction": "逐项核实并在指定章节呈现；分析变化原因、信用影响及管理动作。缺口必须具体到原值、口径或授权条件，不以零、默认满分或样例数字替代。",
+    "rejectIf": [
+      "财务数据与审计报告/报表原件不一致，或主体、期间、口径、单位无法对齐"
+    ],
+    "notApplicable": [
+      "经书面说明该科目无发生额或企业不适用该口径，且已给出替代指标与结论"
+    ]
+  },
+  {
+    "id": "OB-GAP-CLOSURE",
+    "title": "决策闭环：已裁决事项与依据",
+    "section": "missing",
+    "owner": "credit-generalist",
+    "knowledgeRefs": [
+      "K-EVD-01",
+      "K-RPT-04"
+    ],
+    "metrics": [],
+    "minPeriods": 1,
+    "dimension": "决策闭环",
+    "policyRequired": false,
+    "decisionCritical": true,
+    "sourceRef": "报告样板 决策闭环与适用范围",
+    "instruction": "列出本次已裁决事项、裁决依据、影响范围与未决事项；不得把未核实项写成已裁决，也不得把待确认政策当作正式放行。",
+    "ruleRefs": [],
+    "rejectIf": [
+      "以缺口文字掩盖已有数据，或未说明缺口对结论的影响与补正路径"
+    ],
+    "notApplicable": [
+      "经书面确认该缺口不影响本次结论，且已记录裁决人与适用范围"
+    ]
+  },
+  {
+    "id": "OB-GAP-SCOPE",
+    "title": "适用范围与重新评审条件",
+    "section": "missing",
+    "owner": "credit-generalist",
+    "knowledgeRefs": [
+      "K-RPT-03",
+      "K-RPT-04"
+    ],
+    "metrics": [],
+    "minPeriods": 1,
+    "dimension": "决策闭环",
+    "policyRequired": false,
+    "decisionCritical": true,
+    "sourceRef": "报告样板 决策闭环与适用范围",
+    "instruction": "写明结论适用的主体、期间、口径与授信条件，以及触发重新评审的事件和责任人；不得泛化为通用结论。",
+    "ruleRefs": [],
+    "rejectIf": [
+      "以缺口文字掩盖已有数据，或未说明缺口对结论的影响与补正路径"
+    ],
+    "notApplicable": [
+      "经书面确认该缺口不影响本次结论，且已记录裁决人与适用范围"
+    ]
   }
 ]

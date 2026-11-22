@@ -1,0 +1,2356 @@
+{
+  "observedAt": "2026-11-20T05:39:52.269135+00:00",
+  "observer": {
+    "pid": 44428,
+    "readOnly": true,
+    "intervalSeconds": 30,
+    "deadlineHours": 24,
+    "status": "observing"
+  },
+  "task": {
+    "id": "task_4595884cd60b",
+    "title": "信用评估",
+    "goal": "分析隆基绿能这家光伏行业头部公司的信用情况。",
+    "status": "ACTIVE",
+    "scenario_id": "bank-credit-research",
+    "scenario_revision_id": "rev_0530e963cab58de9",
+    "scenario_snapshot_id": "scn_0530e963cab58de9",
+    "requirement_version": 1,
+    "context_version": 2,
+    "plan_version": 1,
+    "event_seq": 31435,
+    "stop_epoch": 0,
+    "created_at": "2026-11-20T03:31:27.404Z",
+    "updated_at": "2026-11-20T05:39:52.273Z",
+    "contract_flow": "contract",
+    "delivery_flow": "module",
+    "delivery_flow_source": "frozen_build"
+  },
+  "plans": [
+    {
+      "id": "node_cffb1da85bcb",
+      "task_id": "task_4595884cd60b",
+      "plan_version": 1,
+      "node_id": "n1-subject",
+      "title": "主体资格、股权治理与评价范围",
+      "assignee": "company-analyst",
+      "status": "DONE",
+      "deps": [],
+      "requirement_version": 1,
+      "execution_id": "exec_457534e6f1ac",
+      "updated_at": "2026-11-20T03:41:41.680Z"
+    },
+    {
+      "id": "node_12d86f05a9e2",
+      "task_id": "task_4595884cd60b",
+      "plan_version": 1,
+      "node_id": "n2-industry",
+      "title": "光伏行业景气与竞争地位",
+      "assignee": "industry-analyst",
+      "status": "DONE",
+      "deps": [],
+      "requirement_version": 1,
+      "execution_id": "exec_149479875efd",
+      "updated_at": "2026-11-20T03:46:04.430Z"
+    },
+    {
+      "id": "node_2ed8d92a373b",
+      "task_id": "task_4595884cd60b",
+      "plan_version": 1,
+      "node_id": "n3-operations",
+      "title": "经营结构、分业务毛利与供应链",
+      "assignee": "operations-analyst",
+      "status": "DONE",
+      "deps": [
+        "n2-industry"
+      ],
+      "requirement_version": 1,
+      "execution_id": "exec_f1268df20354",
+      "updated_at": "2026-11-20T05:25:20.376Z"
+    },
+    {
+      "id": "node_ba935202bd2a",
+      "task_id": "task_4595884cd60b",
+      "plan_version": 1,
+      "node_id": "n4-financial",
+      "title": "财务健康度、偿债门槛与理论额度",
+      "assignee": "financial-analyst",
+      "status": "DONE",
+      "deps": [],
+      "requirement_version": 1,
+      "execution_id": "exec_bd119023e424",
+      "updated_at": "2026-11-20T05:30:03.851Z"
+    },
+    {
+      "id": "node_2e095f26ea5a",
+      "task_id": "task_4595884cd60b",
+      "plan_version": 1,
+      "node_id": "n5-risk",
+      "title": "信用行为、诉讼舆情与合规风险",
+      "assignee": "risk-analyst",
+      "status": "RUNNING",
+      "deps": [
+        "n4-financial"
+      ],
+      "requirement_version": 1,
+      "execution_id": "exec_d8ab1145ffdd",
+      "updated_at": "2026-11-20T05:30:07.874Z"
+    },
+    {
+      "id": "node_43bf0e666c60",
+      "task_id": "task_4595884cd60b",
+      "plan_version": 1,
+      "node_id": "n6-sensitivity",
+      "title": "五项量化情景与敏感性分析",
+      "assignee": "financial-analyst",
+      "status": "RUNNING",
+      "deps": [
+        "n3-operations",
+        "n4-financial"
+      ],
+      "requirement_version": 1,
+      "execution_id": "exec_609a1801d9e8",
+      "updated_at": "2026-11-20T05:30:12.299Z"
+    },
+    {
+      "id": "node_642389c74420",
+      "task_id": "task_4595884cd60b",
+      "plan_version": 1,
+      "node_id": "n7-recommendation",
+      "title": "授信方案、管理建议与决策闭环",
+      "assignee": "main",
+      "status": "PENDING",
+      "deps": [
+        "n1-subject",
+        "n2-industry",
+        "n3-operations",
+        "n4-financial",
+        "n5-risk",
+        "n6-sensitivity"
+      ],
+      "requirement_version": 1,
+      "execution_id": null,
+      "updated_at": "2026-11-20T03:32:41.620Z"
+    }
+  ],
+  "executions": [
+    {
+      "id": "exec_0b899232da04",
+      "task_id": "task_4595884cd60b",
+      "role": "main",
+      "plan_node_id": null,
+      "status": "ACTIVE",
+      "run_state": "RUNNING",
+      "generation": 1,
+      "progress": {
+        "at": "2026-11-20T05:39:49.161Z",
+        "detail": "已向 n5（风险管理）与 n6（敏感性）补充文档格式要求：正文须含模板小节标题、claim 占位符、表格与图表，以便汇总层直接组装。四模块已验收，等待两项提交后逐项验收并完成第六章与决策闭环。",
+        "label": "等待风险与敏感性模块提交",
+        "percent": 75,
+        "source": "agent"
+      },
+      "task_contract_id": null,
+      "task_spec_digest": null,
+      "created_at": "2026-11-20T03:31:27.404Z",
+      "updated_at": "2026-11-20T05:39:49.161Z"
+    },
+    {
+      "id": "exec_457534e6f1ac",
+      "task_id": "task_4595884cd60b",
+      "role": "company-analyst",
+      "plan_node_id": "n1-subject",
+      "status": "ACCEPTED",
+      "run_state": "IDLE",
+      "generation": 2,
+      "progress": null,
+      "task_contract_id": "ct_489cebba00ef2d395009",
+      "task_spec_digest": "2f9d886b8c548fab4e309efb3ac0aa59690ae32a94945790d39c3441f4f667d6",
+      "created_at": "2026-11-20T03:32:48.302Z",
+      "updated_at": "2026-11-20T03:41:38.839Z"
+    },
+    {
+      "id": "exec_149479875efd",
+      "task_id": "task_4595884cd60b",
+      "role": "industry-analyst",
+      "plan_node_id": "n2-industry",
+      "status": "ACCEPTED",
+      "run_state": "IDLE",
+      "generation": 2,
+      "progress": null,
+      "task_contract_id": "ct_661d2460012637f150e2",
+      "task_spec_digest": "8dcf6c1968010819d6e7c03e5fd9e67ffadfa31b5ef824f6c947186661372d49",
+      "created_at": "2026-11-20T03:32:48.331Z",
+      "updated_at": "2026-11-20T03:46:02.675Z"
+    },
+    {
+      "id": "exec_6302abead43b",
+      "task_id": "task_4595884cd60b",
+      "role": "financial-analyst",
+      "plan_node_id": "n4-financial",
+      "status": "REWORK",
+      "run_state": "IDLE",
+      "generation": 2,
+      "progress": {
+        "at": "2026-11-20T03:36:39.455Z",
+        "detail": "已复算2025/2024资产负债率、流动比率、速动比率、现金流动负债比率、FCF、利息保障与现金利息覆盖；正在取折旧摊销、周转率与增长类指标原始值",
+        "label": "财务指标复算（n4-financial）",
+        "percent": 45,
+        "source": "agent"
+      },
+      "task_contract_id": "ct_50c7378636ac0925b86c",
+      "task_spec_digest": "633f05ba396a214a28268c400ea540a4f412f32389e3005628a480233cbd4952",
+      "created_at": "2026-11-20T03:32:48.366Z",
+      "updated_at": "2026-11-20T03:49:53.880Z"
+    },
+    {
+      "id": "exec_f1268df20354",
+      "task_id": "task_4595884cd60b",
+      "role": "operations-analyst",
+      "plan_node_id": "n3-operations",
+      "status": "ACCEPTED",
+      "run_state": "IDLE",
+      "generation": 2,
+      "progress": null,
+      "task_contract_id": "ct_74999b31ec70314309d2",
+      "task_spec_digest": "926db7f1cf0c465510798ea2a7f16dd8aa9a029f78befe7c3880186bbf578757",
+      "created_at": "2026-11-20T03:46:04.426Z",
+      "updated_at": "2026-11-20T05:25:20.376Z"
+    },
+    {
+      "id": "exec_bd119023e424",
+      "task_id": "task_4595884cd60b",
+      "role": "financial-analyst",
+      "plan_node_id": "n4-financial",
+      "status": "ACCEPTED",
+      "run_state": "IDLE",
+      "generation": 3,
+      "progress": null,
+      "task_contract_id": "ct_50c7378636ac0925b86c",
+      "task_spec_digest": "633f05ba396a214a28268c400ea540a4f412f32389e3005628a480233cbd4952",
+      "created_at": "2026-11-20T03:49:57.731Z",
+      "updated_at": "2026-11-20T05:30:03.851Z"
+    },
+    {
+      "id": "exec_d8ab1145ffdd",
+      "task_id": "task_4595884cd60b",
+      "role": "risk-analyst",
+      "plan_node_id": "n5-risk",
+      "status": "ACTIVE",
+      "run_state": "RUNNING",
+      "generation": 2,
+      "progress": null,
+      "task_contract_id": "ct_e8bf1625bf96d67452fd",
+      "task_spec_digest": "960bb513dc2b2424dc42ab61c062560835e5276029765a1aecee8c105abb7b56",
+      "created_at": "2026-11-20T05:30:07.874Z",
+      "updated_at": "2026-11-20T05:39:42.533Z"
+    },
+    {
+      "id": "exec_609a1801d9e8",
+      "task_id": "task_4595884cd60b",
+      "role": "financial-analyst",
+      "plan_node_id": "n6-sensitivity",
+      "status": "ACTIVE",
+      "run_state": "RUNNING",
+      "generation": 4,
+      "progress": {
+        "at": "2026-11-20T05:33:29.198Z",
+        "detail": "五项必需情景已用冻结公式复算并落为已确认结论：售价下降收入/毛利影响-59.92亿元、履约成本+1pp新增成本6.98亿元、账期压缩30天付款需求57.35亿元、组件毛利修复1pp 5.99亿元、CFO改善10% 4.36亿元；正在组装正文与缺口清单",
+        "label": "五项情景复算完成",
+        "percent": 70,
+        "source": "agent"
+      },
+      "task_contract_id": "ct_7b5f67bebecb7100bd7a",
+      "task_spec_digest": "a4d895f593ec6ea8a2dc34e2b598655c904adc74d6bfbd834a737302b66a368b",
+      "created_at": "2026-11-20T05:30:12.299Z",
+      "updated_at": "2026-11-20T05:39:49.242Z"
+    }
+  ],
+  "counts": {
+    "evidence": 412,
+    "findings": 139,
+    "execution_results": 5,
+    "result_reviews": 5,
+    "deliverables": 0,
+    "tool_calls": 5892
+  },
+  "coverage": {
+    "frozenModules": [
+      "subject",
+      "industry",
+      "operations",
+      "financial",
+      "risk",
+      "sensitivity",
+      "recommendation",
+      "missing"
+    ],
+    "plannedModules": [
+      "subject",
+      "industry",
+      "operations",
+      "financial",
+      "risk",
+      "sensitivity",
+      "recommendation"
+    ],
+    "frozenStandards": 97,
+    "plannedStandards": 95,
+    "missingStandards": [
+      "OB-GAP-CLOSURE",
+      "OB-GAP-SCOPE"
+    ],
+    "extraStandards": []
+  },
+  "toolStats": [
+    {
+      "role": "main",
+      "tool_name": "af.progress",
+      "state": "COMPLETED",
+      "count": 4260
+    },
+    {
+      "role": "main",
+      "tool_name": "af.context_read",
+      "state": "COMPLETED",
+      "count": 455
+    },
+    {
+      "role": "main",
+      "tool_name": "af.progress_snapshot",
+      "state": "COMPLETED",
+      "count": 233
+    },
+    {
+      "role": "operations-analyst",
+      "tool_name": "af.web_fetch",
+      "state": "COMPLETED",
+      "count": 96
+    },
+    {
+      "role": "financial-analyst",
+      "tool_name": "af.web_fetch",
+      "state": "COMPLETED",
+      "count": 92
+    },
+    {
+      "role": "financial-analyst",
+      "tool_name": "af.calculate",
+      "state": "COMPLETED",
+      "count": 71
+    },
+    {
+      "role": "financial-analyst",
+      "tool_name": "af.calculate",
+      "state": "FAILED",
+      "count": 54
+    },
+    {
+      "role": "financial-analyst",
+      "tool_name": "af.context_read",
+      "state": "COMPLETED",
+      "count": 51
+    },
+    {
+      "role": "operations-analyst",
+      "tool_name": "af.calculate",
+      "state": "COMPLETED",
+      "count": 48
+    },
+    {
+      "role": "industry-analyst",
+      "tool_name": "af.web_search",
+      "state": "COMPLETED",
+      "count": 40
+    },
+    {
+      "role": "financial-analyst",
+      "tool_name": "af.submit_result",
+      "state": "FAILED",
+      "count": 38
+    },
+    {
+      "role": "operations-analyst",
+      "tool_name": "af.web_search",
+      "state": "COMPLETED",
+      "count": 30
+    },
+    {
+      "role": "operations-analyst",
+      "tool_name": "af.calculate",
+      "state": "FAILED",
+      "count": 27
+    },
+    {
+      "role": "company-analyst",
+      "tool_name": "af.web_fetch",
+      "state": "COMPLETED",
+      "count": 26
+    },
+    {
+      "role": "main",
+      "tool_name": "af.knowledge_read",
+      "state": "COMPLETED",
+      "count": 26
+    },
+    {
+      "role": "operations-analyst",
+      "tool_name": "af.context_read",
+      "state": "COMPLETED",
+      "count": 22
+    },
+    {
+      "role": "operations-analyst",
+      "tool_name": "af.submit_result",
+      "state": "FAILED",
+      "count": 21
+    },
+    {
+      "role": "risk-analyst",
+      "tool_name": "af.context_read",
+      "state": "COMPLETED",
+      "count": 21
+    },
+    {
+      "role": "risk-analyst",
+      "tool_name": "af.web_fetch",
+      "state": "COMPLETED",
+      "count": 21
+    },
+    {
+      "role": "financial-analyst",
+      "tool_name": "af.knowledge_read",
+      "state": "COMPLETED",
+      "count": 19
+    },
+    {
+      "role": "industry-analyst",
+      "tool_name": "af.web_fetch",
+      "state": "COMPLETED",
+      "count": 19
+    },
+    {
+      "role": "main",
+      "tool_name": "af.update_assignment",
+      "state": "COMPLETED",
+      "count": 17
+    },
+    {
+      "role": "industry-analyst",
+      "tool_name": "af.context_read",
+      "state": "COMPLETED",
+      "count": 14
+    },
+    {
+      "role": "operations-analyst",
+      "tool_name": "af.knowledge_read",
+      "state": "COMPLETED",
+      "count": 14
+    },
+    {
+      "role": "industry-analyst",
+      "tool_name": "af.submit_result",
+      "state": "FAILED",
+      "count": 13
+    },
+    {
+      "role": "company-analyst",
+      "tool_name": "af.submit_result",
+      "state": "FAILED",
+      "count": 12
+    },
+    {
+      "role": "financial-analyst",
+      "tool_name": "af.web_search",
+      "state": "COMPLETED",
+      "count": 9
+    },
+    {
+      "role": "industry-analyst",
+      "tool_name": "af.knowledge_read",
+      "state": "COMPLETED",
+      "count": 9
+    },
+    {
+      "role": "main",
+      "tool_name": "af.delegate",
+      "state": "COMPLETED",
+      "count": 9
+    },
+    {
+      "role": "industry-analyst",
+      "tool_name": "af.calculate",
+      "state": "COMPLETED",
+      "count": 8
+    },
+    {
+      "role": "risk-analyst",
+      "tool_name": "af.submit_result",
+      "state": "FAILED",
+      "count": 8
+    },
+    {
+      "role": "industry-analyst",
+      "tool_name": "af.calculate",
+      "state": "FAILED",
+      "count": 7
+    },
+    {
+      "role": "main",
+      "tool_name": "af.web_search",
+      "state": "COMPLETED",
+      "count": 6
+    },
+    {
+      "role": "operations-analyst",
+      "tool_name": "af.web_fetch",
+      "state": "FAILED",
+      "count": 6
+    },
+    {
+      "role": "main",
+      "tool_name": "af.report_render",
+      "state": "FAILED",
+      "count": 5
+    },
+    {
+      "role": "main",
+      "tool_name": "af.review_result",
+      "state": "COMPLETED",
+      "count": 5
+    },
+    {
+      "role": "operations-analyst",
+      "tool_name": "af.material_list",
+      "state": "COMPLETED",
+      "count": 5
+    },
+    {
+      "role": "company-analyst",
+      "tool_name": "af.context_read",
+      "state": "COMPLETED",
+      "count": 4
+    },
+    {
+      "role": "company-analyst",
+      "tool_name": "af.web_fetch",
+      "state": "FAILED",
+      "count": 4
+    },
+    {
+      "role": "company-analyst",
+      "tool_name": "af.web_search",
+      "state": "COMPLETED",
+      "count": 4
+    },
+    {
+      "role": "financial-analyst",
+      "tool_name": "af.material_list",
+      "state": "COMPLETED",
+      "count": 4
+    },
+    {
+      "role": "main",
+      "tool_name": "af.material_list",
+      "state": "COMPLETED",
+      "count": 4
+    },
+    {
+      "role": "main",
+      "tool_name": "af.plan",
+      "state": "FAILED",
+      "count": 4
+    },
+    {
+      "role": "main",
+      "tool_name": "af.recover_execution",
+      "state": "COMPLETED",
+      "count": 4
+    },
+    {
+      "role": "risk-analyst",
+      "tool_name": "af.web_search",
+      "state": "COMPLETED",
+      "count": 4
+    },
+    {
+      "role": "financial-analyst",
+      "tool_name": "af.progress",
+      "state": "COMPLETED",
+      "count": 3
+    },
+    {
+      "role": "main",
+      "tool_name": "af.context_read",
+      "state": "FAILED",
+      "count": 3
+    },
+    {
+      "role": "main",
+      "tool_name": "af.delegate",
+      "state": "FAILED",
+      "count": 3
+    },
+    {
+      "role": "main",
+      "tool_name": "af.web_fetch",
+      "state": "COMPLETED",
+      "count": 3
+    },
+    {
+      "role": "risk-analyst",
+      "tool_name": "af.calculate",
+      "state": "COMPLETED",
+      "count": 3
+    },
+    {
+      "role": "financial-analyst",
+      "tool_name": "af.context_read",
+      "state": "FAILED",
+      "count": 2
+    },
+    {
+      "role": "financial-analyst",
+      "tool_name": "af.submit_result",
+      "state": "COMPLETED",
+      "count": 2
+    },
+    {
+      "role": "main",
+      "tool_name": "af.ask_user",
+      "state": "COMPLETED",
+      "count": 2
+    },
+    {
+      "role": "main",
+      "tool_name": "af.deliver_self",
+      "state": "FAILED",
+      "count": 2
+    },
+    {
+      "role": "main",
+      "tool_name": "af.finding_commit",
+      "state": "COMPLETED",
+      "count": 2
+    },
+    {
+      "role": "main",
+      "tool_name": "af.plan_update",
+      "state": "COMPLETED",
+      "count": 2
+    },
+    {
+      "role": "risk-analyst",
+      "tool_name": "af.context_read",
+      "state": "FAILED",
+      "count": 2
+    },
+    {
+      "role": "risk-analyst",
+      "tool_name": "af.material_list",
+      "state": "COMPLETED",
+      "count": 2
+    },
+    {
+      "role": "company-analyst",
+      "tool_name": "af.material_list",
+      "state": "COMPLETED",
+      "count": 1
+    },
+    {
+      "role": "company-analyst",
+      "tool_name": "af.submit_result",
+      "state": "COMPLETED",
+      "count": 1
+    },
+    {
+      "role": "financial-analyst",
+      "tool_name": "af.ask_user",
+      "state": "COMPLETED",
+      "count": 1
+    },
+    {
+      "role": "industry-analyst",
+      "tool_name": "af.ask_user",
+      "state": "COMPLETED",
+      "count": 1
+    },
+    {
+      "role": "industry-analyst",
+      "tool_name": "af.submit_result",
+      "state": "COMPLETED",
+      "count": 1
+    },
+    {
+      "role": "industry-analyst",
+      "tool_name": "af.web_fetch",
+      "state": "FAILED",
+      "count": 1
+    },
+    {
+      "role": "main",
+      "tool_name": "af.plan",
+      "state": "COMPLETED",
+      "count": 1
+    },
+    {
+      "role": "main",
+      "tool_name": "af.review_result",
+      "state": "FAILED",
+      "count": 1
+    },
+    {
+      "role": "main",
+      "tool_name": "af.web_fetch",
+      "state": "FAILED",
+      "count": 1
+    },
+    {
+      "role": "operations-analyst",
+      "tool_name": "af.submit_result",
+      "state": "COMPLETED",
+      "count": 1
+    },
+    {
+      "role": "risk-analyst",
+      "tool_name": "af.calculate",
+      "state": "FAILED",
+      "count": 1
+    },
+    {
+      "role": "risk-analyst",
+      "tool_name": "af.knowledge_read",
+      "state": "COMPLETED",
+      "count": 1
+    }
+  ],
+  "failures": [
+    {
+      "id": "tc_32a070b4ee68",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.plan",
+      "error": "节点 n7-recommendation：主 Agent 自做时 ownerBasis 不能写 specialist；当前场景没有专业角色，请写 no-specialist",
+      "created_at": "2026-11-20T03:32:18.460Z"
+    },
+    {
+      "id": "tc_0bb0a63ee28a",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.plan",
+      "error": "节点 n7-recommendation：候选角色 [\"financial-analyst\", \"risk-analyst\"] 已标记为匹配，却把节点留给主 Agent；匹配即委派，否则请修正候选匹配结论",
+      "created_at": "2026-11-20T03:32:29.862Z"
+    },
+    {
+      "id": "tc_0a020d6f77cb",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.context_read",
+      "error": "上下文读取结果已变化，不能拼接不同版本；请从 contentOffset=0 重新读取，不要重做已有计算",
+      "created_at": "2026-11-20T03:32:56.841Z"
+    },
+    {
+      "id": "tc_26ac9310f6f5",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.web_fetch",
+      "error": "fetch HTTP 404 Not Found",
+      "created_at": "2026-11-20T03:33:01.597Z"
+    },
+    {
+      "id": "tc_cb9994eaea00",
+      "execution_id": "exec_457534e6f1ac",
+      "tool_name": "af.web_fetch",
+      "error": "PDF 未提取到可读文本：可能是扫描件、图片型 PDF 或加密文件，请改用公告页或先 OCR",
+      "created_at": "2026-11-20T03:33:20.746Z"
+    },
+    {
+      "id": "tc_bdec00b7f04a",
+      "execution_id": "exec_457534e6f1ac",
+      "tool_name": "af.web_fetch",
+      "error": "error sending request for url (https://114.251.10.92/XYPT/openProject/view?id=2318788006284112519)",
+      "created_at": "2026-11-20T03:34:08.790Z"
+    },
+    {
+      "id": "tc_6f1e9c24902d",
+      "execution_id": "exec_457534e6f1ac",
+      "tool_name": "af.web_fetch",
+      "error": "fetch HTTP 502 Bad Gateway",
+      "created_at": "2026-11-20T03:34:25.024Z"
+    },
+    {
+      "id": "tc_1290d148e9c6",
+      "execution_id": "exec_457534e6f1ac",
+      "tool_name": "af.web_fetch",
+      "error": "unsupported content type: application/json;charset=utf-8",
+      "created_at": "2026-11-20T03:34:36.774Z"
+    },
+    {
+      "id": "tc_d33c4b588abe",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 CFO (financials.cashflow.operating_net)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_f964fd3536d5）",
+      "created_at": "2026-11-20T03:35:10.432Z"
+    },
+    {
+      "id": "tc_79ad403ec336",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 CAPEX (financials.cashflow.capex)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_d4df41401a9e）",
+      "created_at": "2026-11-20T03:35:10.439Z"
+    },
+    {
+      "id": "tc_96a6fa354680",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 CAPEX (financials.cashflow.capex)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_d4df41401a9e）",
+      "created_at": "2026-11-20T03:35:10.458Z"
+    },
+    {
+      "id": "tc_9b9c01ec2d0e",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 I (financials.income.interest_expense)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_e15ec562080c）",
+      "created_at": "2026-11-20T03:35:10.460Z"
+    },
+    {
+      "id": "tc_579696ac5948",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 I (financials.income.interest_expense)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_503b005b7661）",
+      "created_at": "2026-11-20T03:35:10.461Z"
+    },
+    {
+      "id": "tc_e36f588f2c14",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 I (financials.income.interest_expense)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_503b005b7661）",
+      "created_at": "2026-11-20T03:35:10.462Z"
+    },
+    {
+      "id": "tc_3ac9ff0b16a2",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 CFO (financials.cashflow.operating_net)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_f964fd3536d5）",
+      "created_at": "2026-11-20T03:35:10.462Z"
+    },
+    {
+      "id": "tc_cd054703ef50",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 I (financials.income.interest_expense)：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_e15ec562080c）",
+      "created_at": "2026-11-20T03:35:28.247Z"
+    },
+    {
+      "id": "tc_7d355d49ae4f",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 CAPEX 必须绑定指标 financials.cashflow.capital_expenditure",
+      "created_at": "2026-11-20T03:35:28.248Z"
+    },
+    {
+      "id": "tc_561e2911406e",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.calculate",
+      "error": "输入 CURRENT 单位须为 GW，不能混用百分数/比率或元/亿元",
+      "created_at": "2026-11-20T03:35:43.974Z"
+    },
+    {
+      "id": "tc_54e5e9e4269b",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 INV (financials.balance.inventory)：计算输入必须提供原文中实际存在的完整摘录，不能只匹配零散数字（输入路径 claim，证据 ev_8977602137b2）",
+      "created_at": "2026-11-20T03:35:51.759Z"
+    },
+    {
+      "id": "tc_fcc2704684ec",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 TA (financials.balance.total_assets)：计算输入必须提供原文中实际存在的完整摘录，不能只匹配零散数字（输入路径 claim，证据 ev_4a10ec9bbcbd）",
+      "created_at": "2026-11-20T03:35:51.817Z"
+    },
+    {
+      "id": "tc_eecc8c4dd6c4",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.calculate",
+      "error": "输入 PRIOR 的 period 不一致；期初值请按报告期间的 opening 字段单独取证",
+      "created_at": "2026-11-20T03:35:55.231Z"
+    },
+    {
+      "id": "tc_0f6d7ff93dc4",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.calculate",
+      "error": "输入 CURRENT 必须绑定指标 industry.raw.new_installed_capacity_distributed_pv",
+      "created_at": "2026-11-20T03:35:55.244Z"
+    },
+    {
+      "id": "tc_347d710201ac",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.calculate",
+      "error": "输入 CURRENT 必须绑定指标 industry.raw.new_installed_capacity_power_station",
+      "created_at": "2026-11-20T03:35:55.244Z"
+    },
+    {
+      "id": "tc_9f80d47989ab",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.calculate",
+      "error": "输入 CAP (operations.segment.capacity)：计算输入必须提供原文中实际存在的完整摘录，不能只匹配零散数字（输入路径 claim，证据 ev_65213df45518）",
+      "created_at": "2026-11-20T03:36:04.683Z"
+    },
+    {
+      "id": "tc_1ecf785224ec",
+      "execution_id": "exec_457534e6f1ac",
+      "tool_name": "af.submit_result",
+      "error": "standardResponses.findingRefs subject-identity-2025 必须是本任务、本节点已确认且未被替代的结论",
+      "created_at": "2026-11-20T03:36:38.175Z"
+    },
+    {
+      "id": "tc_477a9e81c8b0",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 C 必须绑定指标 financials.income.cost",
+      "created_at": "2026-11-20T03:36:51.594Z"
+    },
+    {
+      "id": "tc_026bcebfdd92",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 C 必须绑定指标 financials.income.cost",
+      "created_at": "2026-11-20T03:36:51.594Z"
+    },
+    {
+      "id": "tc_c5fd8904329c",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "规则 K-CALC-FIN-NET 必须逐项提供输入：P、R；不得缺项、补零或额外传值",
+      "created_at": "2026-11-20T03:36:51.595Z"
+    },
+    {
+      "id": "tc_1d0aa188d870",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "规则 K-CALC-FIN-NET 必须逐项提供输入：P、R；不得缺项、补零或额外传值",
+      "created_at": "2026-11-20T03:36:51.595Z"
+    },
+    {
+      "id": "tc_03f658f6d855",
+      "execution_id": "exec_457534e6f1ac",
+      "tool_name": "af.submit_result",
+      "error": "提交被拒绝，请修正后重试：subject-identity-2025：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_e5c82b8bbea0）；subject-control-2025：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_43f6f071c758）；subject-consolidation-2025：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_b441d9198229）；subject-borrower-boundary-2025：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_e5c82b8bbea0）",
+      "created_at": "2026-11-20T03:36:58.947Z"
+    },
+    {
+      "id": "tc_f8d929fe5af6",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 TL (financials.balance.total_liabilities)：计算输入必须提供原文中实际存在的完整摘录，不能只匹配零散数字（输入路径 claim，证据 ev_8c24fbc772aa）",
+      "created_at": "2026-11-20T03:37:01.224Z"
+    },
+    {
+      "id": "tc_ca2d5684e543",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 E0 (financials.balance.opening_parent_equity)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_c2613e857b40）",
+      "created_at": "2026-11-20T03:37:44.418Z"
+    },
+    {
+      "id": "tc_80a34f9ea887",
+      "execution_id": "exec_457534e6f1ac",
+      "tool_name": "af.submit_result",
+      "error": "提交被拒绝，请修正后重试：subject-identity-2025：单位表头 quote 不在该证据中；使用原证据的连续摘录，或只传 unitEvidence.evidenceId 由服务端读取原文（输入路径 claim，证据 ev_e5c82b8bbea0）；subject-consolidation-2025：指标 subsequent.precision_energy.stake 的 quote 必须是来源中连续存在的原文，不能拼接零散数字；请重新定位摘录；subject-borrower-boundary-2025：单位表头 quote 不在该证据中；使用原证据的连续摘录，或只传 unitEvidence.evidenceId 由服务端读取原文（输入路径 claim，证据 ev_e5c82b8bbea0）",
+      "created_at": "2026-11-20T03:37:48.851Z"
+    },
+    {
+      "id": "tc_8b3ec6499a96",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "冻结公式未声明 C 的规则参数来源，不能将知识ID当作证据。请补真实来源或提出具体用户请求",
+      "created_at": "2026-11-20T03:37:58.127Z"
+    },
+    {
+      "id": "tc_c46f83e84a50",
+      "execution_id": "exec_457534e6f1ac",
+      "tool_name": "af.submit_result",
+      "error": "提交被拒绝，请修正后重试：subject-identity-2025：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_e5c82b8bbea0）；subject-borrower-boundary-2025：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_e5c82b8bbea0）",
+      "created_at": "2026-11-20T03:38:11.136Z"
+    },
+    {
+      "id": "tc_f2818a7b2411",
+      "execution_id": "exec_457534e6f1ac",
+      "tool_name": "af.submit_result",
+      "error": "提交被拒绝，请修正后重试：subject-identity-2025：单位表头 quote 不在该证据中；使用原证据的连续摘录，或只传 unitEvidence.evidenceId 由服务端读取原文（输入路径 claim，证据 ev_e5c82b8bbea0）；subject-borrower-boundary-2025：单位表头 quote 不在该证据中；使用原证据的连续摘录，或只传 unitEvidence.evidenceId 由服务端读取原文（输入路径 claim，证据 ev_e5c82b8bbea0）",
+      "created_at": "2026-11-20T03:38:43.382Z"
+    },
+    {
+      "id": "tc_c6fb4d404154",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.context_read",
+      "error": "上下文读取结果已变化，不能拼接不同版本；请从 contentOffset=0 重新读取，不要重做已有计算",
+      "created_at": "2026-11-20T03:38:44.811Z"
+    },
+    {
+      "id": "tc_c33b0885befd",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.submit_result",
+      "error": "指标 industry.raw.new_installed_capacity_pv 未核实：请在本章 finding 中绑定证据",
+      "created_at": "2026-11-20T03:39:02.583Z"
+    },
+    {
+      "id": "tc_5811da56dc9c",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 A (financials.balance.total_assets)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_b6b01e35058b）",
+      "created_at": "2026-11-20T03:39:09.044Z"
+    },
+    {
+      "id": "tc_d19e33c0f119",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 I (financials.income.interest_expense)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_166ca60135ef）",
+      "created_at": "2026-11-20T03:39:09.047Z"
+    },
+    {
+      "id": "tc_930f4892792a",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 I (financials.income.interest_expense)：单位表头与数值行不属于同一原文快照；请引用数值行所在材料的表头证据（输入路径 claim，证据 ev_166ca60135ef）",
+      "created_at": "2026-11-20T03:39:15.861Z"
+    },
+    {
+      "id": "tc_9d849dacc2c3",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 A (financials.balance.total_assets)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_b6b01e35058b）",
+      "created_at": "2026-11-20T03:39:15.862Z"
+    },
+    {
+      "id": "tc_331479b4fd19",
+      "execution_id": "exec_457534e6f1ac",
+      "tool_name": "af.submit_result",
+      "error": "提交被拒绝，请修正后重试：subject-borrower-boundary-2025：单位表头 quote 不在该证据中；使用原证据的连续摘录，或只传 unitEvidence.evidenceId 由服务端读取原文（输入路径 claim，证据 ev_fcae7f508fd0）",
+      "created_at": "2026-11-20T03:39:18.383Z"
+    },
+    {
+      "id": "tc_5fe904dac328",
+      "execution_id": "exec_457534e6f1ac",
+      "tool_name": "af.submit_result",
+      "error": "提交被拒绝，请修正后重试：subject-borrower-boundary-2025：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_72c4d5f4f326）",
+      "created_at": "2026-11-20T03:39:39.272Z"
+    },
+    {
+      "id": "tc_76317de4a6fe",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 A (financials.balance.total_assets)：单位表头 quote 不在该证据中；使用原证据的连续摘录，或只传 unitEvidence.evidenceId 由服务端读取原文（输入路径 claim，证据 ev_b6b01e35058b）",
+      "created_at": "2026-11-20T03:39:43.600Z"
+    },
+    {
+      "id": "tc_264b86946090",
+      "execution_id": "exec_457534e6f1ac",
+      "tool_name": "af.submit_result",
+      "error": "提交被拒绝，请修正后重试：subject-borrower-boundary-2025：指标 capital_raise.bc_battery_project 的 quote 必须是来源中连续存在的原文，不能拼接零散数字；请重新定位摘录",
+      "created_at": "2026-11-20T03:39:57.756Z"
+    },
+    {
+      "id": "tc_f3c841eef5b5",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "规则 K-CALC-FIN-LEVERAGE-GROWTH 必须逐项提供输入：A、L、PA、PL；不得缺项、补零或额外传值",
+      "created_at": "2026-11-20T03:39:58.686Z"
+    },
+    {
+      "id": "tc_d00a8328ad04",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "规则 K-CALC-FIN-NET 必须逐项提供输入：P、R；不得缺项、补零或额外传值",
+      "created_at": "2026-11-20T03:39:58.688Z"
+    },
+    {
+      "id": "tc_af5d32df8d7c",
+      "execution_id": "exec_457534e6f1ac",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-SUBJECT 的 quote 不在本次提交的实际内容中；请引用真实结果原文，不要填写占位说明",
+      "created_at": "2026-11-20T03:40:13.551Z"
+    },
+    {
+      "id": "tc_ba54c8b04ff0",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.submit_result",
+      "error": "提交被拒绝，请修正后重试：ind_investment_2025：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_83fc5bcdfe0f）；ind_demand_outlook：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_ed6b2b47ff99）",
+      "created_at": "2026-11-20T03:40:18.356Z"
+    },
+    {
+      "id": "tc_de198978bd6c",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "规则 K-RULE-MET-DEBT 必须逐项提供输入：TA、TL；不得缺项、补零或额外传值",
+      "created_at": "2026-11-20T03:40:23.292Z"
+    },
+    {
+      "id": "tc_42c8a53d3051",
+      "execution_id": "exec_457534e6f1ac",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-SUBJECT 的 quote 不在本次提交的实际内容中；请引用真实结果原文，不要填写占位说明",
+      "created_at": "2026-11-20T03:40:30.594Z"
+    },
+    {
+      "id": "tc_ebbff2688834",
+      "execution_id": "exec_457534e6f1ac",
+      "tool_name": "af.submit_result",
+      "error": "模块正文/表格包含未经确认的数字：1、10、100%、118、119、120、121、14.083%、263、270、296、3、32、5.022%、88、89、90、96。请引用已确认 claim 的值，或把确有出处的日期/时间/编号加入 content.allowedLiterals（对象示例：{\"type\":\"time\",\"value\":\"16:00\",\"source\":\"记录时间列\"}）",
+      "created_at": "2026-11-20T03:40:46.001Z"
+    },
+    {
+      "id": "tc_c09b4c3ce44b",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.submit_result",
+      "error": "提交被拒绝，请修正后重试：ind_investment_2025：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_72484d0822b9）",
+      "created_at": "2026-11-20T03:40:47.521Z"
+    },
+    {
+      "id": "tc_85c5038c251e",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-PV-IND-1 的 quote 不在本次提交的实际内容中；请引用真实结果原文，不要填写占位说明",
+      "created_at": "2026-11-20T03:41:06.056Z"
+    },
+    {
+      "id": "tc_db5ace853c4a",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 A 必须绑定指标 financials.cashflow.intangible_amortization",
+      "created_at": "2026-11-20T03:41:07.579Z"
+    },
+    {
+      "id": "tc_a778933b2bb4",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "结论 fin-interest-coverage-2024 已确认，不能覆盖：如需修正请换一个 key 并说明与旧结论的关系",
+      "created_at": "2026-11-20T03:41:07.580Z"
+    },
+    {
+      "id": "tc_fce29ad7944e",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 A 必须绑定指标 financials.cashflow.intangible_amortization",
+      "created_at": "2026-11-20T03:41:07.580Z"
+    },
+    {
+      "id": "tc_68316b32971d",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "结论 fin-interest-coverage-2025 已确认，不能覆盖：如需修正请换一个 key 并说明与旧结论的关系",
+      "created_at": "2026-11-20T03:41:07.597Z"
+    },
+    {
+      "id": "tc_8e9894299a2f",
+      "execution_id": "exec_457534e6f1ac",
+      "tool_name": "af.submit_result",
+      "error": "模块正文/表格包含未经确认的数字：10。请引用已确认 claim 的值，或把确有出处的日期/时间/编号加入 content.allowedLiterals（对象示例：{\"type\":\"time\",\"value\":\"16:00\",\"source\":\"记录时间列\"}）",
+      "created_at": "2026-11-20T03:41:10.217Z"
+    },
+    {
+      "id": "tc_4cda98656b3e",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-PV-IND-1 要求 [\"industry.metrics.national_pv_curtailment_rate\"] 的已确认结果（至少 1 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2025\"}，口径={\"中国及全球光伏行业；公司合并口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T03:41:23.998Z"
+    },
+    {
+      "id": "tc_9d6eda40c594",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 L 必须绑定指标 financials.cashflow.deferred_expense_amortization",
+      "created_at": "2026-11-20T03:41:24.925Z"
+    },
+    {
+      "id": "tc_23c2ea9867dc",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 O 必须绑定指标 financials.cashflow.other_depreciation_amortization",
+      "created_at": "2026-11-20T03:41:33.202Z"
+    },
+    {
+      "id": "tc_6fa2629fa8a1",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 O (financials.cashflow.investment_property_amortization)：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_23ee1221c0f1）",
+      "created_at": "2026-11-20T03:41:33.203Z"
+    },
+    {
+      "id": "tc_9ff7e820d149",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 U 必须绑定指标 financials.cashflow.right_of_use_depreciation",
+      "created_at": "2026-11-20T03:41:46.432Z"
+    },
+    {
+      "id": "tc_31027295239e",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 U 必须绑定指标 financials.cashflow.right_of_use_depreciation",
+      "created_at": "2026-11-20T03:41:46.445Z"
+    },
+    {
+      "id": "tc_6931aaff2624",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 U 必须绑定指标 financials.cashflow.right_of_use_depreciation",
+      "created_at": "2026-11-20T03:41:46.446Z"
+    },
+    {
+      "id": "tc_43fa344447f6",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.calculate",
+      "error": "输入 PRIOR 必须绑定指标 industry.raw.prior_new_installed_capacity_pv",
+      "created_at": "2026-11-20T03:41:50.192Z"
+    },
+    {
+      "id": "tc_4fea16a0765a",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.calculate",
+      "error": "输入 PRIOR 的 period 不一致；期初值请按报告期间的 opening 字段单独取证",
+      "created_at": "2026-11-20T03:41:52.284Z"
+    },
+    {
+      "id": "tc_875f7ce729a1",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 P (financials.income.profit_before_tax)：计算输入必须提供原文中实际存在的完整摘录，不能只匹配零散数字（输入路径 claim，证据 ev_de9511920462）",
+      "created_at": "2026-11-20T03:42:00.106Z"
+    },
+    {
+      "id": "tc_7c06c90eb720",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 DA 必须绑定指标 financials.metrics.depreciation_amortization.latest",
+      "created_at": "2026-11-20T03:42:10.762Z"
+    },
+    {
+      "id": "tc_dc5d9a57efae",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 DA 必须绑定指标 financials.metrics.depreciation_amortization.latest",
+      "created_at": "2026-11-20T03:42:10.763Z"
+    },
+    {
+      "id": "tc_1da57e5b543a",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 E 必须绑定指标 financials.metrics.ebitda.latest",
+      "created_at": "2026-11-20T03:42:23.521Z"
+    },
+    {
+      "id": "tc_6f8958c3f1cd",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 E 必须绑定指标 financials.metrics.ebitda.latest",
+      "created_at": "2026-11-20T03:42:23.537Z"
+    },
+    {
+      "id": "tc_44e1f8a5fd15",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-PV-IND-7 要求 [\"industry.metrics.solar_power_investment_completed_yoy\"] 的已确认结果（至少 1 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2025\"}，口径={\"中国及全球光伏行业；公司合并口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T03:42:33.506Z"
+    },
+    {
+      "id": "tc_83537a2fdc61",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.submit_result",
+      "error": "提交被拒绝，请修正后重试：ind_investment_2025_bound：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_72484d0822b9）",
+      "created_at": "2026-11-20T03:42:48.602Z"
+    },
+    {
+      "id": "tc_abc45b7852c6",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-FIN-EBITDA 是必需项且尚未满足，不能作为完整交付提交。如用户已明确授权限定范围，请传入 limitedReason 后重试；未完成事项必须逐项说明",
+      "created_at": "2026-11-20T03:42:52.909Z"
+    },
+    {
+      "id": "tc_da7d5bf0c81f",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.submit_result",
+      "error": "提交被拒绝，请修正后重试：ind_investment_2025_bound：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_72484d0822b9）",
+      "created_at": "2026-11-20T03:43:20.005Z"
+    },
+    {
+      "id": "tc_b6d95a7854b5",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "standardResponses 引用了任务未下发的标准 OB-FIN-CASH",
+      "created_at": "2026-11-20T03:43:29.819Z"
+    },
+    {
+      "id": "tc_ebb5521b3c82",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.calculate",
+      "error": "输入 A (financials.cashflow.intangible_amortization)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_503b005b7661）",
+      "created_at": "2026-11-20T03:43:37.265Z"
+    },
+    {
+      "id": "tc_d01ec0984da8",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "提交缺少必需标准的逐项回应：OB-PEERS、OB-FIN-PROFIT、OB-FIN-CFO、OB-FIN-FCF、OB-FIN-CASHINTEREST、OB-NA、OB-PV-FIN、OB-PV-METRIC-01、OB-PV-METRIC-02、OB-PV-METRIC-03、OB-PV-METRIC-04、OB-PV-METRIC-05、OB-PV-METRIC-06、OB-PV-METRIC-07、OB-PV-METRIC-08、OB-PV-METRIC-09、OB-PV-METRIC-10、OB-PV-METRIC-11、OB-PV-METRIC-12、OB-PV-METRIC-13、OB-PV-METRIC-14、OB-PV-METRIC-15、OB-PV-METRIC-16、OB-PV-METRIC-17、OB-PV-METRIC-18、OB-PV-METRIC-19、OB-PV-METRIC-20、OB-PV-METRIC-21、OB-PV-METRIC-22、OB-PV-METRIC-23、OB-PV-METRIC-24、OB-PV-METRIC-25",
+      "created_at": "2026-11-20T03:43:45.821Z"
+    },
+    {
+      "id": "tc_56e54f29ed51",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "提交缺少必需标准的逐项回应：OB-FIN-PROFIT",
+      "created_at": "2026-11-20T03:44:06.796Z"
+    },
+    {
+      "id": "tc_3afae52402c2",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-INDUSTRY 的 quote 不在本次提交的实际内容中；请引用真实结果原文，不要填写占位说明",
+      "created_at": "2026-11-20T03:44:14.340Z"
+    },
+    {
+      "id": "tc_01ed035a1327",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "findingRefs find_0c8ed65896f8 必须是本任务、本节点已确认且未被替代的结论",
+      "created_at": "2026-11-20T03:44:21.825Z"
+    },
+    {
+      "id": "tc_dd7176bdfc61",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-PV-IND-7 是必需项且尚未满足，不能作为完整交付提交。如用户已明确授权限定范围，请传入 limitedReason 后重试；未完成事项必须逐项说明",
+      "created_at": "2026-11-20T03:44:28.971Z"
+    },
+    {
+      "id": "tc_44c7206da467",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "模块 financial（四、财务健康度）要求交付正文或分析内容，但 content 没有可发布内容（没有正文、有效表格或图表数据；只有标题/占位文字不算交付）",
+      "created_at": "2026-11-20T03:44:36.029Z"
+    },
+    {
+      "id": "tc_6b723c139973",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.report_render",
+      "error": "LEGACY_PATH_BLOCKED：该任务使用模块化构建交付，af_report_render旧报告入口已停用；请使用 af_deliver 组装已验收模块",
+      "created_at": "2026-11-20T03:44:36.883Z"
+    },
+    {
+      "id": "tc_9a6375abe90d",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.submit_result",
+      "error": "模块正文/表格包含未经确认的数字：0.5、09、1、100%、136、2、2018、2025、29、3、30.13、4、6、7、93.17。请引用已确认 claim 的值，或把确有出处的日期/时间/编号加入 content.allowedLiterals（对象示例：{\"type\":\"time\",\"value\":\"16:00\",\"source\":\"记录时间列\"}）",
+      "created_at": "2026-11-20T03:44:43.723Z"
+    },
+    {
+      "id": "tc_9859962781b5",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "指标 financials.metrics.current_ratio.latest 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_647fa0632783\",\"findingId\":\"find_327ab022234e\",\"period\":\"2023\",\"scope\":\"合并\",\"unit\":\"times\",\"value\":1.3954751811369113}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_a198acdcc55b\",\"findingId\":\"find_aa7ee602aa40\",\"period\":\"2024\",\"scope\":\"合并\",\"unit\":\"times\",\"value\":1.4930900760214405}",
+      "created_at": "2026-11-20T03:44:57.295Z"
+    },
+    {
+      "id": "tc_247e2c7ef461",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-PV-IND-1 的 quote 不在本次提交的实际内容中；请引用真实结果原文，不要填写占位说明",
+      "created_at": "2026-11-20T03:45:06.802Z"
+    },
+    {
+      "id": "tc_2e50aa2b8295",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "指标 financials.asset_liability_ratio.latest@2025#合并 未核实：请在本章 finding 中绑定证据",
+      "created_at": "2026-11-20T03:45:15.838Z"
+    },
+    {
+      "id": "tc_b3468049db38",
+      "execution_id": "exec_149479875efd",
+      "tool_name": "af.submit_result",
+      "error": "模块正文/表格包含未经确认的数字：1。请引用已确认 claim 的值，或把确有出处的日期/时间/编号加入 content.allowedLiterals（对象示例：{\"type\":\"time\",\"value\":\"16:00\",\"source\":\"记录时间列\"}）",
+      "created_at": "2026-11-20T03:45:22.284Z"
+    },
+    {
+      "id": "tc_e57a6d5b2138",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "指标 financials.metrics.free_cash_flow.latest@2025#合并 未核实：请在本章 finding 中绑定证据",
+      "created_at": "2026-11-20T03:45:42.294Z"
+    },
+    {
+      "id": "tc_5d88d90c8358",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-FIN-CASHINTEREST 要求 [\"financials.metrics.cash_interest_coverage.disclosed\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025（2025年度为评价基期）\"}，口径={\"合并报表口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T03:46:01.470Z"
+    },
+    {
+      "id": "tc_26f9ba785f2e",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-FIN-CFO 的 quote 不在本次提交的实际内容中；请引用真实结果原文，不要填写占位说明",
+      "created_at": "2026-11-20T03:46:24.753Z"
+    },
+    {
+      "id": "tc_50efb1fd2e68",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-FIN-CFO 要求 [\"financials.cashflow.operating_net\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025（2025年度为评价基期）\"}，口径={\"合并报表口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T03:46:48.099Z"
+    },
+    {
+      "id": "tc_44bcf9d65fb2",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.web_fetch",
+      "error": "fetch HTTP 403 Forbidden",
+      "created_at": "2026-11-20T03:47:12.020Z"
+    },
+    {
+      "id": "tc_5a7bd6d6a90f",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-FIN-CFO 要求 [\"financials.cashflow.operating_net\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025（2025年度为评价基期）\"}，口径={\"合并报表口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T03:47:14.967Z"
+    },
+    {
+      "id": "tc_043c87ca55fa",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.web_fetch",
+      "error": "PDF 未提取到可读文本：可能是扫描件、图片型 PDF 或加密文件，请改用公告页或先 OCR",
+      "created_at": "2026-11-20T03:47:22.871Z"
+    },
+    {
+      "id": "tc_7def05cb5f50",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-FIN-CURRENT 要求 [\"financials.metrics.current_ratio.latest\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025（2025年度为评价基期）\"}，口径={\"合并报表口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T03:47:37.518Z"
+    },
+    {
+      "id": "tc_40c368631e24",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-FIN-DEBT 要求 [\"financials.asset_liability_ratio.latest\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025（2025年度为评价基期）\"}，口径={\"合并报表口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T03:48:02.118Z"
+    },
+    {
+      "id": "tc_c33a92899361",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-FIN-PROFIT 要求 [\"financials.income.net_profit\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025（2025年度为评价基期）\"}，口径={\"合并报表口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T03:48:28.700Z"
+    },
+    {
+      "id": "tc_81792dc5bb7e",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-NA 要求 [\"credit_limit_calculation.NA_effective_net_assets\"] 的已确认结果（至少 1 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025（2025年度为评价基期）\"}，口径={\"合并报表口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T03:48:51.260Z"
+    },
+    {
+      "id": "tc_c22404d547c6",
+      "execution_id": "exec_6302abead43b",
+      "tool_name": "af.submit_result",
+      "error": "模块正文/表格包含未经确认的数字：-13.07%、-4724978931.84元、16.20%、2023、2024、2025。请引用已确认 claim 的值，或把确有出处的日期/时间/编号加入 content.allowedLiterals（对象示例：{\"type\":\"time\",\"value\":\"16:00\",\"source\":\"记录时间列\"}）",
+      "created_at": "2026-11-20T03:49:10.322Z"
+    },
+    {
+      "id": "tc_7b782eb8380b",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 C (operations.segment.cost)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_2a5a31cd2d5d）",
+      "created_at": "2026-11-20T03:49:31.053Z"
+    },
+    {
+      "id": "tc_946b0725f37e",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 R (financials.income.revenue)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_2a5a31cd2d5d）",
+      "created_at": "2026-11-20T03:49:31.054Z"
+    },
+    {
+      "id": "tc_e89e074178f4",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 R (financials.income.revenue)：单位表头 quote 不在该证据中；使用原证据的连续摘录，或只传 unitEvidence.evidenceId 由服务端读取原文（输入路径 claim，证据 ev_2a5a31cd2d5d）",
+      "created_at": "2026-11-20T03:49:35.830Z"
+    },
+    {
+      "id": "tc_8d0f0bd521fe",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 C (operations.segment.cost)：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_2a5a31cd2d5d）",
+      "created_at": "2026-11-20T03:49:35.831Z"
+    },
+    {
+      "id": "tc_b09a3899abba",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 R (financials.income.revenue)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_aa751aaaa0fb）",
+      "created_at": "2026-11-20T03:50:00.548Z"
+    },
+    {
+      "id": "tc_a5e22e6bec7e",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 C (operations.segment.cost)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_aa751aaaa0fb）",
+      "created_at": "2026-11-20T03:50:00.567Z"
+    },
+    {
+      "id": "tc_dada68dae37f",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 R (financials.income.revenue)：单位表头 quote 不在该证据中；使用原证据的连续摘录，或只传 unitEvidence.evidenceId 由服务端读取原文（输入路径 claim，证据 ev_aa751aaaa0fb）",
+      "created_at": "2026-11-20T03:50:06.017Z"
+    },
+    {
+      "id": "tc_ad35d63af0da",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.web_fetch",
+      "error": "page text too short",
+      "created_at": "2026-11-20T03:50:33.093Z"
+    },
+    {
+      "id": "tc_93a15e5b1d15",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.delegate",
+      "error": "不能委派 n5-risk：依赖节点 n4-financial 尚未完成（RUNNING）",
+      "created_at": "2026-11-20T03:50:54.405Z"
+    },
+    {
+      "id": "tc_32f7f4cc5222",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.report_render",
+      "error": "LEGACY_PATH_BLOCKED：该任务使用模块化构建交付，af_report_render旧报告入口已停用；请使用 af_deliver 组装已验收模块",
+      "created_at": "2026-11-20T03:51:33.745Z"
+    },
+    {
+      "id": "tc_e32b2e6d8e08",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 S 的 scope 不一致；期初值请按报告期间的 opening 字段单独取证",
+      "created_at": "2026-11-20T03:51:38.153Z"
+    },
+    {
+      "id": "tc_6068f3279716",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 R (financials.income.revenue)：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_8dbea2f6e311）",
+      "created_at": "2026-11-20T03:51:59.231Z"
+    },
+    {
+      "id": "tc_3e39b629aa18",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 S 的 scope 不一致；期初值请按报告期间的 opening 字段单独取证",
+      "created_at": "2026-11-20T03:52:09.576Z"
+    },
+    {
+      "id": "tc_3b0f38156ea8",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "计算输入必须明确 scope",
+      "created_at": "2026-11-20T03:52:26.947Z"
+    },
+    {
+      "id": "tc_d765112923b6",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 S 的 scope 不一致；期初值请按报告期间的 opening 字段单独取证",
+      "created_at": "2026-11-20T03:52:34.695Z"
+    },
+    {
+      "id": "tc_22f8850f9e76",
+      "execution_id": "exec_bd119023e424",
+      "tool_name": "af.calculate",
+      "error": "输入 E 必须绑定指标 financials.metrics.ebitda.latest",
+      "created_at": "2026-11-20T03:52:45.792Z"
+    },
+    {
+      "id": "tc_edf0a9262b05",
+      "execution_id": "exec_bd119023e424",
+      "tool_name": "af.calculate",
+      "error": "输入 DA 必须绑定指标 financials.metrics.depreciation_amortization.latest",
+      "created_at": "2026-11-20T03:52:55.115Z"
+    },
+    {
+      "id": "tc_08254370f89b",
+      "execution_id": "exec_bd119023e424",
+      "tool_name": "af.calculate",
+      "error": "输入 P (financials.income.parent_net_profit)：计算输入必须提供原文中实际存在的完整摘录，不能只匹配零散数字（输入路径 claim，证据 ev_eaec6548f78a）",
+      "created_at": "2026-11-20T03:53:10.034Z"
+    },
+    {
+      "id": "tc_db3715ef4414",
+      "execution_id": "exec_bd119023e424",
+      "tool_name": "af.calculate",
+      "error": "计算输入必须明确 entity",
+      "created_at": "2026-11-20T03:53:13.310Z"
+    },
+    {
+      "id": "tc_d3547eecb9e3",
+      "execution_id": "exec_bd119023e424",
+      "tool_name": "af.calculate",
+      "error": "输入 P 单位须为 cny，不能混用百分数/比率或元/亿元",
+      "created_at": "2026-11-20T03:53:20.815Z"
+    },
+    {
+      "id": "tc_7d009f1e03ce",
+      "execution_id": "exec_bd119023e424",
+      "tool_name": "af.calculate",
+      "error": "输入 P (financials.income.parent_net_profit)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_eaec6548f78a）",
+      "created_at": "2026-11-20T03:53:22.902Z"
+    },
+    {
+      "id": "tc_6eff40bbdd58",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.web_fetch",
+      "error": "page text too short",
+      "created_at": "2026-11-20T03:53:26.209Z"
+    },
+    {
+      "id": "tc_e24df3f97e5a",
+      "execution_id": "exec_bd119023e424",
+      "tool_name": "af.calculate",
+      "error": "输入 P 必须绑定指标 financials.income.prior_net_profit",
+      "created_at": "2026-11-20T03:53:44.040Z"
+    },
+    {
+      "id": "tc_6cef852adb8e",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.web_fetch",
+      "error": "fetch HTTP 500 Internal Server Error",
+      "created_at": "2026-11-20T03:53:55.352Z"
+    },
+    {
+      "id": "tc_f7cce5fd4bdf",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.web_fetch",
+      "error": "fetch HTTP 404 Not Found",
+      "created_at": "2026-11-20T03:54:11.478Z"
+    },
+    {
+      "id": "tc_38527adeff40",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.web_fetch",
+      "error": "unsupported content type: application/json;charset=utf-8",
+      "created_at": "2026-11-20T03:54:17.263Z"
+    },
+    {
+      "id": "tc_ed9287eeed68",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.delegate",
+      "error": "不能委派 n5-risk：依赖节点 n4-financial 尚未完成（RUNNING）",
+      "created_at": "2026-11-20T03:54:21.820Z"
+    },
+    {
+      "id": "tc_f4d4625b30ec",
+      "execution_id": "exec_bd119023e424",
+      "tool_name": "af.submit_result",
+      "error": "指标 financials.metrics.leverage_growth.latest@2025#合并 未核实：请在本章 finding 中绑定证据",
+      "created_at": "2026-11-20T03:55:00.715Z"
+    },
+    {
+      "id": "tc_6d3ef37733be",
+      "execution_id": "exec_bd119023e424",
+      "tool_name": "af.submit_result",
+      "error": "findingRefs find_0c8ed65896f8 必须是本任务、本节点已确认且未被替代的结论",
+      "created_at": "2026-11-20T03:55:59.704Z"
+    },
+    {
+      "id": "tc_bdcafc7fae61",
+      "execution_id": "exec_bd119023e424",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-PV-FIN 标记为已满足，但没有绑定任何实际交付：请给出交付位置（location）、findingRefs（已确认结论）、evidenceRefs（资料来源）、artifactRefs（交付文件），或 quote 一段实际结果原文",
+      "created_at": "2026-11-20T03:56:15.742Z"
+    },
+    {
+      "id": "tc_5782950180ba",
+      "execution_id": "exec_bd119023e424",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-FIN-CFO 要求 [\"financials.cashflow.operating_net\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025（2025年度为评价基期）\"}，口径={\"合并报表口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T03:56:31.763Z"
+    },
+    {
+      "id": "tc_d52413aad28a",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 S (operations.segment.revenue)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_25855aad19d2）",
+      "created_at": "2026-11-20T03:56:45.868Z"
+    },
+    {
+      "id": "tc_a51cd327ed3d",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 C (financials.income.cost)：计算输入必须提供原文中实际存在的完整摘录，不能只匹配零散数字（输入路径 claim，证据 ev_5bcca5affa7e）",
+      "created_at": "2026-11-20T03:56:45.869Z"
+    },
+    {
+      "id": "tc_a40e9e92440d",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 L 必须绑定指标 operations.supply_chain.fulfilment_cost",
+      "created_at": "2026-11-20T03:56:52.782Z"
+    },
+    {
+      "id": "tc_a9b1eaf9296d",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 A0 (financials.balance.opening_accounts_payable)：单位表头 quote 不在该证据中；使用原证据的连续摘录，或只传 unitEvidence.evidenceId 由服务端读取原文（输入路径 claim，证据 ev_c15ff95ae10d）",
+      "created_at": "2026-11-20T03:57:18.352Z"
+    },
+    {
+      "id": "tc_1ffa5d810974",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 A0 (financials.balance.opening_accounts_payable)：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_c15ff95ae10d）",
+      "created_at": "2026-11-20T03:57:25.379Z"
+    },
+    {
+      "id": "tc_6c89ef87a528",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 C (operations.segment.cost)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_a7165e45edae）",
+      "created_at": "2026-11-20T03:58:26.614Z"
+    },
+    {
+      "id": "tc_11f3bba6656c",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 C (operations.segment.cost)：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_9f7bf35dbeb5）",
+      "created_at": "2026-11-20T03:58:26.614Z"
+    },
+    {
+      "id": "tc_665c9e572bf0",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 S 的 scope 不一致；期初值请按报告期间的 opening 字段单独取证",
+      "created_at": "2026-11-20T03:58:42.015Z"
+    },
+    {
+      "id": "tc_17ebd9dbc234",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 S 的 scope 不一致；期初值请按报告期间的 opening 字段单独取证",
+      "created_at": "2026-11-20T03:58:42.063Z"
+    },
+    {
+      "id": "tc_8aa7ce0cd801",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 S 的 scope 不一致；期初值请按报告期间的 opening 字段单独取证",
+      "created_at": "2026-11-20T03:58:42.063Z"
+    },
+    {
+      "id": "tc_d265a33e2161",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 S 的 scope 不一致；期初值请按报告期间的 opening 字段单独取证",
+      "created_at": "2026-11-20T03:58:42.064Z"
+    },
+    {
+      "id": "tc_8996ef364f10",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.deliver_self",
+      "error": "节点 n4-financial 由 financial-analyst 负责（delegate），不能作为主 Agent 自做交付；请按原方式委派并验收",
+      "created_at": "2026-11-20T03:59:46.687Z"
+    },
+    {
+      "id": "tc_3ff39bb8c2fd",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.plan",
+      "error": "节点 n1-subject 缺少验收标准，不能正式派发。请先声明适用标准（模块标准或本次用户要求的可验收条件）",
+      "created_at": "2026-11-20T03:59:57.236Z"
+    },
+    {
+      "id": "tc_d9ba4e7defc3",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.plan",
+      "error": "节点 n4-financial：当前构建包含独立复核模块，主 Agent 不能用自定义标准替代模块能力；请使用 moduleId 选择模块，或委派给允许的专业角色",
+      "created_at": "2026-11-20T04:00:18.085Z"
+    },
+    {
+      "id": "tc_ac05c675a743",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.delegate",
+      "error": "不能委派 n5-risk：依赖节点 n4-financial 尚未完成（RUNNING）",
+      "created_at": "2026-11-20T04:00:33.347Z"
+    },
+    {
+      "id": "tc_88fd8495ed57",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "指标 operations.segment.gross_margin@2025#组件及电池 未核实：请在本章 finding 中绑定证据",
+      "created_at": "2026-11-20T04:01:53.610Z"
+    },
+    {
+      "id": "tc_805b7b2faf8b",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-PV-RANK 是必需项且尚未满足，不能作为完整交付提交。如用户已明确授权限定范围，请传入 limitedReason 后重试；未完成事项必须逐项说明",
+      "created_at": "2026-11-20T04:02:12.996Z"
+    },
+    {
+      "id": "tc_5074f40e67d7",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "提交被拒绝，请修正后重试：sc-suppliers-2025：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_12ef38682edf）",
+      "created_at": "2026-11-20T04:02:35.212Z"
+    },
+    {
+      "id": "tc_f72573e245e5",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-OPS-LOGISTICS 要求 [\"operations.supply_chain.logistics_cost_ratio\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025\"}，口径={\"合并口径；分产品分部口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T04:03:05.298Z"
+    },
+    {
+      "id": "tc_2b13d3509214",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 C (financials.income.cost)：单位表头与数值行不属于同一原文快照；请引用数值行所在材料的表头证据（输入路径 claim，证据 ev_64c05e033390）",
+      "created_at": "2026-11-20T04:03:23.310Z"
+    },
+    {
+      "id": "tc_e520b0d9010f",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 C (financials.income.cost)：单位表头与数值行不属于同一原文快照；请引用数值行所在材料的表头证据（输入路径 claim，证据 ev_64c05e033390）",
+      "created_at": "2026-11-20T04:03:23.311Z"
+    },
+    {
+      "id": "tc_5df320458a9a",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 L (operations.supply_chain.fulfilment_cost)：单位表头与数值行不属于同一原文快照；请引用数值行所在材料的表头证据（输入路径 claim，证据 ev_15534f7509bf）",
+      "created_at": "2026-11-20T04:03:29.427Z"
+    },
+    {
+      "id": "tc_95fbf5f8b2fb",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.calculate",
+      "error": "输入 L (operations.supply_chain.fulfilment_cost)：单位表头与数值行不属于同一原文快照；请引用数值行所在材料的表头证据（输入路径 claim，证据 ev_15534f7509bf）",
+      "created_at": "2026-11-20T04:03:29.428Z"
+    },
+    {
+      "id": "tc_a3fcbec36951",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-OPS-LOGISTICS 要求 [\"operations.supply_chain.logistics_cost_ratio\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025\"}，口径={\"合并口径；分产品分部口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T04:03:58.182Z"
+    },
+    {
+      "id": "tc_e7efd233f708",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-OPS-LOGISTICS 要求 [\"operations.supply_chain.logistics_cost_ratio\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025\"}，口径={\"合并口径；分产品分部口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T04:04:29.859Z"
+    },
+    {
+      "id": "tc_64a4bb088bc4",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-OPS-LOGISTICS 要求 [\"operations.supply_chain.logistics_cost_ratio\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025\"}，口径={\"合并口径；分产品分部口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T04:05:05.484Z"
+    },
+    {
+      "id": "tc_87fa5ff9d012",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-OPS-LOGISTICS 要求 [\"operations.supply_chain.logistics_cost_ratio\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025\"}，口径={\"合并口径；分产品分部口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T04:05:56.010Z"
+    },
+    {
+      "id": "tc_ef45576235a4",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-OPS-LOGISTICS 要求 [\"operations.supply_chain.logistics_cost_ratio\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025\"}，口径={\"合并口径；分产品分部口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T04:06:22.151Z"
+    },
+    {
+      "id": "tc_633e59c36218",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "提交被拒绝，请修正后重试：sc-logistics-claim-3p：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_76590fe7a9b0）",
+      "created_at": "2026-11-20T04:06:44.771Z"
+    },
+    {
+      "id": "tc_1d8b374c5a34",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "指标 operations.supply_chain.logistics_cost_ratio@2023#合并口径 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_9038351ef5d6\",\"findingId\":\"find_571529ede075\",\"period\":\"2023\",\"scope\":\"合并口径\",\"unit\":\"ratio\",\"value\":0.025130596380494304}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_9038351ef5d6\",\"findingId\":null,\"period\":\"2023\",\"scope\":\"合并口径\",\"unit\":\"percent\",\"value\":2.51}",
+      "created_at": "2026-11-20T04:07:15.694Z"
+    },
+    {
+      "id": "tc_5e5223f44306",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-OPS-LOGISTICS 要求 [\"operations.supply_chain.logistics_cost_ratio\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025\"}，口径={\"合并口径；分产品分部口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T04:07:34.065Z"
+    },
+    {
+      "id": "tc_f4b343c1ed24",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-OPS-LOGISTICS 要求 [\"operations.supply_chain.logistics_cost_ratio\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025\"}，口径={\"合并口径；分产品分部口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T04:08:00.101Z"
+    },
+    {
+      "id": "tc_52a3fbb35e46",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-OPS-LOGISTICS 要求 [\"operations.supply_chain.logistics_cost_ratio\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025\"}，口径={\"合并口径；分产品分部口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T04:08:24.983Z"
+    },
+    {
+      "id": "tc_67588034c887",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-OPS-MARGIN 要求 [\"operations.segment.gross_margin\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025\"}，口径={\"合并口径；分产品分部口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T04:08:52.522Z"
+    },
+    {
+      "id": "tc_6e9698917956",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-OPS-PAYABLE 要求 [\"operations.supply_chain.accounts_payable_turnover_days\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025\"}，口径={\"合并口径；分产品分部口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T04:09:18.300Z"
+    },
+    {
+      "id": "tc_7ac8edfe4f79",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "指标 operations.supply_chain.top_supplier_concentration@2023#合并 未核实：请在本章 finding 中绑定证据",
+      "created_at": "2026-11-20T04:09:50.863Z"
+    },
+    {
+      "id": "tc_91ab291bd2e0",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "模块正文/表格包含未经确认的数字：0.5、1、137.0403、2、20%、2023、2024、2025、29、3、365、50%、59.0856、8、845898、9、96.8867。请引用已确认 claim 的值，或把确有出处的日期/时间/编号加入 content.allowedLiterals（对象示例：{\"type\":\"time\",\"value\":\"16:00\",\"source\":\"记录时间列\"}）",
+      "created_at": "2026-11-20T04:10:11.405Z"
+    },
+    {
+      "id": "tc_00e6b6ec1ab9",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "allowedLiterals 的 identifier 值“2023”格式无效；日期使用 YYYY-MM-DD，时间使用 HH:MM[:SS]，编号使用字母/数字/-_.:/#() 或普通/新能源车牌",
+      "created_at": "2026-11-20T04:10:37.432Z"
+    },
+    {
+      "id": "tc_99763005249a",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "模块正文/表格包含未经确认的数字：026651000、1、2、29、3、4、73453363、8、845898、9。请引用已确认 claim 的值，或把确有出处的日期/时间/编号加入 content.allowedLiterals（对象示例：{\"type\":\"time\",\"value\":\"16:00\",\"source\":\"记录时间列\"}）",
+      "created_at": "2026-11-20T04:10:52.436Z"
+    },
+    {
+      "id": "tc_0971267a1770",
+      "execution_id": "exec_f1268df20354",
+      "tool_name": "af.submit_result",
+      "error": "模块正文/表格包含未经确认的数字：1、2、3。请引用已确认 claim 的值，或把确有出处的日期/时间/编号加入 content.allowedLiterals（对象示例：{\"type\":\"time\",\"value\":\"16:00\",\"source\":\"记录时间列\"}）",
+      "created_at": "2026-11-20T04:11:09.382Z"
+    },
+    {
+      "id": "tc_b9d8c3085709",
+      "execution_id": "exec_bd119023e424",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-FIN-CFO 要求 [\"financials.cashflow.operating_net\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025（2025年度为评价基期）\"}，口径={\"合并报表口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T05:25:48.373Z"
+    },
+    {
+      "id": "tc_ccd313956118",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.report_render",
+      "error": "LEGACY_PATH_BLOCKED：该任务使用模块化构建交付，af_report_render旧报告入口已停用；请使用 af_deliver 组装已验收模块",
+      "created_at": "2026-11-20T05:25:51.654Z"
+    },
+    {
+      "id": "tc_99212e1608c6",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.review_result",
+      "error": "结果 res_1c953d1ede3c 当前状态为 REWORK，只有待验收提交可以接受",
+      "created_at": "2026-11-20T05:25:59.670Z"
+    },
+    {
+      "id": "tc_830593816e5f",
+      "execution_id": "exec_bd119023e424",
+      "tool_name": "af.submit_result",
+      "error": "指标 financials.asset_liability_ratio.latest@2025#合并 未核实：请在本章 finding 中绑定证据",
+      "created_at": "2026-11-20T05:26:12.587Z"
+    },
+    {
+      "id": "tc_a0727ea08c51",
+      "execution_id": "exec_bd119023e424",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-FIN-CFO 要求 [\"financials.cashflow.operating_net\"] 的已确认结果（至少 3 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2023-2025（2025年度为评价基期）\"}，口径={\"合并报表口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T05:26:24.746Z"
+    },
+    {
+      "id": "tc_c43d606c1cd9",
+      "execution_id": "exec_bd119023e424",
+      "tool_name": "af.submit_result",
+      "error": "模块正文/表格包含未经确认的数字：1。请引用已确认 claim 的值，或把确有出处的日期/时间/编号加入 content.allowedLiterals（对象示例：{\"type\":\"time\",\"value\":\"16:00\",\"source\":\"记录时间列\"}）",
+      "created_at": "2026-11-20T05:26:48.849Z"
+    },
+    {
+      "id": "tc_5a725169f0e0",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.deliver_self",
+      "error": "不能完成 n7-recommendation：依赖节点 n5-risk 尚未完成（RUNNING）",
+      "created_at": "2026-11-20T05:30:37.242Z"
+    },
+    {
+      "id": "tc_78094a774eca",
+      "execution_id": "exec_d8ab1145ffdd",
+      "tool_name": "af.context_read",
+      "error": "未知报告章节 信用行为与风险",
+      "created_at": "2026-11-20T05:31:38.036Z"
+    },
+    {
+      "id": "tc_615bbba3a4e0",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.calculate",
+      "error": "输入 S 的 scope 不一致；期初值请按报告期间的 opening 字段单独取证",
+      "created_at": "2026-11-20T05:31:48.637Z"
+    },
+    {
+      "id": "tc_2d631044cd38",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.calculate",
+      "error": "输入 S 的 scope 不一致；期初值请按报告期间的 opening 字段单独取证",
+      "created_at": "2026-11-20T05:31:48.641Z"
+    },
+    {
+      "id": "tc_7129cf9a7473",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.context_read",
+      "error": "上下文读取结果已变化，不能拼接不同版本；请从 contentOffset=0 重新读取，不要重做已有计算",
+      "created_at": "2026-11-20T05:32:29.623Z"
+    },
+    {
+      "id": "tc_73a7d07f59ed",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.context_read",
+      "error": "上下文读取结果已变化，不能拼接不同版本；请从 contentOffset=0 重新读取，不要重做已有计算",
+      "created_at": "2026-11-20T05:32:39.689Z"
+    },
+    {
+      "id": "tc_beb4dbe84154",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.submit_result",
+      "error": "指标 sensitivity.price.revenue_change 未核实：请在本章 finding 中绑定证据",
+      "created_at": "2026-11-20T05:33:56.977Z"
+    },
+    {
+      "id": "tc_db3993a8046c",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.submit_result",
+      "error": "指标 financials.income.revenue@2025#合并 未核实：请在本章 finding 中绑定证据",
+      "created_at": "2026-11-20T05:34:24.567Z"
+    },
+    {
+      "id": "tc_f321c02552e5",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.submit_result",
+      "error": "findingRefs find_e8412a31140b 必须是本任务、本节点已确认且未被替代的结论",
+      "created_at": "2026-11-20T05:34:47.634Z"
+    },
+    {
+      "id": "tc_4796dd73a4b6",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.context_read",
+      "error": "上下文读取结果已变化，不能拼接不同版本；请从 contentOffset=0 重新读取，不要重做已有计算",
+      "created_at": "2026-11-20T05:34:56.045Z"
+    },
+    {
+      "id": "tc_64aa681aa0d3",
+      "execution_id": "exec_d8ab1145ffdd",
+      "tool_name": "af.submit_result",
+      "error": "指标 financials.metrics.interest_coverage.latest 未核实：请在本章 finding 中绑定证据",
+      "created_at": "2026-11-20T05:34:56.161Z"
+    },
+    {
+      "id": "tc_26ebda7bfc72",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-SENS-CFO 要求 [\"sensitivity.cashflow.operating_change\"] 的已确认结果（至少 1 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2025基期；2026-2027情景\"}，口径={\"合并口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T05:35:10.887Z"
+    },
+    {
+      "id": "tc_33dd088d76c4",
+      "execution_id": "exec_d8ab1145ffdd",
+      "tool_name": "af.submit_result",
+      "error": "standardResponses 引用了任务未下发的标准 K-POL-PV-B01",
+      "created_at": "2026-11-20T05:35:17.173Z"
+    },
+    {
+      "id": "tc_cf93eab4c2b3",
+      "execution_id": "exec_d8ab1145ffdd",
+      "tool_name": "af.context_read",
+      "error": "上下文读取结果已变化，不能拼接不同版本；请从 contentOffset=0 重新读取，不要重做已有计算",
+      "created_at": "2026-11-20T05:35:22.330Z"
+    },
+    {
+      "id": "tc_456247188ba7",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.report_render",
+      "error": "LEGACY_PATH_BLOCKED：该任务使用模块化构建交付，af_report_render旧报告入口已停用；请使用 af_deliver 组装已验收模块",
+      "created_at": "2026-11-20T05:35:40.467Z"
+    },
+    {
+      "id": "tc_46581836b3aa",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.calculate",
+      "error": "输入 S 的 period 不一致；期初值请按报告期间的 opening 字段单独取证",
+      "created_at": "2026-11-20T05:35:42.786Z"
+    },
+    {
+      "id": "tc_32499c378e5a",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.calculate",
+      "error": "输入 CFO (financials.cashflow.operating_net)：情景假设证据不能改作历史事实或其他口径：metric 不匹配（输入路径 claim，证据 ev_26769f1b9b7e）",
+      "created_at": "2026-11-20T05:35:42.787Z"
+    },
+    {
+      "id": "tc_feef7a1c78b8",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.calculate",
+      "error": "输入 D 的 period 不一致；期初值请按报告期间的 opening 字段单独取证",
+      "created_at": "2026-11-20T05:35:42.788Z"
+    },
+    {
+      "id": "tc_8d4d3f070cc1",
+      "execution_id": "exec_d8ab1145ffdd",
+      "tool_name": "af.submit_result",
+      "error": "提交缺少必需标准的逐项回应：OB-K-POL-PV-D01、OB-K-POL-PV-D02、OB-PV-VETO、OB-PV-EVENT-01、OB-PV-EVENT-02、OB-PV-EVENT-03、OB-PV-EVENT-04、OB-PV-EVENT-05、OB-PV-EVENT-06、OB-PV-EVENT-07、OB-PV-EVENT-08、OB-PV-EVENT-09、OB-PV-EVENT-10、OB-PV-EVENT-11、OB-PV-EVENT-12、OB-PV-EVENT-13",
+      "created_at": "2026-11-20T05:35:54.764Z"
+    },
+    {
+      "id": "tc_28823d7b53ec",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-SENS-CFO 要求 [\"sensitivity.cashflow.operating_change\"] 的已确认结果（至少 1 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2025基期；2026-2027情景\"}，口径={\"合并口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T05:36:21.942Z"
+    },
+    {
+      "id": "tc_681da98875df",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-SENS-CFO 要求 [\"sensitivity.cashflow.operating_change\"] 的已确认结果（至少 1 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2025基期；2026-2027情景\"}，口径={\"合并口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T05:36:58.580Z"
+    },
+    {
+      "id": "tc_77f26cef3726",
+      "execution_id": "exec_d8ab1145ffdd",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-CREDIT 的 quote 不在本次提交的实际内容中；请引用真实结果原文，不要填写占位说明",
+      "created_at": "2026-11-20T05:37:01.035Z"
+    },
+    {
+      "id": "tc_486c15431a29",
+      "execution_id": "exec_d8ab1145ffdd",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-PV-EVENT-13 要求 [\"financials.metrics.receivable_current_assets_share.latest\"] 的已确认结果（至少 1 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2025年度及截至报告日\"}，口径={\"上市公司合并口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T05:37:28.481Z"
+    },
+    {
+      "id": "tc_4caddc639516",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-SENS-CFO 要求 [\"sensitivity.cashflow.operating_change\"] 的已确认结果（至少 1 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2025基期；2026-2027情景\"}，口径={\"合并口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T05:37:35.037Z"
+    },
+    {
+      "id": "tc_3dd40b4c1347",
+      "execution_id": "exec_d8ab1145ffdd",
+      "tool_name": "af.calculate",
+      "error": "输入 AR (financials.balance.accounts_receivable)：计算输入必须提供原文中实际存在的完整摘录，不能只匹配零散数字（输入路径 claim，证据 ev_564457e6612f）",
+      "created_at": "2026-11-20T05:37:45.890Z"
+    },
+    {
+      "id": "tc_d31d27d32db4",
+      "execution_id": "exec_d8ab1145ffdd",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-PV-EVENT-13 要求 [\"financials.metrics.receivable_current_assets_share.latest\"] 的已确认结果（至少 1 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2025年度及截至报告日\"}，口径={\"上市公司合并口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T05:38:14.107Z"
+    },
+    {
+      "id": "tc_50ea8c117d4c",
+      "execution_id": "exec_d8ab1145ffdd",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-PV-EVENT-13 要求 [\"financials.metrics.receivable_current_assets_share.latest\"] 的已确认结果（至少 1 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2025年度及截至报告日\"}，口径={\"上市公司合并口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T05:38:36.007Z"
+    },
+    {
+      "id": "tc_7b0173dcb831",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.submit_result",
+      "error": "指标 sensitivity.cashflow.operating_change 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共2项，最多列12项）：{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_a198acdcc55b\",\"findingId\":\"find_22a31349c863\",\"period\":\"2026-2027情景\",\"scope\":\"合并口径\",\"unit\":\"cny\",\"value\":435938275.5770001}；{\"entity\":\"隆基绿能科技股份有限公司\",\"evidenceId\":\"ev_f964fd3536d5\",\"findingId\":null,\"period\":\"2026-2027情景\",\"scope\":\"合并口径\",\"unit\":\"cny\",\"value\":435938275.58}",
+      "created_at": "2026-11-20T05:38:39.847Z"
+    },
+    {
+      "id": "tc_7d97c168ac5b",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.submit_result",
+      "error": "标准 OB-SENS-CFO 要求 [\"sensitivity.cashflow.operating_change\"] 的已确认结果（至少 1 个期间，范围 主体={\"隆基绿能科技股份有限公司\"}，期间={\"2025基期；2026-2027情景\"}，口径={\"合并口径\"}），提交中没有符合任务输入范围的 claim；不能只用说明文字声明已满足",
+      "created_at": "2026-11-20T05:38:57.677Z"
+    },
+    {
+      "id": "tc_329fc50f923b",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.submit_result",
+      "error": "提交被拒绝，请修正后重试：sens-price-v6：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_c6bc71e78d68）；sens-logistics-v6：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_5bcca5affa7e）；sens-dpo-v6：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_5bcca5affa7e）；sens-margin-v6：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_c6bc71e78d68）；sens-cfo-v6：人民币原值须在连续摘录或 unitEvidence 中明确元/万元/亿元，不能将未标单位的数值直接当作元（输入路径 claim，证据 ev_f964fd3536d5）",
+      "created_at": "2026-11-20T05:39:17.327Z"
+    },
+    {
+      "id": "tc_4a445b4db312",
+      "execution_id": "exec_0b899232da04",
+      "tool_name": "af.report_render",
+      "error": "LEGACY_PATH_BLOCKED：该任务使用模块化构建交付，af_report_render旧报告入口已停用；请使用 af_deliver 组装已验收模块",
+      "created_at": "2026-11-20T05:39:29.966Z"
+    },
+    {
+      "id": "tc_b7c23ce87007",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.submit_result",
+      "error": "提交被拒绝，请修正后重试：sens-price-v6：claim sensitivity.price.gross_profit_change 的单位表头 evidenceId 必须出现在本次 evidenceRefs 中；sens-logistics-v6：claim sensitivity.logistics.additional_cost 的单位表头 evidenceId 必须出现在本次 evidenceRefs 中；sens-dpo-v6：claim sensitivity.payables.cash_outflow 的单位表头 evidenceId 必须出现在本次 evidenceRefs 中；sens-margin-v6：claim sensitivity.margin.gross_profit_change 的单位表头 evidenceId 必须出现在本次 evidenceRefs 中；sens-cfo-v6：claim sensitivity.cashflow.operating_change 的单位表头 evidenceId 必须出现在本次 evidenceRefs 中",
+      "created_at": "2026-11-20T05:39:34.087Z"
+    },
+    {
+      "id": "tc_271b539714fb",
+      "execution_id": "exec_d8ab1145ffdd",
+      "tool_name": "af.submit_result",
+      "error": "模块正文/表格包含未经确认的数字：4。请引用已确认 claim 的值，或把确有出处的日期/时间/编号加入 content.allowedLiterals（对象示例：{\"type\":\"time\",\"value\":\"16:00\",\"source\":\"记录时间列\"}）",
+      "created_at": "2026-11-20T05:39:34.285Z"
+    },
+    {
+      "id": "tc_bc5fdfb6c013",
+      "execution_id": "exec_609a1801d9e8",
+      "tool_name": "af.submit_result",
+      "error": "提交被拒绝，请修正后重试：sens-price-v6：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_c6bc71e78d68）；sens-logistics-v6：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_5bcca5affa7e）；sens-dpo-v6：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_5bcca5affa7e）；sens-margin-v6：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_c6bc71e78d68）；sens-cfo-v6：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_f964fd3536d5）",
+      "created_at": "2026-11-20T05:39:51.864Z"
+    }
+  ],
+  "usage": [
+    {
+      "execution_id": "exec_0b899232da04",
+      "state": "SETTLED",
+      "modelCalls": 795,
+      "inputTokens": 2765330,
+      "outputTokens": 363568
+    },
+    {
+      "execution_id": "exec_149479875efd",
+      "state": "SETTLED",
+      "modelCalls": 77,
+      "inputTokens": 453189,
+      "outputTokens": 165897
+    },
+    {
+      "execution_id": "exec_457534e6f1ac",
+      "state": "SETTLED",
+      "modelCalls": 41,
+      "inputTokens": 248665,
+      "outputTokens": 115680
+    },
+    {
+      "execution_id": "exec_609a1801d9e8",
+      "state": "SETTLED",
+      "modelCalls": 62,
+      "inputTokens": 235870,
+      "outputTokens": 101629
+    },
+    {
+      "execution_id": "exec_6302abead43b",
+      "state": "SETTLED",
+      "modelCalls": 108,
+      "inputTokens": 706417,
+      "outputTokens": 239371
+    },
+    {
+      "execution_id": "exec_bd119023e424",
+      "state": "SETTLED",
+      "modelCalls": 50,
+      "inputTokens": 235967,
+      "outputTokens": 111499
+    },
+    {
+      "execution_id": "exec_d8ab1145ffdd",
+      "state": "SETTLED",
+      "modelCalls": 49,
+      "inputTokens": 266833,
+      "outputTokens": 100833
+    },
+    {
+      "execution_id": "exec_f1268df20354",
+      "state": "SETTLED",
+      "modelCalls": 172,
+      "inputTokens": 859644,
+      "outputTokens": 314371
+    }
+  ],
+  "resultStates": [
+    {
+      "id": "res_55578132d69b",
+      "executionId": "exec_457534e6f1ac",
+      "reviewState": "ACCEPTED",
+      "version": 1
+    },
+    {
+      "id": "res_3663432bf14e",
+      "executionId": "exec_149479875efd",
+      "reviewState": "ACCEPTED",
+      "version": 1
+    },
+    {
+      "id": "res_1c953d1ede3c",
+      "executionId": "exec_6302abead43b",
+      "reviewState": "REWORK",
+      "version": 1
+    },
+    {
+      "id": "res_58b30cf72e13",
+      "executionId": "exec_f1268df20354",
+      "reviewState": "ACCEPTED",
+      "version": 1
+    },
+    {
+      "id": "res_ee57d7ea17ed",
+      "executionId": "exec_bd119023e424",
+      "reviewState": "ACCEPTED",
+      "version": 1
+    }
+  ],
+  "reviews": [
+    {
+      "id": "review_b34bab5b8787",
+      "result_id": "res_55578132d69b",
+      "decision": "accept",
+      "created_at": "2026-11-20T03:41:38.839Z"
+    },
+    {
+      "id": "review_4641679980c0",
+      "result_id": "res_3663432bf14e",
+      "decision": "accept",
+      "created_at": "2026-11-20T03:46:02.675Z"
+    },
+    {
+      "id": "review_c5f9dd3ee266",
+      "result_id": "res_1c953d1ede3c",
+      "decision": "rework",
+      "created_at": "2026-11-20T03:49:53.880Z"
+    },
+    {
+      "id": "review_5e82013dfb5f",
+      "result_id": "res_58b30cf72e13",
+      "decision": "accept",
+      "created_at": "2026-11-20T05:25:20.376Z"
+    },
+    {
+      "id": "review_39c90853305a",
+      "result_id": "res_ee57d7ea17ed",
+      "decision": "accept",
+      "created_at": "2026-11-20T05:30:03.851Z"
+    }
+  ],
+  "deliverables": []
+}

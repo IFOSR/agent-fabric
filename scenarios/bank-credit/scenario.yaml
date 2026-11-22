@@ -1,3 +1,5 @@
+# 历史目录：旧式（无 domainPackages/build 契约）的信用场景样例，仅作归档参考。
+# 新任务请使用 bank-credit-research（完整信贷报告构建，8 模块，冻结 revision）。
 id: bank-credit
 version: 1.0.0
 runtime: pi
@@ -5,6 +7,9 @@ modelProfile: bank-default
 
 roles:
   main:
+    name: 主 Agent
+    description: 承接客户经理需求，拆解任务、分工、逐项验收子结果、组织综合结论并按模板交付。
+    whenToUse: 所有新任务的默认承接者；范围确认、依赖协调、逐项验收、跨模块核对与最终交付由主 Agent 负责。
     prompt: prompts/main.md
     tools:
       - af.plan
@@ -13,7 +18,6 @@ roles:
       - af.update_assignment
       - af.recover_execution
       - af.review_result
-      - af.deliver_self
       - af.deliver
       - af.context_read
       - af.context_commit
@@ -28,6 +32,9 @@ roles:
       - af.apply_requirement
       - af.archive_report
   financial:
+    name: 财务分析 Agent
+    description: 从企业财务报表提取数据、核对口径、复算指标并说明偿债与盈利质量；不负责行业或经营定性判断。
+    whenToUse: 任务涉及财务数据核验、报表复算、关键财务指标计算或偿债能力分析时委派；主 Agent 不把财务研究主体工作留给自己。
     prompt: prompts/financial.md
     skills:
       - skills/financial-review
@@ -40,6 +47,9 @@ roles:
       - af.progress
       - af.submit_result
   business-risk:
+    name: 经营与风险 Agent
+    description: 整理企业经营情况、客户与供应商依赖、担保抵押、诉讼与不良记录、关联交易等风险事项，形成可追溯清单。
+    whenToUse: 任务涉及经营实质、供应链稳定性或风险与合规事项核查时委派；仅需读取材料原文摘录的简单问答可由主 Agent 自做。
     prompt: prompts/business-risk.md
     tools:
       - af.context_read

@@ -1,0 +1,3429 @@
+{
+  "capturedAt": "2026-11-20T10:24:06.516764+00:00",
+  "events": [
+    {
+      "execution_id": "exec_bb75439c1538",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 19860,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 106696,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:25:04.957Z"
+    },
+    {
+      "execution_id": "exec_bb75439c1538",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 106696,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:25:04.958Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 32549,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104005,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:25:06.792Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104005,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:25:06.793Z"
+    },
+    {
+      "execution_id": "exec_73f036ca76f1",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 30446,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104486,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:25:10.625Z"
+    },
+    {
+      "execution_id": "exec_73f036ca76f1",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104486,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:25:10.626Z"
+    },
+    {
+      "execution_id": "exec_73051c405fb1",
+      "role": "company-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 31062,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 107589,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:25:10.979Z"
+    },
+    {
+      "execution_id": "exec_73051c405fb1",
+      "role": "company-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 107589,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:25:10.980Z"
+    },
+    {
+      "execution_id": "exec_e7599258b861",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 31156,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 109065,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:25:16.042Z"
+    },
+    {
+      "execution_id": "exec_e7599258b861",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 109065,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:25:16.043Z"
+    },
+    {
+      "execution_id": "exec_e7599258b861",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 26502,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 108490,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:25:38.559Z"
+    },
+    {
+      "execution_id": "exec_e7599258b861",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 109065,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:25:38.560Z"
+    },
+    {
+      "execution_id": "exec_73f036ca76f1",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 25735,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104856,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:25:45.016Z"
+    },
+    {
+      "execution_id": "exec_73f036ca76f1",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104486,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:25:45.016Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 32455,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 103931,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:25:47.433Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104005,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:25:47.433Z"
+    },
+    {
+      "execution_id": "exec_bb75439c1538",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 24869,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 103853,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:26:07.956Z"
+    },
+    {
+      "execution_id": "exec_bb75439c1538",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 106696,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:26:07.957Z"
+    },
+    {
+      "execution_id": "exec_56aaf8083377",
+      "role": "industry-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 30689,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104832,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:26:16.522Z"
+    },
+    {
+      "execution_id": "exec_56aaf8083377",
+      "role": "industry-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104832,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:26:16.523Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 33268,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 103490,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:26:25.892Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104005,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:26:25.893Z"
+    },
+    {
+      "execution_id": "exec_73f036ca76f1",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 29263,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 105406,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:26:46.806Z"
+    },
+    {
+      "execution_id": "exec_73f036ca76f1",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104486,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:26:46.806Z"
+    },
+    {
+      "execution_id": "exec_e7599258b861",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 29852,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 105335,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:26:56.849Z"
+    },
+    {
+      "execution_id": "exec_e7599258b861",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 109065,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:26:56.849Z"
+    },
+    {
+      "execution_id": "exec_bb75439c1538",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 22908,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 106422,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:26:58.060Z"
+    },
+    {
+      "execution_id": "exec_bb75439c1538",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 106696,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:26:58.060Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 33352,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 103508,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:27:03.641Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104005,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:27:03.642Z"
+    },
+    {
+      "execution_id": "exec_56aaf8083377",
+      "role": "industry-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 29098,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 105517,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:27:35.962Z"
+    },
+    {
+      "execution_id": "exec_56aaf8083377",
+      "role": "industry-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 105517,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:27:35.962Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 33410,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104510,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:27:41.450Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104510,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:27:41.451Z"
+    },
+    {
+      "execution_id": "exec_e7599258b861",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": 8192,
+        "squeezedInputEstimate": 102707,
+        "targetOutputTokens": 8192,
+        "tokensBefore": 108685,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:28:04.352Z"
+    },
+    {
+      "execution_id": "exec_e7599258b861",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 28139,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 108685,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:28:04.353Z"
+    },
+    {
+      "execution_id": "exec_73051c405fb1",
+      "role": "company-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 72320,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 72994,
+        "inputTokens": 1281,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 10950,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 10768
+      },
+      "occurred_at": "2026-11-20T09:28:10.397Z"
+    },
+    {
+      "execution_id": "exec_56aaf8083377",
+      "role": "industry-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 31559,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 103982,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:28:22.301Z"
+    },
+    {
+      "execution_id": "exec_56aaf8083377",
+      "role": "industry-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 103982,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:28:22.302Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 34104,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104537,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:28:24.724Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104537,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:28:24.725Z"
+    },
+    {
+      "execution_id": "exec_73f036ca76f1",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 32906,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 103162,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:28:30.091Z"
+    },
+    {
+      "execution_id": "exec_73f036ca76f1",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 103162,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:28:30.092Z"
+    },
+    {
+      "execution_id": "exec_bb75439c1538",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 27097,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 105159,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:28:42.174Z"
+    },
+    {
+      "execution_id": "exec_bb75439c1538",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 105159,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:28:42.175Z"
+    },
+    {
+      "execution_id": "exec_e7599258b861",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 30694,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104096,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:28:57.894Z"
+    },
+    {
+      "execution_id": "exec_e7599258b861",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 108685,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:28:57.894Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 33508,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104344,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:29:07.792Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104537,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:29:07.792Z"
+    },
+    {
+      "execution_id": "exec_73051c405fb1",
+      "role": "company-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 95616,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 95793,
+        "inputTokens": 255,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 14369,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 6702
+      },
+      "occurred_at": "2026-11-20T09:29:37.079Z"
+    },
+    {
+      "execution_id": "exec_73051c405fb1",
+      "role": "company-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 32820,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104106,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:29:37.088Z"
+    },
+    {
+      "execution_id": "exec_73051c405fb1",
+      "role": "company-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104106,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:29:37.088Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 34422,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 103311,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:29:45.107Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 103311,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:29:45.107Z"
+    },
+    {
+      "execution_id": "exec_e75cc4b0bf7d",
+      "role": "company-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 21259,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 108800,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:30:37.345Z"
+    },
+    {
+      "execution_id": "exec_e75cc4b0bf7d",
+      "role": "company-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 108800,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:30:37.346Z"
+    },
+    {
+      "execution_id": "exec_fbd7bf3ca20a",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 30493,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 105001,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:31:03.612Z"
+    },
+    {
+      "execution_id": "exec_fbd7bf3ca20a",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 105001,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:31:03.612Z"
+    },
+    {
+      "execution_id": "exec_9e53a18bd930",
+      "role": "industry-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 32482,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 108904,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:31:51.251Z"
+    },
+    {
+      "execution_id": "exec_9e53a18bd930",
+      "role": "industry-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 108904,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:31:51.251Z"
+    },
+    {
+      "execution_id": "exec_2888bced3ea4",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 31358,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104742,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:31:57.434Z"
+    },
+    {
+      "execution_id": "exec_2888bced3ea4",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104742,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:31:57.435Z"
+    },
+    {
+      "execution_id": "exec_fbd7bf3ca20a",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 33037,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104721,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:32:15.152Z"
+    },
+    {
+      "execution_id": "exec_fbd7bf3ca20a",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 105001,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:32:15.153Z"
+    },
+    {
+      "execution_id": "exec_e75cc4b0bf7d",
+      "role": "company-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 80896,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 82265,
+        "inputTokens": 2684,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 12340,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 10552
+      },
+      "occurred_at": "2026-11-20T09:32:34.462Z"
+    },
+    {
+      "execution_id": "exec_9e53a18bd930",
+      "role": "industry-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 31885,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 105709,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:32:46.869Z"
+    },
+    {
+      "execution_id": "exec_9e53a18bd930",
+      "role": "industry-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 105709,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:32:46.869Z"
+    },
+    {
+      "execution_id": "exec_fbd7bf3ca20a",
+      "role": "risk-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 25984,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 40548,
+        "inputTokens": 36765,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 6083,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 21832
+      },
+      "occurred_at": "2026-11-20T09:33:04.866Z"
+    },
+    {
+      "execution_id": "exec_fbd7bf3ca20a",
+      "role": "risk-analyst",
+      "type": "recovery.continued",
+      "payload": {
+        "attempt": 1,
+        "budget": null,
+        "compactionFailed": false,
+        "openNodes": [],
+        "pendingReviews": [
+          "- resultId: res_cc0a96ced501 · company-analyst"
+        ],
+        "role": "risk-analyst",
+        "strategy": "nudge",
+        "truncated": true
+      },
+      "occurred_at": "2026-11-20T09:33:04.956Z"
+    },
+    {
+      "execution_id": "exec_2888bced3ea4",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 34696,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 106755,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:33:41.621Z"
+    },
+    {
+      "execution_id": "exec_2888bced3ea4",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 106755,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:33:41.622Z"
+    },
+    {
+      "execution_id": "exec_fbd7bf3ca20a",
+      "role": "risk-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 70912,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 73798,
+        "inputTokens": 5096,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 11070,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 10134
+      },
+      "occurred_at": "2026-11-20T09:33:45.152Z"
+    },
+    {
+      "execution_id": "exec_46709715eaf4",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 25863,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 103400,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:34:08.150Z"
+    },
+    {
+      "execution_id": "exec_46709715eaf4",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 103400,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:34:08.151Z"
+    },
+    {
+      "execution_id": "exec_9e53a18bd930",
+      "role": "industry-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 83072,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 83725,
+        "inputTokens": 1209,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 12559,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 15471
+      },
+      "occurred_at": "2026-11-20T09:34:26.919Z"
+    },
+    {
+      "execution_id": "exec_fbd7bf3ca20a",
+      "role": "risk-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 100608,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 100747,
+        "inputTokens": 291,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 15113,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 4681
+      },
+      "occurred_at": "2026-11-20T09:35:03.488Z"
+    },
+    {
+      "execution_id": "exec_fbd7bf3ca20a",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 36504,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 109134,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:35:03.514Z"
+    },
+    {
+      "execution_id": "exec_fbd7bf3ca20a",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 109134,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:35:03.514Z"
+    },
+    {
+      "execution_id": "exec_46709715eaf4",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 30731,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104522,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:35:23.992Z"
+    },
+    {
+      "execution_id": "exec_46709715eaf4",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104522,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:35:23.993Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 34465,
+        "reason": "manual",
+        "source": "runtime_fallback",
+        "tokensBefore": 75322,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:35:24.468Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "manual",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 75322,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:35:24.468Z"
+    },
+    {
+      "execution_id": "exec_9e53a18bd930",
+      "role": "industry-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 97152,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 97641,
+        "inputTokens": 583,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 14647,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 10475
+      },
+      "occurred_at": "2026-11-20T09:35:29.702Z"
+    },
+    {
+      "execution_id": "exec_9e53a18bd930",
+      "role": "industry-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 31422,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 105970,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:35:29.724Z"
+    },
+    {
+      "execution_id": "exec_9e53a18bd930",
+      "role": "industry-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 105970,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:35:29.724Z"
+    },
+    {
+      "execution_id": "exec_fbd7bf3ca20a",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 35041,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 105922,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:37:07.137Z"
+    },
+    {
+      "execution_id": "exec_fbd7bf3ca20a",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 105922,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:37:07.138Z"
+    },
+    {
+      "execution_id": "exec_e659b4dc5623",
+      "role": "industry-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 46848,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 47909,
+        "inputTokens": 2144,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 7187,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 20132
+      },
+      "occurred_at": "2026-11-20T09:37:22.413Z"
+    },
+    {
+      "execution_id": "exec_2888bced3ea4",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 32982,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 107743,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:37:36.913Z"
+    },
+    {
+      "execution_id": "exec_2888bced3ea4",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": 8192,
+        "squeezedInputEstimate": 102911,
+        "targetOutputTokens": 8192,
+        "tokensBefore": 107743,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:37:36.913Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 35660,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104426,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:38:16.343Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104426,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:38:16.344Z"
+    },
+    {
+      "execution_id": "exec_46709715eaf4",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 30679,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 103687,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:38:33.755Z"
+    },
+    {
+      "execution_id": "exec_46709715eaf4",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 103687,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:38:33.755Z"
+    },
+    {
+      "execution_id": "exec_46709715eaf4",
+      "role": "operations-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 13952,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 38978,
+        "inputTokens": 36710,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 5847,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 10627
+      },
+      "occurred_at": "2026-11-20T09:39:11.878Z"
+    },
+    {
+      "execution_id": "exec_746bed879ddd",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 34544,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 106937,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:41:13.176Z"
+    },
+    {
+      "execution_id": "exec_746bed879ddd",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 106937,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:41:13.177Z"
+    },
+    {
+      "execution_id": "exec_e4ff4369fc89",
+      "role": "risk-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 100480,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 101751,
+        "inputTokens": 2700,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 15263,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 18502
+      },
+      "occurred_at": "2026-11-20T09:41:36.451Z"
+    },
+    {
+      "execution_id": "exec_e4ff4369fc89",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 34324,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 111372,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:41:36.502Z"
+    },
+    {
+      "execution_id": "exec_e4ff4369fc89",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 111372,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:41:36.507Z"
+    },
+    {
+      "execution_id": "exec_e4ff4369fc89",
+      "role": "risk-analyst",
+      "type": "recovery.continued",
+      "payload": {
+        "attempt": 1,
+        "budget": null,
+        "compactionFailed": false,
+        "openNodes": [],
+        "pendingReviews": [],
+        "role": "risk-analyst",
+        "strategy": "nudge",
+        "truncated": true
+      },
+      "occurred_at": "2026-11-20T09:41:36.521Z"
+    },
+    {
+      "execution_id": "exec_cd126451f342",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 35489,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104565,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:42:08.471Z"
+    },
+    {
+      "execution_id": "exec_cd126451f342",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104565,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:42:08.471Z"
+    },
+    {
+      "execution_id": "exec_e4ff4369fc89",
+      "role": "risk-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 22400,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 45307,
+        "inputTokens": 44491,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 6797,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 7343
+      },
+      "occurred_at": "2026-11-20T09:42:11.050Z"
+    },
+    {
+      "execution_id": "exec_746bed879ddd",
+      "role": "operations-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 85376,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 87970,
+        "inputTokens": 3303,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 13196,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 22542
+      },
+      "occurred_at": "2026-11-20T09:42:40.939Z"
+    },
+    {
+      "execution_id": "exec_746bed879ddd",
+      "role": "operations-analyst",
+      "type": "recovery.continued",
+      "payload": {
+        "attempt": 1,
+        "budget": null,
+        "compactionFailed": false,
+        "openNodes": [],
+        "pendingReviews": [],
+        "role": "operations-analyst",
+        "strategy": "nudge",
+        "truncated": true
+      },
+      "occurred_at": "2026-11-20T09:42:41.002Z"
+    },
+    {
+      "execution_id": "exec_cd126451f342",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 34665,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104332,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:43:00.451Z"
+    },
+    {
+      "execution_id": "exec_cd126451f342",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104332,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:43:00.451Z"
+    },
+    {
+      "execution_id": "exec_e4ff4369fc89",
+      "role": "risk-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 75776,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 76116,
+        "inputTokens": 695,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 11418,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 5957
+      },
+      "occurred_at": "2026-11-20T09:43:01.205Z"
+    },
+    {
+      "execution_id": "exec_746bed879ddd",
+      "role": "operations-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 102656,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 103064,
+        "inputTokens": 500,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 15460,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 9165
+      },
+      "occurred_at": "2026-11-20T09:43:16.438Z"
+    },
+    {
+      "execution_id": "exec_746bed879ddd",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 30134,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 111391,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:43:16.475Z"
+    },
+    {
+      "execution_id": "exec_746bed879ddd",
+      "role": "operations-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": 8192,
+        "squeezedInputEstimate": 103064,
+        "targetOutputTokens": 8192,
+        "tokensBefore": 111391,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:43:16.476Z"
+    },
+    {
+      "execution_id": "exec_cd126451f342",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 32674,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104497,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:44:05.878Z"
+    },
+    {
+      "execution_id": "exec_cd126451f342",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104497,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:44:05.879Z"
+    },
+    {
+      "execution_id": "exec_e4ff4369fc89",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 34655,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 107193,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:44:32.468Z"
+    },
+    {
+      "execution_id": "exec_e4ff4369fc89",
+      "role": "risk-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 107193,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:44:32.468Z"
+    },
+    {
+      "execution_id": "exec_cd126451f342",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 29105,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 103979,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:44:54.229Z"
+    },
+    {
+      "execution_id": "exec_cd126451f342",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 103979,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:44:54.229Z"
+    },
+    {
+      "execution_id": "exec_cd126451f342",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 29444,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104376,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:46:03.405Z"
+    },
+    {
+      "execution_id": "exec_cd126451f342",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104376,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:46:03.406Z"
+    },
+    {
+      "execution_id": "exec_cd126451f342",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 33279,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 103913,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:47:13.930Z"
+    },
+    {
+      "execution_id": "exec_cd126451f342",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 103913,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:47:13.931Z"
+    },
+    {
+      "execution_id": "exec_cd126451f342",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 30162,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 105821,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:48:14.817Z"
+    },
+    {
+      "execution_id": "exec_cd126451f342",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": 8192,
+        "squeezedInputEstimate": 102339,
+        "targetOutputTokens": 8192,
+        "tokensBefore": 105821,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:48:14.817Z"
+    },
+    {
+      "execution_id": "exec_24f706ed22a5",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 34263,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 105550,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:50:13.004Z"
+    },
+    {
+      "execution_id": "exec_24f706ed22a5",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 105550,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:50:13.004Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 37149,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 106927,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:51:20.433Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 106927,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:51:20.433Z"
+    },
+    {
+      "execution_id": "exec_24f706ed22a5",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 33898,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 103749,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:51:21.331Z"
+    },
+    {
+      "execution_id": "exec_24f706ed22a5",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 103749,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:51:21.332Z"
+    },
+    {
+      "execution_id": "exec_24f706ed22a5",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 33981,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 104600,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:52:50.021Z"
+    },
+    {
+      "execution_id": "exec_24f706ed22a5",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 104600,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:52:50.021Z"
+    },
+    {
+      "execution_id": "exec_ad07b27bb211",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 27998,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 106710,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:54:27.813Z"
+    },
+    {
+      "execution_id": "exec_ad07b27bb211",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 106710,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:54:27.814Z"
+    },
+    {
+      "execution_id": "exec_ad07b27bb211",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 33232,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 106763,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:55:26.382Z"
+    },
+    {
+      "execution_id": "exec_ad07b27bb211",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 106763,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:55:26.383Z"
+    },
+    {
+      "execution_id": "exec_ad07b27bb211",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 33908,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 103262,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:56:27.973Z"
+    },
+    {
+      "execution_id": "exec_ad07b27bb211",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 106763,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:56:27.973Z"
+    },
+    {
+      "execution_id": "exec_ad07b27bb211",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 31933,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 105720,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:57:44.158Z"
+    },
+    {
+      "execution_id": "exec_ad07b27bb211",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": 8192,
+        "squeezedInputEstimate": 98723,
+        "targetOutputTokens": 8192,
+        "tokensBefore": 105720,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T09:57:44.158Z"
+    },
+    {
+      "execution_id": "exec_ad07b27bb211",
+      "role": "financial-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 60160,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 62628,
+        "inputTokens": 4223,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 9395,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 680
+      },
+      "occurred_at": "2026-11-20T09:58:46.127Z"
+    },
+    {
+      "execution_id": "exec_ad07b27bb211",
+      "role": "financial-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 64512,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 72618,
+        "inputTokens": 237,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 10893,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 3721
+      },
+      "occurred_at": "2026-11-20T09:59:18.972Z"
+    },
+    {
+      "execution_id": "exec_ad07b27bb211",
+      "role": "financial-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 68352,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 74074,
+        "inputTokens": 5748,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 11112,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 1538
+      },
+      "occurred_at": "2026-11-20T10:00:12.777Z"
+    },
+    {
+      "execution_id": "exec_f916b657e1c0",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 30857,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 105195,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:02:51.723Z"
+    },
+    {
+      "execution_id": "exec_f916b657e1c0",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 105195,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:02:51.724Z"
+    },
+    {
+      "execution_id": "exec_f916b657e1c0",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 33295,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 105481,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:07:11.381Z"
+    },
+    {
+      "execution_id": "exec_f916b657e1c0",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": 8192,
+        "squeezedInputEstimate": 100906,
+        "targetOutputTokens": 8192,
+        "tokensBefore": 105481,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:07:11.381Z"
+    },
+    {
+      "execution_id": "exec_f916b657e1c0",
+      "role": "financial-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 87040,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 87464,
+        "inputTokens": 549,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 13120,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 9153
+      },
+      "occurred_at": "2026-11-20T10:08:48.314Z"
+    },
+    {
+      "execution_id": "exec_f916b657e1c0",
+      "role": "financial-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 99712,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 99823,
+        "inputTokens": 137,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 14974,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 6510
+      },
+      "occurred_at": "2026-11-20T10:09:45.567Z"
+    },
+    {
+      "execution_id": "exec_f916b657e1c0",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 32867,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 108084,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:09:45.612Z"
+    },
+    {
+      "execution_id": "exec_f916b657e1c0",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 105481,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:09:45.613Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 37180,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 106745,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:11:06.045Z"
+    },
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "role": "main",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 106745,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:11:06.046Z"
+    },
+    {
+      "execution_id": "exec_6d4785fe2f2e",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 34149,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 107730,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:11:47.960Z"
+    },
+    {
+      "execution_id": "exec_6d4785fe2f2e",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 107730,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:11:47.961Z"
+    },
+    {
+      "execution_id": "exec_6d4785fe2f2e",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 33878,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 107483,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:13:18.255Z"
+    },
+    {
+      "execution_id": "exec_6d4785fe2f2e",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 107730,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:13:18.256Z"
+    },
+    {
+      "execution_id": "exec_6d4785fe2f2e",
+      "role": "financial-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 90368,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 91205,
+        "inputTokens": 1805,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 13681,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 15198
+      },
+      "occurred_at": "2026-11-20T10:14:58.619Z"
+    },
+    {
+      "execution_id": "exec_954b564a2030",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 34924,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 107632,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:16:33.171Z"
+    },
+    {
+      "execution_id": "exec_954b564a2030",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 107632,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:16:33.172Z"
+    },
+    {
+      "execution_id": "exec_954b564a2030",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 31972,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 105397,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:17:10.292Z"
+    },
+    {
+      "execution_id": "exec_954b564a2030",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 107632,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:17:10.293Z"
+    },
+    {
+      "execution_id": "exec_954b564a2030",
+      "role": "financial-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 98176,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 98807,
+        "inputTokens": 830,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 14822,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 20131
+      },
+      "occurred_at": "2026-11-20T10:18:53.476Z"
+    },
+    {
+      "execution_id": "exec_954b564a2030",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 31770,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 107198,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:18:53.530Z"
+    },
+    {
+      "execution_id": "exec_954b564a2030",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 107632,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:18:53.535Z"
+    },
+    {
+      "execution_id": "exec_954b564a2030",
+      "role": "financial-analyst",
+      "type": "recovery.continued",
+      "payload": {
+        "attempt": 1,
+        "budget": null,
+        "compactionFailed": false,
+        "openNodes": [],
+        "pendingReviews": [],
+        "role": "financial-analyst",
+        "strategy": "nudge",
+        "truncated": true
+      },
+      "occurred_at": "2026-11-20T10:18:53.555Z"
+    },
+    {
+      "execution_id": "exec_954b564a2030",
+      "role": "financial-analyst",
+      "type": "execution.truncated",
+      "payload": {
+        "cacheRead": 28416,
+        "classification": "output_budget_exhausted",
+        "configuredMaxTokens": 8192,
+        "contextWindow": 128000,
+        "inputEstimate": 42203,
+        "inputTokens": 30107,
+        "normalizedStopReason": "length",
+        "outputTokens": 8192,
+        "rawStopReason": "incomplete.max_output_tokens",
+        "reason": "输出达到配置预算 8192 token，推理与工具参数共用该额度",
+        "safetyMargin": 6331,
+        "sentMaxTokens": 8192,
+        "targetOutputTokens": 8192,
+        "thinkingChars": 20113
+      },
+      "occurred_at": "2026-11-20T10:19:36.924Z"
+    },
+    {
+      "execution_id": "exec_954b564a2030",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 33199,
+        "reason": "manual",
+        "source": "runtime_fallback",
+        "tokensBefore": 66715,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:20:31.682Z"
+    },
+    {
+      "execution_id": "exec_954b564a2030",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "manual",
+        "room": null,
+        "sentMaxTokens": 8192,
+        "squeezedInputEstimate": 42203,
+        "targetOutputTokens": 8192,
+        "tokensBefore": 107632,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:20:31.682Z"
+    },
+    {
+      "execution_id": "exec_1d961e0691db",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 31719,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 108806,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:21:44.930Z"
+    },
+    {
+      "execution_id": "exec_1d961e0691db",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 108806,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:21:44.930Z"
+    },
+    {
+      "execution_id": "exec_7c88cc0df5fc",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "errorMessage": null,
+        "estimatedTokensAfter": 34149,
+        "reason": "threshold",
+        "source": "runtime_fallback",
+        "tokensBefore": 86103,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:23:37.626Z"
+    },
+    {
+      "execution_id": "exec_7c88cc0df5fc",
+      "role": "financial-analyst",
+      "type": "compaction.completed",
+      "payload": {
+        "aborted": false,
+        "attempts": null,
+        "blocked": null,
+        "contextWindow": null,
+        "errorMessage": null,
+        "estimatedTokensAfter": null,
+        "fromExtension": true,
+        "inputEstimate": null,
+        "reason": "threshold",
+        "room": null,
+        "sentMaxTokens": null,
+        "squeezedInputEstimate": null,
+        "targetOutputTokens": null,
+        "tokensBefore": 86103,
+        "usage": null,
+        "willRetry": false
+      },
+      "occurred_at": "2026-11-20T10:23:37.626Z"
+    }
+  ],
+  "counts": {
+    "compaction.completed": 146,
+    "execution.truncated": 23,
+    "recovery.continued": 4
+  }
+}

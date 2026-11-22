@@ -1,0 +1,53 @@
+{
+  "case": "build-sensitivity-normal",
+  "note": "构建阶段合成样例，非企业事实；预期值按明确算例登记，不从规则表达式自动求值。",
+  "facts": {
+    "operations.segment.revenue": 200,
+    "sensitivity.assumptions.price_change": -0.1,
+    "financials.income.cost": 730,
+    "sensitivity.assumptions.logistics_cost_ratio_change": 0.02,
+    "sensitivity.assumptions.payables_days_reduction": 10,
+    "sensitivity.assumptions.margin_change": 0.05,
+    "financials.cashflow.operating_net": 150,
+    "sensitivity.assumptions.cfo_growth": 0.2,
+    "financials.income.net_profit": 100,
+    "sensitivity.profit.pretax_change": -20,
+    "sensitivity.assumptions.marginal_tax_rate": 0.25,
+    "sensitivity.cashflow.net_change": -30,
+    "sensitivity.cashflow.capital_expenditure": 50,
+    "sensitivity.price.revenue_change": -20,
+    "sensitivity.price.gross_profit_change": -20,
+    "sensitivity.logistics.additional_cost": 14.6,
+    "sensitivity.payables.cash_outflow": 20,
+    "sensitivity.margin.gross_profit_change": 10,
+    "sensitivity.cashflow.operating_change": 30,
+    "sensitivity.profit.net_profit": 85,
+    "sensitivity.cashflow.operating_net": 120,
+    "sensitivity.cashflow.free_cash_flow": 70
+  },
+  "expect": {
+    "allowUncovered": true,
+    "verdicts": {
+      "K-CALC-SENS-PRICE-REVENUE": "pass",
+      "K-CALC-SENS-PRICE-PROFIT": "pass",
+      "K-CALC-SENS-LOGISTICS": "pass",
+      "K-CALC-SENS-DPO": "pass",
+      "K-CALC-SENS-MARGIN": "pass",
+      "K-CALC-SENS-CFO": "pass",
+      "K-CALC-SENS-NET": "pass",
+      "K-CALC-SENS-CASH": "pass",
+      "K-CALC-SENS-FCF": "pass"
+    },
+    "computed": {
+      "K-CALC-SENS-PRICE-REVENUE": -20,
+      "K-CALC-SENS-PRICE-PROFIT": -20,
+      "K-CALC-SENS-LOGISTICS": 14.6,
+      "K-CALC-SENS-DPO": 20,
+      "K-CALC-SENS-MARGIN": 10,
+      "K-CALC-SENS-CFO": 30,
+      "K-CALC-SENS-NET": 85,
+      "K-CALC-SENS-CASH": 120,
+      "K-CALC-SENS-FCF": 70
+    }
+  }
+}

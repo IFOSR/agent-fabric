@@ -96,6 +96,7 @@ export interface Deliverable {
   revisionOf: string | null;
   supersededBy: string | null;
   reviewReason: string | null;
+  limited?: boolean;
   artifactVersionId: string | null;
   createdByExecutionId: string;
   createdAt: string;
@@ -110,6 +111,7 @@ export interface Snapshot {
     goal: string;
     status: string;
     ownerId: string;
+    scenarioRevisionId: string | null;
     requirementVersion: number;
     contextVersion: number;
     planVersion: number;
@@ -271,6 +273,19 @@ export interface Snapshot {
     title?: string;
     artifactVersionId?: string | null;
     taskStatus?: string;
+    deliveryFlow?: string;
+    deliveryFlowSource?: string;
+    blockers?: Array<{ code: string; nodeId?: string; title?: string; requestId?: string; detail?: unknown; count?: number }>;
+  };
+  assembly?: null | {
+    id: string;
+    status: string;
+    exit_reason?: string | null;
+    requirement_version: number;
+    plan_version: number;
+    adopted_refs: string;
+    created_at: string;
+    updated_at: string;
   };
   results: Array<{
     id: string;
@@ -282,10 +297,21 @@ export interface Snapshot {
     createdAt: string;
     role: string | null;
     standardDigest?: string | null;
+    version?: number;
+    candidateDigest?: string | null;
+    candidateSchema?: string | null;
+    bindingSource?: string | null;
+    revisionOf?: string | null;
+    revisionReason?: string | null;
+    previousReviewId?: string | null;
+    currentApplicable?: boolean;
+    notApplicableReason?: string | null;
     standardResponses?: StandardResponse[];
     dependencyRefs?: Array<{ nodeId: string; resultId: string; version: number; reviewState: string }>;
     deliveryMode?: 'DELEGATED' | 'SELF';
     planNodeId?: string | null;
+    moduleId?: string | null;
+    historicalReviewMissing?: boolean;
     review?: null | {
       id: string;
       reviewerExecutionId: string;
@@ -295,6 +321,15 @@ export interface Snapshot {
       reworkItems: ReworkItem[];
       feedback: string;
       createdAt: string;
+      resultVersion?: number | null;
+      contractId?: string | null;
+      moduleId?: string | null;
+      candidateDigest?: string | null;
+      candidateSchema?: string | null;
+      reviewScope?: string | null;
+      bindingSource?: string | null;
+      revisionReason?: string | null;
+      previousReviewId?: string | null;
     };
   }>;
   usage: { modelCalls: number; inputTokens: number; outputTokens: number; cost: number; toolCalls: number; limits: Record<string, number | null> };
@@ -328,6 +363,7 @@ export interface SettingsData {
     id: string;
     name: string;
     description: string;
+    whenToUse: string;
     enabled: boolean;
     tools: string[];
     skills: string[];
@@ -341,6 +377,7 @@ export interface SettingsData {
 export interface AgentSettingsInput {
   name: string;
   description: string;
+  whenToUse: string;
   prompt: string;
   tools: string[];
   skills: string[];

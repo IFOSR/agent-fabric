@@ -646,6 +646,7 @@ impl SettingsService {
         let mut body = json!({
             "name": input.name,
             "description": input.description,
+            "whenToUse": input.when_to_use,
             "prompt": input.prompt,
             "tools": input.tools,
             "skills": input.skills,

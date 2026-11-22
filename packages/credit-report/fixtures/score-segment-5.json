@@ -1,0 +1,17 @@
+{
+  "case": "build-score-segment-5",
+  "note": "构建阶段合成样例，非企业事实；预期值按明确算例登记，不从规则表达式自动求值。",
+  "facts": {
+    "operations.ranking.percentile": 0.9,
+    "score.deductions.ranking": 3
+  },
+  "expect": {
+    "allowUncovered": true,
+    "verdicts": {
+      "K-SCORE-PV-RANKING": "pass"
+    },
+    "computed": {
+      "K-SCORE-PV-RANKING": 3
+    }
+  }
+}

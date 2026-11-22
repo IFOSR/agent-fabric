@@ -1,0 +1,22 @@
+{
+  "capturedAt": "2026-11-20T11:39:11.803127+00:00",
+  "source": "actual report downloaded from the running task via authenticated browser; no fixture",
+  "pages": 42,
+  "visuallyReviewedPages": [
+    1,
+    6,
+    10,
+    20,
+    31
+  ],
+  "checks": {
+    "chineseTextReadable": true,
+    "fourChartsRendered": true,
+    "negativeValuesRetained": true,
+    "ratioAndCurrencyUnitsVisible": true,
+    "longSensitivityLabelsWrapped": true,
+    "tablesAndHeadingsReadableInSamples": true,
+    "mobilePreviewHasContainedHorizontalChartScroll": true
+  },
+  "boundary": "Visual review covers representative pages, not a pixel-level inspection of all 42 pages."
+}

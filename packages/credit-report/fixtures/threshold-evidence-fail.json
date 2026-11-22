@@ -1,0 +1,37 @@
+{
+  "case": "build-threshold-evidence-fail",
+  "note": "构建阶段合成样例，非企业事实；预期值按明确算例登记，不从规则表达式自动求值。",
+  "facts": {
+    "financials.metrics.ebitda_margin.latest": 0.09,
+    "financials.metrics.interest_coverage.latest": 1.49,
+    "financials.asset_liability_ratio.latest": 0.71,
+    "operations.capacity_utilization.latest": 0.59,
+    "operations.overseas_revenue_ratio.latest": 0.31,
+    "industry.metrics.national_pv_curtailment_rate": 5,
+    "industry.metrics.new_installed_capacity_pv_yoy": -1,
+    "financials.metrics.gross_margin.latest": 0.04
+  },
+  "expect": {
+    "allowUncovered": true,
+    "verdicts": {
+      "K-RULE-FIN-EBITDA": "fail",
+      "K-RULE-FIN-INTEREST": "fail",
+      "K-RULE-FIN-DEBT70": "fail",
+      "K-RULE-FAM-UTIL": "fail",
+      "K-RULE-FAM-EXPORT": "fail",
+      "K-RULE-PV-ALERT-CURTAIL": "fail",
+      "K-RULE-PV-ALERT-CAPACITY": "fail",
+      "K-RULE-PV-ALERT-MARGIN": "fail",
+      "K-ASSERT-EVD-LOCATOR": "fail",
+      "K-ASSERT-EVD-INDUSTRY-A": "fail"
+    },
+    "computed": {}
+  },
+  "evidence": {
+    "count": 1,
+    "authorities": [
+      "B"
+    ],
+    "allHaveLocator": false
+  }
+}

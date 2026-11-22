@@ -7,6 +7,8 @@ const paths = {
   model: 'm12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5',
   agent: 'M8 4h8M12 4v4M5 8h14v12H5zM2 12v4M22 12v4M9 12v2M15 12v2M9 17h6',
   plus: 'M12 5v14M5 12h14',
+  maximize: 'M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5',
+  minimize: 'M3 8h5V3M16 3v5h5M21 16h-5v5M8 21v-5H3',
   back: 'm10 5-7 7 7 7M3 12h18',
   close: 'm6 6 12 12M6 18 18 6',
   search: 'M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15M16 16l5 5',

@@ -618,6 +618,56 @@ function standardResponseTone(status: string) {
   return status === 'met' ? 'ok' : status === 'not_applicable' ? 'neutral' : 'bad';
 }
 
+/** Assignment record is an audit record: render exactly what was stored and
+ *  never infer a reason. Legacy rows without it stay “未记录”. */
+export function assignmentSummary(basis: any): string {
+  const record = basis?.assignment;
+  const owner = typeof record?.ownerBasis === 'string' ? record.ownerBasis : '';
+  const label = owner === 'specialist'
+    ? '专业角色（职能匹配）'
+    : owner === 'no-specialist'
+      ? '无匹配专业角色，主 Agent 自做'
+      : owner === 'takeover'
+        ? '主 Agent 接管（已记录责任变更）'
+        : '未记录';
+  const available: string[] = Array.isArray(record?.specialistRolesAvailable) ? record.specialistRolesAvailable : [];
+  if (!owner) return available.length ? `未记录（模块允许专业角色：${available.join('、')}）` : '未记录';
+  return available.length ? `${label}；模块允许专业角色：${available.join('、')}` : label;
+}
+
+/** Takeover claims are shown with their evidence so the record can be checked:
+ *  the prior owner, the reason class, the attempts and the referenced execution. */
+export function takeoverSummary(basis: any): string {
+  const claim = basis?.assignment?.takeover;
+  if (!claim || typeof claim !== 'object') return '';
+  const previous = typeof claim.previousOwner === 'string' ? claim.previousOwner : '未记录';
+  const reason = claim.reason === 'failed'
+    ? '执行失败且恢复无效'
+    : claim.reason === 'blocked'
+      ? '阻塞（缺数据/授权/业务决定）'
+      : typeof claim.reason === 'string' && claim.reason
+        ? claim.reason
+        : '未记录';
+  const attempts = typeof claim.attempts === 'string' && claim.attempts ? claim.attempts : '未记录';
+  const from = typeof claim.fromExecutionId === 'string' && claim.fromExecutionId
+    ? `执行 ${claim.fromExecutionId}`
+    : typeof claim.fromNodeId === 'string' && claim.fromNodeId
+      ? `计划节点 ${claim.fromNodeId}`
+      : '未记录';
+  return `接管自 ${previous}；原因：${reason}；尝试：${attempts}；前序依据：${from}`;
+}
+
+export function assignmentCandidates(basis: any): Array<{ role: string; fitLabel: string; note: string }> {
+  const items = Array.isArray(basis?.assignment?.candidateRoles) ? basis.assignment.candidateRoles : [];
+  return items
+    .filter((item: any) => typeof item?.role === 'string' && item.role)
+    .map((item: any) => ({
+      role: item.role,
+      fitLabel: item.fit === 'fit' ? '匹配' : item.fit === 'partial' ? '部分匹配' : item.fit === 'none' ? '不匹配' : '未标注',
+      note: typeof item.note === 'string' ? item.note : '',
+    }));
+}
+
 function standardResponseLabel(status: string) {
   return status === 'met' ? '已满足' : status === 'not_applicable' ? '不适用' : '未满足';
 }
@@ -638,6 +688,13 @@ export function TaskContract({ spec, compact = false }: { spec: TaskSpec; compac
       </div>
       <div className="contract-row"><strong>范围</strong><span>{spec.scope || '未声明'}</span></div>
       <div className="contract-row"><strong>分工理由</strong><span>{typeof basis.decisionReason === 'string' && basis.decisionReason.trim() ? basis.decisionReason : '未记录'}</span></div>
+      <div className="contract-row"><strong>分工记录</strong><span>{assignmentSummary(basis)}</span></div>
+      {assignmentCandidates(basis).length > 0 && (
+        <div className="contract-row"><strong>候选角色</strong><span>{assignmentCandidates(basis).map((candidate) => `${candidate.role}（${candidate.fitLabel}）${candidate.note ? `：${candidate.note}` : ''}`).join('；')}</span></div>
+      )}
+      {takeoverSummary(basis) && (
+        <div className="contract-row"><strong>接管依据</strong><span>{takeoverSummary(basis)}</span></div>
+      )}
       <div className="contract-row"><strong>预期输出</strong><span>{spec.expectedOutput || '未声明'}</span></div>
       {!compact && (
         <>
@@ -670,8 +727,14 @@ export function ResultAcceptance({ result }: { result: Snapshot['results'][numbe
   return (
     <div className="result-acceptance">
       <div className="detail-meta">
+        <span className="mono hint" title={`${result.id} / ${result.executionId}`}>结果 {result.id.slice(0, 12)}… · 执行 {result.executionId.slice(0, 10)}… · v{result.version ?? '?'}</span>
+        {result.moduleId && <span className="pill tone-neutral">{result.moduleId}</span>}
+        {result.historicalReviewMissing && <span className="pill tone-warn">历史结果 · 无逐项审核</span>}
         <span className={`pill tone-${result.deliveryMode === 'SELF' ? 'neutral' : 'warn'}`}>{result.deliveryMode === 'SELF' ? '自做核验' : '委派验收'}</span>
+        {result.currentApplicable === false && <span className="pill tone-bad" title={result.notApplicableReason ?? ''}>历史结论 · 当前不可交付</span>}
+        {result.currentApplicable !== false && (result.reviewState === 'ACCEPTED' || result.reviewState === 'VERIFIED') && <span className="pill tone-ok">当前适用</span>}
         {result.standardDigest && <span className="mono hint" title={result.standardDigest}>标准 v{result.standardDigest.slice(0, 8)}…</span>}
+        {result.candidateDigest && <span className="mono hint" title={result.candidateDigest}>内容 {result.candidateDigest.slice(0, 12)}…</span>}
         {result.dependencyRefs && result.dependencyRefs.length > 0 && (
           <span className="hint">依赖版本：{result.dependencyRefs.map((d) => `${d.nodeId}@v${d.version}`).join('、')}</span>
         )}
@@ -714,6 +777,10 @@ export function ResultAcceptance({ result }: { result: Snapshot['results'][numbe
             </div>
           ))}
         </div>
+      )}
+      {result.notApplicableReason && <div className="hint">当前不可交付原因：{result.notApplicableReason}</div>}
+      {review?.bindingSource && review.bindingSource !== 'verified' && (
+        <div className="hint">内容绑定：{review.bindingSource === 'migration_inferred' ? '迁移推导（不证明历史审核已阅读）' : review.bindingSource === 'legacy_content_only' ? '仅历史内容摘要' : review.bindingSource}</div>
       )}
       {review?.feedback && <div className="hint">验收意见：{review.feedback}</div>}
     </div>
@@ -1033,7 +1100,7 @@ function PendingCard({
   };
 
   return (
-    <div className={`card card-pending ${request.kind === 'approval' ? 'card-approval' : ''} ${request.isCheckpoint ? 'card-checkpoint' : ''}`}>
+    <div data-request-id={request.id} className={`card card-pending ${request.kind === 'approval' ? 'card-approval' : ''} ${request.isCheckpoint ? 'card-checkpoint' : ''}`}>
       <div className="card-head">
         <span className="pill tone-warn">{request.isCheckpoint ? '开始前需要你确认' : request.kind === 'approval' ? '等待确认' : 'Agent 需要你确认'}</span>
         <span className="pill tone-neutral">发起：{roleLabel(request.role)}</span>
@@ -1134,6 +1201,23 @@ export function DeliverablesPanel({ snap }: { snap: Snapshot }) {
           {COMPLETION_LABEL[completion.state] ?? completion.state}
         </span>
       </div>
+      {(completion.blockers?.length ?? 0) > 0 && (
+        <div className="deliverable-review">
+          当前阻塞：
+          {(completion.blockers ?? []).map((blocker, index) => (
+            <span key={`${blocker.code}-${index}`}>
+              {index > 0 ? '；' : ''}
+              {blocker.title || blocker.code}
+              {blocker.detail ? `（${String(blocker.detail)}）` : ''}
+            </span>
+          ))}
+        </div>
+      )}
+      {snap.assembly?.status === 'invalidated' && (
+        <div className="deliverable-review">
+          组装阶段已失效：{snap.assembly.exit_reason || '需要退回责任模块修订'}
+        </div>
+      )}
       {current.length === 0 && (
         <div className="empty">尚无交付结果。问答、计算、检查或文档完成后会在这里展示采用的模块版本。</div>
       )}
@@ -1147,7 +1231,11 @@ export function DeliverablesPanel({ snap }: { snap: Snapshot }) {
             </span>
             {item.artifactVersionId && <ReportDownload taskId={snap.task.id} versionId={item.artifactVersionId} label="下载" />}
           </div>
-          {item.reviewReason && <div className="deliverable-review">需要复核：{item.reviewReason}</div>}
+          {item.reviewReason && (
+            <div className={`deliverable-review${item.limited ? ' tone-warn' : ''}`}>
+              {item.limited ? '受限研究交付：' : '需要复核：'}{item.reviewReason}
+            </div>
+          )}
           {item.form === 'answer' && item.content?.text && <div className="deliverable-body">{String(item.content.text)}</div>}
           {item.form === 'calculation' && item.content?.data && (() => {
             const data = item.content.data as Record<string, unknown>;
@@ -1170,6 +1258,12 @@ export function DeliverablesPanel({ snap }: { snap: Snapshot }) {
                   </table>
                 )}
                 {scalars.length > 0 && <dl className="deliverable-kv">{scalars.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{String(value)}</dd></div>)}</dl>}
+                {Array.isArray(item.content.explanations) && item.content.explanations.length > 0 && (
+                  <div>
+                    <div className="detail-label">计算与核验依据</div>
+                    {item.content.explanations.map((text: string, index: number) => <div className="deliverable-body" key={index}>{text}</div>)}
+                  </div>
+                )}
               </div>
             );
           })()}

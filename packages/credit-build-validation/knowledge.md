@@ -5,7 +5,7 @@ kind: method
 authority: B
 status: confirmed
 roles: [main, financial-analyst]
-sourceRef: common-credit/rules/calculations.yaml / K-CALC-FIN-CURRENT；agent-module-delivery-and-acceptance-plan-v4.md 第10节
+sourceRef: common-credit/rules/calculations.yaml / K-CALC-FIN-CURRENT
 -->
 本模块只解释、计算及检查流动比率。计算方法、单位及适用条件唯一来源为 K-CALC-FIN-CURRENT，不在本说明复制公式。
 

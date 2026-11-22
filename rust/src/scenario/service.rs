@@ -259,6 +259,7 @@ impl ScenarioService {
             .map(|ws| ws.scenario_id)
             .ok_or_else(|| ApiError::bad_request("当前工作空间还没有场景身份"))?;
         editable.domain_packages = references.to_vec();
+        self.merge_missing_scenario_roles(&mut editable);
         // Knowledge paging is a platform capability; grant it additively so agents
         // can read injected-but-truncated entries. Never remove customer tools.
         if self
@@ -280,7 +281,7 @@ impl ScenarioService {
             && self.platform_tools().iter().any(|t| t == "af.calculate")
         {
             for role in editable.roles.values_mut() {
-                if role.tools.iter().any(|t| {
+                if !role.is_main && role.tools.iter().any(|t| {
                     matches!(
                         t.as_str(),
                         "af.finding_commit" | "af.submit_result" | "af.report_render"
@@ -291,6 +292,11 @@ impl ScenarioService {
                 }
             }
         }
+        let digest = crate::domain::build::effective_digest(&editable);
+        if let Some(report) = &mut editable.build_report {
+            report.effective_digest = digest;
+        }
+        editable.gaps = compute_gaps(&editable, &self.validate(&editable));
         let effective = self.resolve(&scenario_id, "", &editable)?;
         let revision = self.insert_revision(
             &scenario_id,
@@ -322,11 +328,42 @@ impl ScenarioService {
         let seq = draft["seq"].as_i64().unwrap_or(0);
         let mut editable = self.editable_from_draft(id)?;
         editable.domain_packages = references.to_vec();
+        self.merge_missing_scenario_roles(&mut editable);
         self.apply_domain_packages(&mut editable, &self.config.scenario_dir)?;
         self.save_draft(id, &editable, seq, "READY_TO_APPLY")?;
         let mut preview = self.preview(id)?;
         preview["build"] = json!(editable.build_report);
         Ok(preview)
+    }
+
+    fn merge_missing_scenario_roles(&self, editable: &mut EditableScenario) {
+        let Ok(scenario) = crate::scenario::load_scenario(&self.config.scenario_dir) else {
+            return;
+        };
+        for (id, declaration) in scenario.roles {
+            if editable.roles.contains_key(&id) {
+                continue;
+            }
+            let prompt = std::fs::read_to_string(self.config.scenario_dir.join(&declaration.prompt))
+                .unwrap_or_default();
+            let configured_tools = self.config.policies.role_tools.get(&id).cloned().unwrap_or_default();
+            let tools = if declaration.tools.is_empty() {
+                configured_tools
+            } else {
+                declaration.tools
+            };
+            editable.roles.insert(id.clone(), RoleDef {
+                name: declaration.name.unwrap_or_else(|| id.clone()),
+                description: declaration.description.unwrap_or_default(),
+                when_to_use: declaration.when_to_use.unwrap_or_default(),
+                enabled: true,
+                prompt,
+                skills: Vec::new(),
+                tools,
+                model_profile: declaration.model_profile,
+                is_main: id == "main",
+            });
+        }
     }
 
     /// Shared build-plane step: drop package-contributed assets, compose the
@@ -373,10 +410,10 @@ impl ScenarioService {
             .map(|issue| format!("[{}] {} {}", issue.code, issue.pointer, issue.message))
             .collect();
         if !errors.is_empty() {
-            return Err(ApiError::bad_request(&format!(
-                "领域包校验未通过：{}",
-                errors.join("；")
-            )).with_details(json!({"issues":issues,"build":composed.build_report})));
+            return Err(
+                ApiError::bad_request(&format!("领域包校验未通过：{}", errors.join("；")))
+                    .with_details(json!({"issues":issues,"build":composed.build_report})),
+            );
         }
         for entry in &composed.knowledge {
             editable.knowledge.push(KnowledgeDef {
@@ -398,6 +435,18 @@ impl ScenarioService {
             });
         }
         editable.package_skills.extend(composed.skills.clone());
+        if !editable.package_skills.is_empty()
+            && self.platform_tools().iter().any(|tool| tool == "af.skill_read")
+        {
+            for (role_id, role) in &mut editable.roles {
+                let assigned = editable.package_skills.iter().any(|skill| {
+                    skill.roles.is_empty() || skill.roles.iter().any(|id| id == role_id)
+                });
+                if assigned && !role.tools.iter().any(|tool| tool == "af.skill_read") {
+                    role.tools.push("af.skill_read".into());
+                }
+            }
+        }
         // F08: policy text must reach the model through the context port.
         for clause in &composed.policy {
             let mut text = String::new();
@@ -484,49 +533,58 @@ impl ScenarioService {
                 crate::scenario::template_sections(&editable.delivery.template)
             };
             editable.delivery.sections = template_sections
-                    .into_iter()
-                    .map(|(key, title)| {
-                        let bind = binds.iter().find(|b| b.key == key);
-                        DeliverySectionDef {
-                            key,
-                            title: bind
-                                .and_then(|b| {
-                                    if b.title.trim().is_empty() {
-                                        None
-                                    } else {
-                                        Some(b.title.clone())
-                                    }
-                                })
-                                .unwrap_or(title),
-                            requirement: "按场景模板与证据要求填写，缺失项显式标注".into(),
-                            bind_findings: bind.map(|b| b.findings.clone()).unwrap_or_default(),
-                            bind_roles: bind.map(|b| b.roles.clone()).unwrap_or_default(),
-                            gap_section: bind.map(|b| b.gap_section).unwrap_or(false),
-                            required: bind.map(|b| b.required).unwrap_or(false),
-                            required_headings: bind
-                                .map(|b| b.required_headings.clone())
-                                .unwrap_or_default(),
-                            require_table: bind.map(|b| b.require_table).unwrap_or(false),
-                            require_chart: bind.map(|b| b.require_chart).unwrap_or(false),
-                            required_tables: bind
-                                .map(|b| b.required_tables.clone())
-                                .unwrap_or_default(),
-                        }
-                    })
-                    .collect();
+                .into_iter()
+                .map(|(key, title)| {
+                    let bind = binds.iter().find(|b| b.key == key);
+                    DeliverySectionDef {
+                        key,
+                        title: bind
+                            .and_then(|b| {
+                                if b.title.trim().is_empty() {
+                                    None
+                                } else {
+                                    Some(b.title.clone())
+                                }
+                            })
+                            .unwrap_or(title),
+                        requirement: "按场景模板与证据要求填写，缺失项显式标注".into(),
+                        bind_findings: bind.map(|b| b.findings.clone()).unwrap_or_default(),
+                        bind_roles: bind.map(|b| b.roles.clone()).unwrap_or_default(),
+                        gap_section: bind.map(|b| b.gap_section).unwrap_or(false),
+                        required: bind.map(|b| b.required).unwrap_or(false),
+                        required_headings: bind
+                            .map(|b| b.required_headings.clone())
+                            .unwrap_or_default(),
+                        require_table: bind.map(|b| b.require_table).unwrap_or(false),
+                        require_chart: bind.map(|b| b.require_chart).unwrap_or(false),
+                        required_tables: bind
+                            .map(|b| b.required_tables.clone())
+                            .unwrap_or_default(),
+                    }
+                })
+                .collect();
         }
         if let Some(report) = &editable.build_report {
             for (id, role) in &mut editable.roles {
-                role.prompt = report.plan.role_prompts.get(id).cloned().unwrap_or_else(||
-                    "本角色不在当前构建范围内，不得执行领域任务。".into());
-                if !report.plan.role_prompts.contains_key(id) { role.enabled = false; }
+                role.prompt = report
+                    .plan
+                    .role_prompts
+                    .get(id)
+                    .cloned()
+                    .unwrap_or_else(|| "本角色不在当前构建范围内，不得执行领域任务。".into());
+                if !report.plan.role_prompts.contains_key(id) {
+                    role.enabled = false;
+                }
             }
             if !report.plan.role_prompts.contains_key("main") {
                 return Err(ApiError::bad_request("构建契约缺少主智能体执行说明"));
             }
         }
         let digest = crate::domain::build::effective_digest(editable);
-        if let Some(report) = &mut editable.build_report { report.effective_digest = digest; }
+        if let Some(report) = &mut editable.build_report {
+            report.effective_digest = digest;
+        }
+        editable.gaps = compute_gaps(editable, &self.validate(editable));
         Ok(())
     }
 
@@ -1060,9 +1118,12 @@ impl ScenarioService {
         // default model that was current when the task was created.
         if let Some(task) = self.db.get_task(task_id)? {
             if let Some(raw) = task["effective_config"].as_str().filter(|s| !s.is_empty()) {
-                if let Ok(effective) = serde_json::from_str::<EffectiveScenario>(raw) {
-                    return Ok(Some(Arc::new(effective)));
-                }
+                let effective = serde_json::from_str::<EffectiveScenario>(raw).map_err(|error| {
+                    ApiError::conflict("FROZEN_CONFIG_INCOMPATIBLE", format!(
+                        "任务冻结配置无法读取；请升级服务或按最新配置创建新任务，原任务历史保留：{error}"
+                    ))
+                })?;
+                return Ok(Some(Arc::new(effective)));
             }
         }
         if let Some(revision_id) = self.task_revision_id(task_id)? {
@@ -1110,8 +1171,10 @@ impl ScenarioService {
     ) -> ApiResult<EffectiveScenario> {
         let domain_issues = self.validate_domain_build(editable);
         if domain_issues.iter().any(|i| i.is_error()) {
-            return Err(ApiError::bad_request("领域构建校验未通过，未替换当前有效版本")
-                .with_details(json!({"issues":domain_issues})));
+            return Err(
+                ApiError::bad_request("领域构建校验未通过，未替换当前有效版本")
+                    .with_details(json!({"issues":domain_issues})),
+            );
         }
         let schema_version = editable.schema_version as i64;
         let editable_text = serde_json::to_string(editable)?;
@@ -1138,6 +1201,7 @@ impl ScenarioService {
                 .flat_map(|k| k.source_version_ids.clone())
                 .collect::<Vec<_>>()
         ));
+        let _publication = self.blobs.publication();
         // Persist content closure in the content-addressed store first.
         self.blobs
             .put_text(&editable_text)
@@ -1282,11 +1346,18 @@ impl ScenarioService {
                         }
                     }),
                     description: decl.description.clone().unwrap_or_default(),
-                    when_to_use: if id == "main" {
-                        "所有新任务的默认承接者".into()
-                    } else {
-                        "由主 Agent 按任务范围判断".into()
-                    },
+                    when_to_use: decl
+                        .when_to_use
+                        .clone()
+                        .map(|text| text.trim().to_string())
+                        .filter(|text| !text.is_empty())
+                        .unwrap_or_else(|| {
+                            if id == "main" {
+                                "所有新任务的默认承接者".into()
+                            } else {
+                                String::new()
+                            }
+                        }),
                     enabled: true,
                     prompt,
                     skills: decl
@@ -1343,7 +1414,9 @@ impl ScenarioService {
                 let role = editable.roles.entry(id.clone()).or_insert_with(|| RoleDef {
                     name: saved["name"].as_str().unwrap_or(&id).to_string(),
                     description: saved["description"].as_str().unwrap_or("").to_string(),
-                    when_to_use: "由主 Agent 按任务范围判断".into(),
+                    // Legacy settings carry no responsibility scope; leaving it
+                    // empty surfaces a validation gap instead of inventing one.
+                    when_to_use: saved["whenToUse"].as_str().unwrap_or("").to_string(),
                     enabled: true,
                     prompt: String::new(),
                     skills: Vec::new(),
@@ -1465,9 +1538,7 @@ impl ScenarioService {
                     "af.plan",
                     "af.delegate",
                     "af.review_result",
-                    "af.deliver_self",
                     "af.deliver",
-                    "af.report_render",
                 ] {
                     if platform_set.contains(&required.to_string())
                         && !tools.iter().any(|t| t == required)
@@ -1672,6 +1743,15 @@ impl ScenarioService {
             .collect();
         let mut issues = crate::domain::lint_resolved(editable, &roles);
         issues.extend(crate::domain::build::validate(editable));
+        if let Some(fallback) = editable.build_report.as_ref().and_then(|r| r.plan.fallback_role.as_ref()) {
+            if !self.platform_tools().iter().any(|tool| tool == "af.submit_result") {
+                issues.push(crate::domain::LintIssue {
+                    code: "BUILD_FALLBACK_TOOL_DISABLED".into(), severity: "error".into(),
+                    pointer: format!("/roles/{fallback}/tools"),
+                    message: "兜底角色所需的 af.submit_result 被平台禁用".into(),
+                });
+            }
+        }
         issues
     }
 
@@ -1749,8 +1829,13 @@ impl ScenarioService {
                 );
             }
         }
-        if editable.delivery.template.trim().is_empty() && editable.delivery.sections.is_empty()
-            && editable.build_report.as_ref().is_none_or(|b| b.retained_modules.is_empty()) {
+        if editable.delivery.template.trim().is_empty()
+            && editable.delivery.sections.is_empty()
+            && editable
+                .build_report
+                .as_ref()
+                .is_none_or(|b| b.retained_modules.is_empty())
+        {
             push("/delivery", "MISSING", "缺少交付模板或章节定义", "error");
         }
         let mut checkpoint_ids = HashSet::new();
@@ -1805,6 +1890,26 @@ impl ScenarioService {
                     "角色 Prompt 不能为空",
                     "error",
                 );
+            }
+            // Specialist-first needs a reviewable responsibility list: without
+            // these two fields the runtime catalog can only say “未填写职责”.
+            if role.enabled && !role.is_main && id != "main" {
+                if role.description.trim().is_empty() {
+                    push(
+                        &format!("{}/description", base),
+                        "ROLE_RESPONSIBILITY_MISSING",
+                        "专业角色必须填写职责说明（负责什么、不负责什么），否则主 Agent 无法据此判断是否应委派",
+                        "error",
+                    );
+                }
+                if role.when_to_use.trim().is_empty() {
+                    push(
+                        &format!("{}/whenToUse", base),
+                        "ROLE_WHEN_TO_USE_MISSING",
+                        "专业角色必须填写适用时机（哪类任务、哪个模块应交给它），否则分工依据不可审查",
+                        "error",
+                    );
+                }
             }
             if id == "main" && !role.enabled {
                 push(&base, "MAIN_DISABLED", "主 Agent 必须保持启用", "error");
@@ -2686,6 +2791,7 @@ impl ScenarioService {
             .map(|l| l.trim_start_matches('#').trim().to_string())
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| name.to_string());
+        let _publication = self.blobs.publication();
         let (blob_digest, size) = self.blobs.put_text(text).map_err(ApiError::from)?;
         let version_id = format!("extv_{}", &digest[..12]);
         let now = now_iso();
@@ -2979,6 +3085,7 @@ impl ScenarioService {
                         prompt: format!("prompts/{}.md", id),
                         name: Some(role.name.clone()),
                         description: Some(role.description.clone()),
+                        when_to_use: Some(role.when_to_use.clone()),
                         model_profile: role.model.as_ref().map(|m| m.profile_id.clone()),
                         skills: role.skills.iter().map(|s| s.extension_id.clone()).collect(),
                         tools: role.tools.clone(),
@@ -3011,6 +3118,7 @@ impl ScenarioService {
                         prompt: role["prompt"].as_str().unwrap_or("").to_string(),
                         name: role["name"].as_str().map(ToString::to_string),
                         description: role["description"].as_str().map(ToString::to_string),
+                        when_to_use: role["whenToUse"].as_str().map(ToString::to_string),
                         model_profile: role["modelProfile"].as_str().map(ToString::to_string),
                         skills: role["skills"]
                             .as_array()
@@ -3106,6 +3214,7 @@ impl ScenarioService {
         };
         let text = serde_json::to_string_pretty(manifest)?;
         let digest = digest_text(&text);
+        let _publication = self.blobs.publication();
         let (blob_digest, size) = self.blobs.put_text(&text).map_err(ApiError::from)?;
         let version_id = format!("extv_{}", &digest[..12]);
         let now = now_iso();
@@ -4099,6 +4208,19 @@ mod phase_one_tests {
         (crate::runtime::AppState::new(config).unwrap(), dir)
     }
     #[test]
+    fn successful_package_build_recomputes_obsolete_validation_gaps() {
+        let (state, _) = setup();
+        let service = &state.scenarios;
+        let (_, mut editable) = service.current_editable().unwrap().unwrap();
+        let stale = "待修复：领域构建依据已变化，请在来源包修订并重新构建，不能编辑运行副本";
+        editable.gaps = vec![stale.into()];
+        editable.domain_packages = vec!["credit-build-validation".into()];
+        service.apply_domain_packages(&mut editable, &state.config.scenario_dir).unwrap();
+        assert!(!editable.gaps.iter().any(|gap| gap == stale));
+        assert!(crate::domain::build::validate(&editable).iter().all(|i| !i.is_error()));
+    }
+
+    #[test]
     fn phase_one_preview_apply_freeze_and_failed_rebuild_preserve_good_revision() {
         let (state, dir) = setup();
         let service = &state.scenarios;
@@ -4213,23 +4335,49 @@ mod phase_one_tests {
             service.current_effective().unwrap().unwrap().revision_id,
             good.revision_id
         );
-        let mut plan: crate::domain::build::BuildPlan = serde_yaml::from_str(
-            &std::fs::read_to_string(source.join("build.yaml")).unwrap()).unwrap();
+        let mut plan: crate::domain::build::BuildPlan =
+            serde_yaml::from_str(&std::fs::read_to_string(source.join("build.yaml")).unwrap())
+                .unwrap();
         plan.modules[0].template.clear();
         plan.modules[0].outputs.retain(|o| o != "document");
         std::fs::write(&path, serde_yaml::to_string(&plan).unwrap()).unwrap();
-        let non_document = service.stage_package_build(&[candidate.to_string_lossy().into_owned()], "tester").unwrap();
+        let non_document = service
+            .stage_package_build(&[candidate.to_string_lossy().into_owned()], "tester")
+            .unwrap();
         assert_eq!(non_document["applicable"], true, "{non_document}");
-        let candidate_definition = service.editable_from_draft(non_document["draftId"].as_str().unwrap()).unwrap();
+        let candidate_definition = service
+            .editable_from_draft(non_document["draftId"].as_str().unwrap())
+            .unwrap();
         assert!(candidate_definition.delivery.template.is_empty());
         assert!(candidate_definition.delivery.sections.is_empty());
         assert_eq!(candidate_definition.delivery.obligations.len(), 1);
-        assert_eq!(service.current_effective().unwrap().unwrap().revision_id, good.revision_id);
+        assert_eq!(
+            service.current_effective().unwrap().unwrap().revision_id,
+            good.revision_id
+        );
         let evidence = json!({"previousRevision":previous.revision_id,"effectiveRevision":good.revision_id,
             "preview":preview,"failedBuild":failure.details,"effective":good.as_ref(),"nonDocumentPreview":non_document});
         if let Ok(out) = std::env::var("AF_PHASE1_EVIDENCE") {
             std::fs::write(out, serde_json::to_vec_pretty(&evidence).unwrap()).unwrap();
         }
+        drop(state);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn package_build_preview_restores_newly_declared_fallback_role() {
+        let (state, dir) = setup();
+        let service = &state.scenarios;
+        let draft = service.create_draft("tester", true).unwrap();
+        let id = draft["id"].as_str().unwrap();
+        let seq = draft["seq"].as_i64().unwrap();
+        let mut editable = service.editable_from_draft(id).unwrap();
+        editable.roles.remove("credit-generalist");
+        service.save_draft(id, &editable, seq, "EDITING").unwrap();
+
+        let preview = service.stage_package_build(&["credit-report".into()], "tester").unwrap();
+        assert_eq!(preview["applicable"], true, "{preview}");
+        assert_eq!(preview["build"]["plan"]["fallbackRole"], "credit-generalist");
+        assert!(preview["validation"]["ok"] != false, "{preview}");
         drop(state);
         std::fs::remove_dir_all(dir).unwrap();
     }

@@ -1,7 +1,0 @@
-
-> agent-fabric@0.1.0 typecheck /Users/yuanjubian/program/agent-fabric
-> pnpm --filter @af/pi-extension typecheck && pnpm --filter @af/workbench exec tsc --noEmit
-
-
-> @af/pi-extension@0.1.0 typecheck /Users/yuanjubian/program/agent-fabric/rust/pi-extension
-> tsc --noEmit

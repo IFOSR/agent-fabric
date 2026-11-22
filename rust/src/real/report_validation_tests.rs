@@ -1760,7 +1760,7 @@ fn research_report_cannot_complete_formal_decision_or_reawaken_itself() {
         tx.tx.execute("INSERT INTO plan_nodes (id,task_id,plan_version,node_id,title,assignee,status,deps,requirement_version,execution_id,updated_at) VALUES ('main_report',?,0,'report','报告','main','RUNNING','[]',1,?,?)",params![id.task_id,id.execution_id,now()])?;Ok(())
     }).unwrap();
     let effective = state.scenarios.for_task(&id.task_id).unwrap().unwrap();
-    assert_eq!(effective.delivery.obligations.len(), 95);
+    assert_eq!(effective.delivery.obligations.len(), 97);
     let mut args = render_args(KEYS);
     for section in args["sections"].as_array_mut().unwrap() {
         section["assessments"]=json!(effective.delivery.obligations.iter().filter(|o|section["key"]==o.section).map(|o|json!({"obligationId":o.id,"status":"gap","reason":"合成测试缺少本项原始取证材料","analysis":"未取得对应证据，不能将未知推定为无风险","creditImpact":"本项证据不足以支持完整判断","nextAction":"由本项责任角色取得原文后复核","review":o.assessment_fields.iter().map(|(field,choices)|(field.clone(),choices.iter().find(|s|["缺输入","未核实","政策待确认"].contains(&s.as_str())).cloned().unwrap_or_else(||"本次完整观察期间待确认".into()))).collect::<std::collections::BTreeMap<_,_>>()})).collect::<Vec<_>>());
@@ -2145,8 +2145,18 @@ fn pending_main_decision_does_not_prevent_independent_child_recovery() {
     tool_plan(&state,&id,&json!({"nodes":[{"nodeId":"financial","title":"独立财务分析","assignee":"financial-analyst","deps":[],"standards":[{"id":"STD-FIN","requirement":"交付可核验的财务结论与依据"}]}]})).unwrap();
     let details = json!({"issues":[{"code":"DECISION_NOT_RESOLVED","section":"recommendation","message":"口径确认","dependencyDigest":"basis"}]});
     report_validation::validation_decision_request(&state, &id, &details, "digest").unwrap();
+    let (contract, digest): (String, String) = state
+        .db
+        .read(|c| {
+            c.query_row(
+                "SELECT contract_id, standard_digest FROM task_specs WHERE task_id=? AND node_id='financial' AND plan_version=(SELECT plan_version FROM tasks WHERE id=?)",
+                params![id.task_id, id.task_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+        })
+        .unwrap();
     state.db.write(|tx| {
-        tx.tx.execute("INSERT INTO executions(id,task_id,session_id,role,plan_node_id,status,run_state,cleanup_state,generation,allowed_tools,created_at,updated_at) VALUES ('independent',?,'sess_independent','financial-analyst','financial','ACTIVE','IDLE','PRESENT',1,'[]',?,?)",params![id.task_id,now(),now()])?;
+        tx.tx.execute("INSERT INTO executions(id,task_id,session_id,role,plan_node_id,status,run_state,cleanup_state,generation,allowed_tools,task_contract_id,task_spec_digest,delivery_mode,created_at,updated_at) VALUES ('independent',?,'sess_independent','financial-analyst','financial','ACTIVE','IDLE','PRESENT',1,'[]',?,?,'DELEGATED',?,?)",params![id.task_id,contract,digest,now(),now()])?;
         tx.tx.execute("UPDATE plan_nodes SET execution_id='independent',status='RUNNING' WHERE task_id=? AND node_id='financial'",params![id.task_id])?;Ok(())
     }).unwrap();
     let mut child = Command::new("cat")

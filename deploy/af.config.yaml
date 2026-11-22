@@ -35,21 +35,29 @@ policies:
       - af.update_assignment
       - af.recover_execution
       - af.review_result
-      - af.calculate
+      - af.deliver
       - af.context_read
-      - af.context_commit
       - af.ask_user
       - af.progress
+      - af.material_list
+      - af.material_read
+      - af.knowledge_read
+      - af.progress_snapshot
+      - af.apply_requirement
+    credit-generalist:
+      - af.context_read
       - af.material_list
       - af.material_read
       - af.table_parse
       - af.web_search
       - af.web_fetch
+      - af.knowledge_read
+      - af.skill_read
+      - af.calculate
       - af.finding_commit
-      - af.report_render
-      - af.archive_report
-      - af.progress_snapshot
-      - af.apply_requirement
+      - af.ask_user
+      - af.progress
+      - af.submit_result
     company-analyst:
       - af.calculate
       - af.context_read
@@ -86,6 +94,17 @@ policies:
       - af.context_read
       - af.material_list
       - af.material_read
+      - af.web_search
+      - af.web_fetch
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+    operations-analyst:
+      - af.calculate
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.table_parse
       - af.web_search
       - af.web_fetch
       - af.ask_user
@@ -215,6 +234,9 @@ recovery:
   maxRecoveryAttempts: 6
   # 同一执行两次自动提示的最小间隔（秒）；压缩刚完成时可立即续执行。
   retryBackoffSeconds: 90
+  # 可选：整任务案例预算（秒）。0=关闭。达到后创建可见的预算交接请求，
+  # 暂停自动恢复；用户明确选择继续后才越过预算。
+  caseBudgetSeconds: 0
   # 边界压缩保留的最近上下文（应与 Pi compaction.keepRecentTokens 一致）。
   keepRecentTokens: 20000
   # 检查点/压缩摘要的最大字符数。

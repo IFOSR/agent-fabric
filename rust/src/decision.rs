@@ -171,7 +171,9 @@ pub fn markdown(d: &Value) -> String {
             t["period"].as_str().unwrap_or(""),
             crate::report::value_text(t),
             if t["exclusive"] == true { ">" } else { "≥" },
-            crate::report::value_text(&json!({"metric":t["metric"],"unit":t["unit"],"value":t["minimum"]}))
+            crate::report::value_text(
+                &json!({"metric":t["metric"],"unit":t["unit"],"value":t["minimum"]})
+            )
         ));
     }
     out.push_str("\n本次不设新增提款、期限、利率或担保条件；已拒绝的新增申请不通过附加条件变为批准。存量授信按原合同管理。未来重新申请时须以新的期间数据重新完成准入审查。完整取证、计算链及各项处置记录保存在本报告审计快照中。\n\n");

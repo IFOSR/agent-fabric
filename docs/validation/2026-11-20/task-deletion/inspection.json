@@ -1,0 +1,311 @@
+{
+  "tasks": [
+    {
+      "id": "task_10d0bda80c9a",
+      "status": "STOPPED"
+    },
+    {
+      "id": "task_1b2f3dadb0f6",
+      "status": "STOPPED"
+    },
+    {
+      "id": "task_3d15b05ae217",
+      "status": "STOPPED"
+    },
+    {
+      "id": "task_6587bc15e2f3",
+      "status": "STOPPED"
+    },
+    {
+      "id": "task_8fe71675e9c5",
+      "status": "STOPPED"
+    },
+    {
+      "id": "task_dc70e68e407b",
+      "status": "REVIEWING"
+    }
+  ],
+  "retainedTaskData": {
+    "task_access": {
+      "rows": 39,
+      "sha256": "7761be662af8bc22d5da94eff048c990a1be93b7363f387d5983fdb5de3aa378"
+    },
+    "agent_sessions": {
+      "rows": 1089,
+      "sha256": "ac260e66ff6ad7052e10e8654fd3e96db420790e87c1a1a69f62af5ab881da8c"
+    },
+    "executions": {
+      "rows": 1089,
+      "sha256": "376e8771c1301bcd24283040f0c6ce0112b0f9e0f17eaee4bc5078c386c78b1c"
+    },
+    "plan_versions": {
+      "rows": 4,
+      "sha256": "a339f79be53485ee2cb59faf374177d1a27677f6782561d0005a7cf5b3b2e512"
+    },
+    "plan_nodes": {
+      "rows": 25,
+      "sha256": "5a217a537f0d8431870afd71f6d344bc2adb35931a2b6145ca6fd4d6543c9552"
+    },
+    "messages": {
+      "rows": 2901,
+      "sha256": "eea6e189fae9022bd3e92460f9720bb7208554b4ab5ccef3be9851457f6f62a1"
+    },
+    "human_requests": {
+      "rows": 1008,
+      "sha256": "fcd84e1c981bba3dfb9b259b28ca60a5fc01ac1eee7611e91ea9c4fd91fa5f18"
+    },
+    "tool_calls": {
+      "rows": 4964,
+      "sha256": "475e02a0e0b41a3521c603c9f54d430eaaccb663816b0a2a94d5967eb5191aa9"
+    },
+    "artifacts": {
+      "rows": 439,
+      "sha256": "df4831b52f4572b4bad2173b4854661c596a0bd5e97aca585f15d41e83da7e84"
+    },
+    "artifact_versions": {
+      "rows": 442,
+      "sha256": "3f6e59003eb312c832351a092cacad4baa8318ccb23b1e9c544656a9bd430800"
+    },
+    "evidence": {
+      "rows": 1862,
+      "sha256": "949f0efaf1d07ef1bfceed863a9421afdfa20a9eb95391e4f18eba72b8269759"
+    },
+    "findings": {
+      "rows": 324,
+      "sha256": "9b1da98f53faa722c68b5939eb3d59f77728ffab4c390b485fc021833dfa8cb7"
+    },
+    "execution_results": {
+      "rows": 38,
+      "sha256": "98d9f80d378a5481d39a5a7daa2b414d9c480190291feee1625ca8fda9398768"
+    },
+    "audit_events": {
+      "rows": 47251,
+      "sha256": "d9cd1fcd0b344e5d85efa464cab5f09d47f23f2eafb0366ff4437991e43760bf"
+    },
+    "context_entries": {
+      "rows": 14,
+      "sha256": "9531873fabf221d78a1201f37511f772685f50375903f7cc1e3428f9259eac4a"
+    },
+    "context_snapshots": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "archives": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "hidden_tasks": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "usage_ledger": {
+      "rows": 3526,
+      "sha256": "de9f81600bffd36ecc67285454bdfac9c33dbd2386268b0ae7f919f43f8e19d7"
+    },
+    "scenario_jobs": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "evaluation_records": {
+      "rows": 258,
+      "sha256": "57b3204e58f708228f5ab229210971114b38244a6d7a3fa9cb32bc37050d0240"
+    },
+    "report_section_drafts": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "request_observations": {
+      "rows": 3109,
+      "sha256": "66671976eb8de194ef9edc08ff46a1e0cf5c0ea3a7d3e6b05c6c8a08486b4805"
+    },
+    "recovery_operations": {
+      "rows": 1098,
+      "sha256": "ec2dc167c45e8007bbf8e0f1e27d225a28c703f974f1db96d760bf5606f49755"
+    },
+    "execution_checkpoints": {
+      "rows": 1730,
+      "sha256": "e96d07bc98e7bcf543a720461a8488379798fabc2414625724bfec4d3457cff4"
+    },
+    "task_specs": {
+      "rows": 16,
+      "sha256": "2dee681f9647fd08329e35ddb69a90558e34847438f484794a137e233e02d3f2"
+    },
+    "result_reviews": {
+      "rows": 32,
+      "sha256": "032616b5a277b84d14a7cac3dd81d0fa3a623d6667b9224635204dfec6310bc4"
+    },
+    "deliverables": {
+      "rows": 3,
+      "sha256": "a10a799ad2254c0b48dedabc6bbd4a524fd0da3fa326b50784e733d836ac3a17"
+    },
+    "task_assembly_stages": {
+      "rows": 2,
+      "sha256": "81717b27c31c009829066a7ae157455f1da951d640b68b0619763e2f99eee136"
+    }
+  },
+  "domainAssets": {
+    "scenario_revisions": {
+      "rows": 41,
+      "sha256": "375736ee792a94fe5cff585efb1eafc19eb069c8292d076f02069d7e9b141db6"
+    },
+    "scenario_source_versions": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "extension_versions": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "scenario_snapshots": {
+      "rows": 17,
+      "sha256": "ded0f586923eb057d9863728df4b8582c9b72f71f812e6a796db2cb4093703c7"
+    }
+  },
+  "orphans": {
+    "task_access": 0,
+    "agent_sessions": 0,
+    "executions": 0,
+    "plan_versions": 0,
+    "plan_nodes": 0,
+    "messages": 0,
+    "human_requests": 0,
+    "tool_calls": 0,
+    "artifacts": 0,
+    "artifact_versions": 0,
+    "evidence": 0,
+    "findings": 0,
+    "execution_results": 0,
+    "audit_events": 0,
+    "context_entries": 0,
+    "context_snapshots": 0,
+    "archives": 0,
+    "hidden_tasks": 0,
+    "usage_ledger": 0,
+    "scenario_jobs": 0,
+    "evaluation_records": 0,
+    "report_section_drafts": 0,
+    "request_observations": 0,
+    "recovery_operations": 0,
+    "execution_checkpoints": 0,
+    "task_specs": 0,
+    "result_reviews": 0,
+    "deliverables": 0,
+    "task_assembly_stages": 0
+  },
+  "referencedBlobs": 410,
+  "missingBlobs": [],
+  "corruptBlobs": [],
+  "blobFiles": 410,
+  "deletions": [
+    {
+      "task_id": "task_05d26b712e2b",
+      "completed": 1
+    },
+    {
+      "task_id": "task_0ef7837fec9e",
+      "completed": 1
+    },
+    {
+      "task_id": "task_29aa923f06c8",
+      "completed": 1
+    },
+    {
+      "task_id": "task_2bf5f4d3d017",
+      "completed": 1
+    },
+    {
+      "task_id": "task_4595884cd60b",
+      "completed": 1
+    },
+    {
+      "task_id": "task_4d62c61c8b97",
+      "completed": 1
+    },
+    {
+      "task_id": "task_5a17994f626b",
+      "completed": 1
+    },
+    {
+      "task_id": "task_5d331600cae4",
+      "completed": 1
+    },
+    {
+      "task_id": "task_60ac50efb6ff",
+      "completed": 1
+    },
+    {
+      "task_id": "task_6f31c1e396ea",
+      "completed": 1
+    },
+    {
+      "task_id": "task_7aef834ab521",
+      "completed": 1
+    },
+    {
+      "task_id": "task_87ea9831ed8a",
+      "completed": 1
+    },
+    {
+      "task_id": "task_893fe2158a68",
+      "completed": 1
+    },
+    {
+      "task_id": "task_8ede50ae494c",
+      "completed": 1
+    },
+    {
+      "task_id": "task_95ff69a4e212",
+      "completed": 1
+    },
+    {
+      "task_id": "task_a81814b1747e",
+      "completed": 1
+    },
+    {
+      "task_id": "task_bb10667c1d78",
+      "completed": 1
+    },
+    {
+      "task_id": "task_c43e8f219801",
+      "completed": 1
+    },
+    {
+      "task_id": "task_cbe19254c3a0",
+      "completed": 1
+    },
+    {
+      "task_id": "task_d3abc29a6be4",
+      "completed": 1
+    },
+    {
+      "task_id": "task_ddac1fc6e6b5",
+      "completed": 1
+    },
+    {
+      "task_id": "task_e32f03ccfc6e",
+      "completed": 1
+    },
+    {
+      "task_id": "task_edfbdcfd407a",
+      "completed": 1
+    },
+    {
+      "task_id": "task_f9f1234c71e1",
+      "completed": 1
+    },
+    {
+      "task_id": "task_fac6db51220b",
+      "completed": 1
+    },
+    {
+      "task_id": "task_fb5de1a7d819",
+      "completed": 1
+    }
+  ],
+  "legacyRepair": {
+    "at": "2026-11-20T11:54:30.174Z",
+    "rows": 221367,
+    "tasks": 26,
+    "unreferencedBlobs": 1315
+  }
+}

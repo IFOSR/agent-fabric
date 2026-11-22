@@ -182,6 +182,37 @@ fn source_period(analysis: &str, role: &str) -> Result<String> {
     }
 }
 
+/// Cross-scope formulas must explicitly bind each input and the result scope.
+/// Absent contracts retain the frozen, same-scope behavior.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ScopeContract {
+    pub version: u32,
+    pub inputs: BTreeMap<String, String>,
+    pub output_from: String,
+}
+
+pub fn scope_contract(rule: &RuleDef) -> Result<Option<ScopeContract>> {
+    let Some(value) = rule.params.get("scopeContract") else { return Ok(None) };
+    let contract: ScopeContract = serde_json::from_value(value.clone())?;
+    if contract.version != 1
+        || contract.inputs.keys().collect::<Vec<_>>() != rule.inputs.keys().collect::<Vec<_>>()
+        || !contract.inputs.contains_key(&contract.output_from)
+        || contract.inputs.values().any(|r| !matches!(r.as_str(), "consolidated" | "segment"))
+    {
+        bail!("规则 {} 的 scopeContract 必须为 v1，逐变量声明 consolidated/segment 并指定 outputFrom 输入", rule.id);
+    }
+    Ok(Some(contract))
+}
+
+fn output_scope<'a>(rule: &RuleDef, inputs: &'a BTreeMap<String, Value>) -> Result<&'a Value> {
+    let contract = scope_contract(rule)?;
+    Ok(match contract {
+        Some(c) => &inputs[&c.output_from]["scope"],
+        None => &inputs.values().next().unwrap()["scope"],
+    })
+}
+
 fn validated_inputs(rule: &RuleDef, inputs: &BTreeMap<String, Value>) -> Result<FactSet> {
     if rule.check != "formula" || rule.claim.is_empty() || rule.category == "policy" {
         bail!("规则 {} 不是可输出指标的计算公式", rule.id);
@@ -203,6 +234,8 @@ fn validated_inputs(rule: &RuleDef, inputs: &BTreeMap<String, Value>) -> Result<
         }
     }
     let periods = period_contract(rule)?;
+    let scopes = scope_contract(rule)?;
+    let mut segment_scope: Option<&str> = None;
     let units = rule.params.get("inputUnits").and_then(Value::as_object);
     let mut facts = FactSet::default();
     for (variable, claim) in inputs {
@@ -214,6 +247,26 @@ fn validated_inputs(rule: &RuleDef, inputs: &BTreeMap<String, Value>) -> Result<
             );
         }
         for field in ["entity", "period", "scope"] {
+            if field == "scope" {
+                if let Some(contract) = &scopes {
+                    let scope = claim["scope"].as_str().unwrap_or("");
+                    let valid = match contract.inputs[variable].as_str() {
+                        "consolidated" => canonical_scope(scope) == "consolidated",
+                        "segment" => scope.strip_prefix("分部:").is_some_and(|s| !s.trim().is_empty()),
+                        _ => false,
+                    };
+                    if !valid {
+                        bail!("输入 {} 的 scope 必须符合 {}；合并总额用合并口径，分部用 分部:实际分部名称，不能混入母公司或其他范围", variable, contract.inputs[variable]);
+                    }
+                    if contract.inputs[variable] == "segment" {
+                        if segment_scope.is_some_and(|previous| previous != scope) {
+                            bail!("同一公式的分部输入必须属于同一分部");
+                        }
+                        segment_scope = Some(scope);
+                    }
+                    continue;
+                }
+            }
             let same = if field == "scope" {
                 canonical_scope(claim[field].as_str().unwrap_or(""))
                     == canonical_scope(first[field].as_str().unwrap_or(""))
@@ -284,20 +337,28 @@ fn validated_inputs(rule: &RuleDef, inputs: &BTreeMap<String, Value>) -> Result<
 /// Missing/conflicting inputs, bad units and expression errors are not proofs.
 pub fn inapplicability(rule: &RuleDef, inputs: &BTreeMap<String, Value>) -> Result<Option<Value>> {
     validated_inputs(rule, inputs)?;
-    let variables = inputs.iter().map(|(k,v)|(k.clone(),v["value"].as_f64().unwrap())).collect();
+    let variables = inputs
+        .iter()
+        .map(|(k, v)| (k.clone(), v["value"].as_f64().unwrap()))
+        .collect();
     let mut failed = Vec::new();
     for constraint in &rule.constraints {
-        if !crate::domain::checker::eval_condition(constraint,&variables)
-            .map_err(|e|anyhow::anyhow!("条件无法求值：{}（{}）",constraint,e))? {
+        if !crate::domain::checker::eval_condition(constraint, &variables)
+            .map_err(|e| anyhow::anyhow!("条件无法求值：{}（{}）", constraint, e))?
+        {
             failed.push(constraint.clone());
         }
     }
-    if failed.is_empty() { return Ok(None); }
+    if failed.is_empty() {
+        return Ok(None);
+    }
     let first = inputs.values().next().unwrap();
-    Ok(Some(json!({"status":"method_not_applicable","ruleId":rule.id,"metric":rule.claim,
-        "entity":first["entity"],"period":first["period"],"scope":first["scope"],
+    Ok(Some(
+        json!({"status":"method_not_applicable","ruleId":rule.id,"metric":rule.claim,
+        "entity":first["entity"],"period":first["period"],"scope":output_scope(rule, inputs)?,
         "failedConstraints":failed,"inputs":inputs,"evidenceIds":inputs.values().flat_map(evidence_ids).collect::<BTreeSet<_>>(),
-        "meaning":"冻结公式前置条件不成立；不产生数值、评分或审批授权，仍须呈现原值和信用影响"})))
+        "meaning":"冻结公式前置条件不成立；不产生数值、评分或审批授权，仍须呈现原值和信用影响"}),
+    ))
 }
 
 pub fn compute(rule: &RuleDef, inputs: &BTreeMap<String, Value>) -> Result<Value> {
@@ -318,7 +379,7 @@ pub fn compute(rule: &RuleDef, inputs: &BTreeMap<String, Value>) -> Result<Value
     let ids: BTreeSet<_> = inputs.values().flat_map(evidence_ids).collect();
     let mut result = json!({
         "metric": rule.claim, "value": value, "unit": rule.unit,
-        "entity": first["entity"], "period": first["period"], "scope": first["scope"],
+        "entity": first["entity"], "period": first["period"], "scope": output_scope(rule, inputs)?,
         "evidenceId": ids.first(), "quote": "",
         "derivation": {"ruleId": rule.id, "packageId": rule.package_id,
             "expression": rule.expr, "parameters": rule.params, "sourceRef": rule.source_ref,
@@ -366,6 +427,45 @@ pub fn verify(claim: &Value, rules: &[RuleDef]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cross_scope_share_is_explicit_preserves_segment_and_rejects_scope_mixing() {
+        let (mut rule, mut inputs) = fixture();
+        inputs.get_mut("A").unwrap()["value"] = json!(25.0);
+        inputs.get_mut("A").unwrap()["scope"] = json!("分部:组件");
+        assert!(compute(&rule, &inputs).is_err(), "legacy rules stay frozen");
+        rule.params.insert("scopeContract".into(), json!({"version":1,"inputs":{"A":"segment","B":"consolidated"},"outputFrom":"A"}));
+        let claim = compute(&rule, &inputs).unwrap();
+        assert_eq!(claim["value"], 0.25);
+        assert_eq!(claim["scope"], "分部:组件");
+        verify(&claim, &[rule.clone()]).unwrap();
+        let mut tampered = claim.clone();
+        tampered["scope"] = json!("合并");
+        assert!(verify(&tampered, &[rule.clone()]).is_err());
+        for bad in ["母公司", "其他", "分部:", "合并"] {
+            inputs.get_mut("A").unwrap()["scope"] = json!(bad);
+            assert!(compute(&rule, &inputs).is_err(), "{bad}");
+        }
+        inputs.get_mut("A").unwrap()["scope"] = json!("分部:硅片");
+        inputs.get_mut("B").unwrap()["scope"] = json!("母公司");
+        assert!(compute(&rule, &inputs).is_err());
+        inputs.get_mut("B").unwrap()["scope"] = json!("合并报表");
+        inputs.get_mut("B").unwrap()["value"] = json!(0.0);
+        let proof = inapplicability(&rule, &inputs).unwrap().unwrap();
+        assert_eq!(proof["scope"], "分部:硅片");
+        rule.params.get_mut("scopeContract").unwrap()["outputFrom"] = json!("missing");
+        assert!(scope_contract(&rule).is_err());
+    }
+
+    #[test]
+    fn explicit_scope_contract_does_not_mix_two_segments() {
+        let (mut rule, mut inputs) = fixture();
+        rule.params.insert("scopeContract".into(), json!({"version":1,"inputs":{"A":"segment","B":"segment"},"outputFrom":"A"}));
+        inputs.get_mut("A").unwrap()["scope"] = json!("分部:组件");
+        inputs.get_mut("B").unwrap()["scope"] = json!("分部:硅片");
+        assert!(compute(&rule, &inputs).is_err());
+        inputs.get_mut("B").unwrap()["scope"] = json!("分部:组件");
+        assert!(compute(&rule, &inputs).is_ok());
+    }
     fn fixture() -> (RuleDef, BTreeMap<String, Value>) {
         let rule: RuleDef=serde_json::from_value(json!({"id":"ratio","check":"formula","claim":"ratio","expr":"A / B","inputs":{"A":{"metric":"assets"},"B":{"metric":"debt"}},"constraints":["B > 0"],"params":{"inputUnits":{"A":"cny","B":"cny"}},"unit":"times"})).unwrap();
         let input = |metric: &str, value: f64, eid: &str| json!({"metric":metric,"value":value,"unit":"cny","entity":"合成测试主体","period":"2025","scope":"合并","evidenceId":eid});

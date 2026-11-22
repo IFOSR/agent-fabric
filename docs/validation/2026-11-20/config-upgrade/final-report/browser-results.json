@@ -1,0 +1,36 @@
+[
+  {
+    "width": 1440,
+    "fixedViewSwitcher": true,
+    "agentPaneExpansion": true,
+    "markdownDigest": true,
+    "refreshPreservesDigests": true,
+    "actualDownloads": [
+      "md",
+      "pdf"
+    ],
+    "reportPreview": {
+      "mode": "actual task report",
+      "charts": 4,
+      "tables": 38
+    },
+    "pageErrors": []
+  },
+  {
+    "width": 390,
+    "fixedViewSwitcher": true,
+    "agentPaneExpansion": true,
+    "markdownDigest": true,
+    "refreshPreservesDigests": true,
+    "actualDownloads": [
+      "md",
+      "pdf"
+    ],
+    "reportPreview": {
+      "mode": "actual task report",
+      "charts": 4,
+      "tables": 38
+    },
+    "pageErrors": []
+  }
+]

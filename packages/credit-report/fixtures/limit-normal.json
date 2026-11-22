@@ -1,0 +1,26 @@
+{
+  "case": "build-limit-normal",
+  "note": "构建阶段合成样例，非企业事实；预期值按明确算例登记，不从规则表达式自动求值。",
+  "facts": {
+    "credit_limit_calculation.L0_total_liabilities": 800,
+    "credit_limit_calculation.EQU_owner_equity": 800,
+    "credit_limit_calculation.NA_effective_net_assets": 700,
+    "credit_limit_calculation.Dm_asset_liability_ratio": 0.185918130112303,
+    "credit_limit_calculation.Di_interest_bearing_debt_ratio": 0.288689867440471,
+    "credit_limit_calculation.C_adjustment_factor": 1,
+    "credit_limit_calculation.M_adjustment_factor": 1,
+    "credit_limit_calculation.amount": 75.02021259190145
+  },
+  "expect": {
+    "allowUncovered": true,
+    "verdicts": {
+      "K-CALC-PV-LIMIT": "pass"
+    },
+    "computed": {
+      "K-CALC-PV-LIMIT": 75.02021259190145
+    },
+    "tolerances": {
+      "K-CALC-PV-LIMIT": 1e-08
+    }
+  }
+}

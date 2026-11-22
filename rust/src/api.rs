@@ -78,6 +78,9 @@ fn require_task_perm(
     task_id: &str,
     permission: &str,
 ) -> ApiResult<Vec<String>> {
+    if crate::deletion::retry_owner(&state.db, task_id)?.is_some() {
+        return Err(ApiError::not_found("task not found"));
+    }
     let Some(task) = state.db.get_task(task_id)? else {
         return Err(ApiError::not_found("task not found"));
     };
@@ -262,6 +265,7 @@ async fn session(
                FROM tasks t
               WHERE EXISTS(SELECT 1 FROM task_access ta WHERE ta.task_id=t.id AND ta.subject_id=?)
                 AND COALESCE(t.kind,'business')='business'
+                AND NOT EXISTS(SELECT 1 FROM deleted_tasks d WHERE d.task_id=t.id)
                 AND (?=1 OR NOT EXISTS(SELECT 1 FROM hidden_tasks h WHERE h.task_id=t.id AND h.subject_id=?))
               ORDER BY t.updated_at DESC LIMIT 200",
             params![user.id, user.id, if include_hidden { 1 } else { 0 }, user.id],
@@ -996,6 +1000,8 @@ async fn create_task(
         .map(|m| m.profile_id.clone())
         .or_else(|| Some(state.settings.default_profile_for_new_task()));
     let manifest = serde_json::to_string(&effective.snapshot_manifest())?;
+    let (delivery_flow, delivery_flow_source) =
+        crate::real::delivery_flow_for_effective(&state, effective.as_ref())?;
     let effective_override = serde_json::to_string(effective.as_ref())?;
     let revision_id = effective.revision_id.clone();
     let scenario_id = effective.scenario_id.clone();
@@ -1026,8 +1032,8 @@ async fn create_task(
         )?;
         tx.tx.execute(
             "INSERT INTO tasks
-              (id,title,goal,owner_id,status,scenario_id,scenario_snapshot_id,kind,scenario_revision_id,effective_config,requirement_version,context_version,plan_version,event_seq,stop_epoch,model_profile,sim_state,created_at,updated_at)
-             VALUES (?,?,?,?, 'CREATED', ?,?,'business',?,?,1,0,0,0,0,?, '{}', ?,?)",
+              (id,title,goal,owner_id,status,scenario_id,scenario_snapshot_id,kind,scenario_revision_id,effective_config,requirement_version,context_version,plan_version,event_seq,stop_epoch,model_profile,sim_state,created_at,updated_at,contract_flow,delivery_flow,delivery_flow_source)
+             VALUES (?,?,?,?, 'CREATED', ?,?,'business',?,?,1,0,0,0,0,?, '{}', ?,?, 'contract', ?, ?)",
             params![
                 task_id,
                 title,
@@ -1039,7 +1045,9 @@ async fn create_task(
                 effective_override,
                 model_profile,
                 now,
-                now
+                now,
+                delivery_flow,
+                delivery_flow_source
             ],
         )?;
         tx.tx.execute(
@@ -1550,40 +1558,16 @@ async fn delete_task(
 ) -> ApiResult<Json<Value>> {
     ensure_origin(&headers)?;
     let user = require_user(&state, &headers)?;
-    require_task_perm(&state, &user, &task_id, "operate")?;
-    crate::real::stop_task(&state, &task_id);
-    let task_dir = state.task_fs.task_dir(&task_id);
-    state.db.write(|tx| {
-        for table in [
-            "artifact_versions",
-            "artifacts",
-            "evidence",
-            "findings",
-            "execution_results",
-            "tool_calls",
-            "human_requests",
-            "messages",
-            "context_entries",
-            "context_snapshots",
-            "plan_nodes",
-            "plan_versions",
-            "executions",
-            "agent_sessions",
-            "archives",
-            "hidden_tasks",
-            "usage_ledger",
-            "task_access",
-        ] {
-            tx.tx.execute(
-                &format!("DELETE FROM {} WHERE task_id=?", table),
-                params![task_id],
-            )?;
+    if let Some(requested_by) = crate::deletion::retry_owner(&state.db, &task_id)? {
+        if requested_by != user.id {
+            return Err(ApiError::not_found("task not found"));
         }
-        tx.tx
-            .execute("DELETE FROM tasks WHERE id=?", params![task_id])?;
-        Ok(())
+    } else {
+        require_task_perm(&state, &user, &task_id, "operate")?;
+    }
+    crate::deletion::delete(&state, &task_id, &user.id).map_err(|e| {
+        ApiError::internal(format!("删除未完成，请重试：{:#}", e))
     })?;
-    let _ = std::fs::remove_dir_all(&task_dir);
     Ok(Json(json!({ "ok": true, "deleted": task_id })))
 }
 
@@ -1825,6 +1809,9 @@ async fn artifact_download(
         .map_err(|_| ApiError::not_found("blob not found"))?;
     let mut name = version["name"].as_str().unwrap_or("download").to_string();
     let is_report = version["kind"].as_str() == Some("report");
+    if is_report && crate::real::task_delivery_flow(&state, &task_id)?.0 == "module" {
+        crate::real::verify_delivery_artifact(&state, &task_id, &version_id)?;
+    }
     let wants_pdf = is_report
         && query
             .get("format")
@@ -1945,6 +1932,7 @@ async fn audit_export(
 ) -> ApiResult<Json<Value>> {
     ensure_origin(&headers)?;
     let user = require_user(&state, &headers)?;
+    let _lifecycle = state.real.lifecycle.lock().unwrap_or_else(|e| e.into_inner());
     require_task_perm(&state, &user, &task_id, "export")?;
     let result = crate::audit::export(&state.db, &state.blobs, &state.task_fs, &task_id, &user.id)?;
     Ok(Json(result))
@@ -1995,6 +1983,22 @@ async fn export_file(
             .unwrap_or_else(|_| header::HeaderValue::from_static("application/octet-stream")),
     );
     Ok(response)
+}
+
+async fn archive_deliverable(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((task_id, deliverable_id)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    ensure_origin(&headers)?;
+    let user = require_user(&state, &headers)?;
+    require_task_perm(&state, &user, &task_id, "approve")?;
+    Ok(Json(crate::runtime::archive_deliverable(
+        &state,
+        &task_id,
+        &deliverable_id,
+        &user.id,
+    )?))
 }
 
 async fn archives(
@@ -2056,7 +2060,11 @@ async fn stage_domain_build(
     Json(body): Json<DomainBuildInput>,
 ) -> ApiResult<Json<Value>> {
     let user = require_settings_user(&state, &headers)?;
-    Ok(Json(state.scenarios.stage_package_build(&body.packages, &user.id)?))
+    Ok(Json(
+        state
+            .scenarios
+            .stage_package_build(&body.packages, &user.id)?,
+    ))
 }
 
 #[derive(Deserialize)]
@@ -3345,6 +3353,10 @@ pub fn router(state: AppState) -> Router {
             get(export_file),
         )
         .route("/api/tasks/{task_id}/archives", get(archives))
+        .route(
+            "/api/tasks/{task_id}/deliverables/{deliverable_id}/archive",
+            post(archive_deliverable),
+        )
         .route("/api/tasks/{task_id}/context", get(context))
         .with_state(state.clone());
 
@@ -3400,5 +3412,44 @@ mod builder_activity_tests {
             builder_activity(true, "ACTIVE", "WAITING_USER", false),
             (true, false)
         );
+    }
+}
+
+#[cfg(test)]
+mod task_deletion_api_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn deletion_checks_permissions_and_is_idempotent_without_exposing_deleted_task() {
+        let dir = std::env::temp_dir().join(format!("af-delete-api-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let config_path = dir.join("af.yaml");
+        std::fs::write(&config_path, format!("projectId: deletion-test\ndataDir: {}\nscenario:\n  dir: {}\n", dir.display(), dir.join("no-import").display())).unwrap();
+        let config = crate::config::load_config(Some(config_path.to_str().unwrap()),None).unwrap();
+        let state = AppState::new(config).unwrap();
+        state.db.write(|tx| {
+            tx.tx.execute("INSERT INTO tasks(id,title,goal,owner_id,status,scenario_id,scenario_snapshot_id,created_at,updated_at) VALUES ('task_api_delete','delete','delete','user_manager','ACTIVE','s','s','now','now')", [])?;
+            for permission in ["view","operate"] {
+                tx.tx.execute("INSERT INTO task_access VALUES ('task_api_delete','user_manager',?)",params![permission])?;
+            }
+            Ok(())
+        }).unwrap();
+        let headers_for = |user| {
+            let mut headers = HeaderMap::new();
+            headers.insert(header::COOKIE,format!("af_session={}",create_session_token(&state.config,user)).parse().unwrap());
+            headers
+        };
+        let denied = delete_task(State(state.clone()),headers_for("user_outsider"),Path("task_api_delete".into())).await.unwrap_err();
+        assert_eq!(denied.status,StatusCode::FORBIDDEN);
+        assert!(state.db.get_task("task_api_delete").unwrap().is_some());
+        for _ in 0..2 {
+            let response = delete_task(State(state.clone()),headers_for("user_manager"),Path("task_api_delete".into())).await.unwrap();
+            assert_eq!(response.0["ok"],true);
+        }
+        let missing = get_task(State(state.clone()),headers_for("user_manager"),Path("task_api_delete".into())).await.unwrap_err();
+        assert_eq!(missing.status,StatusCode::NOT_FOUND);
+        let denied_retry = delete_task(State(state.clone()),headers_for("user_outsider"),Path("task_api_delete".into())).await.unwrap_err();
+        assert_eq!(denied_retry.status,StatusCode::NOT_FOUND);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -1,0 +1,737 @@
+warning: unused imports: `DeliveryDef` and `DeliverySectionDef`
+     --> src/real.rs:15499:35
+      |
+15499 |     use crate::scenario::schema::{DeliveryDef, DeliverySectionDef};
+      |                                   ^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^
+      |
+      = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `target_node`
+    --> src/real.rs:6461:5
+     |
+6461 |     target_node: Option<&str>,
+     |     ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_target_node`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+     --> src/real.rs:13600:9
+      |
+13600 |     let mut flush = |digits: &mut String, protected: bool, offending: &mut Vec<String>| {
+      |         ----^^^^^
+      |         |
+      |         help: remove this `mut`
+      |
+      = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `units_compatible` is never used
+   --> src/delivery.rs:718:4
+    |
+718 | fn units_compatible(text: &str, claim: &str) -> bool {
+    |    ^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `ComposeSummary` is never constructed
+   --> src/domain/mod.rs:236:12
+    |
+236 | pub struct ComposeSummary {
+    |            ^^^^^^^^^^^^^^
+
+warning: method `is_policy` is never used
+   --> src/domain/checker.rs:119:12
+    |
+103 | impl RuleDef {
+    | ------------ method in this implementation
+...
+119 |     pub fn is_policy(&self) -> bool {
+    |            ^^^^^^^^^
+
+warning: method `is_applicable` is never used
+   --> src/domain/checker.rs:186:12
+    |
+149 | impl RuleVerdict {
+    | ---------------- method in this implementation
+...
+186 |     pub fn is_applicable(&self) -> bool {
+    |            ^^^^^^^^^^^^^
+
+warning: method `is_empty` is never used
+   --> src/domain/checker.rs:213:12
+    |
+198 | impl FactSet {
+    | ------------ method in this implementation
+...
+213 |     pub fn is_empty(&self) -> bool {
+    |            ^^^^^^^^
+
+warning: field `dir` is never read
+   --> src/domain/manifest.rs:268:9
+    |
+266 | pub struct LoadedPackage {
+    |            ------------- field in this struct
+267 |     pub build: Option<super::build::BuildPlan>,
+268 |     pub dir: PathBuf,
+    |         ^^^
+    |
+    = note: `LoadedPackage` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: struct `ComposedKnowledge` is never constructed
+   --> src/domain/manifest.rs:303:12
+    |
+303 | pub struct ComposedKnowledge {
+    |            ^^^^^^^^^^^^^^^^^
+
+warning: function `material_by_name` is never used
+   --> src/materials.rs:269:8
+    |
+269 | pub fn material_by_name(db: &Db, task_id: &str, pattern: &str) -> Result<Option<Value>> {
+    |        ^^^^^^^^^^^^^^^^
+
+warning: function `evidence_by_name` is never used
+   --> src/materials.rs:487:8
+    |
+487 | pub fn evidence_by_name(
+    |        ^^^^^^^^^^^^^^^^
+
+warning: function `read_table_value` is never used
+   --> src/materials.rs:576:8
+    |
+576 | pub fn read_table_value(rows: &[Value], label: &str) -> Option<(f64, String)> {
+    |        ^^^^^^^^^^^^^^^^
+
+warning: function `repair_evidence_authority` is never used
+   --> src/materials.rs:593:8
+    |
+593 | pub fn repair_evidence_authority(db: &Db) -> Result<usize> {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `is_running` is never used
+   --> src/real.rs:120:12
+    |
+ 98 | impl RealRuntime {
+    | ---------------- method in this implementation
+...
+120 |     pub fn is_running(&self, execution_id: &str) -> bool {
+    |            ^^^^^^^^^^
+
+warning: function `require_module_delivery_path` is never used
+   --> src/real.rs:461:15
+    |
+461 | pub(crate) fn require_module_delivery_path(
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `on_checkpoint_answer` is never used
+    --> src/real.rs:4464:8
+     |
+4464 | pub fn on_checkpoint_answer(state: &AppState, task_id: &str) -> Result<()> {
+     |        ^^^^^^^^^^^^^^^^^^^^
+
+warning: field `approval_required` is never read
+  --> src/scenario/mod.rs:74:9
+   |
+66 | pub struct Scenario {
+   |            -------- field in this struct
+...
+74 |     pub approval_required: Vec<String>,
+   |         ^^^^^^^^^^^^^^^^^
+   |
+   = note: `Scenario` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: methods `delivery_summary`, `role_tools`, and `role_ids` are never used
+   --> src/scenario/mod.rs:208:12
+    |
+206 | impl Scenario {
+    | ------------- methods in this implementation
+207 |     /// Report disclaimer / delivery note declared by the scenario or its domain package.
+208 |     pub fn delivery_summary(&self) -> String {
+    |            ^^^^^^^^^^^^^^^^
+...
+225 |     pub fn role_tools(
+    |            ^^^^^^^^^^
+...
+250 |     pub fn role_ids(&self) -> Vec<String> {
+    |            ^^^^^^^^
+
+warning: function `is_preview_intent` is never used
+   --> src/scenario/builder.rs:102:8
+    |
+102 | pub fn is_preview_intent(text: &str) -> bool {
+    |        ^^^^^^^^^^^^^^^^^
+
+warning: function `latest_user_texts` is never used
+   --> src/scenario/builder.rs:116:4
+    |
+116 | fn latest_user_texts(state: &AppState, task_id: &str) -> Vec<String> {
+    |    ^^^^^^^^^^^^^^^^^
+
+warning: function `assistant_message` is never used
+   --> src/scenario/builder.rs:132:8
+    |
+132 | pub fn assistant_message(state: &AppState, task_id: &str, content: &str) -> ApiResult<()> {
+    |        ^^^^^^^^^^^^^^^^^
+
+warning: function `bullet` is never used
+   --> src/scenario/builder.rs:176:4
+    |
+176 | fn bullet(items: &[String]) -> String {
+    |    ^^^^^^
+
+warning: function `understanding_reply` is never used
+   --> src/scenario/builder.rs:479:4
+    |
+479 | fn understanding_reply(editable: &EditableScenario, draft_seq: i64, applied: bool) -> String {
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: method `runtime_scenario` is never used
+    --> src/scenario/service.rs:3049:12
+     |
+  58 | impl ScenarioService {
+     | -------------------- method in this implementation
+...
+3049 |     pub fn runtime_scenario(&self, task_id: &str) -> ApiResult<Option<Scenario>> {
+     |            ^^^^^^^^^^^^^^^^
+
+warning: function `sync_knowledge` is never used
+   --> src/scenario/sources.rs:177:8
+    |
+177 | pub fn sync_knowledge(service: &ScenarioService, editable: &mut EditableScenario) -> ApiResult<()> {
+    |        ^^^^^^^^^^^^^^
+
+warning: method `enabled_roles` is never used
+   --> src/settings.rs:669:12
+    |
+ 13 | impl SettingsService {
+    | -------------------- method in this implementation
+...
+669 |     pub fn enabled_roles(&self) -> Vec<String> {
+    |            ^^^^^^^^^^^^^
+
+warning: field `max_fetch_chars` is never read
+   --> src/web.rs:120:9
+    |
+116 | pub struct WebOptions {
+    |            ---------- field in this struct
+...
+120 |     pub max_fetch_chars: usize,
+    |         ^^^^^^^^^^^^^^^
+    |
+    = note: `WebOptions` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: function `excerpt` is never used
+    --> src/web.rs:1054:8
+     |
+1054 | pub fn excerpt(text: &str, query: &str, max_chars: usize) -> String {
+     |        ^^^^^^^
+
+warning: function `query_from_brief` is never used
+    --> src/web.rs:1077:8
+     |
+1077 | pub fn query_from_brief(brief: &str) -> String {
+     |        ^^^^^^^^^^^^^^^^
+
+warning: `af-server` (bin "af-server" test) generated 30 warnings (run `cargo fix --bin "af-server" -p af-server --tests` to apply 3 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.20s
+     Running unittests src/bin/af-backup.rs (rust/target/debug/deps/af_backup-1f92df519dac7bca)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (rust/target/debug/deps/af_server-1b3444af881a8c57)
+
+running 491 tests
+test api::builder_activity_tests::pending_question_is_working_even_without_process ... ok
+test api::builder_activity_tests::idle_live_process_is_not_reported_as_working ... ok
+test api::builder_activity_tests::running_live_process_is_working ... ok
+test api::builder_activity_tests::running_without_process_is_stalled ... ok
+test assurance::tests::pending_policy_cannot_become_approved_by_a_supported_assessment ... ok
+test assurance::tests::periods_cannot_be_assembled_from_different_entities_or_scopes ... ok
+test assurance::tests::partial_periods_can_publish_only_with_known_values_and_specific_disclosure ... ok
+test calculation::tests::computes_across_sources_and_rejects_tampering ... ok
+test calculation::tests::explicit_scope_contract_does_not_mix_two_segments ... ok
+test calculation::tests::cross_scope_share_is_explicit_preserves_segment_and_rejects_scope_mixing ... ok
+test assurance::tests::available_inputs_require_computation_but_zero_denominator_is_a_real_gap ... ok
+test assurance::tests::known_numbers_cannot_be_hidden_as_a_gap ... ok
+test assurance::tests::submitted_assessment_reports_exact_missing_knowledge_instead_of_missing_submission ... ok
+test calculation::tests::piecewise_rules_refuse_undefined_or_overlapping_boundaries ... ok
+test calculation::tests::raw_inputs_require_matching_number_and_contiguous_source_quote ... ok
+test calculation::tests::rejects_missing_zero_denominator_units_and_period_conflicts ... ok
+test assurance::tests::scope_aliases_count_periods_consistently_and_do_not_hide_ready_calculations ... ok
+test calculation::tests::scope_aliases_preserve_input_lineage_without_merging_other_contexts ... ok
+test calculation::tests::unit_aliases_preserve_lineage_and_do_not_change_scale_or_dimension ... ok
+test assurance::tests::unknown_duplicate_or_silently_missing_obligations_are_rejected ... ok
+test assurance::tests::package_review_fields_require_valid_values_and_cannot_promote_unknowns ... ok
+test config::default_tests::omitted_sections_match_empty_sections_and_keep_explicit_restrictions ... ok
+test config::default_tests::omitted_web_and_runtime_sections_have_working_budgets ... ok
+test config::default_tests::deployed_main_policy_grants_current_delivery_tools ... ok
+test data_dir_lock_tests::only_one_server_can_own_a_data_directory ... ok
+test decision::tests::decision_table_formats_actual_and_threshold_in_the_same_reader_unit ... ok
+test calculation::tests::yuan_aliases_require_verified_currency_and_scale ... ok
+test calculation::tests::explicit_period_roles_check_year_half_quarter_and_opening_without_changing_legacy ... ok
+test decision::tests::all_gates_pass_does_not_invent_a_score_or_approval ... ok
+test decision::tests::conflicting_values_block_instead_of_cherry_picking ... ok
+test calculation::tests::financial_matrix_methods_preserve_negative_results_and_reject_invalid_bases ... ok
+test calculation::tests::optional_financial_and_scenario_formulas_have_independent_examples ... ok
+test calculation::tests::industry_growth_and_curtailment_use_actual_inputs_and_defined_units ... ok
+test decision::tests::rejection_needs_proof_but_not_irrelevant_positive_score_inputs ... ok
+test api::task_deletion_api_tests::deletion_checks_permissions_and_is_idempotent_without_exposing_deleted_task ... ok
+test delivery::render::tests::charts_resolve_local_claims_keep_categories_and_missing_values ... ok
+test delivery::render::tests::render_exported_runtime_candidates ... ignored, requires exported frozen runtime candidates in AF_RENDER_CASES
+test delivery::render::tests::structured_body_and_table_notes_survive_review_and_assembly ... ok
+test delivery::rendered_precision_tests::rendered_numbers_still_reject_unrelated_values ... ok
+test delivery::rendered_precision_tests::rendered_percent_and_cny_rounding_match_frozen_claims ... ok
+test delivery::tests::allowed_literals_cannot_exempt_business_values ... ok
+test delivery::tests::assembly_nests_author_headings_and_preserves_fenced_content ... ok
+test delivery::tests::assembly_only_uses_provided_module_bodies ... ok
+test delivery::tests::conflicting_metric_values_are_reported_not_resolved ... ok
+test delivery::tests::forms_are_explicit_and_aliases_are_stable ... ok
+test delivery::tests::markdown_numbering_is_not_a_business_value_but_chart_names_are ... ok
+test delivery::tests::markdown_tables_cannot_bypass_unit_consistency ... ok
+test delivery::tests::numbers_must_come_from_confirmed_claims ... ok
+test delivery::tests::qualitative_chart_content_is_published_and_checked ... ok
+test delivery::tests::sourced_dates_must_be_calendar_dates ... ok
+test delivery::tests::sourced_times_and_vehicle_identifiers_are_not_business_numbers ... ok
+test delivery::tests::table_units_apply_to_numeric_cells_from_row_or_column ... ok
+test assurance::tests::refusal_keeps_required_years_subject_scope_and_industry_context_separate ... ok
+test decision::tests::explicit_report_source_selection_is_shared_with_decision ... ok
+test decision::tests::other_subject_scope_period_and_unbound_or_unconfirmed_fact_cannot_deny ... ok
+test assurance::tests::negative_base_method_resolution_requires_proven_inputs_and_keeps_policy_boundary ... ok
+test domain::authority_policy_tests::package_supplies_the_authority_policy ... ok
+test domain::build::tests::distinct_domain_uses_same_compiler_without_credit_assets ... ok
+test domain::build::tests::dependent_modules_are_excluded_and_cycles_are_rejected ... ok
+test domain::build::tests::execution_choice_independent_review_is_optional_and_needs_a_separate_executor ... ok
+test domain::build::tests::experimental_scope_is_closed_traceable_and_preserves_originals ... ok
+test domain::build::tests::formula_conflict_reports_both_definitions_and_sources ... ok
+test domain::build::tests::duplicate_standard_mapping_is_rejected ... ok
+test domain::build::tests::broken_standard_template_and_formula_dependencies_block_build ... ok
+test domain::build::tests::full_build_cannot_waive_aggregate_coverage_with_allow_uncovered ... ok
+test domain::build::tests::full_build_requires_fixture_replay_evidence ... ok
+test domain::build::tests::full_build_requires_adjudication_for_every_retained_pending_asset ... ok
+test domain::checker::assert_tests::authority_min_compares_by_rank_not_lexicographically ... ok
+test domain::checker::assert_tests::locator_detail_reads_correctly_when_complete ... ok
+test domain::checker::severity_and_condition_tests::a_pending_rule_cannot_block ... ok
+test domain::checker::severity_and_condition_tests::broken_condition_is_an_error_not_a_panic ... ok
+test domain::checker::severity_and_condition_tests::chained_comparisons_work ... ok
+test domain::checker::severity_and_condition_tests::non_ascii_conditions_do_not_panic ... ok
+test domain::checker::severity_and_condition_tests::severity_decision_table ... ok
+test domain::checker::tests::assert_evidence_locator ... ok
+test domain::checker::tests::b_pending_rule_cannot_block ... ok
+test domain::checker::tests::c_level_rule_never_errors ... ok
+test domain::checker::tests::expression_parser_handles_precedence_and_parens ... ok
+test domain::checker::tests::formula_missing_input_is_not_evaluable ... ok
+test domain::checker::tests::formula_recomputes_and_compares_claim ... ok
+test domain::checker::tests::raw_negative_base_is_evidence_but_invalid_growth_claim_still_fails ... ok
+test domain::checker::tests::threshold_three_states ... ok
+test domain::contracts::tests::dependency_diamond_is_valid_but_cycle_and_unit_conflicts_are_rejected ... ok
+test domain::contracts::tests::different_input_scopes_cannot_overwrite_the_same_metric ... ok
+test domain::contracts::tests::parameter_sources_reject_cached_company_facts_and_broken_source_contracts ... ok
+test domain::dependency_tests::dependency_cycle_is_an_error ... ok
+test domain::dependency_tests::missing_dependency_is_an_error ... ok
+test domain::dependency_tests::version_range_is_enforced ... ok
+test domain::manifest::contract_tests::cross_package_override_must_be_declared ... ok
+test domain::manifest::contract_tests::dsl_typos_are_rejected_at_install_time ... ok
+test domain::manifest::contract_tests::duplicate_rule_inside_one_package_is_an_error ... ok
+test domain::manifest::contract_tests::photovoltaic_package_overrides_common_research_completion_target ... ok
+test domain::manifest::tests::later_layer_overrides_same_id ... ok
+test domain::build::tests::full_coverage_rejects_unmapped_standards_and_missing_conditions ... ok
+test domain::manifest::tests::loads_entries_from_metadata_blocks ... ok
+test domain::replay::coverage_tests::advisory_rule_does_not_require_coverage ... ok
+test domain::replay::coverage_tests::empty_expectation_is_not_ok ... ok
+test domain::replay::coverage_tests::uncovered_blocking_rule_fails_unless_allowed ... ok
+test domain::replay::tests::replay_compares_computed_formula_value ... ok
+test domain::replay::tests::replay_flags_mismatch_and_missing_rule ... ok
+test domain::replay::tests::replay_matches_expected_verdict ... ok
+test domain::manifest::tests::lint_rejects_c_level_rule_and_snapshot_without_as_of ... ok
+test domain::build::tests::module_id_may_differ_from_section_key ... ok
+test db::finding_gate_tests::findings_accept_citations_and_verdicts ... ok
+test domain::build::tests::pending_assets_need_explicit_authorization_and_stay_pending ... ok
+test pdf_text::tests::invalid_pdf_does_not_become_evidence ... ok
+test domain::build::tests::open_issue_and_unexplained_exclusion_block_build ... ok
+test domain::tests::photovoltaic_rules_do_not_leak_into_battery_package ... ok
+test domain::tests::repo_packages_lint_clean_and_replay ... ok
+test pdf_text::tests::layout_preserves_numeric_table_columns ... ok
+test deletion::tests::deletion_fences_late_results_cache_and_task_recreation ... ok
+test deletion::tests::deletion_waits_for_blob_publication_before_checking_shared_references ... ok
+test deletion::tests::deletion_erases_all_task_tables_cache_and_files_without_touching_others ... ok
+test deletion::tests::filesystem_failure_is_retryable_and_shared_blobs_survive ... ok
+test deletion::tests::legacy_repair_erases_only_missing_tasks_and_protects_shared_domain_assets ... ok
+test real::credit_build_tests::credit_formula_fixtures_reject_wrong_claims_and_each_missing_input ... ok
+test deletion::tests::purge_rolls_back_and_restart_finishes_pending_erasure ... ok
+test real::credit_build_tests::credit_build_covers_every_required_section_and_standard ... ok
+test real::credit_build_tests::credit_build_is_frozen_with_the_revision_and_reaches_new_tasks ... ok
+test real::credit_build_tests::credit_build_freezes_eight_modules_with_owners_and_prompts ... ok
+test real::credit_build_tests::credit_build_keeps_pending_assets_visible_instead_of_silently_confirming ... ok
+test real::credit_build_tests::credit_build_rejects_a_specialist_without_execution_capabilities ... ok
+test real::credit_build_tests::credit_module_owners_can_read_their_frozen_methods ... ok
+test real::credit_build_tests::fallback_can_own_work_when_other_roles_only_contribute_partially ... ok
+test real::credit_build_tests::fallback_routing_rejects_main_and_cannot_steal_specialist_modules ... ok
+test real::credit_build_tests::fallback_questions_go_to_main_and_answers_remain_readable ... ok
+test real::credit_build_tests::fallback_rework_preserves_original_role_and_review_link ... ok
+test real::credit_build_tests::fallback_submission_waits_for_main_semantic_acceptance ... ok
+test real::credit_build_tests::fallback_build_rejects_missing_role_main_ownership_and_missing_capabilities ... ok
+test real::credit_build_tests::frozen_fallback_module_ownership_precedes_candidate_annotations ... ok
+test real::credit_build_tests::focused_credit_question_does_not_force_full_report ... ok
+test real::credit_build_tests::full_credit_build_enters_execution_with_all_eight_module_contracts ... ok
+test real::credit_build_tests::main_cannot_use_old_business_grants_or_self_plan ... ok
+test real::credit_build_tests::full_credit_build_preserves_and_executes_the_adjudicated_gates ... ok
+test real::credit_build_tests::full_credit_plan_rejects_prose_only_missing_module_before_persisting ... ok
+test real::finding_gate_tests::accepted_intermediate_results_do_not_wake_main_waiting_for_specialists ... ok
+test real::credit_build_tests::trend_standards_require_three_periods_with_metrics ... ok
+test real::credit_build_tests::recovery_attempt_creates_bound_successor_and_reports_spawn_failure ... ok
+test real::finding_gate_tests::compaction_preserves_agent_run_state_and_idle_prompt_starts_a_turn ... ok
+test real::credit_build_tests::recovery_rejects_submitted_and_invalid_actions_without_fake_success ... ok
+test real::finding_gate_tests::calculation_references_select_segment_scope_without_mixing_inputs ... ok
+test real::finding_gate_tests::export_credit_calculation_validation ... ignored, requires AF_CREDIT_CALC_INPUT and AF_CREDIT_CALC_OUT
+test real::finding_gate_tests::export_readable_report_from_isolated_copy ... ignored, requires AF_REPORT_REVIEW_DATA, AF_REPORT_REVIEW_INPUT and AF_REPORT_REVIEW_OUT
+test real::finding_gate_tests::extension_and_server_tool_contracts_match ... ok
+test real::finding_gate_tests::child_result_references_saved_findings_without_rewriting_claims ... ok
+test real::finding_gate_tests::compaction_runtime_fallback_does_not_duplicate_extension_events ... ok
+test real::finding_gate_tests::confirmed_findings_are_reused_only_on_the_same_node_and_not_after_supersession ... ok
+test real::finding_gate_tests::context_index_pages_without_truncation ... ok
+test real::finding_gate_tests::continuation_prompt_is_busy_until_runtime_settles ... ok
+test real::finding_gate_tests::derived_compaction_reserve_keeps_the_target_output_budget ... ok
+test real::finding_gate_tests::evidence_must_exist_and_have_a_locator ... ok
+test real::finding_gate_tests::evidence_offsets_roundtrip_material_reads_and_upgrade_legacy_locators ... ok
+test real::finding_gate_tests::failed_compaction_keeps_last_valid_checkpoint_and_records_reason ... ok
+test real::finding_gate_tests::free_form_facts_and_unknown_citations_are_rejected ... ok
+test real::finding_gate_tests::frozen_limit_parameters_are_explicit_traceable_and_never_financial_facts ... ok
+test real::finding_gate_tests::durable_stream_replays_all_blocks_and_history_without_truncation ... ok
+test real::finding_gate_tests::idle_main_is_woken_to_dispatch_ready_specialists_only ... ok
+test real::finding_gate_tests::calculation_tool_checks_sources_and_references_and_report_recomputes ... ok
+test real::finding_gate_tests::invalid_frozen_configuration_cannot_fall_back_or_create_a_respawn ... ok
+test real::finding_gate_tests::long_line_focus_returns_the_actual_match_with_exact_unicode_location ... ok
+test real::finding_gate_tests::remediation_tests::binding_feedback_preserves_conflicting_candidates_and_exact_scope ... ok
+test real::finding_gate_tests::material_focus_pagination_keeps_evidence_on_the_returned_page ... ok
+test real::finding_gate_tests::remediation_tests::comparative_claims_reject_reversed_years_and_wrong_direction_without_cross_metric_inference ... ok
+test real::finding_gate_tests::missing_required_inputs_mark_the_finding_unverified ... ok
+test real::finding_gate_tests::no_progress_recovery_creates_one_answerable_handoff ... ok
+test real::finding_gate_tests::partial_report_fragments_preserve_depth_without_bypassing_publication ... ok
+test real::finding_gate_tests::remediation_tests::diagnose_frozen_report_drafts ... ignored, requires AF_FROZEN_REVIEW_DATA, AF_FROZEN_REVIEW_TASK and AF_FROZEN_REVIEW_OUT
+test real::finding_gate_tests::recovery_configuration_fault_is_one_task_handoff ... ok
+test real::finding_gate_tests::policy_hit_keeps_the_fact_and_restricts_the_decision ... ok
+test real::finding_gate_tests::generated_industries_assemble_read_evaluate_and_audit_without_industry_code ... ok
+test real::finding_gate_tests::recovery_does_not_revive_a_superseded_specialist ... ok
+test real::finding_gate_tests::remediation_tests::ambiguous_section_fields_fail_before_any_draft_mutation ... ok
+test real::finding_gate_tests::remediation_tests::concurrent_answer_delivery_resumes_live_main_once_and_preserves_work ... ok
+test real::finding_gate_tests::remediation_tests::context_fact_pages_follow_returned_count_without_losing_budget_tail ... ok
+test real::finding_gate_tests::remediation_tests::coverage_handoff_lists_all_required_items_and_keeps_publication_blocked ... ok
+test real::finding_gate_tests::remediation_tests::diagnostic_pages_preserve_every_issue_and_pin_snapshot_without_retrying ... ok
+test real::finding_gate_tests::remediation_tests::draft_text_search_is_literal_paginated_unicode_safe_and_read_only ... ok
+test real::finding_gate_tests::remediation_tests::draft_reconciliation_respects_terminal_states_and_requirement_version ... ok
+test real::finding_gate_tests::remediation_tests::compiled_claim_units_are_checked_before_publication ... ok
+test real::finding_gate_tests::remediation_tests::exact_chapter_edits_preserve_work_and_reject_stale_or_overlapping_edits_atomically ... ok
+test real::finding_gate_tests::remediation_tests::full_preflight_batches_independent_chapter_failures_without_losing_drafts ... ok
+test real::finding_gate_tests::remediation_tests::full_preflight_locates_assessment_errors_with_other_contract_failures ... ok
+test real::finding_gate_tests::remediation_tests::invalid_chapter_is_preserved_without_spending_final_repair_budget ... ok
+test real::finding_gate_tests::remediation_tests::monthly_average_cannot_be_labeled_as_a_single_date_observation ... ok
+test real::finding_gate_tests::remediation_tests::multi_year_trends_follow_time_order_and_reject_last_year_generalization ... ok
+test real::finding_gate_tests::remediation_tests::negative_scenario_delta_cannot_be_written_as_a_reduction_magnitude ... ok
+test real::finding_gate_tests::remediation_tests::obsolete_process_exit_cannot_remove_resumed_process ... ok
+test real::finding_gate_tests::remediation_tests::draft_allowlist_changes_candidate_identity_and_invalidates_old_validation_cache ... ok
+test real::finding_gate_tests::remediation_tests::material_focus_returns_short_unit_header_and_finding_uses_publication_verifier ... ok
+test real::finding_gate_tests::remediation_tests::explicit_publication_is_idempotent_and_preflight_catches_analysis_omission ... ok
+test real::finding_gate_tests::remediation_tests::literal_repairs_are_section_scoped_and_report_all_affected_sections ... ok
+test real::finding_gate_tests::remediation_tests::late_acceptance_of_old_result_is_not_mistaken_for_consumption ... ok
+test real::finding_gate_tests::remediation_tests::ordinary_question_answer_recovers_after_restart_once_despite_other_pending_question ... ok
+test real::finding_gate_tests::remediation_tests::oversized_diagnostic_is_unicode_paged_and_reassembled_without_clipped_json ... ok
+test real::finding_gate_tests::remediation_tests::ordinary_question_spawn_failure_stays_recoverable_and_live_waiter_is_not_replayed ... ok
+test real::finding_gate_tests::remediation_tests::presentation_gate_allows_ratio_difference_in_percentage_points ... ok
+test real::finding_gate_tests::remediation_tests::presentation_gate_catches_spelled_price_change_and_citations_without_rejecting_margin_change ... ok
+test real::finding_gate_tests::remediation_tests::presentation_gate_rejects_price_percent_and_percentage_point_mix ... ok
+test real::finding_gate_tests::remediation_tests::failed_decision_handoff_is_retried_and_deduplicated_after_the_limit ... ok
+test real::finding_gate_tests::remediation_tests::legacy_raw_claim_without_quote_still_returns_precise_source_diagnostics ... ok
+test real::finding_gate_tests::remediation_tests::pending_main_decision_does_not_prevent_independent_child_recovery ... ok
+test real::finding_gate_tests::remediation_tests::recovery_handoff_answer_reaches_live_execution_once ... ok
+test real::finding_gate_tests::remediation_tests::partial_report_revision_recovers_even_when_published_plan_is_done ... ok
+test real::finding_gate_tests::remediation_tests::recovery_handoff_storage_failure_is_retryable_and_atomic ... ok
+test real::finding_gate_tests::remediation_tests::pdf_claim_uses_same_original_at_commit_and_publication ... ok
+test real::finding_gate_tests::remediation_tests::report_claim_units_are_written_once_without_changing_magnitude ... ok
+test real::finding_gate_tests::remediation_tests::report_ordinals_do_not_require_financial_evidence_or_whitelist_numbers ... ok
+test real::finding_gate_tests::remediation_tests::published_report_waiting_for_user_is_not_automatically_reopened_after_restart ... ok
+test real::finding_gate_tests::remediation_tests::semantic_gate_allows_real_gap_without_confirmed_claim ... ok
+test real::finding_gate_tests::remediation_tests::semantic_gate_catches_real_report_table_and_completed_sensitivity_regressions ... ok
+test real::finding_gate_tests::remediation_tests::semantic_gate_does_not_bind_unrelated_missing_disclosure ... ok
+test real::finding_gate_tests::remediation_tests::semantic_gate_rejects_completed_sensitivity_written_as_pending ... ok
+test real::finding_gate_tests::remediation_tests::semantic_gate_rejects_confirmed_fact_written_as_unavailable ... ok
+test real::finding_gate_tests::remediation_tests::full_preflight_uses_saved_candidate_without_publishing_and_detects_changes ... ok
+test real::finding_gate_tests::remediation_tests::semantic_gate_separates_peer_samples_and_assumptions_from_borrower_results ... ok
+test real::finding_gate_tests::remediation_tests::single_growth_row_checks_factual_direction_not_policy_orientation ... ok
+test real::finding_gate_tests::remediation_tests::pending_specialists_expose_chapter_errors_without_spending_repair_budget ... ok
+test real::finding_gate_tests::remediation_tests::single_section_legacy_bindings_are_persisted_and_reported ... ok
+test real::finding_gate_tests::remediation_tests::published_sources_restore_without_model_copy_and_preserve_revision_edits ... ok
+test real::finding_gate_tests::remediation_tests::stage_content_feedback_rechecks_current_text_without_publishing_or_charging_retries ... ok
+test real::finding_gate_tests::remediation_tests::staged_binding_feedback_locates_existing_claims_without_selecting_or_spending_retries ... ok
+test real::finding_gate_tests::remediation_tests::reducing_issue_set_is_progress_and_heading_numbering_is_normalized ... ok
+test real::finding_gate_tests::remediation_tests::truncated_chinese_claim_placeholder_returns_diagnostic_without_panicking ... ok
+test real::finding_gate_tests::remediation_tests::source_diagnostic_identifies_nested_input_and_invalidates_with_evidence ... ok
+test real::finding_gate_tests::remediation_tests::unavailable_status_respects_explicit_year_and_single_metric_row ... ok
+test real::finding_gate_tests::remediation_tests::replacing_or_oscillating_blockers_cannot_reset_the_repair_budget ... ok
+test real::finding_gate_tests::remediation_tests::supervisor_delivers_committed_answer_after_interrupted_handoff ... ok
+test real::finding_gate_tests::remediation_tests::unit_header_must_be_real_same_material_and_unambiguous ... ok
+test real::finding_gate_tests::remediation_tests::web_paging_reuses_task_source_without_network_or_duplicate_artifacts ... ok
+test real::finding_gate_tests::remediation_tests::oversized_context_reassembles_unicode_and_rejects_mixed_versions ... ok
+test real::finding_gate_tests::remediation_tests::structured_tables_use_the_publication_fact_gate_and_preserve_saved_work ... ok
+test real::finding_gate_tests::report_named_literals_do_not_whitelist_unrelated_facts ... ok
+test real::finding_gate_tests::report_tool_instructions_preserve_full_report_obligations ... ok
+test real::finding_gate_tests::remediation_tests::formal_decision_preflight_does_not_auto_publish_research_only_result ... ok
+test real::finding_gate_tests::restart_converges_live_executions_to_idle_and_audits_it ... ok
+test real::finding_gate_tests::remediation_tests::supervisor_composes_after_restart_but_respects_stop_and_authorization ... ok
+test real::finding_gate_tests::remediation_tests::research_report_cannot_complete_formal_decision_or_reawaken_itself ... ok
+test real::finding_gate_tests::squeezed_budget_requests_compaction_instead_of_a_tiny_request ... ok
+test real::finding_gate_tests::stalled_child_recovers_while_main_waits_on_it ... ok
+test real::finding_gate_tests::stopped_stream_keeps_visible_tokens_and_refuses_late_frames ... ok
+test real::finding_gate_tests::submit_result_cannot_bypass_the_gate ... ok
+test real::finding_gate_tests::staged_assessment_feedback_and_chapter_paging_use_frozen_obligations ... ok
+test real::finding_gate_tests::report_drafts_survive_restart_and_publish_only_complete_current_requirements ... ok
+test real::finding_gate_tests::truncation_event_keeps_original_and_effective_request_budget ... ok
+test real::finding_gate_tests::supervisor_resumes_pending_review_without_accepting_and_respects_human_wait ... ok
+test real::finding_gate_tests::truncation_stage_explains_real_request_budget_and_counts_do_not_pause ... ok
+test real::finding_gate_tests::report_contract_is_enforced_by_the_server ... ok
+test real::finding_gate_tests::uploaded_material_is_classified_from_declared_provenance ... ok
+test real::finding_gate_tests::report_body_numbers_must_come_from_claims ... ok
+test real::finding_gate_tests::web_sources_are_classified_without_a_human ... ok
+test real::finding_gate_tests::remediation_tests::unchanged_failure_is_bounded_durable_and_not_reset_by_plan_chatter ... ok
+test real::finding_gate_tests::web_tools_inherit_the_registered_deepseek_provider ... ok
+test real::finding_gate_tests::wrong_claim_is_rejected_and_verified_claim_is_confirmed ... ok
+test real::finding_gate_tests::remediation_tests::authorized_research_preflight_publishes_without_another_model_turn ... ok
+test real::finding_gate_tests::remediation_tests::unanswered_business_decision_invalidates_pass_and_defers_publication_without_duplicate_requests ... ok
+test real::phase_two_tests::a_result_bound_to_an_unknown_standard_version_cannot_be_accepted ... ok
+test real::finding_gate_tests::zero_search_budget_returns_configuration_error_instead_of_panicking ... ok
+test real::phase_two_tests::accepted_result_version_and_identity_cannot_change ... ok
+test real::phase_two_tests::acceptance_is_itemized_and_rework_states_the_standard_location_and_change ... ok
+test real::phase_two_tests::adoption_does_not_leak_live_evidence_refs ... ok
+test real::phase_two_tests::adoption_ignores_tampered_outer_frozen_and_uses_candidate ... ok
+test real::phase_two_tests::affected_self_results_become_stale_without_touching_unaffected_ones ... ok
+test real::phase_two_tests::answered_question_and_confirmed_fact_reuse_prevent_duplicate_gap_requests ... ok
+test real::phase_two_tests::answered_question_reuse_keeps_numeric_and_operator_meaning ... ok
+test real::phase_two_tests::apply_requirement_requires_an_explicit_scope ... ok
+test real::phase_two_tests::assembly_stage_blocks_new_business_tools_and_allows_final_export ... ok
+test real::phase_two_tests::case_budget_threshold_is_disabled_by_default_and_detects_elapsed_budget ... ok
+test real::phase_two_tests::build_contract_allowing_answer_accepts_adopted_module_without_forcing_a_report ... ok
+test real::phase_two_tests::artifact_version_replacement_invalidates_adoption ... ok
+test real::phase_two_tests::budget_stop_answer_is_not_treated_as_continue ... ok
+test real::phase_two_tests::build_task_cannot_use_legacy_report_path_before_planning ... ok
+test real::phase_two_tests::artifact_meta_digest_cannot_override_the_immutable_deliverable_digest ... ok
+test real::phase_two_tests::archive_manifest_binds_the_frozen_markdown_and_rejects_a_corrupted_blob ... ok
+test real::phase_two_tests::candidate_backfill_is_idempotent_and_never_fabricates_historical_proof ... ok
+test real::phase_two_tests::candidate_digest_covers_summary_and_findings_not_only_content ... ok
+test real::phase_two_tests::candidate_role_record_is_validated_instead_of_free_text ... ok
+test real::phase_two_tests::chart_steps_and_table_cells_must_carry_real_content ... ok
+test real::phase_two_tests::clarification_of_assignment_record_does_not_invalidate_completed_work ... ok
+test real::phase_two_tests::cleared_row_dependencies_cannot_bypass_frozen_dependencies ... ok
+test real::phase_two_tests::confirmation_and_archive_recheck_the_assembly_stage_inside_the_write_transaction ... ok
+test real::phase_two_tests::completed_node_cannot_be_re_contracted_as_a_new_takeover ... ok
+test real::phase_two_tests::corrupted_report_blob_cannot_be_downloaded_or_confirmed ... ok
+test real::finding_gate_tests::remediation_tests::refusal_cannot_bypass_full_report_and_can_publish_only_its_satisfied_contract ... ok
+test real::phase_two_tests::default_document_sections_use_frozen_titles_and_go_through_the_same_validation ... ok
+test real::phase_two_tests::contract_flow_tasks_cannot_submit_or_review_through_the_legacy_path ... ok
+test real::phase_two_tests::created_at_is_immutable_and_revision_chain_keeps_the_latest_result ... ok
+test real::phase_two_tests::delegated_node_cannot_claim_a_different_specialist_as_the_match ... ok
+test real::phase_two_tests::delegated_work_records_a_specialist_basis_without_extra_input ... ok
+test real::phase_two_tests::delegation_requires_the_planned_contract_and_owner ... ok
+test real::phase_two_tests::document_only_build_cannot_complete_with_plain_answer_but_legacy_qa_still_can ... ok
+test real::phase_two_tests::delivery_flow_source_distinguishes_no_build_from_missing_build ... ok
+test real::phase_two_tests::dependency_finding_reuse_requires_current_accepted_frozen_membership ... ok
+test real::phase_two_tests::download_requires_a_current_assembly_after_a_node_is_reopened ... ok
+test real::phase_two_tests::dependent_work_cannot_be_submitted_before_the_dependency_is_accepted ... ok
+test real::phase_two_tests::dependency_applicability_is_recursive_and_diamond_safe ... ok
+test real::phase_two_tests::dependency_version_is_rechecked_at_acceptance ... ok
+test real::phase_two_tests::earlier_failure_cannot_override_a_later_rework ... ok
+test real::finding_gate_tests::business_assurance_gates_publication_and_freezes_versioned_evidence ... ok
+test real::phase_two_tests::empty_module_content_cannot_complete_a_document_module ... ok
+test real::phase_two_tests::every_provided_digest_is_checked_independently ... ok
+test real::phase_two_tests::every_required_node_needs_a_module_not_only_some_nodes ... ok
+test real::phase_two_tests::execution_choice_reason_cannot_override_frozen_role_or_independent_review ... ok
+test real::phase_two_tests::execution_choice_invalid_reason_does_not_replace_existing_plan ... ok
+test real::phase_two_tests::failure_from_a_previous_contract_cannot_authorize_a_renamed_scope ... ok
+test real::phase_two_tests::frozen_template_requires_structured_heading_and_rows_not_any_text ... ok
+test real::phase_two_tests::execution_choice_reason_round_trips_without_invalidating_completed_work ... ok
+test real::phase_two_tests::formal_replan_links_the_new_contract_result_to_the_old_one ... ok
+test real::phase_two_tests::frozen_claims_are_used_and_replaced_evidence_invalidates_adoption ... ok
+test real::phase_two_tests::legacy_result_without_assignment_record_stays_explicitly_missing ... ok
+test real::phase_two_tests::frozen_revision_prompt_with_legacy_wording_cannot_override_the_server_rule ... ok
+test real::phase_two_tests::evidence_invalid_self_result_can_still_open_rework_and_be_replaced ... ok
+test real::phase_two_tests::frozen_standard_cannot_be_redefined_without_module_id ... ok
+test real::phase_two_tests::incomplete_work_can_reach_main_without_user_scope_authorization ... ok
+test real::phase_two_tests::inputs_and_basis_are_part_of_contract_identity ... ok
+test real::phase_two_tests::migration_marks_flow_by_persisted_evidence_only ... ok
+test real::phase_two_tests::invalidated_assembly_cannot_be_bypassed_by_switching_to_an_answer ... ok
+test real::phase_two_tests::invalidated_assembly_or_replaced_evidence_blocks_old_report_confirmation_and_download ... ok
+test real::phase_two_tests::invalidation_persists_through_node_toggle_and_unchanged_replan_until_a_module_revision ... ok
+test real::phase_two_tests::legacy_rebuild_completes_end_to_end ... ok
+test real::phase_two_tests::legacy_tasks_keep_the_old_recovery_behaviour ... ok
+test real::phase_two_tests::legacy_review_backfill_uses_the_result_contract_not_the_current_plan ... ok
+test real::phase_two_tests::limited_delegated_result_can_be_reviewed_but_remains_blocked ... ok
+test real::phase_two_tests::lightweight_self_delivery_records_and_checks_its_assignment ... ok
+test real::phase_two_tests::module_confirmation_and_archive_bind_the_current_delivery_version ... ok
+test real::phase_two_tests::limited_result_requires_explicit_reason_and_marks_completion ... ok
+test real::phase_two_tests::invalid_basis_cannot_be_accepted ... ok
+test real::phase_two_tests::missing_deliverable_and_fake_evidence_cannot_be_accepted ... ok
+test real::phase_two_tests::module_document_requires_every_build_module_even_if_plan_marks_internal ... ok
+test real::phase_two_tests::module_self_execution_requires_a_takeover_record ... ok
+test real::phase_two_tests::old_contract_self_result_cannot_reset_a_replanned_node ... ok
+test real::phase_two_tests::module_tables_must_be_structural_to_verify ... ok
+test real::phase_two_tests::new_result_without_candidate_binding_cannot_be_accepted ... ok
+test real::phase_two_tests::new_tasks_are_persisted_as_contract_flow ... ok
+test real::phase_two_tests::every_repo_scenario_exposes_a_responsibility_list ... ok
+test real::phase_two_tests::newer_self_result_from_a_new_main_execution_can_open_rework ... ok
+test real::phase_two_tests::pending_budget_quiesces_active_executions ... ok
+test real::phase_two_tests::per_standard_findings_participate_in_invalidation ... ok
+test real::phase_two_tests::phase_three_delivery::calculation_delivery_uses_the_accepted_module_version ... ok
+test real::phase_two_tests::phase_three_delivery::changed_requirement_can_replace_delivery_with_a_different_form ... ok
+test real::phase_two_tests::permanent_deletion_terminates_runtime_and_rejects_resume ... ok
+test real::phase_two_tests::phase_three_delivery::confirmed_content_is_immutable_and_revision_creates_a_new_version ... ok
+test real::phase_two_tests::phase_three_delivery::content_claim_resolution_uses_this_results_references ... ok
+test real::phase_two_tests::phase_three_delivery::context_index_and_detail_expose_verified_frozen_content_for_review_and_reuse ... ok
+test real::phase_two_tests::phase_three_delivery::delivery_survives_restart_and_is_idempotent ... ok
+test real::phase_two_tests::phase_three_delivery::cross_module_conflict_blocks_assembly_and_layout_revision_keeps_results ... ok
+test real::phase_two_tests::phase_three_delivery::phase_three_ui_fixture ... ignored
+test real::phase_two_tests::phase_three_delivery::document_assembles_only_finalized_modules_and_waits_for_confirmation ... ok
+test real::phase_two_tests::phase_three_delivery::document_must_include_required_metric_value ... ok
+test real::phase_two_tests::phase_three_delivery::frozen_template_must_be_satisfied_by_its_own_rendered_module ... ok
+test real::phase_two_tests::phase_three_delivery::frozen_empty_claims_do_not_inherit_later_live_numbers ... ok
+test real::phase_two_tests::phase_three_delivery::review_chart_definition_renders_a_data_table ... ok
+test real::phase_two_tests::phase_three_delivery::lightweight_material_revision_invalidates_direct_evidence ... ok
+test real::phase_two_tests::phase_three_delivery::modular_runtime_prompt_and_recovery_do_not_require_legacy_report_writes ... ok
+test real::phase_two_tests::phase_three_delivery::lightweight_path_cannot_skip_numeric_checks_or_existing_plan ... ok
+test real::phase_two_tests::phase_three_delivery::no_result_delivery_cannot_bypass_factual_numeric_verification ... ok
+test real::phase_two_tests::phase_three_delivery::module_claim_placeholders_resolve_before_publication ... ok
+test real::phase_two_tests::phase_three_delivery::lightweight_verified_calculation_is_deliverable_and_revisions_invalidate ... ok
+test real::phase_two_tests::phase_three_delivery::operation_delivery_requires_a_real_completed_receipt ... ok
+test real::phase_two_tests::phase_three_delivery::review_adoption_is_required_once_modules_exist ... ok
+test real::phase_two_tests::phase_three_delivery::review_calculation_cannot_replace_verified_value_at_delivery ... ok
+test real::phase_two_tests::phase_three_delivery::review_concurrent_requirement_change_blocks_result_write ... ok
+test real::phase_two_tests::phase_three_delivery::review_allowed_literals_cannot_exempt_business_numbers ... ok
+test real::phase_two_tests::phase_three_delivery::review_document_must_satisfy_frozen_template ... ok
+test real::phase_two_tests::phase_three_delivery::review_document_must_not_omit_required_completed_module ... ok
+test real::phase_two_tests::phase_three_delivery::review_evidence_only_module_must_keep_reference_index ... ok
+test real::phase_two_tests::phase_three_delivery::review_module_body_must_match_confirmed_calculation ... ok
+test real::phase_two_tests::phase_three_delivery::review_material_revision_invalidates_results_and_delivery ... ok
+test real::phase_two_tests::phase_three_delivery::review_nested_business_failure_is_not_successful_operation ... ok
+test real::phase_two_tests::phase_three_delivery::review_non_document_must_not_finish_pending_work ... ok
+test real::phase_two_tests::phase_three_delivery::review_quote_in_actual_module_body_must_be_usable ... ok
+test real::phase_two_tests::phase_three_delivery::review_allowed_literals_are_typed_and_sourced ... ok
+test real::phase_two_tests::phase_three_delivery::review_confirm_requires_current_plan_and_no_business_question ... ok
+test real::phase_two_tests::phase_three_delivery::review_replan_must_invalidate_previously_assembled_document ... ok
+test real::phase_two_tests::phase_two_ui_fixture ... ignored
+test real::phase_two_tests::phase_three_delivery::review_dependency_is_not_content_coverage ... ok
+test real::phase_two_tests::phase_three_delivery::review_replan_supersedes_removed_pending_result ... ok
+test real::phase_two_tests::phase_three_delivery::review_reverting_title_must_not_return_superseded_delivery ... ok
+test real::phase_two_tests::phase_three_delivery::review_structured_signed_and_unit_values_are_checked ... ok
+test real::phase_two_tests::phase_three_delivery::review_rework_updates_delivery_and_task_before_revalidation ... ok
+test real::phase_two_tests::phase_three_delivery::review_titles_multi_metrics_and_module_constraints_are_enforced ... ok
+test real::phase_two_tests::phase_three_delivery::simple_forms_complete_without_a_report ... ok
+test real::phase_two_tests::phase_three_delivery::review_no_plan_requirement_and_delivery_status_aggregate ... ok
+test real::phase_two_tests::phase_three_delivery::structured_and_inline_claim_placeholders_resolve_without_publishing_unchecked_values ... ok
+test real::phase_two_tests::phase_three_delivery::review_upstream_revision_must_block_confirmation_of_downstream_document ... ok
+test real::phase_two_tests::plan_update_cannot_complete_a_node_without_a_valid_result ... ok
+test real::phase_two_tests::placeholder_chart_is_not_a_deliverable ... ok
+test real::phase_two_tests::plan_binds_frozen_module_standards_without_rewriting_them ... ok
+test real::phase_two_tests::planning_rejects_a_required_synthesis_node_without_a_deliverable_module ... ok
+test real::phase_two_tests::phase_three_delivery::upstream_change_marks_delivery_needs_review_and_keeps_artifact ... ok
+test real::phase_two_tests::predecessor_binding_walks_multiple_hops_and_stops_cycles ... ok
+test real::phase_two_tests::pure_export_node_marked_not_delivery_required_does_not_block_actual_delivery ... ok
+test real::phase_two_tests::post_acceptance_rework_builds_a_cross_execution_revision_chain ... ok
+test real::phase_two_tests::predecessor_chain_rejects_identity_mismatch_and_expired_hops ... ok
+test real::phase_two_tests::renderable_chart_data_reaches_the_final_document ... ok
+test real::phase_two_tests::rebuild_cannot_steal_a_node_from_its_current_execution ... ok
+test real::phase_two_tests::rebuilt_session_prompt_carries_the_contract_identity ... ok
+test real::phase_two_tests::rebuild_restores_a_complete_binding_and_can_submit ... ok
+test real::phase_two_tests::recovery_binds_the_current_contract_and_refuses_a_stale_one ... ok
+test real::phase_two_tests::replaced_execution_cannot_submit_or_be_accepted ... ok
+test real::phase_two_tests::replan_invalidates_transitive_completed_dependency ... ok
+test real::phase_two_tests::recovery_keeps_all_rework_rounds_until_acceptance_and_excludes_old_contracts ... ok
+test real::phase_two_tests::replan_with_changed_contract_invalidates_submission_and_acceptance ... ok
+test real::phase_two_tests::replan_keeps_completed_nodes_whose_contract_did_not_change ... ok
+test real::phase_two_tests::requirement_change_rebases_unaffected_contracts_and_drops_affected_ones ... ok
+test real::phase_two_tests::respawn_writes_the_inherited_contract_into_the_new_execution ... ok
+test real::phase_two_tests::resubmission_can_reuse_unchanged_confirmed_findings ... ok
+test real::phase_two_tests::review_expected_version_and_idempotent_accept_keep_integrity ... ok
+test real::phase_two_tests::review_records_are_append_only_after_migration ... ok
+test real::phase_two_tests::review_rejects_tampered_candidate_and_audit_survives_rollback ... ok
+test real::phase_two_tests::rework_exits_the_assembly_stage_and_reacceptance_reenters ... ok
+test real::phase_two_tests::revision_and_binding_metadata_cannot_be_rewritten ... ok
+test real::phase_two_tests::review_uses_frozen_claims_even_when_live_claims_differ ... ok
+test real::phase_two_tests::rework_redispatch_reuses_the_contract_binding ... ok
+test real::phase_two_tests::rework_state_alone_does_not_authorize_takeover ... ok
+test real::phase_two_tests::role_catalog_carries_responsibilities_and_rejects_missing_ones ... ok
+test real::phase_two_tests::scope_wide_requirement_change_includes_self_work ... ok
+test real::phase_two_tests::self_delivery_is_recorded_as_verification_not_independent_review ... ok
+test real::phase_two_tests::self_delivery_records_candidate_binding_and_revision ... ok
+test real::phase_two_tests::self_result_is_a_valid_dependency_for_self_and_delegated_downstream ... ok
+test real::phase_two_tests::self_standard_response_only_finding_ref_reuses_same_node ... ok
+test real::phase_two_tests::self_revision_invalidates_older_pending_downstream ... ok
+test real::phase_two_tests::self_top_level_finding_ref_reuses_when_main_execution_node_is_null ... ok
+test real::phase_two_tests::semantic_review_accepts_equivalent_three_year_inputs_after_main_review ... ok
+test real::phase_two_tests::semantic_review_records_real_scope_mismatch_and_returns_to_author ... ok
+test real::phase_two_tests::self_result_rework_opens_a_real_revision_path_and_restores_assembly ... ok
+test real::phase_two_tests::template_checks_reject_pseudo_tables_code_fences_and_null_chart_points ... ok
+test real::phase_two_tests::snapshot_lists_required_modules_that_are_not_planned_yet ... ok
+test real::phase_two_tests::specialist_first_rule_is_appended_by_the_server_for_every_task ... ok
+test real::phase_two_tests::semantic_reviewed_document_keeps_equivalent_headings_and_formatting ... ok
+test real::phase_two_tests::shared_dependency_diamond_stays_valid ... ok
+test real::phase_two_tests::stale_contract_recovery_notification_is_idempotent_and_deduplicated ... ok
+test real::phase_two_tests::startup_migration_does_not_downgrade_damaged_v2_result ... ok
+test real::phase_two_tests::submission_must_answer_every_required_standard_of_the_bound_version ... ok
+test real::phase_two_tests::takeover_cannot_borrow_another_nodes_failure ... ok
+test report::tests::chart_rejects_unverified_mixed_units_and_metric_families ... ok
+test report::tests::chart_uses_verified_values_and_keeps_negative_zero_baseline ... ok
+test report::tests::consolidated_scope_aliases_resolve_but_value_conflicts_still_fail ... ok
+test report::tests::duplicate_claims_with_missing_entity_are_not_a_conflict ... ok
+test report::tests::explicit_finding_selector_keeps_independent_derivations_without_merging_entities ... ok
+test report::tests::pdf_rejects_executable_svg_and_remote_images ... ok
+test report::tests::readable_units_do_not_turn_coverage_ratios_into_percentages ... ok
+test report::tests::report_rejects_claim_when_bound_source_lacks_its_numeric_anchors ... ok
+test report::tests::required_business_subsections_cannot_be_replaced_by_one_summary ... ok
+test report::tests::same_scale_unit_aliases_resolve_and_chart_without_hiding_conflicts ... ok
+test report::tests::separates_segment_scopes_and_deduplicates_same_source_citations ... ok
+test report::tests::source_label_uses_announcement_title_and_page_instead_of_api_url ... ok
+test report::tests::structured_tables_preserve_selectors_and_reject_ambiguous_structure ... ok
+test scenario::schema::frozen_config_compatibility_tests::reads_persisted_build_fields_used_by_the_active_revision ... ok
+test real::phase_two_tests::takeover_requires_a_real_failed_execution_not_just_a_planned_node ... ok
+test real::phase_two_tests::unplanned_build_answer_cannot_skip_module_acceptance_or_finish_the_task ... ok
+test real::phase_two_tests::takeover_requires_the_same_work_scope_as_the_failed_contract ... ok
+test real::phase_two_tests::unbound_self_node_cannot_skip_the_assignment_record ... ok
+test scenario::sources::tests::extracts_utf8_text ... ok
+test scenario::sources::tests::rejects_unknown_binary ... ok
+test scenario::tests::digest_is_stable_and_content_sensitive ... ok
+test real::phase_two_tests::unchanged_replan_inherits_the_validated_takeover ... ok
+test scenario::tests::parses_template_section_keys ... ok
+test source::tests::explicit_registration_override_wins ... ok
+test source::tests::exchange_and_regulator_pages_are_primary ... ok
+test source::tests::lookalike_domains_do_not_pass_suffix_check ... ok
+test source::tests::media_and_company_sites_are_secondary ... ok
+test source::tests::policy_is_configurable ... ok
+test source::tests::search_and_social_pages_are_not_evidence ... ok
+test source::tests::uploads_are_elevated_only_with_a_primary_origin ... ok
+test source::tests::uploads_are_leads_not_primary_sources ... ok
+test task_contract::tests::responses_must_cover_required_standards_and_locations ... ok
+test task_contract::tests::review_requires_itemized_verdicts_and_rework_items ... ok
+test web::tests::api_base_strips_version_and_completion_suffixes ... ok
+test web::tests::deepseek_fetch_without_key_reports_configuration_error ... ok
+test web::tests::drops_duplicate_and_non_public_search_results ... ok
+test web::tests::decodes_gbk_html_without_header_charset ... ok
+test web::tests::live_deepseek_fetch_returns_markdown ... ignored, hits the real DeepSeek Fetch API; needs DEEPSEEK_API_KEY
+test web::tests::live_deepseek_search_returns_ranked_results ... ignored, hits the real DeepSeek Search API; needs DEEPSEEK_API_KEY
+test web::tests::live_http_pdf_fetch_extracts_text ... ignored, hits the public network; checks local PDF text extraction
+test web::tests::non_public_urls_never_reach_a_provider ... ok
+test web::tests::parses_deepseek_search_results_with_ranking_metadata ... ok
+test web::tests::pdf_urls_are_detected_and_get_a_readable_title ... ok
+test web::tests::provider_names_and_query_limits_are_normalised ... ok
+test web::tests::provider_registry_credentials_are_reused_for_the_tools_api ... ok
+test web::tests::search_results_without_summary_fall_back_to_content ... ok
+test real::phase_two_tests::takeover_is_rejected_when_another_specialist_still_matches ... ok
+test web::tests::html_source_keeps_tail_beyond_model_page_budget ... ok
+test real::phase_two_tests::undelegated_or_unreviewed_node_cannot_be_marked_done ... ok
+test real::phase_two_tests::web_agent_creation_carries_the_responsibility_scope ... ok
+test real::phase_two_tests::upstream_evidence_replacement_invalidates_dependent_self_result ... ok
+test real::phase_two_tests::wrong_expected_candidate_digest_is_rejected ... ok
+test scenario::service::phase_one_tests::phase_one_non_credit_package_does_not_inherit_credit_instructions ... ok
+test scenario::service::phase_one_tests::successful_package_build_recomputes_obsolete_validation_gaps ... ok
+test real::scenario_runtime_tests::task_scoped_prompt_and_plugin_call_enforce_bindings ... ok
+test scenario::service::phase_one_tests::package_build_preview_restores_newly_declared_fallback_role ... ok
+test scenario::service::phase_one_tests::phase_one_preview_apply_freeze_and_failed_rebuild_preserve_good_revision ... ok
+
+test result: ok. 482 passed; 0 failed; 9 ignored; 0 measured; 0 filtered out; finished in 39.23s
+

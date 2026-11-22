@@ -1,6 +1,6 @@
 //! Build-plane scope and issue ledger. Execution only consumes the compiled assets.
 //! No domain names, thresholds or business formulas belong here.
-use super::manifest::{ComposedPackage, LintIssue, SectionBind};
+use super::manifest::{ComposedPackage, LintIssue};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,11 +16,27 @@ pub struct BuildPlan {
     #[serde(default)]
     pub source_file: String,
     pub modules: Vec<Module>,
+    /// Legacy plans omit these fields and retain their closed skill scope.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skill_refs: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback_role: Option<String>,
     #[serde(default)]
     pub issues: Vec<BuildIssue>,
     /// Replaces historical role instructions, which may promise excluded work.
     pub role_prompts: BTreeMap<String, String>,
     pub instructions: String,
+    /// Retain assets whose status is still pending, keeping the pending status
+    /// visible at execution. Requires an explicit authorization below and is
+    /// recorded as a warning, never silently treated as confirmed.
+    /// full: must cover every required section and every delivery standard.
+    /// module: only the modules it declares (restricted experiments and pilots).
+    #[serde(default = "default_coverage")]
+    pub coverage: String,
+    #[serde(default)]
+    pub allow_pending_assets: bool,
+    #[serde(default)]
+    pub pending_asset_authorization: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -28,6 +44,8 @@ pub struct BuildPlan {
 pub struct Module {
     pub id: String,
     pub title: String,
+    #[serde(default)]
+    pub section_key: String,
     pub roles: Vec<String>,
     /// The executor must differ from the main Agent that accepts the result.
     /// Absent/false preserves the serialization and behavior of existing builds.
@@ -63,6 +81,12 @@ pub struct BuildIssue {
     pub resolution: String,
 }
 
+fn is_zero(value: &u32) -> bool { *value == 0 }
+
+fn default_coverage() -> String {
+    "module".into()
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BuildReport {
@@ -72,8 +96,16 @@ pub struct BuildReport {
     pub excluded_modules: BTreeMap<String, String>,
     /// Original definitions stay in the immutable build record, never model context.
     pub omitted_assets: Vec<Value>,
+    /// Only assertion counts and case identities are part of the revision.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub replay_passed: BTreeMap<String, usize>,
     pub catalog_digest: String,
     pub effective_digest: String,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub digest_version: u32,
+    /// Compile-time warnings retained with the frozen revision (e.g. pending assets).
+    #[serde(default)]
+    pub issues: Vec<LintIssue>,
 }
 
 fn issue(code: &str, pointer: String, message: impl Into<String>) -> LintIssue {
@@ -102,6 +134,21 @@ pub fn compile(package: &mut ComposedPackage) {
     let mut fail = |code: &str, id: &str, message: String| {
         errors.push(issue(code, format!("/build/{id}"), message));
     };
+    let pending_allowed =
+        plan.allow_pending_assets && !plan.pending_asset_authorization.trim().is_empty();
+    let mut warnings: Vec<LintIssue> = Vec::new();
+    let mut warn = |code: &str, id: &str, message: String| {
+        let mut item = issue(code, format!("/build/{id}"), message);
+        item.severity = "warning".into();
+        warnings.push(item);
+    };
+    if !plan.coverage.is_empty() && !matches!(plan.coverage.as_str(), "full" | "module") {
+        fail(
+            "BUILD_COVERAGE_INVALID",
+            "coverage",
+            "coverage 只能是 full 或 module".into(),
+        );
+    }
     if plan.version.trim().is_empty()
         || plan.scope.trim().is_empty()
         || plan.authorization.trim().is_empty()
@@ -114,18 +161,46 @@ pub fn compile(package: &mut ComposedPackage) {
             "构建须声明版本、范围、范围授权、模块和执行说明".into(),
         );
     }
-    let catalog = json!({"knowledge":package.knowledge,"rules":package.rules,"policy":package.policy,
-        "obligations":package.delivery.as_ref().map(|d| &d.obligations),"packages":package.packages});
+    if plan.coverage == "full" && plan.fallback_role.is_none() {
+        fail("BUILD_FALLBACK_REQUIRED", "fallbackRole", "完整垂类构建必须指定兜底专业 Agent，不能把未匹配工作留给主 Agent".into());
+    }
+    if let Some(role) = &plan.fallback_role {
+        if role == "main" || role.trim().is_empty()
+            || plan.role_prompts.get(role).is_none_or(|prompt| prompt.trim().is_empty())
+        {
+            fail("BUILD_FALLBACK_INVALID", "fallbackRole", "兜底角色必须是有独立执行说明的专业角色".into());
+        }
+    }
+    for skill in &plan.skill_refs {
+        if !package.skills.iter().any(|s| &s.id == skill) {
+            fail("BUILD_SKILL_MISSING", skill, "引用的专业技能不存在".into());
+        }
+    }
+    let catalog = json!({
+        "knowledge": package.knowledge,
+        "rules": package.rules,
+        "policy": package.policy,
+        "obligations": package.delivery.as_ref().map(|d| &d.obligations),
+        "packages": package.packages,
+        "skills": package.skills,
+        "fixtures": package.fixtures,
+        "metrics": package.metrics
+    });
     let mut module_ids = BTreeSet::new();
     let rule_ids: BTreeSet<_> = package.rules.iter().map(|r| r.id.as_str()).collect();
     let knowledge_ids: BTreeSet<_> = package.knowledge.iter().map(|r| r.id.as_str()).collect();
+    let policy_asset_ids: BTreeSet<_> = package.policy.iter().map(|p| p.id.as_str()).collect();
     let obligations = package
         .delivery
         .as_ref()
         .map(|d| d.obligations.clone())
         .unwrap_or_default();
     let standard_ids: BTreeSet<_> = obligations.iter().map(|o| o.id.as_str()).collect();
+    let mut claimed_standards: BTreeMap<String, String> = BTreeMap::new();
     for module in &plan.modules {
+        if (plan.coverage == "full" || plan.fallback_role.is_some()) && module.roles.iter().any(|r| r == "main") {
+            fail("BUILD_MAIN_EXECUTION_FORBIDDEN", &module.id, "业务模块必须由专业或兜底 Agent 执行，主 Agent 仅验收与汇总".into());
+        }
         if module.id.is_empty() || !module_ids.insert(module.id.clone()) {
             fail("BUILD_MODULE_ID", &module.id, "模块 ID 须非空且唯一".into());
         }
@@ -176,6 +251,21 @@ pub fn compile(package: &mut ComposedPackage) {
                 }
             }
         }
+        // A standard is one delivery duty with one accountable module. Set-based
+        // coverage checks would silently deduplicate a repeated reference.
+        for id in &module.standard_refs {
+            if let Some(other) = claimed_standards.insert(id.clone(), module.id.clone()) {
+                fail(
+                    "BUILD_STANDARD_DUPLICATE",
+                    &module.id,
+                    if other == module.id {
+                        format!("模块内重复引用标准：{id}")
+                    } else {
+                        format!("标准 {id} 已归属模块 {other}，不能重复映射")
+                    },
+                );
+            }
+        }
         if module.outputs.iter().any(|o| o == "document") && module.template.trim().is_empty() {
             fail(
                 "BUILD_TEMPLATE_MISSING",
@@ -185,11 +275,13 @@ pub fn compile(package: &mut ComposedPackage) {
         }
         if !module.template.is_empty() {
             let keys = crate::scenario::template_sections(&module.template);
-            if keys.len() != 1 || keys[0].0 != module.id {
+            // The template anchor names the frozen report section, not the
+            // internal module id. Those may differ; compare with sectionKey.
+            if keys.len() != 1 || keys[0].0 != module.section_key {
                 fail(
                     "BUILD_TEMPLATE_MISMATCH",
                     &module.id,
-                    "模块模板必须仅包含同名 section key".into(),
+                    "模块模板必须仅包含与 sectionKey 同名的章节锚点".into(),
                 );
             }
         }
@@ -256,6 +348,7 @@ pub fn compile(package: &mut ComposedPackage) {
             if !rule_ids.contains(asset.as_str())
                 && !knowledge_ids.contains(asset.as_str())
                 && !standard_ids.contains(asset.as_str())
+                && !policy_asset_ids.contains(asset.as_str())
             {
                 fail(
                     "BUILD_ISSUE_ASSET_MISSING",
@@ -324,6 +417,94 @@ pub fn compile(package: &mut ComposedPackage) {
         .iter()
         .flat_map(|m| m.rule_refs.iter().cloned())
         .collect();
+    // Contract coverage: every required section, standard and heading must have a
+    // counterpart, so a narrowed build cannot silently drop delivery duties.
+    let delivery_ref = package.delivery.as_ref();
+    if plan.coverage == "full" {
+        let mapped_section_keys: BTreeSet<_> = retained
+            .iter()
+            .map(|module| module.section_key.clone())
+            .filter(|key| !key.trim().is_empty())
+            .collect();
+        for section in delivery_ref
+            .into_iter()
+            .flat_map(|d| d.sections.iter())
+            .filter(|s| s.required && !s.gap_section)
+        {
+            if !mapped_section_keys.contains(&section.key) {
+                fail(
+                    "SECTION_WITHOUT_MODULE",
+                    &section.key,
+                    "必填章节没有对应模块，构建契约必须逐章节覆盖".into(),
+                );
+            }
+        }
+        let mapped_standards: BTreeSet<_> = retained
+            .iter()
+            .flat_map(|m| m.standard_refs.iter().cloned())
+            .collect();
+        for obligation in delivery_ref.into_iter().flat_map(|d| d.obligations.iter()) {
+            if !mapped_standards.contains(&obligation.id) {
+                fail(
+                    "BUILD_STANDARD_UNMAPPED",
+                    &obligation.id,
+                    "标准未被任何模块覆盖，构建契约不得遗漏交付标准".into(),
+                );
+            }
+            if obligation.reject_if.is_empty() || obligation.not_applicable.is_empty() {
+                fail(
+                    "BUILD_STANDARD_INCOMPLETE",
+                    &obligation.id,
+                    "完整构建的标准必须声明 rejectIf 与 notApplicable 条件".into(),
+                );
+            }
+        }
+    }
+    for module in &plan.modules {
+        if let Some(section) = delivery_ref
+            .into_iter()
+            .flat_map(|d| d.sections.iter())
+            .find(|s| s.key == module.section_key)
+        {
+            for heading in &section.required_headings {
+                if !module.template.contains(heading) {
+                    fail(
+                        "BUILD_TEMPLATE_HEADING_MISSING",
+                        &module.id,
+                        format!("模块模板缺少章节必填标题：{heading}"),
+                    );
+                }
+            }
+        }
+        if module.roles.is_empty() {
+            fail(
+                "BUILD_MODULE_ROLE_MISSING",
+                &module.id,
+                "模块至少需要一个可交付角色".into(),
+            );
+        }
+    }
+    // Modules and report sections are an explicit, frozen mapping. Never infer
+    // "moduleId == section key": a plan/build edit must fail instead.
+    let mut mapped_sections: BTreeMap<String, String> = BTreeMap::new();
+    for module in &retained {
+        if module.section_key.trim().is_empty() {
+            fail(
+                "BUILD_SECTION_MAPPING_MISSING",
+                &module.id,
+                "模块必须显式声明 sectionKey，不能默认等于 moduleId".into(),
+            );
+            continue;
+        }
+        if let Some(previous) = mapped_sections.insert(module.section_key.clone(), module.id.clone())
+        {
+            fail(
+                "BUILD_SECTION_MAPPING_DUPLICATE",
+                &module.id,
+                format!("章节 {} 已映射到模块 {}", module.section_key, previous),
+            );
+        }
+    }
     let knowledge: BTreeSet<_> = retained
         .iter()
         .flat_map(|m| m.knowledge_refs.iter().cloned())
@@ -332,6 +513,62 @@ pub fn compile(package: &mut ComposedPackage) {
         .iter()
         .flat_map(|m| m.standard_refs.iter().cloned())
         .collect();
+    // A build narrows the scope but must not erase policy clauses that retained
+    // standards cite as their basis: keep exactly those referenced clauses.
+    let referenced_policy: BTreeSet<String> = obligations
+        .iter()
+        .filter(|o| standards.contains(&o.id))
+        .flat_map(|o| o.knowledge_refs.iter().cloned())
+        .collect();
+    let mut omitted = Vec::new();
+    package.policy.retain(|p| {
+        let keep = referenced_policy.contains(&p.id);
+        if !keep {
+            omitted.push(json!({"kind":"policy","reason":"本次范围未引用该政策","asset":p}));
+        }
+        keep
+    });
+    let policy_ids: BTreeSet<String> = package.policy.iter().map(|p| p.id.clone()).collect();
+    if plan.coverage == "full" && pending_allowed {
+        let adjudicated: BTreeSet<&str> = plan
+            .issues
+            .iter()
+            .filter(|item| item.status == "resolved" && !item.resolution.trim().is_empty())
+            .flat_map(|item| item.asset_refs.iter().map(String::as_str))
+            .collect();
+        for rule in package.rules.iter().filter(|rule| rules.contains(&rule.id)) {
+            if rule.status != "confirmed" && !adjudicated.contains(rule.id.as_str()) {
+                fail(
+                    "BUILD_PENDING_ASSET_UNADJUDICATED",
+                    &rule.id,
+                    format!("完整构建保留待确认规则 {} 时，必须在 resolved 问题中登记测试范围内的采用方式", rule.id),
+                );
+            }
+        }
+        for entry in package.knowledge.iter().filter(|entry| knowledge.contains(&entry.id)) {
+            let user_selected_method = entry.authority == "user_delegated_method"
+                && entry.status == "selected_for_credit_assessment";
+            if entry.status != "confirmed"
+                && !user_selected_method
+                && !adjudicated.contains(entry.id.as_str())
+            {
+                fail(
+                    "BUILD_PENDING_ASSET_UNADJUDICATED",
+                    &entry.id,
+                    format!("完整构建保留待确认知识 {} 时，必须在 resolved 问题中登记其引用/限制方式", entry.id),
+                );
+            }
+        }
+        for clause in package.policy.iter().filter(|clause| clause.status != "confirmed") {
+            if !adjudicated.contains(clause.id.as_str()) {
+                fail(
+                    "BUILD_PENDING_ASSET_UNADJUDICATED",
+                    &clause.id,
+                    format!("完整构建保留待确认政策 {} 时，必须在 resolved 问题中登记其测试用途和限制", clause.id),
+                );
+            }
+        }
+    }
     // A formula-generated metric cannot silently become an external input after exclusion.
     let producers: BTreeSet<_> = package
         .rules
@@ -346,12 +583,27 @@ pub fn compile(package: &mut ComposedPackage) {
         .map(|r| r.claim.as_str())
         .collect();
     for rule in package.rules.iter().filter(|r| rules.contains(&r.id)) {
-        if rule.status != "confirmed" || rule.source_ref.trim().is_empty() {
-            fail(
-                "BUILD_RULE_UNCONFIRMED",
-                &rule.id,
-                "保留规则必须已确认且有原始出处".into(),
-            );
+        if rule.source_ref.trim().is_empty() {
+            fail("BUILD_SOURCE_MISSING", &rule.id, "保留规则必须有原始出处，待确认授权不能豁免".into());
+        }
+        if rule.status != "confirmed" {
+            if pending_allowed {
+                warn(
+                    "BUILD_PENDING_ASSET_RETAINED",
+                    &rule.id,
+                    format!(
+                        "保留规则状态为 {}（授权范围：{}）；执行时按待确认规则处理，不得当作已确认结论",
+                        rule.status,
+                        plan.pending_asset_authorization.trim()
+                    ),
+                );
+            } else {
+                fail(
+                    "BUILD_RULE_UNCONFIRMED",
+                    &rule.id,
+                    "保留规则必须已确认且有原始出处".into(),
+                );
+            }
         }
         for metric in rule
             .inputs
@@ -372,7 +624,7 @@ pub fn compile(package: &mut ComposedPackage) {
         if standard
             .knowledge_refs
             .iter()
-            .any(|k| !knowledge.contains(k))
+            .any(|k| !knowledge.contains(k) && !policy_ids.contains(k))
             || standard
                 .metrics
                 .iter()
@@ -390,15 +642,31 @@ pub fn compile(package: &mut ComposedPackage) {
         .iter()
         .filter(|k| knowledge.contains(&k.id))
     {
-        if entry.status != "confirmed" || entry.source_ref.trim().is_empty() {
-            fail(
-                "BUILD_KNOWLEDGE_UNCONFIRMED",
-                &entry.id,
-                "保留知识必须已确认且有原始出处".into(),
-            );
+        if entry.source_ref.trim().is_empty() {
+            fail("BUILD_SOURCE_MISSING", &entry.id, "保留知识必须有原始出处，待确认授权不能豁免".into());
+        }
+        let user_selected_method = entry.authority == "user_delegated_method"
+            && entry.status == "selected_for_credit_assessment";
+        if entry.status != "confirmed" && !user_selected_method {
+            if pending_allowed {
+                warn(
+                    "BUILD_PENDING_ASSET_RETAINED",
+                    &entry.id,
+                    format!(
+                        "保留知识状态为 {}（授权范围：{}）；执行时按待确认知识处理，不得当作已确认结论",
+                        entry.status,
+                        plan.pending_asset_authorization.trim()
+                    ),
+                );
+            } else {
+                fail(
+                    "BUILD_KNOWLEDGE_UNCONFIRMED",
+                    &entry.id,
+                    "保留知识必须已确认且有原始出处".into(),
+                );
+            }
         }
     }
-    let mut omitted = Vec::new();
     for (kind, values, keep) in [
         (
             "rule",
@@ -422,18 +690,40 @@ pub fn compile(package: &mut ComposedPackage) {
             }
         }
     }
-    for asset in &package.policy {
-        omitted.push(json!({"kind":"policy","reason":"本次范围不启用政策决策","asset":asset}));
-    }
-    for asset in &package.skills {
-        omitted.push(json!({"kind":"skill","reason":"本次使用构建契约的角色说明","asset":asset}));
-    }
+    package.skills.retain(|skill| {
+        let keep = plan.skill_refs.contains(&skill.id);
+        if !keep {
+            omitted.push(json!({"kind":"skill","reason":"本次范围未选用该技能","asset":skill}));
+        }
+        keep
+    });
     package.rules.retain(|r| rules.contains(&r.id));
     package.knowledge.retain(|r| knowledge.contains(&r.id));
-    package.policy.clear();
-    package.skills.clear();
+    // Assigning a method to a module also grants its accountable roles read
+    // access. Source packages may predate a newly introduced specialist role.
+    for entry in &mut package.knowledge {
+        if entry.roles.is_empty() || entry.roles.iter().any(|r| r == "all") {
+            continue;
+        }
+        for module in &retained {
+            if module.knowledge_refs.contains(&entry.id) {
+                for role in &module.roles {
+                    if !entry.roles.contains(role) {
+                        entry.roles.push(role.clone());
+                    }
+                }
+            }
+        }
+    }
     let delivery = package.delivery.get_or_insert_with(Default::default);
-    delivery.decision_policy = None;
+    if plan.coverage != "full" {
+        delivery.decision_policy = None;
+    } else if let Some(policy) = &delivery.decision_policy {
+        if !knowledge.contains(&policy.knowledge_ref) {
+            fail("BUILD_DECISION_POLICY_UNBOUND", &policy.knowledge_ref,
+                "完整构建的决策方法必须绑定到保留模块，不能在执行阶段丢失依据".into());
+        }
+    }
     delivery.completion_target = "research".into();
     delivery.instructions = plan.instructions.clone();
     delivery.obligations.retain(|o| standards.contains(&o.id));
@@ -453,30 +743,48 @@ pub fn compile(package: &mut ComposedPackage) {
         .map(|m| {
             let mut bind = previous_sections
                 .iter()
-                .find(|section| section.key == m.id)
+                .find(|section| section.key == m.section_key)
                 .cloned()
                 .unwrap_or_default();
-            bind.key = m.id.clone();
-            bind.title = m.title.clone();
+            bind.key = m.section_key.clone();
+            if bind.title.trim().is_empty() {
+                bind.title = m.title.clone();
+            }
             bind.roles = m.roles.clone();
             bind.required = true;
             bind
         })
         .collect();
+    package.issues.extend(warnings.iter().cloned());
+    let mut build_issues = warnings.clone();
+    build_issues.extend(errors.iter().cloned());
     package.issues.extend(errors);
     package.build_report = Some(BuildReport {
+        issues: build_issues,
         plan,
         retained_modules: retained,
         excluded_modules: excluded,
         omitted_assets: omitted,
+        replay_passed: BTreeMap::new(),
         catalog_digest: digest(&catalog),
         effective_digest: String::new(),
+        digest_version: 2,
     });
 }
 
 /// Build provenance binds the exact effective assets, templates, standards and prompts.
 /// Package-owned content is revised in the package then rebuilt, never edited as a second copy.
 pub fn effective_digest(editable: &crate::scenario::schema::EditableScenario) -> String {
+    if let Some(report) = editable.build_report.as_ref().filter(|r| r.digest_version == 2) {
+        return digest(&json!({
+            "rules": editable.rules, "knowledge": editable.knowledge, "delivery": editable.delivery,
+            "roles": editable.roles, "metrics": editable.domain_metrics,
+            "packages": editable.domain_package_refs, "skills": editable.package_skills,
+            "authority": editable.authority, "plan": report.plan,
+            "retained": report.retained_modules, "excluded": report.excluded_modules,
+            "issues": report.issues, "replay": report.replay_passed
+        }));
+    }
     digest(
         &json!({"rules":editable.rules,"knowledge":editable.knowledge,"delivery":editable.delivery,
         "roles":editable.roles.iter().map(|(id,r)|(id,(&r.prompt,&r.enabled))).collect::<BTreeMap<_,_>>(),
@@ -488,7 +796,14 @@ pub fn validate(editable: &crate::scenario::schema::EditableScenario) -> Vec<Lin
     let Some(report) = &editable.build_report else {
         return Vec::new();
     };
-    let mut issues = Vec::new();
+    let mut issues: Vec<_> = report.issues.iter().filter(|i| i.is_error()).cloned().collect();
+    if !matches!(report.digest_version, 0 | 2) {
+        issues.push(issue("BUILD_DIGEST_VERSION", "/build".into(), "不支持的构建摘要版本"));
+    }
+    // The build contract may explicitly retain pending assets; the pending status
+    // stays visible at execution and was recorded as a build warning at compile.
+    let pending_allowed = report.plan.allow_pending_assets
+        && !report.plan.pending_asset_authorization.trim().is_empty();
     for (id, status, source) in editable
         .rules
         .iter()
@@ -500,11 +815,15 @@ pub fn validate(editable: &crate::scenario::schema::EditableScenario) -> Vec<Lin
                 .map(|k| (&k.id, &k.status, &k.source_ref)),
         )
     {
-        if status != "confirmed" || source.trim().is_empty() {
+        if source.trim().is_empty() || (status != "confirmed" && !pending_allowed) {
             issues.push(issue(
                 "BUILD_ASSET_UNCONFIRMED",
                 format!("/build/{id}"),
-                "保留依据必须已确认且有原始出处",
+                if status != "confirmed" && pending_allowed {
+                    "保留依据缺少原始出处"
+                } else {
+                    "保留依据必须已确认且有原始出处"
+                },
             ));
         }
     }
@@ -515,6 +834,17 @@ pub fn validate(editable: &crate::scenario::schema::EditableScenario) -> Vec<Lin
             "领域构建依据已变化，请在来源包修订并重新构建，不能编辑运行副本",
         ));
     }
+    if let Some(id) = &report.plan.fallback_role {
+        if editable.roles.get(id).is_none_or(|role| {
+            !role.enabled || role.is_main || role.description.trim().is_empty()
+                || role.when_to_use.trim().is_empty() || role.prompt.trim().is_empty()
+                || ["af.submit_result", "af.context_read", "af.knowledge_read", "af.material_read"].iter().any(|required| !role.tools.iter().any(|t| t == required))
+                || role.tools.iter().any(|t| matches!(t.as_str(), "af.review_result" | "af.deliver" | "af.deliver_self" | "af.plan" | "af.delegate"))
+        }) {
+            issues.push(issue("BUILD_FALLBACK_UNAVAILABLE", format!("/roles/{id}"),
+                "请配置并启用兜底专业角色，声明职责、适用条件并授予提交结果的能力"));
+        }
+    }
     for module in &report.retained_modules {
         for role in &module.roles {
             if editable.roles.get(role).is_none_or(|r| !r.enabled) {
@@ -523,6 +853,24 @@ pub fn validate(editable: &crate::scenario::schema::EditableScenario) -> Vec<Lin
                     format!("/build/modules/{}", module.id),
                     format!("责任角色 {role} 不存在或未启用"),
                 ));
+            } else if let Some(config) = editable.roles.get(role)
+                .filter(|_| report.plan.coverage == "full") {
+                if !config.is_main && (!config.tools.iter().any(|t| t == "af.submit_result")
+                    || config.prompt.trim().is_empty()
+                    || config.description.trim().is_empty()
+                    || config.when_to_use.trim().is_empty()) {
+                    issues.push(issue("BUILD_ROLE_CAPABILITY_MISSING",
+                        format!("/build/modules/{}", module.id),
+                        format!("专业角色 {role} 须具备职责、适用条件、提示词与提交结果能力")));
+                }
+                let needs_calculation = module.outputs.iter().any(|o| o == "calculation")
+                    || editable.rules.iter().any(|r| r.check == "formula" && module.rule_refs.contains(&r.id));
+                if needs_calculation
+                    && !config.tools.iter().any(|t| t == "af.calculate") {
+                    issues.push(issue("BUILD_ROLE_CAPABILITY_MISSING",
+                        format!("/build/modules/{}", module.id),
+                        format!("角色 {role} 承担计算模块但缺少 af.calculate")));
+                }
             }
         }
     }
@@ -558,7 +906,10 @@ mod tests {
         module.requires_independent_review = true;
         module.roles = vec!["main".into()];
         compile(&mut package);
-        assert!(package.issues.iter().any(|i| i.code == "BUILD_INDEPENDENT_REVIEW_ROLE_MISSING"));
+        assert!(package
+            .issues
+            .iter()
+            .any(|i| i.code == "BUILD_INDEPENDENT_REVIEW_ROLE_MISSING"));
     }
     #[test]
     fn experimental_scope_is_closed_traceable_and_preserves_originals() {
@@ -596,6 +947,7 @@ mod tests {
             .knowledge
             .iter()
             .any(|k| k.id == "K-PV-SCORE-COMPLETENESS"));
+        assert_eq!(p.skills.len(), 0);
     }
     #[test]
     fn open_issue_and_unexplained_exclusion_block_build() {
@@ -700,6 +1052,7 @@ mod tests {
             modules: vec![Module {
                 id: "measurement".into(),
                 title: "Measurement".into(),
+                section_key: "measurement".into(),
                 roles: vec!["reviewer".into()],
                 outputs: vec!["material_check".into()],
                 knowledge_refs: vec!["K-MEASUREMENT".into()],
@@ -723,5 +1076,224 @@ mod tests {
         assert!(delivery.instructions.contains("measurement"));
         assert!(delivery.template_text.is_empty());
         assert!(delivery.sections.is_empty());
+    }
+
+    #[test]
+    fn full_coverage_rejects_unmapped_standards_and_missing_conditions() {
+        fn obligation(id: &str) -> crate::assurance::Obligation {
+            crate::assurance::Obligation {
+                id: id.into(),
+                title: id.into(),
+                section: "liquidity".into(),
+                owner: "main".into(),
+                reject_if: vec!["evidence mismatch".into()],
+                not_applicable: vec!["not applicable".into()],
+                ..Default::default()
+            }
+        }
+        let mut p = super::super::compose(&packages());
+        let plan = p.build.as_mut().unwrap();
+        plan.coverage = "full".into();
+        plan.modules[0].standard_refs.clear();
+        p.delivery
+            .as_mut()
+            .unwrap()
+            .obligations
+            .push(obligation("STD-UNMAPPED"));
+        compile(&mut p);
+        assert!(p
+            .build_report
+            .as_ref()
+            .unwrap()
+            .issues
+            .iter()
+            .any(|i| i.code == "BUILD_STANDARD_UNMAPPED"));
+        let mut p = super::super::compose(&packages());
+        p.build.as_mut().unwrap().coverage = "full".into();
+        let mut missing = obligation("STD-LIQUIDITY");
+        missing.reject_if.clear();
+        p.delivery.as_mut().unwrap().obligations.push(missing);
+        compile(&mut p);
+        assert!(p
+            .build_report
+            .as_ref()
+            .unwrap()
+            .issues
+            .iter()
+            .any(|i| i.code == "BUILD_STANDARD_INCOMPLETE"));
+    }
+
+    #[test]
+    fn full_build_requires_fixture_replay_evidence() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap();
+        let mut raw = super::super::load_package_dir(root, "credit-report").unwrap();
+        for package in &mut raw {
+            package.fixtures.clear();
+        }
+        let composed = super::super::compose(&raw);
+        assert!(errors(&composed)
+            .iter()
+            .any(|error| error.contains("BUILD_REPLAY_MISSING")));
+    }
+
+    #[test]
+    fn full_build_cannot_waive_aggregate_coverage_with_allow_uncovered() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let mut raw = super::super::load_package_dir(root, "credit-report").unwrap();
+        for package in &mut raw {
+            package.fixtures.retain(|f| f.case != "build-all-inputs-missing");
+            for fixture in &mut package.fixtures {
+                fixture.expect.computed.remove("K-CALC-FIN-DA-FOUR");
+            }
+        }
+        let composed = super::super::compose(&raw);
+        let gaps: Vec<_> = errors(&composed).into_iter()
+            .filter(|e| e.contains("BUILD_REPLAY_COVERAGE_MISSING")).collect();
+        assert!(gaps.iter().any(|e| e.contains("K-CALC-FIN-DA-FOUR") && e.contains("pass")), "{gaps:?}");
+        assert!(gaps.iter().any(|e| e.contains("missing")), "{gaps:?}");
+    }
+
+    #[test]
+    fn full_build_requires_adjudication_for_every_retained_pending_asset() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap();
+        let mut raw = super::super::load_package_dir(root, "credit-report").unwrap();
+        let plan = raw
+            .iter_mut()
+            .find_map(|package| package.build.as_mut())
+            .unwrap();
+        let pending_issue = plan
+            .issues
+            .iter_mut()
+            .find(|issue| issue.id == "PV-TEST-PENDING-POLICIES")
+            .unwrap();
+        pending_issue
+            .asset_refs
+            .retain(|id| id != "K-RULE-PV-ALERT-CURTAIL" && id != "K-POL-PV-P01");
+        let composed = super::super::compose(&raw);
+        let pending: Vec<_> = errors(&composed)
+            .into_iter()
+            .filter(|error| error.contains("BUILD_PENDING_ASSET_UNADJUDICATED"))
+            .collect();
+        assert!(
+            pending.iter().any(|error| error.contains("K-RULE-PV-ALERT-CURTAIL")),
+            "{pending:?}"
+        );
+        assert!(
+            pending.iter().any(|error| error.contains("K-POL-PV-P01")),
+            "{pending:?}"
+        );
+    }
+
+    #[test]
+    fn module_id_may_differ_from_section_key() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap();
+        let raw = super::super::load_package_dir(root, "credit-report").unwrap();
+        let mut package = super::super::compose(&raw);
+        let plan = package.build.as_mut().unwrap();
+        let module = plan
+            .modules
+            .iter_mut()
+            .find(|module| module.id == "subject")
+            .unwrap();
+        module.id = "subject-module".into();
+        for candidate in plan.modules.iter_mut() {
+            for dependency in &mut candidate.depends_on {
+                if dependency == "subject" {
+                    *dependency = "subject-module".into();
+                }
+            }
+        }
+        for issue in &mut plan.issues {
+            for reference in &mut issue.modules {
+                if reference == "subject" {
+                    *reference = "subject-module".into();
+                }
+            }
+        }
+        for obligation in package.delivery.as_mut().unwrap().obligations.iter_mut() {
+            if obligation.section == "subject" {
+                obligation.section = "subject-module".into();
+            }
+        }
+        compile(&mut package);
+        let build_errors: Vec<&str> = package
+            .build_report
+            .as_ref()
+            .unwrap()
+            .issues
+            .iter()
+            .filter(|issue| issue.is_error())
+            .map(|issue| issue.code.as_str())
+            .collect();
+        assert!(build_errors.is_empty(), "{build_errors:?}");
+        let retained = &package.build_report.as_ref().unwrap().retained_modules;
+        let subject = retained
+            .iter()
+            .find(|module| module.id == "subject-module")
+            .unwrap();
+        assert_eq!(subject.section_key, "subject");
+        assert!(package
+            .delivery
+            .as_ref()
+            .unwrap()
+            .sections
+            .iter()
+            .any(|section| section.key == "subject"));
+    }
+
+    #[test]
+    fn duplicate_standard_mapping_is_rejected() {
+        let mut raw = packages();
+        let plan = raw.last_mut().unwrap().build.as_mut().unwrap();
+        let standard = plan.modules[0].standard_refs[0].clone();
+        plan.modules[0].standard_refs.push(standard.clone());
+        assert!(errors(&super::super::compose(&raw))
+            .iter()
+            .any(|e| e.contains("BUILD_STANDARD_DUPLICATE") && e.contains("模块内重复引用")));
+        let mut raw = packages();
+        let plan = raw.last_mut().unwrap().build.as_mut().unwrap();
+        let standard = plan.modules[0].standard_refs[0].clone();
+        plan.modules[1].standard_refs.push(standard);
+        assert!(errors(&super::super::compose(&raw))
+            .iter()
+            .any(|e| e.contains("BUILD_STANDARD_DUPLICATE") && e.contains("不能重复映射")));
+    }
+
+    #[test]
+    fn pending_assets_need_explicit_authorization_and_stay_pending() {
+        let mut raw = packages();
+        raw.iter_mut()
+            .flat_map(|p| &mut p.rules)
+            .find(|r| r.id == "K-CALC-FIN-CURRENT")
+            .unwrap()
+            .status = "pending".into();
+        let plan = raw.last_mut().unwrap().build.as_mut().unwrap();
+        plan.allow_pending_assets = true;
+        let unauthorized = super::super::compose(&raw);
+        assert!(unauthorized
+            .issues
+            .iter()
+            .any(|i| i.code == "BUILD_RULE_UNCONFIRMED"));
+        let plan = raw.last_mut().unwrap().build.as_mut().unwrap();
+        plan.pending_asset_authorization = "test authorization".into();
+        let authorized = super::super::compose(&raw);
+        assert!(!authorized
+            .issues
+            .iter()
+            .any(|i| i.code == "BUILD_RULE_UNCONFIRMED" && i.is_error()));
+        assert!(authorized
+            .build_report
+            .as_ref()
+            .unwrap()
+            .issues
+            .iter()
+            .any(|i| i.code == "BUILD_PENDING_ASSET_RETAINED" && i.severity == "warning"));
+        assert_eq!(authorized.rules[0].status, "pending");
     }
 }

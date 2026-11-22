@@ -74,6 +74,7 @@ pub fn upload(
         .filter(|m| !m.is_empty())
         .map(ToString::to_string)
         .unwrap_or_else(|| crate::materials::guess_mime(&name).to_string());
+    let _publication = service.blobs.publication();
     let (blob_digest, size) = service.blobs.put_bytes(bytes).map_err(ApiError::from)?;
 
     // Idempotent retry: the same content under the same name is the same source.

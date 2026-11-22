@@ -1,8 +1,9 @@
 version: 1.0.0
 scope: 仅验证食品冷链运输记录的最高温度与材料缺口，不覆盖食品质量全项、监管放行或承运商资质结论。
-authorization: 用户授权依据为 docs/agent-module-delivery-and-acceptance-plan-v4.md 第10节及2026-11-17第四阶段实施请求；本案例材料为隔离验收用合成记录。
+authorization: 用户于2026-11-17提出的第四阶段实施请求；本案例材料为隔离验收用合成记录。
 modules:
   - id: assessment
+    sectionKey: assessment
     title: 冷链运输验收检查
     roles: [main, domain-reviewer]
     outputs: [answer, material_check, document]
@@ -11,6 +12,7 @@ modules:
     standardRefs: [OB-FOOD-COLD-CHAIN]
     template: |
       ## 验收检查与证据 {#assessment}
+      ### 指标、证据与履约评价
       按 OB-FOOD-COLD-CHAIN 列出主体、期间、范围、最高温度、单位、证据、规则判定和影响；缺记录显式说明。
 rolePrompts:
   main: 先理解用户目标，只使用当前有效构建中的知识与标准。可自行完成适合的简单检查，也可把独立专业核查交给 domain-reviewer；委派必须说明范围、依据与标准并逐项验收。数值必须有材料证据和已确认结论，不能用缺口文字掩盖已有数据。文档仅在用户需要时用 af.deliver 的 document 形式组装，不生成完整食品质量报告。

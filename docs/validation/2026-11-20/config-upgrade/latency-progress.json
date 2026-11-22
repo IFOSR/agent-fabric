@@ -1,0 +1,127 @@
+{
+  "capturedAt": "2026-11-20T10:09:16.520830+00:00",
+  "taskId": "task_dc70e68e407b",
+  "roleToolTotals": [
+    {
+      "role": "company-analyst",
+      "total": 72,
+      "failed": 8,
+      "firstCall": "2026-11-20T09:24:39.330Z",
+      "lastCall": "2026-11-20T09:32:54.551Z"
+    },
+    {
+      "role": "financial-analyst",
+      "total": 738,
+      "failed": 116,
+      "firstCall": "2026-11-20T09:24:39.153Z",
+      "lastCall": "2026-11-20T10:09:16.506Z"
+    },
+    {
+      "role": "industry-analyst",
+      "total": 130,
+      "failed": 6,
+      "firstCall": "2026-11-20T09:24:39.373Z",
+      "lastCall": "2026-11-20T09:37:39.923Z"
+    },
+    {
+      "role": "main",
+      "total": 401,
+      "failed": 4,
+      "firstCall": "2026-11-20T09:23:31.487Z",
+      "lastCall": "2026-11-20T10:02:14.446Z"
+    },
+    {
+      "role": "operations-analyst",
+      "total": 300,
+      "failed": 53,
+      "firstCall": "2026-11-20T09:24:39.515Z",
+      "lastCall": "2026-11-20T09:43:54.933Z"
+    },
+    {
+      "role": "risk-analyst",
+      "total": 189,
+      "failed": 28,
+      "firstCall": "2026-11-20T09:24:39.115Z",
+      "lastCall": "2026-11-20T09:45:04.362Z"
+    }
+  ],
+  "calculationTotals": [
+    {
+      "role": "financial-analyst",
+      "state": "COMPLETED",
+      "count": 66
+    },
+    {
+      "role": "financial-analyst",
+      "state": "FAILED",
+      "count": 107
+    },
+    {
+      "role": "industry-analyst",
+      "state": "COMPLETED",
+      "count": 5
+    },
+    {
+      "role": "industry-analyst",
+      "state": "FAILED",
+      "count": 2
+    },
+    {
+      "role": "operations-analyst",
+      "state": "COMPLETED",
+      "count": 37
+    },
+    {
+      "role": "operations-analyst",
+      "state": "FAILED",
+      "count": 51
+    },
+    {
+      "role": "risk-analyst",
+      "state": "COMPLETED",
+      "count": 7
+    },
+    {
+      "role": "risk-analyst",
+      "state": "FAILED",
+      "count": 13
+    }
+  ],
+  "reviewTotals": [
+    {
+      "plan_node_id": "financial",
+      "decision": "rework",
+      "count": 1
+    },
+    {
+      "plan_node_id": "industry",
+      "decision": "accept",
+      "count": 1
+    },
+    {
+      "plan_node_id": "industry",
+      "decision": "rework",
+      "count": 1
+    },
+    {
+      "plan_node_id": "operations",
+      "decision": "accept",
+      "count": 1
+    },
+    {
+      "plan_node_id": "risk",
+      "decision": "accept",
+      "count": 1
+    },
+    {
+      "plan_node_id": "risk",
+      "decision": "rework",
+      "count": 1
+    },
+    {
+      "plan_node_id": "subject",
+      "decision": "accept",
+      "count": 1
+    }
+  ]
+}

@@ -1,0 +1,516 @@
+version: 1.3.1
+coverage: full
+fallbackRole: credit-generalist
+skillRefs: [SKILL-FIN-VERIFY, SKILL-EVIDENCE-CITE]
+scope: >-
+  完整信贷调查报告的模块化构建范围：客户概要、行业、经营与供应链、财务、信用与风险、授信建议、敏感性、决策闭环。仅覆盖已冻结的通用信贷与光伏行业资产，不承诺评分准入或正式额度。
+authorization: >-
+  构建测试授权：用户于 2026-11-20 明确授权 AF 代表其裁定并确认本次测试采用的分析方法；该授权仅覆盖测试修订，不代表任何银行批准。
+allowPendingAssets: true
+pendingAssetAuthorization: >-
+  用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。
+instructions: >-
+  本测试采用 K-PV-DECISION-RESOLUTION：利息保障倍数低于 1.5 或最近三个完整年度任一年合并经营现金流不大于零，建议拒绝新增授信，新增额度为零；这是用户授权的测试分析方法，不是银行审批政策。五维总分与银行准入等级因原件版本冲突而不计算。可定义的指标及扣分仅作局部试算；未定义端点、单位或适用条件返回 not_evaluable，不补零、不累计成正式总分。B 级待确认阈值只作提示。额度公式只报告显式假设 C=M=1 下的理论测算值，不作为正式额度。各模块仍按冻结标准提交完整证据，主 Agent 逐项验收后交付。
+modules:
+  - id: subject
+    sectionKey: subject
+    title: "一、客户概要与评价摘要"
+    roles: [company-analyst]
+    outputs: [document]
+    knowledgeRefs:
+      - "K-EVD-01"
+      - "K-RPT-01"
+    ruleRefs:
+      - "K-ASSERT-EVD-LOCATOR"
+    standardRefs:
+      - "OB-SUBJECT"
+    template: |
+      ## 一、客户概要与评价摘要 {#subject}
+
+      客户概要用要素表说明名称、主体性质、行业、控制人、主营业务及资料时点；先给结论、支持因素、制约因素与前置条件。不得把外部债券评级当银行内部准入结论。
+
+      ### 客户概要
+
+      ### 股权治理
+
+      ### 风险评价与授信建议摘要
+
+      ### 研究范围与资料口径
+  - id: industry
+    sectionKey: industry
+    title: "二、行业风险与竞争地位"
+    roles: [industry-analyst]
+    outputs: [document, analysis]
+    knowledgeRefs:
+      - "K-IND-PV-01"
+      - "K-IND-PV-02"
+      - "K-MET-PV-01"
+      - "K-MET-PV-02"
+      - "K-MET-PV-03"
+      - "K-MET-PV-04"
+      - "K-MET-PV-05"
+      - "K-PV-IND-CALC"
+      - "K-PV-REF-INDUSTRY"
+      - "K-SNAP-PV-2025"
+      - "K-PV-DATA-ACQUISITION"
+      - "K-RPT-03"
+    ruleRefs:
+      - "K-ASSERT-EVD-INDUSTRY-A"
+      - "K-CALC-PV-IND-CURTAILMENT"
+      - "K-CALC-PV-IND-DISTRIBUTED-YOY"
+      - "K-CALC-PV-IND-GENERATION-YOY"
+      - "K-CALC-PV-IND-INVESTMENT-YOY"
+      - "K-CALC-PV-IND-PV-YOY"
+      - "K-CALC-PV-IND-STATION-YOY"
+      - "K-RULE-PV-ALERT-CAPACITY"
+      - "K-RULE-PV-ALERT-CURTAIL"
+      - "K-RULE-PV-ALERT-MARGIN"
+      - "K-SCORE-PV-IND-1"
+      - "K-SCORE-PV-IND-2"
+      - "K-SCORE-PV-IND-3"
+      - "K-SCORE-PV-IND-4"
+      - "K-SCORE-PV-IND-5"
+      - "K-SCORE-PV-IND-6"
+      - "K-SCORE-PV-IND-7"
+    standardRefs:
+      - "OB-INDUSTRY"
+      - "OB-PV-IND-1"
+      - "OB-PV-IND-2"
+      - "OB-PV-IND-3"
+      - "OB-PV-IND-4"
+      - "OB-PV-IND-5"
+      - "OB-PV-IND-6"
+      - "OB-PV-IND-7"
+    template: |
+      ## 二、行业风险与竞争地位 {#industry}
+
+      说明需求、供给、价格、政策和技术变化如何传导至标的盈利及现金流；排名须注明指标、样本、时间和来源。以比较表区分公司、同业和政策阈值；至少一幅有依据的趋势图或定性传导图。
+
+      ### 行业整体评价
+
+      ### 行业地位及排名
+
+      ### 风险评估与传导路径
+  - id: operations
+    sectionKey: operations
+    title: "三、企业经营与供应链"
+    roles: [operations-analyst]
+    outputs: [document, analysis]
+    knowledgeRefs:
+      - "K-MET-SC-01"
+      - "K-MET-SC-02"
+      - "K-MET-SC-03"
+      - "K-PV-REF-RANKING"
+      - "K-BENCHMARK-CONTRACT-01"
+      - "K-CALC-CONTRACT-01"
+    ruleRefs:
+      - "K-CALC-SEGMENT-MARGIN"
+      - "K-CALC-SEGMENT-SHARE"
+      - "K-CALC-SEGMENT-UTIL"
+      - "K-CALC-SC-CUSTOMERS"
+      - "K-CALC-SC-LOGISTICS"
+      - "K-CALC-SC-SUPPLIERS"
+      - "K-SCORE-PV-RANKING"
+      - "K-SCORE-PV-SUPPLIERS"
+      - "K-RULE-FAM-EXPORT"
+      - "K-RULE-FAM-UTIL"
+    standardRefs:
+      - "OB-OPS-REVENUE"
+      - "OB-OPS-MARGIN"
+      - "OB-OPS-SUPPLIER"
+      - "OB-OPS-PAYABLE"
+      - "OB-OPS-LOGISTICS"
+      - "OB-PV-RANK"
+    template: |
+      ## 三、企业经营与供应链 {#operations}
+
+      分别提供主营业务收入结构、分业务毛利率、供应链评价表。尽量同口径比较近三年和同业；数据尽量通过公开原文补齐；不使用不可比值或虚构零值。解释结构变化、技术竞争力、集中度、周转及物流成本对偿债的影响。
+
+      ### 主营业务结构及同业对比
+
+      ### 分业务毛利率及同业对比
+
+      ### 供应链稳定性
+  - id: financial
+    sectionKey: financial
+    title: "四、财务健康度"
+    roles: [financial-analyst]
+    requiresIndependentReview: true
+    outputs: [document, analysis, calculation]
+    knowledgeRefs:
+      - "K-MET-FIN-01"
+      - "K-MET-FIN-02"
+      - "K-MET-FIN-03"
+      - "K-MET-FIN-04"
+      - "K-MET-FIN-05"
+      - "K-PV-FIN-COVERAGE"
+      - "K-PV-REF-FINANCIAL"
+      - "K-CALC-CONTRACT-01"
+      - "K-BENCHMARK-CONTRACT-01"
+    ruleRefs:
+      - "K-CALC-FIN-ASSET-CASH-RETURN"
+      - "K-CALC-FIN-ASSET-GROWTH"
+      - "K-CALC-FIN-CASH-CURRENT"
+      - "K-CALC-FIN-CASH-INTEREST"
+      - "K-CALC-FIN-CASH-PAID-INTEREST"
+      - "K-CALC-FIN-CURRENT"
+      - "K-CALC-FIN-DA"
+      - "K-CALC-FIN-DA-FOUR"
+      - "K-CALC-FIN-DEBT-SHARE-GROWTH"
+      - "K-CALC-FIN-DI"
+      - "K-CALC-FIN-DIO"
+      - "K-CALC-FIN-DPO"
+      - "K-CALC-FIN-DSO"
+      - "K-CALC-FIN-EBIT"
+      - "K-CALC-FIN-EBITDA"
+      - "K-CALC-FIN-EBITDA-FOUR"
+      - "K-CALC-FIN-EBITDA-MARGIN"
+      - "K-CALC-FIN-FCF"
+      - "K-CALC-FIN-FIXED-TURNOVER"
+      - "K-CALC-FIN-GROSS"
+      - "K-CALC-FIN-INTEREST"
+      - "K-CALC-FIN-INVENTORY-TURNOVER"
+      - "K-CALC-FIN-LEVERAGE-GROWTH"
+      - "K-CALC-FIN-MARGIN-GROWTH"
+      - "K-CALC-FIN-NA"
+      - "K-CALC-FIN-NET"
+      - "K-CALC-FIN-PARENT-NET"
+      - "K-CALC-FIN-PROFIT-GROWTH"
+      - "K-CALC-FIN-QUICK"
+      - "K-CALC-FIN-RECEIVABLE-ASSET-SHARE"
+      - "K-CALC-FIN-RECEIVABLE-TURNOVER"
+      - "K-CALC-FIN-ROE-AVERAGE"
+      - "K-CALC-FIN-ROE-WEIGHTED"
+      - "K-CALC-REVENUE-GROWTH"
+      - "K-RULE-FIN-DEBT70"
+      - "K-RULE-FIN-EBITDA"
+      - "K-RULE-FIN-INTEREST"
+      - "K-RULE-MET-DEBT"
+      - "K-SCORE-PV-FIN-5"
+      - "K-SCORE-PV-FIN-8"
+      - "K-SCORE-PV-FIN-17"
+      - "K-SCORE-PV-FIN-35"
+      - "K-SCORE-PV-FIN-38"
+      - "K-SCORE-PV-FIN-41"
+      - "K-SCORE-PV-FIN-47"
+      - "K-SCORE-PV-FIN-50"
+      - "K-SCORE-PV-FIN-53"
+      - "K-SCORE-PV-FIN-59"
+      - "K-SCORE-PV-FIN-62"
+      - "K-SCORE-PV-FIN-74"
+      - "K-SCORE-PV-LOSS-CURRENT"
+    standardRefs:
+      - "OB-PEERS"
+      - "OB-FIN-DEBT"
+      - "OB-FIN-CURRENT"
+      - "OB-FIN-QUICK"
+      - "OB-FIN-INTEREST"
+      - "OB-FIN-GROSS"
+      - "OB-FIN-NET"
+      - "OB-FIN-ROE"
+      - "OB-FIN-EBITDA"
+      - "OB-FIN-PROFIT"
+      - "OB-FIN-CFO"
+      - "OB-FIN-FCF"
+      - "OB-FIN-CASHINTEREST"
+      - "OB-NA"
+      - "OB-PV-FIN"
+      - "OB-PV-METRIC-01"
+      - "OB-PV-METRIC-02"
+      - "OB-PV-METRIC-03"
+      - "OB-PV-METRIC-04"
+      - "OB-PV-METRIC-05"
+      - "OB-PV-METRIC-06"
+      - "OB-PV-METRIC-07"
+      - "OB-PV-METRIC-08"
+      - "OB-PV-METRIC-09"
+      - "OB-PV-METRIC-10"
+      - "OB-PV-METRIC-11"
+      - "OB-PV-METRIC-12"
+      - "OB-PV-METRIC-13"
+      - "OB-PV-METRIC-14"
+      - "OB-PV-METRIC-15"
+      - "OB-PV-METRIC-16"
+      - "OB-PV-METRIC-17"
+      - "OB-PV-METRIC-18"
+      - "OB-PV-METRIC-19"
+      - "OB-PV-METRIC-20"
+      - "OB-PV-METRIC-21"
+      - "OB-PV-METRIC-22"
+      - "OB-PV-METRIC-23"
+      - "OB-PV-METRIC-24"
+      - "OB-PV-METRIC-25"
+    template: |
+      ## 四、财务健康度 {#financial}
+
+      偿债、盈利、现金流三个小节各提供指标表：指标、期间值、同业/阈值、变化原因、风险评价。区分利润与现金流、存量债务与到期压力；至少一幅同主体同单位同口径的趋势图，有数据表及读图解释。采用核实财务数据图及明确的定性传导解释。
+
+      ### 偿债能力分析
+
+      ### 盈利能力分析
+
+      ### 现金流能力分析
+  - id: risk
+    sectionKey: risk
+    title: "五、信用行为与风险评价"
+    roles: [risk-analyst]
+    outputs: [document, analysis]
+    knowledgeRefs:
+      - "K-ADM-01"
+      - "K-ADM-02"
+      - "K-ADM-03"
+      - "K-PV-REF-ADMISSION"
+      - "K-PV-REF-CREDIT"
+      - "K-PV-REF-AUDIT"
+      - "K-EVD-02"
+      - "K-EVD-03"
+      - "K-PV-SCORE-COMPLETENESS"
+      - "K-EVD-01"
+      - "K-PV-REF-FINANCIAL"
+      - "K-RPT-03"
+    ruleRefs:
+      - "K-ASSERT-EVD-LOCATOR"
+    standardRefs:
+      - "OB-CREDIT"
+      - "OB-RISK"
+      - "OB-K-POL-PV-P01"
+      - "OB-K-POL-PV-P02"
+      - "OB-K-POL-PV-P03"
+      - "OB-K-POL-PV-P04"
+      - "OB-K-POL-PV-N01"
+      - "OB-K-POL-PV-N02"
+      - "OB-K-POL-PV-N03"
+      - "OB-K-POL-PV-N04"
+      - "OB-K-POL-PV-B01"
+      - "OB-K-POL-PV-B02"
+      - "OB-K-POL-PV-B03"
+      - "OB-K-POL-PV-B04"
+      - "OB-K-POL-PV-B05"
+      - "OB-K-POL-PV-D01"
+      - "OB-K-POL-PV-D02"
+      - "OB-PV-VETO"
+      - "OB-PV-EVENT-01"
+      - "OB-PV-EVENT-02"
+      - "OB-PV-EVENT-03"
+      - "OB-PV-EVENT-04"
+      - "OB-PV-EVENT-05"
+      - "OB-PV-EVENT-06"
+      - "OB-PV-EVENT-07"
+      - "OB-PV-EVENT-08"
+      - "OB-PV-EVENT-09"
+      - "OB-PV-EVENT-10"
+      - "OB-PV-EVENT-11"
+      - "OB-PV-EVENT-12"
+      - "OB-PV-EVENT-13"
+    template: |
+      ## 五、信用行为与风险评价 {#risk}
+
+      信用行为单独分析征信、逾期、授信、担保、债券履约；未取得征信不得写无逾期。风险表包含事实、影响、证据强弱、触发条件与处置。未获确认的评分卡禁止输出分值或虚构扣分。
+
+      ### 信用行为
+
+      ### 诉讼舆情与合规
+
+      ### 主要风险与缓释条件
+  - id: sensitivity
+    sectionKey: sensitivity
+    title: "七、敏感性分析与机会情景"
+    roles: [financial-analyst]
+    outputs: [document, calculation]
+    dependsOn: [financial, operations]
+    knowledgeRefs:
+      - "K-CALC-CONTRACT-01"
+      - "K-PV-REF-FINANCIAL"
+    ruleRefs:
+      - "K-CALC-SENS-CASH"
+      - "K-CALC-SENS-CFO"
+      - "K-CALC-SENS-DPO"
+      - "K-CALC-SENS-FCF"
+      - "K-CALC-SENS-LOGISTICS"
+      - "K-CALC-SENS-MARGIN"
+      - "K-CALC-SENS-NET"
+      - "K-CALC-SENS-PRICE-PROFIT"
+      - "K-CALC-SENS-PRICE-REVENUE"
+    standardRefs:
+      - "OB-SENS-PRICE"
+      - "OB-SENS-LOGISTICS"
+      - "OB-SENS-PAYABLE"
+      - "OB-SENS-MARGIN"
+      - "OB-SENS-CFO"
+    template: |
+      ## 七、敏感性分析与机会情景 {#sensitivity}
+
+      负面与正向情景均写触发条件、传导机制、影响指标、管理应对。按履约清单完成售价下降、履约成本上行、上游账期压缩、毛利修复、经营现金流改善五项量化情景：核实基值，明确独立假设，用领域公式计算并引用结果。拒绝新增授信不豁免量化分析；定性传导图只能补充解释，不能替代计算。缺少基值先补证，无法取证或假设确需业务选择时，在生成中集中询问用户后再完成报告，不把缺项留到正式正文。至少一幅定性路径图或核实数据图。
+
+      ### 负面情景压力测试
+
+      ### 正向情景与机会点
+
+      ### 假设依据与测算边界
+  - id: recommendation
+    sectionKey: recommendation
+    title: "六、授信方案与管理建议"
+    roles: [credit-generalist]
+    outputs: [document]
+    dependsOn: [subject, industry, operations, financial, risk, sensitivity]
+    knowledgeRefs:
+      - "K-PV-REF-LIMIT"
+      - "K-PV-REF-ADMISSION"
+      - "K-PV-SCORE-COMPLETENESS"
+      - "K-RPT-04"
+      - "K-PV-DECISION-RESOLUTION"
+      - "K-ADM-03"
+      - "K-RPT-03"
+    ruleRefs:
+      - "K-CALC-PV-LIMIT"
+    standardRefs:
+      - "OB-TERMS"
+      - "OB-MONITOR"
+      - "OB-PV-ADMISSION"
+      - "OB-PV-LIMIT"
+    template: |
+      ## 六、授信方案与管理建议 {#recommendation}
+
+      授信要素表必须覆盖额度、用途、期限、定价、担保、提款条件；支持授信所需参数在生成过程中补证或向用户集中确认；已拒绝新增授信时明确额度为零，其余产品要素不适用。贷前、贷中、贷后分别给监控事项、责任及触发处置；结论为供复核的研究意见。
+
+      ### 授信要素建议
+
+      ### 贷前贷中贷后管理
+
+      ### 风险缓释与审批条件
+
+      逐项用“条件、风险依据、审批要求、触发动作”列表，阈值须追溯政策版本；不能把研究建议写成已批准条款。
+
+      ### 贷后监控重点
+
+      按“频率、监控重点、监控依据、责任与管理动作”列月度、季度、事件触发及重估安排。
+
+      ### 决策边界与前置条件
+  - id: missing
+    sectionKey: missing
+    title: "决策闭环与适用范围"
+    roles: [credit-generalist]
+    outputs: [document]
+    dependsOn: [recommendation]
+    knowledgeRefs:
+      - "K-PV-DECISION-RESOLUTION"
+      - "K-RPT-04"
+      - "K-EVD-01"
+    ruleRefs:
+      - "K-ASSERT-EVD-LOCATOR"
+    standardRefs:
+      - "OB-GAP-CLOSURE"
+      - "OB-GAP-SCOPE"
+    template: |
+      ## 决策闭环与适用范围 {#missing}
+
+      记录本次采用的方法、拒绝或支持的证据、对不适用项目的处置及再次申请条件。调查过程问题必须在正式交付前解决；已触发硬否决时不推断未调查事实，不再把不会改变决定的评分项目当成放款前提。
+
+      ### 已裁决事项及依据
+
+      ### 适用范围及重新评审条件
+rolePrompts:
+  main: "理解需求、编排所有专业节点、逐项语义验收、退回修订并汇总已验收结果。主 Agent 不取数、不复算、不生成专业判断、不自做自验；未匹配工作交给 credit-generalist，已匹配工作仍由原专业角色负责。"
+  credit-generalist: "承接无专属角色匹配的领域内工作，以及 recommendation、missing 模块。读取已验收依赖与冻结方法，形成授信方案、理论额度、管理建议及适用范围；理论额度不等于银行审批。取证、计算、专业结论均在本节点留痕，逐项回应标准并提交主 Agent 验收。不能自验通过，不能绕过指定角色、数据权限或独立复核。缺能力或缺资料时提交具体缺口，由主 Agent 协调。"
+  company-analyst: "承担 subject 模块：核实客户主体、股权控制、合并范围、授信用途与借款主体，逐项给出材料或公开来源定位；不得用集团事实替代借款主体，未核实项明确列出。"
+  industry-analyst: "承担 industry 模块：按冻结规则读取同期原始统计与单位，执行行业七指标分段判定，说明竞争格局与政策传导；未定义端点不得按零扣分，行业排名不得替代企业自身评分。"
+  operations-analyst: "承担 operations 模块：按产品板块给出收入结构、分业务毛利率、同业排名与分位，核查前五大供应商集中度、应付周转与履约成本；样本不齐不得给满分，不虚构零值。"
+  financial-analyst: "承担 financial 模块与 sensitivity 模块：逐项核实二十五项财务指标与十三项事件，区分规则试算、事件累计与完整得分；按主体、期间、口径复算并引用已确认结论。趋势标准必须覆盖声明的全部年度，缺一年只能标记未满足并说明缺口。"
+  risk-analyst: "承担 risk 模块：逐条核查合规准入、征信与信用行为、诉讼处罚与负面舆情、担保与关联风险；触发、未触发、未核实、不适用分别给证据与依据，不以✅/❌掩盖未知。"
+issues:
+  - id: PV-TEST-ADMISSION-CONFLICT
+    message: 准入原件版本与参考实现的分级阈值不一致。
+    sources:
+      - photovoltaic-credit/knowledge/scorecard-completeness.md / 准入
+      - photovoltaic-credit/knowledge/reference-rulebook.md / Excel 原件
+      - common-credit/knowledge/scorecard-admission.md / 参考实现分级
+    assetRefs: [K-ADM-02, K-PV-SCORE-COMPLETENESS, K-PV-REF-ADMISSION]
+    modules: [risk, recommendation, missing]
+    status: resolved
+    resolution: 本次测试不计算五维总分或银行准入等级；唯一可形成的测试授信结论按 K-PV-DECISION-RESOLUTION 的用户授权硬门槛执行。两份冲突原件均保留，不能宣称银行版本冲突已获银行裁定。
+  - id: PV-TEST-SCORE-BOUNDARIES
+    message: 评分分段存在未定义端点、单位歧义、负基值和事件累计规则缺口。
+    sources:
+      - photovoltaic-credit/knowledge/reference-rulebook.md / 财务与行业评分原件
+      - photovoltaic-credit/knowledge/scorecard-completeness.md / 原件差异矩阵
+      - photovoltaic-credit/fixtures/reference-industry-boundary.json
+    assetRefs: [K-PV-REF-FINANCIAL, K-PV-REF-INDUSTRY, K-PV-REF-RANKING, K-PV-SCORE-COMPLETENESS]
+    modules: [industry, operations, financial, risk]
+    status: resolved
+    resolution: 测试只运行已有确定公式及非歧义区间；未定义端点和不满足前置条件一律 not_evaluable，已有扣分不汇总成维度总分或五维总分。相应边界 fixture 固定验证 not_evaluable。
+  - id: PV-TEST-LIMIT-ASSUMPTIONS
+    message: 授信额度公式中的 C/M、行业分类和正式参数授权不足。
+    sources:
+      - photovoltaic-credit/knowledge/reference-rulebook.md / 额度原件
+      - photovoltaic-credit/knowledge/decision-resolution.md / 理论额度适用边界
+    assetRefs: [K-PV-REF-LIMIT, K-CALC-PV-LIMIT, OB-PV-LIMIT]
+    modules: [recommendation]
+    status: resolved
+    resolution: 测试仅在输入明确登记 C=M=1 情景假设时展示理论上限，并与新增可批额度分列；不得将其称为银行额度或审批结果，硬门槛优先。
+  - id: PV-TEST-PENDING-POLICIES
+    message: 多项 B 级政策与评分规则尚无银行确认。
+    sources:
+      - photovoltaic-credit/knowledge/reference-rulebook.md
+      - photovoltaic-credit/policy/pv-policy.yaml
+      - common-credit/knowledge/scorecard-admission.md
+      - new-energy/rules/family.yaml
+    assetRefs:
+      - K-ASSERT-EVD-INDUSTRY-A
+      - K-RULE-FAM-EXPORT
+      - K-RULE-FAM-UTIL
+      - K-RULE-FIN-DEBT70
+      - K-RULE-FIN-EBITDA
+      - K-RULE-FIN-INTEREST
+      - K-RULE-PV-ALERT-CAPACITY
+      - K-RULE-PV-ALERT-CURTAIL
+      - K-RULE-PV-ALERT-MARGIN
+      - K-SCORE-PV-FIN-17
+      - K-SCORE-PV-FIN-35
+      - K-SCORE-PV-FIN-38
+      - K-SCORE-PV-FIN-41
+      - K-SCORE-PV-FIN-47
+      - K-SCORE-PV-FIN-5
+      - K-SCORE-PV-FIN-50
+      - K-SCORE-PV-FIN-53
+      - K-SCORE-PV-FIN-59
+      - K-SCORE-PV-FIN-62
+      - K-SCORE-PV-FIN-74
+      - K-SCORE-PV-FIN-8
+      - K-SCORE-PV-IND-1
+      - K-SCORE-PV-IND-2
+      - K-SCORE-PV-IND-3
+      - K-SCORE-PV-IND-4
+      - K-SCORE-PV-IND-5
+      - K-SCORE-PV-IND-6
+      - K-SCORE-PV-IND-7
+      - K-SCORE-PV-LOSS-CURRENT
+      - K-SCORE-PV-RANKING
+      - K-SCORE-PV-SUPPLIERS
+      - K-POL-PV-P01
+      - K-POL-PV-P02
+      - K-POL-PV-P03
+      - K-POL-PV-P04
+      - K-POL-PV-N01
+      - K-POL-PV-N02
+      - K-POL-PV-N03
+      - K-POL-PV-N04
+      - K-POL-PV-B01
+      - K-POL-PV-B02
+      - K-POL-PV-B03
+      - K-POL-PV-B04
+      - K-POL-PV-B05
+      - K-POL-PV-D01
+      - K-POL-PV-D02
+    modules: [industry, operations, financial, risk, recommendation]
+    status: resolved
+    resolution: 已代表用户确认这些资产可用于本次构建测试，但只作为待确认政策的提示或局部试算，运行时不得升级为银行已确认规则或阻断结论。BUILD_PENDING_ASSET_RETAINED 与 B_RULE_BLOCKING_WITHOUT_CONFIRMATION 是保留来源状态和降级行为的审计警告，不是逻辑冲突报告。
+  - id: PV-TEST-REFERENCE-ONLY
+    message: 评分卡权重、信用政策、审计与信用原件保留为来源参考，不能升级为已确认银行规则。
+    sources:
+      - common-credit/knowledge/scorecard-admission.md
+      - photovoltaic-credit/knowledge/reference-rulebook.md
+      - photovoltaic-credit/sources/inventory.json
+    assetRefs: [K-ADM-01, K-ADM-03, K-PV-REF-AUDIT, K-PV-REF-CREDIT]
+    modules: [risk, recommendation, missing]
+    status: resolved
+    resolution: 用户授权本次测试使用 K-PV-DECISION-RESOLUTION 形成有限结论；其他权重及原件仅解释来源、缺口和政策差异，不计算总分、不声称银行批准。

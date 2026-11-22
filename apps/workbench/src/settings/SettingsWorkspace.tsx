@@ -1264,6 +1264,7 @@ function AgentForm({
   const [draft, setDraft] = useState<AgentSettingsInput>(() => ({
     name: role?.name ?? '',
     description: role?.description ?? '',
+    whenToUse: role?.whenToUse ?? '',
     prompt: role?.prompt ?? '',
     tools: role?.tools ?? [],
     skills: role?.skills ?? [],
@@ -1284,8 +1285,14 @@ function AgentForm({
     update(key, draft[key].includes(value) ? draft[key].filter((v) => v !== value) : [...draft[key], value]);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const isMainAgent = agentId === 'main' || !!role?.isMain;
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id.trim()) || !draft.name.trim() || !draft.prompt.trim()) {
       setInvalid('请填写名称、有效的 Agent ID 和能力提示词。');
+      setTab('identity');
+      return;
+    }
+    if (!isMainAgent && (!draft.description.trim() || !draft.whenToUse.trim())) {
+      setInvalid('专业 Agent 必须填写职责说明和适用时机，否则主 Agent 无法据此判断是否委派。');
       setTab('identity');
       return;
     }
@@ -1295,7 +1302,12 @@ function AgentForm({
       return;
     }
     setInvalid('');
-    const body = { ...draft, name: draft.name.trim(), description: draft.description.trim() };
+    const body = {
+      ...draft,
+      name: draft.name.trim(),
+      description: draft.description.trim(),
+      whenToUse: draft.whenToUse.trim(),
+    };
     if (
       await run(
         () => (agentId ? saveAgentSettings(agentId, body) : createAgentSettings({ ...body, id: id.trim() })),
@@ -1411,15 +1423,37 @@ function AgentForm({
               />
             </Field>
           </div>
-          <Field label="能力说明" help="简要介绍这个 Agent 的职责，会展示在列表中。">
+          <Field
+            label={role?.isMain || agentId === 'main' ? '能力说明' : '职责说明 *'}
+            help={
+              role?.isMain || agentId === 'main'
+                ? '简要介绍这个 Agent 的职责，会展示在列表中。'
+                : '负责什么、不负责什么。专业 Agent 必填，主 Agent 据此判断是否应委派。'
+            }
+          >
             <textarea
               className="input"
               rows={2}
               value={draft.description}
               onChange={(e) => update('description', e.target.value)}
               placeholder="分析财务报表，评估偿债能力与现金流质量。"
+              aria-invalid={!role?.isMain && agentId !== 'main' && !draft.description.trim()}
             />
           </Field>
+          {!(role?.isMain || agentId === 'main') && (
+            <Field
+              label="适用时机 *"
+              help="哪类任务、哪类模块应交给这个 Agent；与职责说明一同进入运行时的专业角色目录。"
+            >
+              <textarea
+                className="input"
+                rows={2}
+                value={draft.whenToUse}
+                onChange={(e) => update('whenToUse', e.target.value)}
+                placeholder="任务涉及财务指标核验、报表复算或偿债分析时委派。"
+              />
+            </Field>
+          )}
           <Field label="能力提示词 *" help="说明目标、工作方法、输出要求，以及何时需要向用户确认。">
             <textarea
               className="input settings-prompt"

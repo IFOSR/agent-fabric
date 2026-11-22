@@ -38,6 +38,12 @@ pub struct Obligation {
     pub assessment_fields: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     pub supported_review: BTreeMap<String, Vec<String>>,
+    /// Conditions that force the item to be rejected rather than marked as a gap.
+    #[serde(default)]
+    pub reject_if: Vec<String>,
+    /// Conditions under which the item may be declared not applicable, with basis.
+    #[serde(default)]
+    pub not_applicable: Vec<String>,
 }
 fn one() -> usize {
     1
@@ -225,33 +231,64 @@ fn ready_calculations(
 /// Prove every alternative formula is outside its domain using values actually
 /// shown in this chapter. This closes numerical reporting, never scoring or
 /// admission: support decisions still require their ordinary policy review.
-fn method_inapplicability(o: &Obligation, assessment: &Value, rendered: &[Value],
-    effective: &EffectiveScenario, decision: &Value, periods: &[String]) -> Vec<Value> {
-    if text(assessment,"status")!="not_applicable" || text(assessment,"reason").is_empty()
-        || !o.assessment_fields.values().any(|choices|choices.iter().any(|c|c=="方法不适用"))
-        || periods.len()!=o.min_periods || o.require_all_scopes {
+fn method_inapplicability(
+    o: &Obligation,
+    assessment: &Value,
+    rendered: &[Value],
+    effective: &EffectiveScenario,
+    decision: &Value,
+    periods: &[String],
+) -> Vec<Value> {
+    if text(assessment, "status") != "not_applicable"
+        || text(assessment, "reason").is_empty()
+        || !o
+            .assessment_fields
+            .values()
+            .any(|choices| choices.iter().any(|c| c == "方法不适用"))
+        || periods.len() != o.min_periods
+        || o.require_all_scopes
+    {
         return Vec::new();
     }
-    let rules: Vec<_> = effective.rules.iter().filter(|r|o.metrics.contains(&r.claim)).collect();
-    if rules.is_empty() || rules.iter().any(|r|r.check!="formula" || r.status!="confirmed" || r.constraints.is_empty()) {
+    let rules: Vec<_> = effective
+        .rules
+        .iter()
+        .filter(|r| o.metrics.contains(&r.claim))
+        .collect();
+    if rules.is_empty()
+        || rules
+            .iter()
+            .any(|r| r.check != "formula" || r.status != "confirmed" || r.constraints.is_empty())
+    {
         return Vec::new();
     }
     let mut proofs = Vec::new();
     for period in periods {
         for rule in &rules {
             let mut inputs = BTreeMap::new();
-            for (variable,spec) in &rule.inputs {
-                let candidates: Vec<_> = rendered.iter().filter(|c| c["metric"]==spec.metric
-                    && c["entity"]==decision["entity"] && text(c,"period")==period
-                    && canonical_scope(text(c,"scope"))==canonical_scope(text(decision,"scope"))).collect();
-                let Some(first)=candidates.first() else { return Vec::new(); };
-                if candidates.iter().any(|c|c["value"]!=first["value"]
-                    || canonical_unit(text(c,"unit"))!=canonical_unit(text(first,"unit"))) {
+            for (variable, spec) in &rule.inputs {
+                let candidates: Vec<_> = rendered
+                    .iter()
+                    .filter(|c| {
+                        c["metric"] == spec.metric
+                            && c["entity"] == decision["entity"]
+                            && text(c, "period") == period
+                            && canonical_scope(text(c, "scope"))
+                                == canonical_scope(text(decision, "scope"))
+                    })
+                    .collect();
+                let Some(first) = candidates.first() else {
+                    return Vec::new();
+                };
+                if candidates.iter().any(|c| {
+                    c["value"] != first["value"]
+                        || canonical_unit(text(c, "unit")) != canonical_unit(text(first, "unit"))
+                }) {
                     return Vec::new();
                 }
-                inputs.insert(variable.clone(),(*first).clone());
+                inputs.insert(variable.clone(), (*first).clone());
             }
-            match crate::calculation::inapplicability(rule,&inputs) {
+            match crate::calculation::inapplicability(rule, &inputs) {
                 Ok(Some(proof)) => proofs.push(proof),
                 _ => return Vec::new(),
             }
@@ -309,7 +346,7 @@ pub fn assess(
             .unwrap_or(Value::Null);
         // A refusal resolves admission, not the report's quantitative coverage.
         // Coverage below is checked independently, including absent inputs.
-        if declined && !o.metrics.is_empty() && text(&assessment,"status")!="not_applicable" {
+        if declined && !o.metrics.is_empty() && text(&assessment, "status") != "not_applicable" {
             assessment = json!({"obligationId":o.id,"status":"decision_resolved",
                 "analysis":"按已核验偿债底线作出拒绝决定；本项不用于推导无风险事实或完整评分",
                 "creditImpact":"不得覆盖已触发的偿债否决条件",
@@ -402,10 +439,23 @@ pub fn assess(
                     .collect()
             })
             .unwrap_or_default();
-        let method_proofs = method_inapplicability(o,&assessment,&rendered,effective,&decision,&required_periods);
-        let method_resolved = !method_proofs.is_empty() && binding_valid && knowledge_linked
-            && ["analysis","creditImpact","nextAction"].iter().all(|f|!text(&assessment,f).is_empty());
-        let report_covered = if method_resolved { true } else if !declined {
+        let method_proofs = method_inapplicability(
+            o,
+            &assessment,
+            &rendered,
+            effective,
+            &decision,
+            &required_periods,
+        );
+        let method_resolved = !method_proofs.is_empty()
+            && binding_valid
+            && knowledge_linked
+            && ["analysis", "creditImpact", "nextAction"]
+                .iter()
+                .all(|f| !text(&assessment, f).is_empty());
+        let report_covered = if method_resolved {
+            true
+        } else if !declined {
             o.metrics.is_empty() || reported_periods >= o.min_periods
         } else {
             o.metrics.is_empty()
@@ -496,7 +546,9 @@ pub fn assess(
                 "selector":format!("{}@{}#{}!{}",text(c,"metric"),text(c,"period"),text(c,"scope"),text(c,"_reportFindingId"))}))
             .collect();
         let known_omitted = !omitted_claims.is_empty();
-        let status = if method_resolved { "method_not_applicable" } else if declined && !report_covered {
+        let status = if method_resolved {
+            "method_not_applicable"
+        } else if declined && !report_covered {
             "report_incomplete"
         } else {
             match decision {
@@ -812,58 +864,94 @@ mod tests {
     use super::*;
     #[test]
     fn negative_base_method_resolution_requires_proven_inputs_and_keeps_policy_boundary() {
-        let (mut e,mut f,mut s)=fixture();
-        e.delivery.obligations[0].metrics=vec!["growth".into()];
-        e.delivery.obligations[0].min_periods=1;
-        e.delivery.obligations[0].knowledge_refs=vec!["policy".into()];
-        e.delivery.obligations[0].assessment_fields.insert("数值状态".into(),vec!["已计算".into(),"方法不适用".into()]);
-        e.rules=vec![serde_json::from_value(json!({"id":"growth-formula","check":"formula","claim":"growth",
+        let (mut e, mut f, mut s) = fixture();
+        e.delivery.obligations[0].metrics = vec!["growth".into()];
+        e.delivery.obligations[0].min_periods = 1;
+        e.delivery.obligations[0].knowledge_refs = vec!["policy".into()];
+        e.delivery.obligations[0].assessment_fields.insert(
+            "数值状态".into(),
+            vec!["已计算".into(), "方法不适用".into()],
+        );
+        e.rules = vec![serde_json::from_value(
+            json!({"id":"growth-formula","check":"formula","claim":"growth",
             "status":"confirmed","expr":"(N / P - 1) * 100","unit":"percent",
             "inputs":{"N":{"metric":"profit"},"P":{"metric":"prior_profit"}},
-            "constraints":["P > 0"],"params":{"inputUnits":{"N":"cny","P":"cny"}}})).unwrap()];
-        f[0]["claims"]=json!([
+            "constraints":["P > 0"],"params":{"inputUnits":{"N":"cny","P":"cny"}}}),
+        )
+        .unwrap()];
+        f[0]["claims"] = json!([
             {"metric":"profit","value":-60,"unit":"cny","entity":"company","period":"2025","scope":"合并","evidenceId":"ev"},
             {"metric":"prior_profit","value":-80,"unit":"cny","entity":"company","period":"2025","scope":"合并","evidenceId":"ev"},
             {"metric":"gate","value":-1,"unit":"times","entity":"company","period":"2025","scope":"合并","evidenceId":"ev"}
         ]);
-        e.delivery.decision_policy=Some(crate::decision::DecisionPolicy {
-            knowledge_ref:"policy".into(),gates:vec![crate::decision::Gate {
-                id:"interest".into(),metric:"gate".into(),unit:"times".into(),minimum:1.5,exclusive:false,years:1,
-            }],..Default::default()
+        e.delivery.decision_policy = Some(crate::decision::DecisionPolicy {
+            knowledge_ref: "policy".into(),
+            gates: vec![crate::decision::Gate {
+                id: "interest".into(),
+                metric: "gate".into(),
+                unit: "times".into(),
+                minimum: 1.5,
+                exclusive: false,
+                years: 1,
+            }],
+            ..Default::default()
         });
-        s[0]["decisionContext"]=json!({"entity":"company","period":"2025","scope":"合并"});
+        s[0]["decisionContext"] = json!({"entity":"company","period":"2025","scope":"合并"});
         s[0]["body"]=json!("本期净利润 {{claim:profit}}，上期 {{claim:prior_profit}}，基期亏损，正基期增长率不适用。亏损收窄但持续亏损仍制约偿债，不据此授信。");
-        s[0]["assessments"][0]["status"]=json!("not_applicable");
-        s[0]["assessments"][0]["reason"]=json!("冻结公式要求正基期，核实上期为亏损");
-        s[0]["assessments"][0]["review"]=json!({"数值状态":"方法不适用"});
-        let checked=assess(&e,&f,&s,true);
-        assert_eq!(checked["canPublish"],true,"{checked}");
-        assert_eq!(checked["decision"]["status"],"declined");
-        assert_eq!(checked["rows"][0]["status"],"method_not_applicable");
-        assert_eq!(checked["rows"][0]["methodApplicability"][0]["failedConstraints"],json!(["P > 0"]));
-        assert!(checked["rows"][0]["methodApplicability"][0].get("value").is_none());
-        for (field,value) in [("value",json!(80)),("unit",json!("亿元")),("period",json!("2024")),
-            ("entity",json!("other")),("scope",json!("母公司")),("evidenceId",json!(""))] {
-            let mut changed=f.clone();changed[0]["claims"][1][field]=value;
-            assert_eq!(assess(&e,&changed,&s,true)["canPublish"],false,"invalid {field}");
+        s[0]["assessments"][0]["status"] = json!("not_applicable");
+        s[0]["assessments"][0]["reason"] = json!("冻结公式要求正基期，核实上期为亏损");
+        s[0]["assessments"][0]["review"] = json!({"数值状态":"方法不适用"});
+        let checked = assess(&e, &f, &s, true);
+        assert_eq!(checked["canPublish"], true, "{checked}");
+        assert_eq!(checked["decision"]["status"], "declined");
+        assert_eq!(checked["rows"][0]["status"], "method_not_applicable");
+        assert_eq!(
+            checked["rows"][0]["methodApplicability"][0]["failedConstraints"],
+            json!(["P > 0"])
+        );
+        assert!(checked["rows"][0]["methodApplicability"][0]
+            .get("value")
+            .is_none());
+        for (field, value) in [
+            ("value", json!(80)),
+            ("unit", json!("亿元")),
+            ("period", json!("2024")),
+            ("entity", json!("other")),
+            ("scope", json!("母公司")),
+            ("evidenceId", json!("")),
+        ] {
+            let mut changed = f.clone();
+            changed[0]["claims"][1][field] = value;
+            assert_eq!(
+                assess(&e, &changed, &s, true)["canPublish"],
+                false,
+                "invalid {field}"
+            );
         }
-        let mut missing=s.clone();missing[0]["body"]=json!("只有本期 {{claim:profit}}，缺少比较输入。");
-        assert_eq!(assess(&e,&f,&missing,true)["canPublish"],false);
-        let mut no_reason=s.clone();no_reason[0]["assessments"][0]["reason"]=json!("");
-        assert_eq!(assess(&e,&f,&no_reason,true)["canPublish"],false);
+        let mut missing = s.clone();
+        missing[0]["body"] = json!("只有本期 {{claim:profit}}，缺少比较输入。");
+        assert_eq!(assess(&e, &f, &missing, true)["canPublish"], false);
+        let mut no_reason = s.clone();
+        no_reason[0]["assessments"][0]["reason"] = json!("");
+        assert_eq!(assess(&e, &f, &no_reason, true)["canPublish"], false);
         // If any frozen alternative can calculate the metric, it must be used.
-        let mut alternate=e.rules[0].clone();alternate.id="alternate".into();alternate.constraints=vec!["P != 0".into()];
+        let mut alternate = e.rules[0].clone();
+        alternate.id = "alternate".into();
+        alternate.constraints = vec!["P != 0".into()];
         e.rules.push(alternate);
-        assert_eq!(assess(&e,&f,&s,true)["canPublish"],false);
+        assert_eq!(assess(&e, &f, &s, true)["canPublish"], false);
         e.rules.pop();
         // No package declaration: no runtime permission to waive the metric.
-        let fields=e.delivery.obligations[0].assessment_fields.clone();
+        let fields = e.delivery.obligations[0].assessment_fields.clone();
         e.delivery.obligations[0].assessment_fields.clear();
-        assert_eq!(assess(&e,&f,&s,true)["canPublish"],false);
-        e.delivery.obligations[0].assessment_fields=fields;
-        f[0]["claims"][2]["value"]=json!(2.0);
-        assert_ne!(assess(&e,&f,&s,true)["decisionBoundary"],"decision_complete",
-            "method inapplicability cannot authorize a lending decision");
+        assert_eq!(assess(&e, &f, &s, true)["canPublish"], false);
+        e.delivery.obligations[0].assessment_fields = fields;
+        f[0]["claims"][2]["value"] = json!(2.0);
+        assert_ne!(
+            assess(&e, &f, &s, true)["decisionBoundary"],
+            "decision_complete",
+            "method inapplicability cannot authorize a lending decision"
+        );
     }
     #[test]
     fn submitted_assessment_reports_exact_missing_knowledge_instead_of_missing_submission() {

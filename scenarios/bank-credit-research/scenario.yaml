@@ -1,40 +1,28 @@
 id: bank-credit-research
-version: 1.0.0
+version: 1.2.0
 runtime: pi
 modelProfile: bank-default
 
+business:
+  name: 光伏行业信贷评价
+  goal: 以借款主体、评价基期和合并范围为边界，依据当次报表、行业统计与冻结规则形成可复核的信用评价及新增授信建议。
 roles:
   main:
     name: 主 Agent
-    description: 接收客户经理需求，拆解报告、委派专业 Agent、验收结果并撰写报告。
+    description: 理解客户经理需求、分派任务、逐项验收并汇总已验收结果，不承担专业执行。
+    whenToUse: 所有新任务的协调者；负责范围确认、角色选择、依赖协调、语义验收和最终交付。
     prompt: prompts/main.md
-    tools:
-      - af.plan
-      - af.plan_update
-      - af.delegate
-      - af.update_assignment
-      - af.recover_execution
-      - af.review_result
-      - af.deliver_self
-      - af.deliver
-      - af.calculate
-      - af.context_read
-      - af.context_commit
-      - af.ask_user
-      - af.progress
-      - af.material_list
-      - af.material_read
-      - af.table_parse
-      - af.web_search
-      - af.web_fetch
-      - af.knowledge_read
-      - af.finding_commit
-      - af.report_render
-      - af.progress_snapshot
-      - af.apply_requirement
+    tools: [af.plan, af.plan_update, af.delegate, af.update_assignment, af.recover_execution, af.review_result, af.deliver, af.context_read, af.ask_user, af.progress, af.material_list, af.material_read, af.knowledge_read, af.progress_snapshot, af.apply_requirement]
+  credit-generalist:
+    name: 信贷综合与兜底专业 Agent
+    description: 承接无专属角色匹配的领域内分析、资料核查、授信方案与决策闭环；依冻结方法和已验收上游结果形成专业建议，交主 Agent 验收。
+    whenToUse: 未匹配任何具名专业角色的领域内任务，或构建指定的 recommendation、missing 模块；不替代仍有匹配角色的财务、行业、经营、公司和风险工作。
+    prompt: prompts/generalist.md
+    tools: [af.context_read, af.material_list, af.material_read, af.table_parse, af.web_search, af.web_fetch, af.knowledge_read, af.calculate, af.finding_commit, af.ask_user, af.progress, af.submit_result]
   company-analyst:
     name: 公司分析 Agent
-    description: 调查主体资格、股权结构、实际控制人、治理和关联方。
+    description: 调查主体资格、股权结构、实际控制人、治理和关联方；不负责财务指标复算与行业判断。
+    whenToUse: 任务需要主体资格与股权治理核实、关联方识别，或完整信贷调查中的公司分析模块时委派。
     prompt: prompts/company.md
     tools:
       - af.calculate
@@ -49,7 +37,8 @@ roles:
       - af.submit_result
   industry-analyst:
     name: 行业分析 Agent
-    description: 分析行业景气度、竞争格局、政策、供需和标的竞争位置。
+    description: 分析行业景气度、竞争格局、政策、供需和标的竞争位置，并按冻结规则给出行业指标判定；不负责公司财务复算。
+    whenToUse: 任务包含行业风险或竞争格局分析、行业指标核验与分段规则执行（如光伏行业指标）时委派。
     prompt: prompts/industry.md
     tools:
       - af.calculate
@@ -64,8 +53,26 @@ roles:
       - af.submit_result
   financial-analyst:
     name: 财务分析 Agent
-    description: 核验财务数据、盈利质量、现金流、杠杆与偿债能力。
+    description: 核验财务数据、盈利质量、现金流、杠杆与偿债能力，完成报表复算与同业比较；不负责行业与经营定性判断。
+    whenToUse: 任务涉及财务指标核验、报表复算、偿债/盈利/现金流分析或同业比较模块时委派；主 Agent 不保留财务研究主体工作。
     prompt: prompts/financial.md
+    tools:
+      - af.calculate
+      - af.context_read
+      - af.material_list
+      - af.material_read
+      - af.table_parse
+      - af.web_search
+      - af.web_fetch
+      - af.knowledge_read
+      - af.ask_user
+      - af.progress
+      - af.submit_result
+  operations-analyst:
+    name: 经营与供应链 Agent
+    description: 分析主营业务结构、分业务毛利率、同业排名与分位、客户与供应商集中度、应付周转与履约成本；不负责财务复算与合规准入判定。
+    whenToUse: 任务需要经营结构与供应链稳定性分析、同业排名或分位核验，或完整信贷调查中的经营模块时委派。
+    prompt: prompts/operations.md
     tools:
       - af.calculate
       - af.context_read
@@ -80,7 +87,8 @@ roles:
       - af.submit_result
   risk-analyst:
     name: 风险与舆情 Agent
-    description: 整理诉讼、处罚、负面舆情、客户/供应链集中和合规缺口。
+    description: 整理诉讼、处罚、负面舆情、客户/供应链集中和合规缺口，标注核实状态；不代替信贷综合与兜底专业 Agent 形成综合授信方案。
+    whenToUse: 任务涉及信用行为、诉讼处罚、负面舆情、合规准入或供应链集中风险时委派。
     prompt: prompts/risk.md
     tools:
       - af.calculate
@@ -99,6 +107,7 @@ roles:
 # 公司级材料仍走任务材料区，不进入知识。
 domainPackages:
   - photovoltaic-credit
+  - credit-report
 
 knowledge: []
 
@@ -110,7 +119,7 @@ checkpoints:
     title: 确认调查范围
     question: >-
       请确认本次信贷调查的范围：标的/行业、基期、授信诉求（如有）和分析重点。
-      系统会结合你随后发送的需求与材料生成报告初稿；未确认前不会启动主 Agent。
+      系统会按你随后发送的需求与材料选择答复、计算、材料检查或文档；仅在需要时生成报告。未确认前不会启动主 Agent。
       是否按此范围执行？如不确认，请在下方补充调整。
     options:
       - 按此范围执行

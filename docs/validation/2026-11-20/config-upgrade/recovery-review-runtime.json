@@ -1,0 +1,64 @@
+{
+  "capturedAt": "2026-11-20T10:40:50.490318+00:00",
+  "checkpoints": [
+    {
+      "execution_id": "exec_115c0e5c2244",
+      "trigger": "rebuild",
+      "created_at": "2026-11-20T10:40:22.059Z",
+      "reworkResults": [
+        "res_1d3162bdcbde",
+        "res_ca409e405d5e",
+        "res_a8474e8ac2bb"
+      ],
+      "assignmentUpdateCount": 8,
+      "containsReworkInstructions": true,
+      "containsAssignmentCorrection": true
+    },
+    {
+      "execution_id": "exec_98cacac0f262",
+      "trigger": "threshold",
+      "created_at": "2026-11-20T10:40:05.854Z",
+      "reworkResults": [],
+      "assignmentUpdateCount": 0,
+      "containsReworkInstructions": false,
+      "containsAssignmentCorrection": false
+    },
+    {
+      "execution_id": "exec_98cacac0f262",
+      "trigger": "threshold",
+      "created_at": "2026-11-20T10:39:35.742Z",
+      "reworkResults": [],
+      "assignmentUpdateCount": 0,
+      "containsReworkInstructions": false,
+      "containsAssignmentCorrection": false
+    }
+  ],
+  "postDeploySpecialist": {
+    "executionId": "exec_1f7868361b4f",
+    "checkpointCreatedAt": "2026-11-20T10:44:29.953Z",
+    "reworkResultIds": [
+      "res_2af90d9582ba",
+      "res_1d3162bdcbde",
+      "res_ca409e405d5e",
+      "res_a8474e8ac2bb"
+    ],
+    "assignmentUpdateCount": 7,
+    "assignmentGoalChars": 1663,
+    "assignmentReadCalls": [
+      {
+        "args": "{\"limit\":40,\"section\":\"assignment\"}",
+        "created_at": "2026-11-20T10:41:48.811Z"
+      },
+      {
+        "args": "{\"contentDigest\":\"b2df1775a183998b9f00a6a94fe8bfd14c7f1c6f2d9e7a314fc5828352920300\",\"contentLimit\":8000,\"contentOffset\":8000,\"section\":\"assignment\"}",
+        "created_at": "2026-11-20T10:41:50.231Z"
+      },
+      {
+        "args": "{\"contentDigest\":\"b2df1775a183998b9f00a6a94fe8bfd14c7f1c6f2d9e7a314fc5828352920300\",\"contentLimit\":4000,\"contentOffset\":16000,\"section\":\"assignment\"}",
+        "created_at": "2026-11-20T10:41:52.303Z"
+      }
+    ],
+    "reviewedPreviousResult": "res_2af90d9582ba",
+    "reviewDecision": "rework"
+  }
+}

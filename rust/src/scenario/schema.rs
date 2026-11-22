@@ -394,7 +394,6 @@ pub fn default_main_tools() -> Vec<String> {
         "af.update_assignment",
         "af.recover_execution",
         "af.review_result",
-        "af.deliver_self",
         "af.deliver",
         "af.context_read",
         "af.context_commit",
@@ -646,14 +645,14 @@ impl EffectiveScenario {
                 id,
                 role.name,
                 if role.description.is_empty() {
-                    "未填写职责"
+                    "职责未配置（需先补齐职责清单）"
                 } else {
-                    &role.description
+                    role.description.trim_end_matches(['。', '；', ';']).trim()
                 },
                 if role.when_to_use.is_empty() {
-                    "由主 Agent 按任务判断"
+                    "适用时机未配置（不能据此判断是否委派）"
                 } else {
-                    &role.when_to_use
+                    role.when_to_use.trim_end_matches(['。', '；', ';']).trim()
                 },
                 if role.tools.is_empty() {
                     "无".into()
@@ -666,9 +665,54 @@ impl EffectiveScenario {
             "当前没有已启用的专业角色。主 Agent 需要独立完成或先向用户确认分工。".into()
         } else {
             format!(
-                "## 可用专业角色目录（由当前生效配置自动生成）\n{}\n\n主 Agent 必须据此发现角色，而不是要求用户手工修改 Prompt。",
+                "## 可用专业角色目录（由当前生效配置自动生成）\n{}\n\n主 Agent 必须据此发现角色，而不是要求用户手工修改 Prompt。存在职能匹配角色时应委派（ownerBasis=specialist）；职责或适用时机未配置时不得默认为“无匹配角色”，应报配置缺口并请用户确认。",
                 lines.join("\n")
             )
         }
+    }
+}
+
+#[cfg(test)]
+mod frozen_config_compatibility_tests {
+    use super::EffectiveScenario;
+    use serde_json::json;
+
+    #[test]
+    fn reads_persisted_build_fields_used_by_the_active_revision() {
+        let module = json!({
+            "id": "subject",
+            "title": "客户概要",
+            "sectionKey": "subject",
+            "roles": ["company-analyst"],
+            "outputs": ["document"],
+            "knowledgeRefs": ["K-RPT-01"],
+            "standardRefs": ["OB-SUBJECT"]
+        });
+        let stored = json!({
+            "revisionId": "rev_907b3177d88e8f11",
+            "buildReport": {
+                "plan": {
+                    "version": "1.3.1",
+                    "scope": "credit report",
+                    "authorization": "test authorization",
+                    "modules": [module.clone()],
+                    "skillRefs": ["SKILL-EVIDENCE-CITE"],
+                    "fallbackRole": "credit-generalist",
+                    "rolePrompts": {},
+                    "instructions": "execute the frozen build"
+                },
+                "retainedModules": [module],
+                "excludedModules": {},
+                "omittedAssets": [],
+                "catalogDigest": "catalog",
+                "effectiveDigest": "effective"
+            }
+        });
+
+        let effective: EffectiveScenario = serde_json::from_value(stored).unwrap();
+        let report = effective.build_report.unwrap();
+        assert_eq!(report.plan.skill_refs, ["SKILL-EVIDENCE-CITE"]);
+        assert_eq!(report.plan.fallback_role.as_deref(), Some("credit-generalist"));
+        assert_eq!(report.retained_modules[0].section_key, "subject");
     }
 }

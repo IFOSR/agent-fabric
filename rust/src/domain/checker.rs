@@ -216,7 +216,8 @@ impl FactSet {
 }
 
 /// Evidence facts needed by `assert` rules.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct EvidenceContext {
     /// authority level per cited evidence id (A/B/C/unknown)
     pub authorities: Vec<String>,

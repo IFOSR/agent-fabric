@@ -1,0 +1,673 @@
+{
+  "capturedAt": "2026-11-20T11:35:49.495811+00:00",
+  "taskId": "task_dc70e68e407b",
+  "revisionId": "rev_b4e03eb844d1e5b4",
+  "deliverableId": "dlv_5ae2dc7384e3",
+  "artifactVersionId": "artv_6240b1e20bcd",
+  "status": "READY",
+  "userConfirmed": false,
+  "checks": {
+    "expectedModules": 8,
+    "currentModuleCount": 8,
+    "standardCount": 97,
+    "acceptedModules": [
+      "financial",
+      "industry",
+      "missing",
+      "operations",
+      "recommendation",
+      "risk",
+      "sensitivity",
+      "subject"
+    ],
+    "acceptanceCoverage": [
+      {
+        "nodeId": "subject",
+        "resultId": "res_cc0a96ced501",
+        "missingStandardIds": [],
+        "hasAcceptanceRecord": true
+      },
+      {
+        "nodeId": "industry",
+        "resultId": "res_35880184bb0a",
+        "missingStandardIds": [],
+        "hasAcceptanceRecord": true
+      },
+      {
+        "nodeId": "risk",
+        "resultId": "res_052676f2aec7",
+        "missingStandardIds": [],
+        "hasAcceptanceRecord": true
+      },
+      {
+        "nodeId": "operations",
+        "resultId": "res_ddafb5f2da78",
+        "missingStandardIds": [],
+        "hasAcceptanceRecord": true
+      },
+      {
+        "nodeId": "financial",
+        "resultId": "res_aeda92d8f399",
+        "missingStandardIds": [],
+        "hasAcceptanceRecord": true
+      },
+      {
+        "nodeId": "sensitivity",
+        "resultId": "res_a640a2365631",
+        "missingStandardIds": [],
+        "hasAcceptanceRecord": true
+      },
+      {
+        "nodeId": "recommendation",
+        "resultId": "res_d9756eee5640",
+        "missingStandardIds": [],
+        "hasAcceptanceRecord": true
+      },
+      {
+        "nodeId": "missing",
+        "resultId": "res_d94034dd2fd1",
+        "missingStandardIds": [],
+        "hasAcceptanceRecord": true
+      }
+    ],
+    "mainAssignedBusinessNodes": [],
+    "mainBusinessToolCalls": [],
+    "fallbackAssignments": [
+      "missing",
+      "recommendation"
+    ],
+    "allRequiredNodesDone": true,
+    "deliveredCount": 0
+  },
+  "acceptedResults": {
+    "subject": "res_cc0a96ced501",
+    "industry": "res_35880184bb0a",
+    "risk": "res_052676f2aec7",
+    "operations": "res_ddafb5f2da78",
+    "financial": "res_aeda92d8f399",
+    "sensitivity": "res_a640a2365631",
+    "recommendation": "res_d9756eee5640",
+    "missing": "res_d94034dd2fd1"
+  },
+  "currentFrozenDependencies": [
+    {
+      "node": "sensitivity",
+      "dependency": "financial",
+      "resultId": "res_aeda92d8f399"
+    },
+    {
+      "node": "sensitivity",
+      "dependency": "operations",
+      "resultId": "res_ddafb5f2da78"
+    },
+    {
+      "node": "sensitivity",
+      "dependency": "industry",
+      "resultId": "res_35880184bb0a"
+    },
+    {
+      "node": "recommendation",
+      "dependency": "financial",
+      "resultId": "res_aeda92d8f399"
+    },
+    {
+      "node": "recommendation",
+      "dependency": "industry",
+      "resultId": "res_35880184bb0a"
+    },
+    {
+      "node": "recommendation",
+      "dependency": "operations",
+      "resultId": "res_ddafb5f2da78"
+    },
+    {
+      "node": "recommendation",
+      "dependency": "risk",
+      "resultId": "res_052676f2aec7"
+    },
+    {
+      "node": "recommendation",
+      "dependency": "sensitivity",
+      "resultId": "res_a640a2365631"
+    },
+    {
+      "node": "recommendation",
+      "dependency": "subject",
+      "resultId": "res_cc0a96ced501"
+    },
+    {
+      "node": "missing",
+      "dependency": "recommendation",
+      "resultId": "res_d9756eee5640"
+    },
+    {
+      "node": "missing",
+      "dependency": "sensitivity",
+      "resultId": "res_a640a2365631"
+    },
+    {
+      "node": "missing",
+      "dependency": "financial",
+      "resultId": "res_aeda92d8f399"
+    },
+    {
+      "node": "missing",
+      "dependency": "risk",
+      "resultId": "res_052676f2aec7"
+    }
+  ],
+  "arithmeticChecks": [
+    {
+      "node": "industry",
+      "metric": "industry.metrics.new_installed_capacity_pv_yoy",
+      "period": "2025",
+      "expression": "(CURRENT / PRIOR - 1) * 100",
+      "inputs": {
+        "CURRENT": 316.57,
+        "PRIOR": 277.57
+      },
+      "recomputed": 14.050509781316434,
+      "frozenValue": 14.050509781316434,
+      "passed": true
+    },
+    {
+      "node": "industry",
+      "metric": "industry.metrics.new_installed_capacity_distributed_pv_yoy",
+      "period": "2025",
+      "expression": "(CURRENT / PRIOR - 1) * 100",
+      "inputs": {
+        "CURRENT": 153,
+        "PRIOR": 118.18
+      },
+      "recomputed": 29.46353020815704,
+      "frozenValue": 29.46353020815704,
+      "passed": true
+    },
+    {
+      "node": "industry",
+      "metric": "industry.metrics.new_installed_capacity_power_station_yoy",
+      "period": "2025",
+      "expression": "(CURRENT / PRIOR - 1) * 100",
+      "inputs": {
+        "CURRENT": 163.57,
+        "PRIOR": 159.39
+      },
+      "recomputed": 2.6224982746722025,
+      "frozenValue": 2.6224982746722025,
+      "passed": true
+    },
+    {
+      "node": "industry",
+      "metric": "industry.metrics.solar_power_generation_yoy",
+      "period": "2025",
+      "expression": "(CURRENT / PRIOR - 1) * 100",
+      "inputs": {
+        "CURRENT": 5726,
+        "PRIOR": 4191
+      },
+      "recomputed": 36.62610355523741,
+      "frozenValue": 36.62610355523741,
+      "passed": true
+    },
+    {
+      "node": "industry",
+      "metric": "industry.metrics.national_pv_curtailment_rate",
+      "period": "2025",
+      "expression": "100 - UTIL",
+      "inputs": {
+        "UTIL": 94.8
+      },
+      "recomputed": 5.200000000000003,
+      "frozenValue": 5.200000000000003,
+      "passed": true
+    },
+    {
+      "node": "risk",
+      "metric": "financials.metrics.interest_coverage.latest",
+      "period": "2025",
+      "expression": "(P + I) / I",
+      "inputs": {
+        "I": 988119415.61,
+        "P": -7561633667.41
+      },
+      "recomputed": -6.6525504386956555,
+      "frozenValue": -6.6525504386956555,
+      "passed": true
+    },
+    {
+      "node": "risk",
+      "metric": "financials.metrics.interest_coverage.latest",
+      "period": "2024",
+      "expression": "(P + I) / I",
+      "inputs": {
+        "I": 845699084.95,
+        "P": -10205897803.72
+      },
+      "recomputed": -11.068001473979836,
+      "frozenValue": -11.068001473979836,
+      "passed": true
+    },
+    {
+      "node": "risk",
+      "metric": "financials.metrics.net_margin.latest",
+      "period": "2025",
+      "expression": "P / R",
+      "inputs": {
+        "P": -6509714466.5,
+        "R": 70347049950.42
+      },
+      "recomputed": -0.09253713511921241,
+      "frozenValue": -0.0925371351192124,
+      "passed": true
+    },
+    {
+      "node": "risk",
+      "metric": "financials.metrics.net_margin.latest",
+      "period": "2024",
+      "expression": "P / R",
+      "inputs": {
+        "P": -8652025422.2,
+        "R": 82582273118.72
+      },
+      "recomputed": -0.10476855498712027,
+      "frozenValue": -0.10476855498712027,
+      "passed": true
+    },
+    {
+      "node": "risk",
+      "metric": "financials.metrics.revenue_growth.latest",
+      "period": "2025",
+      "expression": "(R / P - 1) * 100",
+      "inputs": {
+        "P": 82582273118.72,
+        "R": 70347049950.42
+      },
+      "recomputed": -14.815798483423537,
+      "frozenValue": -14.815798483423537,
+      "passed": true
+    },
+    {
+      "node": "risk",
+      "metric": "financials.metrics.revenue_growth.latest",
+      "period": "2024",
+      "expression": "(R / P - 1) * 100",
+      "inputs": {
+        "P": 129497674192.2,
+        "R": 82582273118.72
+      },
+      "recomputed": -36.228759602159585,
+      "frozenValue": -36.228759602159585,
+      "passed": true
+    },
+    {
+      "node": "risk",
+      "metric": "financials.metrics.receivable_current_assets_share.latest",
+      "period": "2025",
+      "expression": "AR / CA",
+      "inputs": {
+        "AR": 11551104332.65,
+        "CA": 91058312814.98
+      },
+      "recomputed": 0.1268539244310458,
+      "frozenValue": 0.1268539244310458,
+      "passed": true
+    },
+    {
+      "node": "operations",
+      "metric": "operations.segment.revenue_share",
+      "period": "2025",
+      "expression": "S / R",
+      "inputs": {
+        "R": 70347049950.42,
+        "S": 59920375950.77
+      },
+      "recomputed": 0.8517823560902891,
+      "frozenValue": 0.8517823560902891,
+      "passed": true
+    },
+    {
+      "node": "operations",
+      "metric": "operations.segment.gross_margin",
+      "period": "2025",
+      "expression": "(R - C) / R",
+      "inputs": {
+        "C": 59806958742.65,
+        "R": 59920375950.77
+      },
+      "recomputed": 0.001892798673579378,
+      "frozenValue": 0.001892798673579378,
+      "passed": true
+    },
+    {
+      "node": "operations",
+      "metric": "operations.supply_chain.accounts_payable_turnover_days",
+      "period": "2025",
+      "expression": "(A0 + A1) / 2 / C * 365",
+      "inputs": {
+        "A0": 19845892906.85,
+        "A1": 32550376084.47,
+        "C": 69777399589.97
+      },
+      "recomputed": 137.040347549587,
+      "frozenValue": 137.040347549587,
+      "passed": true
+    },
+    {
+      "node": "operations",
+      "metric": "operations.supply_chain.logistics_cost_ratio",
+      "period": "2025",
+      "expression": "L / C",
+      "inputs": {
+        "C": 69777399589.97,
+        "L": 2807385806.41
+      },
+      "recomputed": 0.040233454139978315,
+      "frozenValue": 0.04023345413997831,
+      "passed": true
+    },
+    {
+      "node": "financial",
+      "metric": "financials.metrics.depreciation_amortization.disclosed_four",
+      "period": "2023",
+      "expression": "D + U + A + L",
+      "inputs": {
+        "A": 75165645.18,
+        "D": 4323731338.37,
+        "L": 253445911.16,
+        "U": 326283104.29
+      },
+      "recomputed": 4978625999.0,
+      "frozenValue": 4978625999.0,
+      "passed": true
+    },
+    {
+      "node": "financial",
+      "metric": "financials.metrics.ebitda.disclosed_four",
+      "period": "2023",
+      "expression": "P + I + DA",
+      "inputs": {
+        "DA": 4978625999.0,
+        "I": 515869768.18,
+        "P": 11989167993.75
+      },
+      "recomputed": 17483663760.93,
+      "frozenValue": 17483663760.93,
+      "passed": true
+    },
+    {
+      "node": "financial",
+      "metric": "financials.metrics.depreciation_amortization.disclosed_four",
+      "period": "2024",
+      "expression": "D + U + A + L",
+      "inputs": {
+        "A": 138266837.09,
+        "D": 6056133223.78,
+        "L": 346716910.97,
+        "U": 448627450.78
+      },
+      "recomputed": 6989744422.62,
+      "frozenValue": 6989744422.62,
+      "passed": true
+    },
+    {
+      "node": "financial",
+      "metric": "financials.metrics.ebitda.disclosed_four",
+      "period": "2024",
+      "expression": "P + I + DA",
+      "inputs": {
+        "DA": 6989744422.62,
+        "I": 845699084.95,
+        "P": -10205897803.72
+      },
+      "recomputed": -2370454296.1499987,
+      "frozenValue": -2370454296.1499987,
+      "passed": true
+    },
+    {
+      "node": "financial",
+      "metric": "financials.metrics.interest_bearing_debt_ratio.latest",
+      "period": "2025",
+      "expression": "IBD / TL",
+      "inputs": {
+        "IBD": 35201748731.99,
+        "TL": 99092656484.29
+      },
+      "recomputed": 0.35524074114988363,
+      "frozenValue": 0.35524074114988363,
+      "passed": true
+    },
+    {
+      "node": "financial",
+      "metric": "financials.metrics.interest_bearing_debt_ratio_growth.latest",
+      "period": "2025",
+      "expression": "((D / L) / (PD / PL) - 1) * 100",
+      "inputs": {
+        "D": 35201748731.99,
+        "L": 99092656484.29,
+        "PD": 29794447877.23,
+        "PL": 91443923169.18
+      },
+      "recomputed": 9.02906197197375,
+      "frozenValue": 9.02906197197375,
+      "passed": true
+    },
+    {
+      "node": "financial",
+      "metric": "financials.metrics.receivable_turnover.latest",
+      "period": "2025",
+      "expression": "R / ((A0 + A1) / 2)",
+      "inputs": {
+        "A0": 13940747611.88,
+        "A1": 11551104332.65,
+        "R": 70347049950.42
+      },
+      "recomputed": 5.51917923448594,
+      "frozenValue": 5.51917923448594,
+      "passed": true
+    },
+    {
+      "node": "financial",
+      "metric": "financials.metrics.fixed_asset_turnover.latest",
+      "period": "2025",
+      "expression": "R / ((A0 + A1) / 2)",
+      "inputs": {
+        "A0": 36201178790.21,
+        "A1": 35592220898.43,
+        "R": 70347049950.42
+      },
+      "recomputed": 1.9597080025603284,
+      "frozenValue": 1.9597080025603284,
+      "passed": true
+    },
+    {
+      "node": "financial",
+      "metric": "financials.metrics.free_cash_flow.latest",
+      "period": "2023",
+      "expression": "CFO - CAPEX",
+      "inputs": {
+        "CAPEX": 9255563996.45,
+        "CFO": 8117363683.48
+      },
+      "recomputed": -1138200312.9700012,
+      "frozenValue": -1138200312.9700012,
+      "passed": true
+    },
+    {
+      "node": "financial",
+      "metric": "financials.metrics.free_cash_flow.latest",
+      "period": "2024",
+      "expression": "CFO - CAPEX",
+      "inputs": {
+        "CAPEX": 8013068271.53,
+        "CFO": -4724978931.84
+      },
+      "recomputed": -12738047203.369999,
+      "frozenValue": -12738047203.37,
+      "passed": true
+    },
+    {
+      "node": "financial",
+      "metric": "financials.metrics.free_cash_flow.latest",
+      "period": "2025",
+      "expression": "CFO - CAPEX",
+      "inputs": {
+        "CAPEX": 5893972740.27,
+        "CFO": 4359382755.77
+      },
+      "recomputed": -1534589984.5,
+      "frozenValue": -1534589984.5,
+      "passed": true
+    },
+    {
+      "node": "sensitivity",
+      "metric": "sensitivity.price.revenue_change",
+      "period": "2025",
+      "expression": "R * S",
+      "inputs": {
+        "R": 59920375950.77,
+        "S": -0.1
+      },
+      "recomputed": -5992037595.077,
+      "frozenValue": -5992037595.077,
+      "passed": true
+    },
+    {
+      "node": "sensitivity",
+      "metric": "sensitivity.price.gross_profit_change",
+      "period": "2025",
+      "expression": "R * S",
+      "inputs": {
+        "R": 59920375950.77,
+        "S": -0.1
+      },
+      "recomputed": -5992037595.077,
+      "frozenValue": -5992037595.077,
+      "passed": true
+    },
+    {
+      "node": "sensitivity",
+      "metric": "sensitivity.logistics.additional_cost",
+      "period": "2025",
+      "expression": "C * S",
+      "inputs": {
+        "C": 69777399589.97,
+        "S": 0.01
+      },
+      "recomputed": 697773995.8997,
+      "frozenValue": 697773995.8997,
+      "passed": true
+    },
+    {
+      "node": "sensitivity",
+      "metric": "sensitivity.payables.cash_outflow",
+      "period": "2025",
+      "expression": "C / 365 * D",
+      "inputs": {
+        "C": 69777399589.97,
+        "D": 30
+      },
+      "recomputed": 5735128733.422192,
+      "frozenValue": 5735128733.422192,
+      "passed": true
+    },
+    {
+      "node": "sensitivity",
+      "metric": "sensitivity.margin.gross_profit_change",
+      "period": "2025",
+      "expression": "R * S",
+      "inputs": {
+        "R": 59920375950.77,
+        "S": 0.02
+      },
+      "recomputed": 1198407519.0154,
+      "frozenValue": 1198407519.0154,
+      "passed": true
+    },
+    {
+      "node": "sensitivity",
+      "metric": "sensitivity.cashflow.operating_change",
+      "period": "2025",
+      "expression": "CFO * S",
+      "inputs": {
+        "CFO": 4359382755.77,
+        "S": 0.2
+      },
+      "recomputed": 871876551.1540002,
+      "frozenValue": 871876551.1540002,
+      "passed": true
+    },
+    {
+      "node": "recommendation",
+      "metric": "credit_limit_calculation.NA_effective_net_assets",
+      "period": "2025",
+      "expression": "E - L - IA - DTA",
+      "inputs": {
+        "DTA": 4672941880.02,
+        "E": 54710952324,
+        "IA": 1086972424.86,
+        "L": 1886076061.94
+      },
+      "recomputed": 47064961957.17999,
+      "frozenValue": 47064961957.17999,
+      "passed": true
+    },
+    {
+      "node": "recommendation",
+      "metric": "credit_limit_calculation.amount",
+      "period": "2025",
+      "expression": "((Dm/(1-Dm) - L0/EQU) * NA + L0) * Di * C * M",
+      "inputs": {
+        "C": 1,
+        "Di": 0.288689867440471,
+        "Dm": 0.185918130112303,
+        "EQU": 54710952324,
+        "L0": 99092656484.29,
+        "M": 1,
+        "NA": 47064961957.17999
+      },
+      "recomputed": 7100913259.460659,
+      "frozenValue": 7100913259.460659,
+      "passed": true
+    }
+  ],
+  "chartMetadata": [
+    {
+      "node": "industry",
+      "title": "2025年全国光伏新增装机同比的结构分化",
+      "unit": "percent",
+      "unitNote": null
+    },
+    {
+      "node": "operations",
+      "title": "分业务毛利率（2023—2025）",
+      "unit": "比例（ratio，1=100%）",
+      "unitNote": "series 数值为分部毛利率比率原值（ratio），读图按 1=100%：0.1838=18.38%、0.0627=6.27%、0.0019=0.19%、-0.1431=-14.31%、-0.053=-5.30%、0.3511=35.11%、0.2208=22.08%、0.3912=39.12%、0.5497=54.97%、0.1889=18.89%；图中未做百分比换算，不得读作 0.1838%=0.18%。2023年“电站业务”为 null/留空（当年年报分拆为“电站建设及服务”“电力”，未取得合并口径原值），不以 0 补值。纵轴刻度与数值标签须按 ratio 原值渲染。"
+    },
+    {
+      "node": "financial",
+      "title": "2023—2025年经营活动现金流量净额（合并口径，亿元）",
+      "unit": "亿元",
+      "unitNote": null
+    },
+    {
+      "node": "sensitivity",
+      "title": "五项情景对利润与现金流的单因素影响（2025 年基期，亿元）",
+      "unit": "亿元（CNY，1 = 1 亿元）",
+      "unitNote": "series 数值单位为亿元（1=1亿元），统一按对利润／现金流的影响方向取号：有利为正、不利为负。−59.92 = 售价下降 10% 的收入与毛利影响 −5,992,037,595.08 元；−6.98 = 履约成本上行 1.0 个百分点新增成本 697,773,995.90 元；−57.35 = 账期压缩 30 天的一次性付款需求 5,735,128,733.42 元（表中为正的付款需求，图中按现金流出方向取负，不是收益）；+11.98 = 毛利率修复 2.0 个百分点毛利改善 1,198,407,519.02 元；+8.72 = 经营现金流改善 20% 的改善额 871,876,551.15 元。各柱互相独立、不可相加，纵轴刻度与数值标签按亿元原值渲染。"
+    }
+  ],
+  "nonMetResponses": [
+    {
+      "node": "financial",
+      "artifactRefs": [],
+      "evidenceRefs": [],
+      "findingRefs": [],
+      "location": "第二章表1现金利息覆盖（正式口径）行；第五章（二）；第三章第22项",
+      "note": "实际支付利息该行未取得可登记原值（未打开该行正文），合并现金流量表该行为股利与利息合并列示，正式口径现金流利息覆盖倍数无法计算；仅列CFO÷费用化利息辅助值4.4118并标明非正式口径，第22项记不可判定",
+      "quote": "不以 CFO÷费用化利息 4.4118 冒充实际付息口径",
+      "standardId": "OB-FIN-CASHINTEREST",
+      "status": "not_met"
+    }
+  ],
+  "boundary": "Structural and independent arithmetic verification of current frozen submissions; does not replace semantic review or prove completeness of external source material."
+}

@@ -109,6 +109,10 @@ pub struct AgentInput {
     pub name: Option<String>,
     #[serde(default)]
     pub description: Option<String>,
+    /// When this role should be delegated to. Required by scenario validation for
+    /// enabled specialists, so the settings API must carry it end to end.
+    #[serde(default)]
+    pub when_to_use: Option<String>,
     #[serde(default)]
     pub prompt: Option<String>,
     #[serde(default)]

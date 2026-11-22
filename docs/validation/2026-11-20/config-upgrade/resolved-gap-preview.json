@@ -1,0 +1,2866 @@
+{
+  "applicable": true,
+  "baseRevisionId": "rev_3e23c3b29029fee2",
+  "build": {
+    "catalogDigest": "sha256:e360109fd0b76704175669453198b4712a47783d5f6f432b9d87bf71e54fe7d2",
+    "digestVersion": 2,
+    "effectiveDigest": "sha256:7c6e9ad722e83524b16f833f066ba9f11d972a3e24b70c8339c9fc67ea6cc9ed",
+    "excludedModules": {},
+    "issues": [
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-ASSERT-EVD-INDUSTRY-A",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-CALC-PV-LIMIT",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-RULE-FAM-EXPORT",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-RULE-FAM-UTIL",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-RULE-FIN-DEBT70",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-RULE-FIN-EBITDA",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-RULE-FIN-INTEREST",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-RULE-PV-ALERT-CAPACITY",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-RULE-PV-ALERT-CURTAIL",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-RULE-PV-ALERT-MARGIN",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-FIN-17",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-FIN-35",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-FIN-38",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-FIN-41",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-FIN-47",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-FIN-5",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-FIN-50",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-FIN-53",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-FIN-59",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-FIN-62",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-FIN-74",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-FIN-8",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-IND-1",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-IND-2",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-IND-3",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-IND-4",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-IND-5",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-IND-6",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-IND-7",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-LOSS-CURRENT",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-RANKING",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留规则状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认规则处理，不得当作已确认结论",
+        "pointer": "/build/K-SCORE-PV-SUPPLIERS",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留知识状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认知识处理，不得当作已确认结论",
+        "pointer": "/build/K-ADM-01",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留知识状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认知识处理，不得当作已确认结论",
+        "pointer": "/build/K-ADM-02",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留知识状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认知识处理，不得当作已确认结论",
+        "pointer": "/build/K-ADM-03",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留知识状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认知识处理，不得当作已确认结论",
+        "pointer": "/build/K-PV-REF-ADMISSION",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留知识状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认知识处理，不得当作已确认结论",
+        "pointer": "/build/K-PV-REF-AUDIT",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留知识状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认知识处理，不得当作已确认结论",
+        "pointer": "/build/K-PV-REF-CREDIT",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留知识状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认知识处理，不得当作已确认结论",
+        "pointer": "/build/K-PV-REF-FINANCIAL",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留知识状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认知识处理，不得当作已确认结论",
+        "pointer": "/build/K-PV-REF-INDUSTRY",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留知识状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认知识处理，不得当作已确认结论",
+        "pointer": "/build/K-PV-REF-LIMIT",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留知识状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认知识处理，不得当作已确认结论",
+        "pointer": "/build/K-PV-REF-RANKING",
+        "severity": "warning"
+      },
+      {
+        "code": "BUILD_PENDING_ASSET_RETAINED",
+        "message": "保留知识状态为 pending（授权范围：用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。）；执行时按待确认知识处理，不得当作已确认结论",
+        "pointer": "/build/K-PV-SCORE-COMPLETENESS",
+        "severity": "warning"
+      }
+    ],
+    "omittedAssets": [
+      {
+        "asset": {
+          "asOf": "",
+          "authority": "B",
+          "file": "knowledge/family-risk-factors.md",
+          "id": "K-IND-FAM-01",
+          "kind": "method",
+          "packageId": "new-energy",
+          "roles": [
+            "industry-analyst",
+            "financial-analyst",
+            "risk-analyst",
+            "main"
+          ],
+          "sourceRef": "harness-credit 行业迁移架构 §8.2（整理）",
+          "status": "confirmed",
+          "text": "不同新能源子行业的具体指标不同，但风险因子是共通的。行业插件必须把自身指标映射到下列因子，报告按因子组织结论，而不是按指标罗列：\n\n| 风险因子 | 含义 | 典型观测 |\n|---|---|---|\n| raw_material_volatility | 原材料价格波动 | 硅料、碳酸锂、正负极材料价格 |\n| capacity_utilization | 产能利用率 | 开工率、在手订单覆盖 |\n| shipment_growth | 出货/装机增长 | 出货量同比、新增装机同比 |\n| inventory_pressure | 库存压力 | 存货周转、组件/电芯库存 |\n| technology_obsolescence | 技术迭代 | N 型/BC、固态电池、大容量电芯 |\n| policy_dependency | 政策依赖 | 补贴、消纳、准入目录、关税 |\n| export_trade_risk | 出口与贸易壁垒 | 海外收入占比、关税、双反 |\n| customer_concentration | 客户集中 | 前五大客户占比 |\n| supplier_concentration | 供应商集中 | 前五大供应商占比 |\n| cashflow_pressure | 现金流压力 | 经营现金流/净利润、自由现金流 |",
+          "title": "产业族风险因子词表"
+        },
+        "kind": "knowledge",
+        "reason": "不在本次有效构建范围；原始定义保留"
+      },
+      {
+        "asset": {
+          "asOf": "",
+          "authority": "B",
+          "file": "knowledge/family-risk-factors.md",
+          "id": "K-IND-FAM-02",
+          "kind": "method",
+          "packageId": "new-energy",
+          "roles": [
+            "industry-analyst",
+            "main"
+          ],
+          "sourceRef": "harness-credit 架构文档（整理）",
+          "status": "confirmed",
+          "text": "1. **周期位置优先于单期数字**：产能扩张期与出清期的同一指标含义相反。\n2. **价格与量的背离必须解释**：量增价减通常是价格战，量价齐跌是需求问题。\n3. **政策依赖度决定外部风险**：补贴退坡、消纳红线、关税变化要单列影响路径。\n4. **技术迭代期不给长期结论**：只给「当前代际下的竞争位置」。\n5. **同业对标必须同口径**：不同技术路线、不同垂直一体化程度的公司不可直接比毛利率。",
+          "title": "产业族共性判读原则"
+        },
+        "kind": "knowledge",
+        "reason": "不在本次有效构建范围；原始定义保留"
+      },
+      {
+        "asset": {
+          "asOf": "",
+          "authority": "A",
+          "file": "knowledge/report-contract.md",
+          "id": "K-RPT-02",
+          "kind": "method",
+          "packageId": "common-credit",
+          "roles": [
+            "all"
+          ],
+          "sourceRef": "AF 交付规范",
+          "status": "confirmed",
+          "text": "每条缺口写成三段：**缺什么 / 为什么影响结论 / 需要谁提供或怎么补**。\n\n反例：「资料不足，建议补充。」\n正例：「缺 2024 年合并现金流量表：无法判断经营现金流是否覆盖利息；需客户提供年报 PDF 第 xx 页或从交易所公告获取。」",
+          "title": "缺口与待核实事项写法"
+        },
+        "kind": "knowledge",
+        "reason": "不在本次有效构建范围；原始定义保留"
+      }
+    ],
+    "plan": {
+      "allowPendingAssets": true,
+      "authorization": "构建测试授权：用户于 2026-11-20 明确授权 AF 代表其裁定并确认本次测试采用的分析方法；该授权仅覆盖测试修订，不代表任何银行批准。",
+      "coverage": "full",
+      "fallbackRole": "credit-generalist",
+      "instructions": "本测试采用 K-PV-DECISION-RESOLUTION：利息保障倍数低于 1.5 或最近三个完整年度任一年合并经营现金流不大于零，建议拒绝新增授信，新增额度为零；这是用户授权的测试分析方法，不是银行审批政策。五维总分与银行准入等级因原件版本冲突而不计算。可定义的指标及扣分仅作局部试算；未定义端点、单位或适用条件返回 not_evaluable，不补零、不累计成正式总分。B 级待确认阈值只作提示。额度公式只报告显式假设 C=M=1 下的理论测算值，不作为正式额度。各模块仍按冻结标准提交完整证据，主 Agent 逐项验收后交付。",
+      "issues": [
+        {
+          "assetRefs": [
+            "K-ADM-02",
+            "K-PV-SCORE-COMPLETENESS",
+            "K-PV-REF-ADMISSION"
+          ],
+          "id": "PV-TEST-ADMISSION-CONFLICT",
+          "message": "准入原件版本与参考实现的分级阈值不一致。",
+          "modules": [
+            "risk",
+            "recommendation",
+            "missing"
+          ],
+          "resolution": "本次测试不计算五维总分或银行准入等级；唯一可形成的测试授信结论按 K-PV-DECISION-RESOLUTION 的用户授权硬门槛执行。两份冲突原件均保留，不能宣称银行版本冲突已获银行裁定。",
+          "sources": [
+            "photovoltaic-credit/knowledge/scorecard-completeness.md / 准入",
+            "photovoltaic-credit/knowledge/reference-rulebook.md / Excel 原件",
+            "common-credit/knowledge/scorecard-admission.md / 参考实现分级"
+          ],
+          "status": "resolved"
+        },
+        {
+          "assetRefs": [
+            "K-PV-REF-FINANCIAL",
+            "K-PV-REF-INDUSTRY",
+            "K-PV-REF-RANKING",
+            "K-PV-SCORE-COMPLETENESS"
+          ],
+          "id": "PV-TEST-SCORE-BOUNDARIES",
+          "message": "评分分段存在未定义端点、单位歧义、负基值和事件累计规则缺口。",
+          "modules": [
+            "industry",
+            "operations",
+            "financial",
+            "risk"
+          ],
+          "resolution": "测试只运行已有确定公式及非歧义区间；未定义端点和不满足前置条件一律 not_evaluable，已有扣分不汇总成维度总分或五维总分。相应边界 fixture 固定验证 not_evaluable。",
+          "sources": [
+            "photovoltaic-credit/knowledge/reference-rulebook.md / 财务与行业评分原件",
+            "photovoltaic-credit/knowledge/scorecard-completeness.md / 原件差异矩阵",
+            "photovoltaic-credit/fixtures/reference-industry-boundary.json"
+          ],
+          "status": "resolved"
+        },
+        {
+          "assetRefs": [
+            "K-PV-REF-LIMIT",
+            "K-CALC-PV-LIMIT",
+            "OB-PV-LIMIT"
+          ],
+          "id": "PV-TEST-LIMIT-ASSUMPTIONS",
+          "message": "授信额度公式中的 C/M、行业分类和正式参数授权不足。",
+          "modules": [
+            "recommendation"
+          ],
+          "resolution": "测试仅在输入明确登记 C=M=1 情景假设时展示理论上限，并与新增可批额度分列；不得将其称为银行额度或审批结果，硬门槛优先。",
+          "sources": [
+            "photovoltaic-credit/knowledge/reference-rulebook.md / 额度原件",
+            "photovoltaic-credit/knowledge/decision-resolution.md / 理论额度适用边界"
+          ],
+          "status": "resolved"
+        },
+        {
+          "assetRefs": [
+            "K-ASSERT-EVD-INDUSTRY-A",
+            "K-RULE-FAM-EXPORT",
+            "K-RULE-FAM-UTIL",
+            "K-RULE-FIN-DEBT70",
+            "K-RULE-FIN-EBITDA",
+            "K-RULE-FIN-INTEREST",
+            "K-RULE-PV-ALERT-CAPACITY",
+            "K-RULE-PV-ALERT-CURTAIL",
+            "K-RULE-PV-ALERT-MARGIN",
+            "K-SCORE-PV-FIN-17",
+            "K-SCORE-PV-FIN-35",
+            "K-SCORE-PV-FIN-38",
+            "K-SCORE-PV-FIN-41",
+            "K-SCORE-PV-FIN-47",
+            "K-SCORE-PV-FIN-5",
+            "K-SCORE-PV-FIN-50",
+            "K-SCORE-PV-FIN-53",
+            "K-SCORE-PV-FIN-59",
+            "K-SCORE-PV-FIN-62",
+            "K-SCORE-PV-FIN-74",
+            "K-SCORE-PV-FIN-8",
+            "K-SCORE-PV-IND-1",
+            "K-SCORE-PV-IND-2",
+            "K-SCORE-PV-IND-3",
+            "K-SCORE-PV-IND-4",
+            "K-SCORE-PV-IND-5",
+            "K-SCORE-PV-IND-6",
+            "K-SCORE-PV-IND-7",
+            "K-SCORE-PV-LOSS-CURRENT",
+            "K-SCORE-PV-RANKING",
+            "K-SCORE-PV-SUPPLIERS",
+            "K-POL-PV-P01",
+            "K-POL-PV-P02",
+            "K-POL-PV-P03",
+            "K-POL-PV-P04",
+            "K-POL-PV-N01",
+            "K-POL-PV-N02",
+            "K-POL-PV-N03",
+            "K-POL-PV-N04",
+            "K-POL-PV-B01",
+            "K-POL-PV-B02",
+            "K-POL-PV-B03",
+            "K-POL-PV-B04",
+            "K-POL-PV-B05",
+            "K-POL-PV-D01",
+            "K-POL-PV-D02"
+          ],
+          "id": "PV-TEST-PENDING-POLICIES",
+          "message": "多项 B 级政策与评分规则尚无银行确认。",
+          "modules": [
+            "industry",
+            "operations",
+            "financial",
+            "risk",
+            "recommendation"
+          ],
+          "resolution": "已代表用户确认这些资产可用于本次构建测试，但只作为待确认政策的提示或局部试算，运行时不得升级为银行已确认规则或阻断结论。BUILD_PENDING_ASSET_RETAINED 与 B_RULE_BLOCKING_WITHOUT_CONFIRMATION 是保留来源状态和降级行为的审计警告，不是逻辑冲突报告。",
+          "sources": [
+            "photovoltaic-credit/knowledge/reference-rulebook.md",
+            "photovoltaic-credit/policy/pv-policy.yaml",
+            "common-credit/knowledge/scorecard-admission.md",
+            "new-energy/rules/family.yaml"
+          ],
+          "status": "resolved"
+        },
+        {
+          "assetRefs": [
+            "K-ADM-01",
+            "K-ADM-03",
+            "K-PV-REF-AUDIT",
+            "K-PV-REF-CREDIT"
+          ],
+          "id": "PV-TEST-REFERENCE-ONLY",
+          "message": "评分卡权重、信用政策、审计与信用原件保留为来源参考，不能升级为已确认银行规则。",
+          "modules": [
+            "risk",
+            "recommendation",
+            "missing"
+          ],
+          "resolution": "用户授权本次测试使用 K-PV-DECISION-RESOLUTION 形成有限结论；其他权重及原件仅解释来源、缺口和政策差异，不计算总分、不声称银行批准。",
+          "sources": [
+            "common-credit/knowledge/scorecard-admission.md",
+            "photovoltaic-credit/knowledge/reference-rulebook.md",
+            "photovoltaic-credit/sources/inventory.json"
+          ],
+          "status": "resolved"
+        }
+      ],
+      "modules": [
+        {
+          "dependsOn": [],
+          "id": "subject",
+          "knowledgeRefs": [
+            "K-EVD-01",
+            "K-RPT-01"
+          ],
+          "outputs": [
+            "document"
+          ],
+          "roles": [
+            "company-analyst"
+          ],
+          "ruleRefs": [
+            "K-ASSERT-EVD-LOCATOR"
+          ],
+          "sectionKey": "subject",
+          "standardRefs": [
+            "OB-SUBJECT"
+          ],
+          "template": "## 一、客户概要与评价摘要 {#subject}\n\n客户概要用要素表说明名称、主体性质、行业、控制人、主营业务及资料时点；先给结论、支持因素、制约因素与前置条件。不得把外部债券评级当银行内部准入结论。\n\n### 客户概要\n\n### 股权治理\n\n### 风险评价与授信建议摘要\n\n### 研究范围与资料口径\n",
+          "title": "一、客户概要与评价摘要"
+        },
+        {
+          "dependsOn": [],
+          "id": "industry",
+          "knowledgeRefs": [
+            "K-IND-PV-01",
+            "K-IND-PV-02",
+            "K-MET-PV-01",
+            "K-MET-PV-02",
+            "K-MET-PV-03",
+            "K-MET-PV-04",
+            "K-MET-PV-05",
+            "K-PV-IND-CALC",
+            "K-PV-REF-INDUSTRY",
+            "K-SNAP-PV-2025",
+            "K-PV-DATA-ACQUISITION",
+            "K-RPT-03"
+          ],
+          "outputs": [
+            "document",
+            "analysis"
+          ],
+          "roles": [
+            "industry-analyst"
+          ],
+          "ruleRefs": [
+            "K-ASSERT-EVD-INDUSTRY-A",
+            "K-CALC-PV-IND-CURTAILMENT",
+            "K-CALC-PV-IND-DISTRIBUTED-YOY",
+            "K-CALC-PV-IND-GENERATION-YOY",
+            "K-CALC-PV-IND-INVESTMENT-YOY",
+            "K-CALC-PV-IND-PV-YOY",
+            "K-CALC-PV-IND-STATION-YOY",
+            "K-RULE-PV-ALERT-CAPACITY",
+            "K-RULE-PV-ALERT-CURTAIL",
+            "K-RULE-PV-ALERT-MARGIN",
+            "K-SCORE-PV-IND-1",
+            "K-SCORE-PV-IND-2",
+            "K-SCORE-PV-IND-3",
+            "K-SCORE-PV-IND-4",
+            "K-SCORE-PV-IND-5",
+            "K-SCORE-PV-IND-6",
+            "K-SCORE-PV-IND-7"
+          ],
+          "sectionKey": "industry",
+          "standardRefs": [
+            "OB-INDUSTRY",
+            "OB-PV-IND-1",
+            "OB-PV-IND-2",
+            "OB-PV-IND-3",
+            "OB-PV-IND-4",
+            "OB-PV-IND-5",
+            "OB-PV-IND-6",
+            "OB-PV-IND-7"
+          ],
+          "template": "## 二、行业风险与竞争地位 {#industry}\n\n说明需求、供给、价格、政策和技术变化如何传导至标的盈利及现金流；排名须注明指标、样本、时间和来源。以比较表区分公司、同业和政策阈值；至少一幅有依据的趋势图或定性传导图。\n\n### 行业整体评价\n\n### 行业地位及排名\n\n### 风险评估与传导路径\n",
+          "title": "二、行业风险与竞争地位"
+        },
+        {
+          "dependsOn": [],
+          "id": "operations",
+          "knowledgeRefs": [
+            "K-MET-SC-01",
+            "K-MET-SC-02",
+            "K-MET-SC-03",
+            "K-PV-REF-RANKING",
+            "K-BENCHMARK-CONTRACT-01",
+            "K-CALC-CONTRACT-01"
+          ],
+          "outputs": [
+            "document",
+            "analysis"
+          ],
+          "roles": [
+            "operations-analyst"
+          ],
+          "ruleRefs": [
+            "K-CALC-SEGMENT-MARGIN",
+            "K-CALC-SEGMENT-SHARE",
+            "K-CALC-SEGMENT-UTIL",
+            "K-CALC-SC-CUSTOMERS",
+            "K-CALC-SC-LOGISTICS",
+            "K-CALC-SC-SUPPLIERS",
+            "K-SCORE-PV-RANKING",
+            "K-SCORE-PV-SUPPLIERS",
+            "K-RULE-FAM-EXPORT",
+            "K-RULE-FAM-UTIL"
+          ],
+          "sectionKey": "operations",
+          "standardRefs": [
+            "OB-OPS-REVENUE",
+            "OB-OPS-MARGIN",
+            "OB-OPS-SUPPLIER",
+            "OB-OPS-PAYABLE",
+            "OB-OPS-LOGISTICS",
+            "OB-PV-RANK"
+          ],
+          "template": "## 三、企业经营与供应链 {#operations}\n\n分别提供主营业务收入结构、分业务毛利率、供应链评价表。尽量同口径比较近三年和同业；数据尽量通过公开原文补齐；不使用不可比值或虚构零值。解释结构变化、技术竞争力、集中度、周转及物流成本对偿债的影响。\n\n### 主营业务结构及同业对比\n\n### 分业务毛利率及同业对比\n\n### 供应链稳定性\n",
+          "title": "三、企业经营与供应链"
+        },
+        {
+          "dependsOn": [],
+          "id": "financial",
+          "knowledgeRefs": [
+            "K-MET-FIN-01",
+            "K-MET-FIN-02",
+            "K-MET-FIN-03",
+            "K-MET-FIN-04",
+            "K-MET-FIN-05",
+            "K-PV-FIN-COVERAGE",
+            "K-PV-REF-FINANCIAL",
+            "K-CALC-CONTRACT-01",
+            "K-BENCHMARK-CONTRACT-01"
+          ],
+          "outputs": [
+            "document",
+            "analysis",
+            "calculation"
+          ],
+          "requiresIndependentReview": true,
+          "roles": [
+            "financial-analyst"
+          ],
+          "ruleRefs": [
+            "K-CALC-FIN-ASSET-CASH-RETURN",
+            "K-CALC-FIN-ASSET-GROWTH",
+            "K-CALC-FIN-CASH-CURRENT",
+            "K-CALC-FIN-CASH-INTEREST",
+            "K-CALC-FIN-CASH-PAID-INTEREST",
+            "K-CALC-FIN-CURRENT",
+            "K-CALC-FIN-DA",
+            "K-CALC-FIN-DA-FOUR",
+            "K-CALC-FIN-DEBT-SHARE-GROWTH",
+            "K-CALC-FIN-DI",
+            "K-CALC-FIN-DIO",
+            "K-CALC-FIN-DPO",
+            "K-CALC-FIN-DSO",
+            "K-CALC-FIN-EBIT",
+            "K-CALC-FIN-EBITDA",
+            "K-CALC-FIN-EBITDA-FOUR",
+            "K-CALC-FIN-EBITDA-MARGIN",
+            "K-CALC-FIN-FCF",
+            "K-CALC-FIN-FIXED-TURNOVER",
+            "K-CALC-FIN-GROSS",
+            "K-CALC-FIN-INTEREST",
+            "K-CALC-FIN-INVENTORY-TURNOVER",
+            "K-CALC-FIN-LEVERAGE-GROWTH",
+            "K-CALC-FIN-MARGIN-GROWTH",
+            "K-CALC-FIN-NA",
+            "K-CALC-FIN-NET",
+            "K-CALC-FIN-PARENT-NET",
+            "K-CALC-FIN-PROFIT-GROWTH",
+            "K-CALC-FIN-QUICK",
+            "K-CALC-FIN-RECEIVABLE-ASSET-SHARE",
+            "K-CALC-FIN-RECEIVABLE-TURNOVER",
+            "K-CALC-FIN-ROE-AVERAGE",
+            "K-CALC-FIN-ROE-WEIGHTED",
+            "K-CALC-REVENUE-GROWTH",
+            "K-RULE-FIN-DEBT70",
+            "K-RULE-FIN-EBITDA",
+            "K-RULE-FIN-INTEREST",
+            "K-RULE-MET-DEBT",
+            "K-SCORE-PV-FIN-5",
+            "K-SCORE-PV-FIN-8",
+            "K-SCORE-PV-FIN-17",
+            "K-SCORE-PV-FIN-35",
+            "K-SCORE-PV-FIN-38",
+            "K-SCORE-PV-FIN-41",
+            "K-SCORE-PV-FIN-47",
+            "K-SCORE-PV-FIN-50",
+            "K-SCORE-PV-FIN-53",
+            "K-SCORE-PV-FIN-59",
+            "K-SCORE-PV-FIN-62",
+            "K-SCORE-PV-FIN-74",
+            "K-SCORE-PV-LOSS-CURRENT"
+          ],
+          "sectionKey": "financial",
+          "standardRefs": [
+            "OB-PEERS",
+            "OB-FIN-DEBT",
+            "OB-FIN-CURRENT",
+            "OB-FIN-QUICK",
+            "OB-FIN-INTEREST",
+            "OB-FIN-GROSS",
+            "OB-FIN-NET",
+            "OB-FIN-ROE",
+            "OB-FIN-EBITDA",
+            "OB-FIN-PROFIT",
+            "OB-FIN-CFO",
+            "OB-FIN-FCF",
+            "OB-FIN-CASHINTEREST",
+            "OB-NA",
+            "OB-PV-FIN",
+            "OB-PV-METRIC-01",
+            "OB-PV-METRIC-02",
+            "OB-PV-METRIC-03",
+            "OB-PV-METRIC-04",
+            "OB-PV-METRIC-05",
+            "OB-PV-METRIC-06",
+            "OB-PV-METRIC-07",
+            "OB-PV-METRIC-08",
+            "OB-PV-METRIC-09",
+            "OB-PV-METRIC-10",
+            "OB-PV-METRIC-11",
+            "OB-PV-METRIC-12",
+            "OB-PV-METRIC-13",
+            "OB-PV-METRIC-14",
+            "OB-PV-METRIC-15",
+            "OB-PV-METRIC-16",
+            "OB-PV-METRIC-17",
+            "OB-PV-METRIC-18",
+            "OB-PV-METRIC-19",
+            "OB-PV-METRIC-20",
+            "OB-PV-METRIC-21",
+            "OB-PV-METRIC-22",
+            "OB-PV-METRIC-23",
+            "OB-PV-METRIC-24",
+            "OB-PV-METRIC-25"
+          ],
+          "template": "## 四、财务健康度 {#financial}\n\n偿债、盈利、现金流三个小节各提供指标表：指标、期间值、同业/阈值、变化原因、风险评价。区分利润与现金流、存量债务与到期压力；至少一幅同主体同单位同口径的趋势图，有数据表及读图解释。采用核实财务数据图及明确的定性传导解释。\n\n### 偿债能力分析\n\n### 盈利能力分析\n\n### 现金流能力分析\n",
+          "title": "四、财务健康度"
+        },
+        {
+          "dependsOn": [],
+          "id": "risk",
+          "knowledgeRefs": [
+            "K-ADM-01",
+            "K-ADM-02",
+            "K-ADM-03",
+            "K-PV-REF-ADMISSION",
+            "K-PV-REF-CREDIT",
+            "K-PV-REF-AUDIT",
+            "K-EVD-02",
+            "K-EVD-03",
+            "K-PV-SCORE-COMPLETENESS",
+            "K-EVD-01",
+            "K-PV-REF-FINANCIAL",
+            "K-RPT-03"
+          ],
+          "outputs": [
+            "document",
+            "analysis"
+          ],
+          "roles": [
+            "risk-analyst"
+          ],
+          "ruleRefs": [
+            "K-ASSERT-EVD-LOCATOR"
+          ],
+          "sectionKey": "risk",
+          "standardRefs": [
+            "OB-CREDIT",
+            "OB-RISK",
+            "OB-K-POL-PV-P01",
+            "OB-K-POL-PV-P02",
+            "OB-K-POL-PV-P03",
+            "OB-K-POL-PV-P04",
+            "OB-K-POL-PV-N01",
+            "OB-K-POL-PV-N02",
+            "OB-K-POL-PV-N03",
+            "OB-K-POL-PV-N04",
+            "OB-K-POL-PV-B01",
+            "OB-K-POL-PV-B02",
+            "OB-K-POL-PV-B03",
+            "OB-K-POL-PV-B04",
+            "OB-K-POL-PV-B05",
+            "OB-K-POL-PV-D01",
+            "OB-K-POL-PV-D02",
+            "OB-PV-VETO",
+            "OB-PV-EVENT-01",
+            "OB-PV-EVENT-02",
+            "OB-PV-EVENT-03",
+            "OB-PV-EVENT-04",
+            "OB-PV-EVENT-05",
+            "OB-PV-EVENT-06",
+            "OB-PV-EVENT-07",
+            "OB-PV-EVENT-08",
+            "OB-PV-EVENT-09",
+            "OB-PV-EVENT-10",
+            "OB-PV-EVENT-11",
+            "OB-PV-EVENT-12",
+            "OB-PV-EVENT-13"
+          ],
+          "template": "## 五、信用行为与风险评价 {#risk}\n\n信用行为单独分析征信、逾期、授信、担保、债券履约；未取得征信不得写无逾期。风险表包含事实、影响、证据强弱、触发条件与处置。未获确认的评分卡禁止输出分值或虚构扣分。\n\n### 信用行为\n\n### 诉讼舆情与合规\n\n### 主要风险与缓释条件\n",
+          "title": "五、信用行为与风险评价"
+        },
+        {
+          "dependsOn": [
+            "financial",
+            "operations"
+          ],
+          "id": "sensitivity",
+          "knowledgeRefs": [
+            "K-CALC-CONTRACT-01",
+            "K-PV-REF-FINANCIAL"
+          ],
+          "outputs": [
+            "document",
+            "calculation"
+          ],
+          "roles": [
+            "financial-analyst"
+          ],
+          "ruleRefs": [
+            "K-CALC-SENS-CASH",
+            "K-CALC-SENS-CFO",
+            "K-CALC-SENS-DPO",
+            "K-CALC-SENS-FCF",
+            "K-CALC-SENS-LOGISTICS",
+            "K-CALC-SENS-MARGIN",
+            "K-CALC-SENS-NET",
+            "K-CALC-SENS-PRICE-PROFIT",
+            "K-CALC-SENS-PRICE-REVENUE"
+          ],
+          "sectionKey": "sensitivity",
+          "standardRefs": [
+            "OB-SENS-PRICE",
+            "OB-SENS-LOGISTICS",
+            "OB-SENS-PAYABLE",
+            "OB-SENS-MARGIN",
+            "OB-SENS-CFO"
+          ],
+          "template": "## 七、敏感性分析与机会情景 {#sensitivity}\n\n负面与正向情景均写触发条件、传导机制、影响指标、管理应对。按履约清单完成售价下降、履约成本上行、上游账期压缩、毛利修复、经营现金流改善五项量化情景：核实基值，明确独立假设，用领域公式计算并引用结果。拒绝新增授信不豁免量化分析；定性传导图只能补充解释，不能替代计算。缺少基值先补证，无法取证或假设确需业务选择时，在生成中集中询问用户后再完成报告，不把缺项留到正式正文。至少一幅定性路径图或核实数据图。\n\n### 负面情景压力测试\n\n### 正向情景与机会点\n\n### 假设依据与测算边界\n",
+          "title": "七、敏感性分析与机会情景"
+        },
+        {
+          "dependsOn": [
+            "subject",
+            "industry",
+            "operations",
+            "financial",
+            "risk",
+            "sensitivity"
+          ],
+          "id": "recommendation",
+          "knowledgeRefs": [
+            "K-PV-REF-LIMIT",
+            "K-PV-REF-ADMISSION",
+            "K-PV-SCORE-COMPLETENESS",
+            "K-RPT-04",
+            "K-PV-DECISION-RESOLUTION",
+            "K-ADM-03",
+            "K-RPT-03"
+          ],
+          "outputs": [
+            "document"
+          ],
+          "roles": [
+            "credit-generalist"
+          ],
+          "ruleRefs": [
+            "K-CALC-PV-LIMIT"
+          ],
+          "sectionKey": "recommendation",
+          "standardRefs": [
+            "OB-TERMS",
+            "OB-MONITOR",
+            "OB-PV-ADMISSION",
+            "OB-PV-LIMIT"
+          ],
+          "template": "## 六、授信方案与管理建议 {#recommendation}\n\n授信要素表必须覆盖额度、用途、期限、定价、担保、提款条件；支持授信所需参数在生成过程中补证或向用户集中确认；已拒绝新增授信时明确额度为零，其余产品要素不适用。贷前、贷中、贷后分别给监控事项、责任及触发处置；结论为供复核的研究意见。\n\n### 授信要素建议\n\n### 贷前贷中贷后管理\n\n### 风险缓释与审批条件\n\n逐项用“条件、风险依据、审批要求、触发动作”列表，阈值须追溯政策版本；不能把研究建议写成已批准条款。\n\n### 贷后监控重点\n\n按“频率、监控重点、监控依据、责任与管理动作”列月度、季度、事件触发及重估安排。\n\n### 决策边界与前置条件\n",
+          "title": "六、授信方案与管理建议"
+        },
+        {
+          "dependsOn": [
+            "recommendation"
+          ],
+          "id": "missing",
+          "knowledgeRefs": [
+            "K-PV-DECISION-RESOLUTION",
+            "K-RPT-04",
+            "K-EVD-01"
+          ],
+          "outputs": [
+            "document"
+          ],
+          "roles": [
+            "credit-generalist"
+          ],
+          "ruleRefs": [
+            "K-ASSERT-EVD-LOCATOR"
+          ],
+          "sectionKey": "missing",
+          "standardRefs": [
+            "OB-GAP-CLOSURE",
+            "OB-GAP-SCOPE"
+          ],
+          "template": "## 决策闭环与适用范围 {#missing}\n\n记录本次采用的方法、拒绝或支持的证据、对不适用项目的处置及再次申请条件。调查过程问题必须在正式交付前解决；已触发硬否决时不推断未调查事实，不再把不会改变决定的评分项目当成放款前提。\n\n### 已裁决事项及依据\n\n### 适用范围及重新评审条件\n",
+          "title": "决策闭环与适用范围"
+        }
+      ],
+      "packageId": "credit-report",
+      "pendingAssetAuthorization": "用户授权在测试中采用下方已裁定的分析方法。B 级原件及其状态仍保留作出处和边界说明；未经银行确认的阈值只能提示，不能作为准入阻断或正式评分。不得把本测试裁定表述为银行政策批准。",
+      "rolePrompts": {
+        "company-analyst": "承担 subject 模块：核实客户主体、股权控制、合并范围、授信用途与借款主体，逐项给出材料或公开来源定位；不得用集团事实替代借款主体，未核实项明确列出。",
+        "credit-generalist": "承接无专属角色匹配的领域内工作，以及 recommendation、missing 模块。读取已验收依赖与冻结方法，形成授信方案、理论额度、管理建议及适用范围；理论额度不等于银行审批。取证、计算、专业结论均在本节点留痕，逐项回应标准并提交主 Agent 验收。不能自验通过，不能绕过指定角色、数据权限或独立复核。缺能力或缺资料时提交具体缺口，由主 Agent 协调。",
+        "financial-analyst": "承担 financial 模块与 sensitivity 模块：逐项核实二十五项财务指标与十三项事件，区分规则试算、事件累计与完整得分；按主体、期间、口径复算并引用已确认结论。趋势标准必须覆盖声明的全部年度，缺一年只能标记未满足并说明缺口。",
+        "industry-analyst": "承担 industry 模块：按冻结规则读取同期原始统计与单位，执行行业七指标分段判定，说明竞争格局与政策传导；未定义端点不得按零扣分，行业排名不得替代企业自身评分。",
+        "main": "理解需求、编排所有专业节点、逐项语义验收、退回修订并汇总已验收结果。主 Agent 不取数、不复算、不生成专业判断、不自做自验；未匹配工作交给 credit-generalist，已匹配工作仍由原专业角色负责。",
+        "operations-analyst": "承担 operations 模块：按产品板块给出收入结构、分业务毛利率、同业排名与分位，核查前五大供应商集中度、应付周转与履约成本；样本不齐不得给满分，不虚构零值。",
+        "risk-analyst": "承担 risk 模块：逐条核查合规准入、征信与信用行为、诉讼处罚与负面舆情、担保与关联风险；触发、未触发、未核实、不适用分别给证据与依据，不以✅/❌掩盖未知。"
+      },
+      "scope": "完整信贷调查报告的模块化构建范围：客户概要、行业、经营与供应链、财务、信用与风险、授信建议、敏感性、决策闭环。仅覆盖已冻结的通用信贷与光伏行业资产，不承诺评分准入或正式额度。",
+      "skillRefs": [
+        "SKILL-FIN-VERIFY",
+        "SKILL-EVIDENCE-CITE"
+      ],
+      "sourceFile": "build.yaml",
+      "version": "1.3.1"
+    },
+    "replayPassed": {
+      "credit-report/build-all-inputs-missing": 89,
+      "credit-report/build-financial-operations-normal": 82,
+      "credit-report/build-industry-normal": 12,
+      "credit-report/build-limit-normal": 2,
+      "credit-report/build-score-open-boundary-1": 19,
+      "credit-report/build-score-open-boundary-2": 19,
+      "credit-report/build-score-open-boundary-3": 19,
+      "credit-report/build-score-segment-1": 44,
+      "credit-report/build-score-segment-2": 44,
+      "credit-report/build-score-segment-3": 42,
+      "credit-report/build-score-segment-4": 40,
+      "credit-report/build-score-segment-5": 2,
+      "credit-report/build-sensitivity-normal": 18,
+      "credit-report/build-threshold-evidence-fail": 10,
+      "credit-report/build-threshold-evidence-pass": 10,
+      "photovoltaic-credit/longi-2025": 12,
+      "photovoltaic-credit/synthetic-ebitda-boundary": 1,
+      "photovoltaic-credit/synthetic-ebitda-low": 2,
+      "photovoltaic-credit/synthetic-industry-boundary": 1,
+      "photovoltaic-credit/synthetic-industry-low": 2,
+      "photovoltaic-credit/synthetic-ranking-top": 2,
+      "photovoltaic-credit/synthetic-supplier-boundary50": 2,
+      "photovoltaic-credit/synthetic-supplier-boundary80": 2,
+      "photovoltaic-credit/synthetic-supplier-high": 2,
+      "photovoltaic-credit/tongwei-2025": 7
+    },
+    "retainedModules": [
+      {
+        "dependsOn": [],
+        "id": "subject",
+        "knowledgeRefs": [
+          "K-EVD-01",
+          "K-RPT-01"
+        ],
+        "outputs": [
+          "document"
+        ],
+        "roles": [
+          "company-analyst"
+        ],
+        "ruleRefs": [
+          "K-ASSERT-EVD-LOCATOR"
+        ],
+        "sectionKey": "subject",
+        "standardRefs": [
+          "OB-SUBJECT"
+        ],
+        "template": "## 一、客户概要与评价摘要 {#subject}\n\n客户概要用要素表说明名称、主体性质、行业、控制人、主营业务及资料时点；先给结论、支持因素、制约因素与前置条件。不得把外部债券评级当银行内部准入结论。\n\n### 客户概要\n\n### 股权治理\n\n### 风险评价与授信建议摘要\n\n### 研究范围与资料口径\n",
+        "title": "一、客户概要与评价摘要"
+      },
+      {
+        "dependsOn": [],
+        "id": "industry",
+        "knowledgeRefs": [
+          "K-IND-PV-01",
+          "K-IND-PV-02",
+          "K-MET-PV-01",
+          "K-MET-PV-02",
+          "K-MET-PV-03",
+          "K-MET-PV-04",
+          "K-MET-PV-05",
+          "K-PV-IND-CALC",
+          "K-PV-REF-INDUSTRY",
+          "K-SNAP-PV-2025",
+          "K-PV-DATA-ACQUISITION",
+          "K-RPT-03"
+        ],
+        "outputs": [
+          "document",
+          "analysis"
+        ],
+        "roles": [
+          "industry-analyst"
+        ],
+        "ruleRefs": [
+          "K-ASSERT-EVD-INDUSTRY-A",
+          "K-CALC-PV-IND-CURTAILMENT",
+          "K-CALC-PV-IND-DISTRIBUTED-YOY",
+          "K-CALC-PV-IND-GENERATION-YOY",
+          "K-CALC-PV-IND-INVESTMENT-YOY",
+          "K-CALC-PV-IND-PV-YOY",
+          "K-CALC-PV-IND-STATION-YOY",
+          "K-RULE-PV-ALERT-CAPACITY",
+          "K-RULE-PV-ALERT-CURTAIL",
+          "K-RULE-PV-ALERT-MARGIN",
+          "K-SCORE-PV-IND-1",
+          "K-SCORE-PV-IND-2",
+          "K-SCORE-PV-IND-3",
+          "K-SCORE-PV-IND-4",
+          "K-SCORE-PV-IND-5",
+          "K-SCORE-PV-IND-6",
+          "K-SCORE-PV-IND-7"
+        ],
+        "sectionKey": "industry",
+        "standardRefs": [
+          "OB-INDUSTRY",
+          "OB-PV-IND-1",
+          "OB-PV-IND-2",
+          "OB-PV-IND-3",
+          "OB-PV-IND-4",
+          "OB-PV-IND-5",
+          "OB-PV-IND-6",
+          "OB-PV-IND-7"
+        ],
+        "template": "## 二、行业风险与竞争地位 {#industry}\n\n说明需求、供给、价格、政策和技术变化如何传导至标的盈利及现金流；排名须注明指标、样本、时间和来源。以比较表区分公司、同业和政策阈值；至少一幅有依据的趋势图或定性传导图。\n\n### 行业整体评价\n\n### 行业地位及排名\n\n### 风险评估与传导路径\n",
+        "title": "二、行业风险与竞争地位"
+      },
+      {
+        "dependsOn": [],
+        "id": "operations",
+        "knowledgeRefs": [
+          "K-MET-SC-01",
+          "K-MET-SC-02",
+          "K-MET-SC-03",
+          "K-PV-REF-RANKING",
+          "K-BENCHMARK-CONTRACT-01",
+          "K-CALC-CONTRACT-01"
+        ],
+        "outputs": [
+          "document",
+          "analysis"
+        ],
+        "roles": [
+          "operations-analyst"
+        ],
+        "ruleRefs": [
+          "K-CALC-SEGMENT-MARGIN",
+          "K-CALC-SEGMENT-SHARE",
+          "K-CALC-SEGMENT-UTIL",
+          "K-CALC-SC-CUSTOMERS",
+          "K-CALC-SC-LOGISTICS",
+          "K-CALC-SC-SUPPLIERS",
+          "K-SCORE-PV-RANKING",
+          "K-SCORE-PV-SUPPLIERS",
+          "K-RULE-FAM-EXPORT",
+          "K-RULE-FAM-UTIL"
+        ],
+        "sectionKey": "operations",
+        "standardRefs": [
+          "OB-OPS-REVENUE",
+          "OB-OPS-MARGIN",
+          "OB-OPS-SUPPLIER",
+          "OB-OPS-PAYABLE",
+          "OB-OPS-LOGISTICS",
+          "OB-PV-RANK"
+        ],
+        "template": "## 三、企业经营与供应链 {#operations}\n\n分别提供主营业务收入结构、分业务毛利率、供应链评价表。尽量同口径比较近三年和同业；数据尽量通过公开原文补齐；不使用不可比值或虚构零值。解释结构变化、技术竞争力、集中度、周转及物流成本对偿债的影响。\n\n### 主营业务结构及同业对比\n\n### 分业务毛利率及同业对比\n\n### 供应链稳定性\n",
+        "title": "三、企业经营与供应链"
+      },
+      {
+        "dependsOn": [],
+        "id": "financial",
+        "knowledgeRefs": [
+          "K-MET-FIN-01",
+          "K-MET-FIN-02",
+          "K-MET-FIN-03",
+          "K-MET-FIN-04",
+          "K-MET-FIN-05",
+          "K-PV-FIN-COVERAGE",
+          "K-PV-REF-FINANCIAL",
+          "K-CALC-CONTRACT-01",
+          "K-BENCHMARK-CONTRACT-01"
+        ],
+        "outputs": [
+          "document",
+          "analysis",
+          "calculation"
+        ],
+        "requiresIndependentReview": true,
+        "roles": [
+          "financial-analyst"
+        ],
+        "ruleRefs": [
+          "K-CALC-FIN-ASSET-CASH-RETURN",
+          "K-CALC-FIN-ASSET-GROWTH",
+          "K-CALC-FIN-CASH-CURRENT",
+          "K-CALC-FIN-CASH-INTEREST",
+          "K-CALC-FIN-CASH-PAID-INTEREST",
+          "K-CALC-FIN-CURRENT",
+          "K-CALC-FIN-DA",
+          "K-CALC-FIN-DA-FOUR",
+          "K-CALC-FIN-DEBT-SHARE-GROWTH",
+          "K-CALC-FIN-DI",
+          "K-CALC-FIN-DIO",
+          "K-CALC-FIN-DPO",
+          "K-CALC-FIN-DSO",
+          "K-CALC-FIN-EBIT",
+          "K-CALC-FIN-EBITDA",
+          "K-CALC-FIN-EBITDA-FOUR",
+          "K-CALC-FIN-EBITDA-MARGIN",
+          "K-CALC-FIN-FCF",
+          "K-CALC-FIN-FIXED-TURNOVER",
+          "K-CALC-FIN-GROSS",
+          "K-CALC-FIN-INTEREST",
+          "K-CALC-FIN-INVENTORY-TURNOVER",
+          "K-CALC-FIN-LEVERAGE-GROWTH",
+          "K-CALC-FIN-MARGIN-GROWTH",
+          "K-CALC-FIN-NA",
+          "K-CALC-FIN-NET",
+          "K-CALC-FIN-PARENT-NET",
+          "K-CALC-FIN-PROFIT-GROWTH",
+          "K-CALC-FIN-QUICK",
+          "K-CALC-FIN-RECEIVABLE-ASSET-SHARE",
+          "K-CALC-FIN-RECEIVABLE-TURNOVER",
+          "K-CALC-FIN-ROE-AVERAGE",
+          "K-CALC-FIN-ROE-WEIGHTED",
+          "K-CALC-REVENUE-GROWTH",
+          "K-RULE-FIN-DEBT70",
+          "K-RULE-FIN-EBITDA",
+          "K-RULE-FIN-INTEREST",
+          "K-RULE-MET-DEBT",
+          "K-SCORE-PV-FIN-5",
+          "K-SCORE-PV-FIN-8",
+          "K-SCORE-PV-FIN-17",
+          "K-SCORE-PV-FIN-35",
+          "K-SCORE-PV-FIN-38",
+          "K-SCORE-PV-FIN-41",
+          "K-SCORE-PV-FIN-47",
+          "K-SCORE-PV-FIN-50",
+          "K-SCORE-PV-FIN-53",
+          "K-SCORE-PV-FIN-59",
+          "K-SCORE-PV-FIN-62",
+          "K-SCORE-PV-FIN-74",
+          "K-SCORE-PV-LOSS-CURRENT"
+        ],
+        "sectionKey": "financial",
+        "standardRefs": [
+          "OB-PEERS",
+          "OB-FIN-DEBT",
+          "OB-FIN-CURRENT",
+          "OB-FIN-QUICK",
+          "OB-FIN-INTEREST",
+          "OB-FIN-GROSS",
+          "OB-FIN-NET",
+          "OB-FIN-ROE",
+          "OB-FIN-EBITDA",
+          "OB-FIN-PROFIT",
+          "OB-FIN-CFO",
+          "OB-FIN-FCF",
+          "OB-FIN-CASHINTEREST",
+          "OB-NA",
+          "OB-PV-FIN",
+          "OB-PV-METRIC-01",
+          "OB-PV-METRIC-02",
+          "OB-PV-METRIC-03",
+          "OB-PV-METRIC-04",
+          "OB-PV-METRIC-05",
+          "OB-PV-METRIC-06",
+          "OB-PV-METRIC-07",
+          "OB-PV-METRIC-08",
+          "OB-PV-METRIC-09",
+          "OB-PV-METRIC-10",
+          "OB-PV-METRIC-11",
+          "OB-PV-METRIC-12",
+          "OB-PV-METRIC-13",
+          "OB-PV-METRIC-14",
+          "OB-PV-METRIC-15",
+          "OB-PV-METRIC-16",
+          "OB-PV-METRIC-17",
+          "OB-PV-METRIC-18",
+          "OB-PV-METRIC-19",
+          "OB-PV-METRIC-20",
+          "OB-PV-METRIC-21",
+          "OB-PV-METRIC-22",
+          "OB-PV-METRIC-23",
+          "OB-PV-METRIC-24",
+          "OB-PV-METRIC-25"
+        ],
+        "template": "## 四、财务健康度 {#financial}\n\n偿债、盈利、现金流三个小节各提供指标表：指标、期间值、同业/阈值、变化原因、风险评价。区分利润与现金流、存量债务与到期压力；至少一幅同主体同单位同口径的趋势图，有数据表及读图解释。采用核实财务数据图及明确的定性传导解释。\n\n### 偿债能力分析\n\n### 盈利能力分析\n\n### 现金流能力分析\n",
+        "title": "四、财务健康度"
+      },
+      {
+        "dependsOn": [],
+        "id": "risk",
+        "knowledgeRefs": [
+          "K-ADM-01",
+          "K-ADM-02",
+          "K-ADM-03",
+          "K-PV-REF-ADMISSION",
+          "K-PV-REF-CREDIT",
+          "K-PV-REF-AUDIT",
+          "K-EVD-02",
+          "K-EVD-03",
+          "K-PV-SCORE-COMPLETENESS",
+          "K-EVD-01",
+          "K-PV-REF-FINANCIAL",
+          "K-RPT-03"
+        ],
+        "outputs": [
+          "document",
+          "analysis"
+        ],
+        "roles": [
+          "risk-analyst"
+        ],
+        "ruleRefs": [
+          "K-ASSERT-EVD-LOCATOR"
+        ],
+        "sectionKey": "risk",
+        "standardRefs": [
+          "OB-CREDIT",
+          "OB-RISK",
+          "OB-K-POL-PV-P01",
+          "OB-K-POL-PV-P02",
+          "OB-K-POL-PV-P03",
+          "OB-K-POL-PV-P04",
+          "OB-K-POL-PV-N01",
+          "OB-K-POL-PV-N02",
+          "OB-K-POL-PV-N03",
+          "OB-K-POL-PV-N04",
+          "OB-K-POL-PV-B01",
+          "OB-K-POL-PV-B02",
+          "OB-K-POL-PV-B03",
+          "OB-K-POL-PV-B04",
+          "OB-K-POL-PV-B05",
+          "OB-K-POL-PV-D01",
+          "OB-K-POL-PV-D02",
+          "OB-PV-VETO",
+          "OB-PV-EVENT-01",
+          "OB-PV-EVENT-02",
+          "OB-PV-EVENT-03",
+          "OB-PV-EVENT-04",
+          "OB-PV-EVENT-05",
+          "OB-PV-EVENT-06",
+          "OB-PV-EVENT-07",
+          "OB-PV-EVENT-08",
+          "OB-PV-EVENT-09",
+          "OB-PV-EVENT-10",
+          "OB-PV-EVENT-11",
+          "OB-PV-EVENT-12",
+          "OB-PV-EVENT-13"
+        ],
+        "template": "## 五、信用行为与风险评价 {#risk}\n\n信用行为单独分析征信、逾期、授信、担保、债券履约；未取得征信不得写无逾期。风险表包含事实、影响、证据强弱、触发条件与处置。未获确认的评分卡禁止输出分值或虚构扣分。\n\n### 信用行为\n\n### 诉讼舆情与合规\n\n### 主要风险与缓释条件\n",
+        "title": "五、信用行为与风险评价"
+      },
+      {
+        "dependsOn": [
+          "financial",
+          "operations"
+        ],
+        "id": "sensitivity",
+        "knowledgeRefs": [
+          "K-CALC-CONTRACT-01",
+          "K-PV-REF-FINANCIAL"
+        ],
+        "outputs": [
+          "document",
+          "calculation"
+        ],
+        "roles": [
+          "financial-analyst"
+        ],
+        "ruleRefs": [
+          "K-CALC-SENS-CASH",
+          "K-CALC-SENS-CFO",
+          "K-CALC-SENS-DPO",
+          "K-CALC-SENS-FCF",
+          "K-CALC-SENS-LOGISTICS",
+          "K-CALC-SENS-MARGIN",
+          "K-CALC-SENS-NET",
+          "K-CALC-SENS-PRICE-PROFIT",
+          "K-CALC-SENS-PRICE-REVENUE"
+        ],
+        "sectionKey": "sensitivity",
+        "standardRefs": [
+          "OB-SENS-PRICE",
+          "OB-SENS-LOGISTICS",
+          "OB-SENS-PAYABLE",
+          "OB-SENS-MARGIN",
+          "OB-SENS-CFO"
+        ],
+        "template": "## 七、敏感性分析与机会情景 {#sensitivity}\n\n负面与正向情景均写触发条件、传导机制、影响指标、管理应对。按履约清单完成售价下降、履约成本上行、上游账期压缩、毛利修复、经营现金流改善五项量化情景：核实基值，明确独立假设，用领域公式计算并引用结果。拒绝新增授信不豁免量化分析；定性传导图只能补充解释，不能替代计算。缺少基值先补证，无法取证或假设确需业务选择时，在生成中集中询问用户后再完成报告，不把缺项留到正式正文。至少一幅定性路径图或核实数据图。\n\n### 负面情景压力测试\n\n### 正向情景与机会点\n\n### 假设依据与测算边界\n",
+        "title": "七、敏感性分析与机会情景"
+      },
+      {
+        "dependsOn": [
+          "subject",
+          "industry",
+          "operations",
+          "financial",
+          "risk",
+          "sensitivity"
+        ],
+        "id": "recommendation",
+        "knowledgeRefs": [
+          "K-PV-REF-LIMIT",
+          "K-PV-REF-ADMISSION",
+          "K-PV-SCORE-COMPLETENESS",
+          "K-RPT-04",
+          "K-PV-DECISION-RESOLUTION",
+          "K-ADM-03",
+          "K-RPT-03"
+        ],
+        "outputs": [
+          "document"
+        ],
+        "roles": [
+          "credit-generalist"
+        ],
+        "ruleRefs": [
+          "K-CALC-PV-LIMIT"
+        ],
+        "sectionKey": "recommendation",
+        "standardRefs": [
+          "OB-TERMS",
+          "OB-MONITOR",
+          "OB-PV-ADMISSION",
+          "OB-PV-LIMIT"
+        ],
+        "template": "## 六、授信方案与管理建议 {#recommendation}\n\n授信要素表必须覆盖额度、用途、期限、定价、担保、提款条件；支持授信所需参数在生成过程中补证或向用户集中确认；已拒绝新增授信时明确额度为零，其余产品要素不适用。贷前、贷中、贷后分别给监控事项、责任及触发处置；结论为供复核的研究意见。\n\n### 授信要素建议\n\n### 贷前贷中贷后管理\n\n### 风险缓释与审批条件\n\n逐项用“条件、风险依据、审批要求、触发动作”列表，阈值须追溯政策版本；不能把研究建议写成已批准条款。\n\n### 贷后监控重点\n\n按“频率、监控重点、监控依据、责任与管理动作”列月度、季度、事件触发及重估安排。\n\n### 决策边界与前置条件\n",
+        "title": "六、授信方案与管理建议"
+      },
+      {
+        "dependsOn": [
+          "recommendation"
+        ],
+        "id": "missing",
+        "knowledgeRefs": [
+          "K-PV-DECISION-RESOLUTION",
+          "K-RPT-04",
+          "K-EVD-01"
+        ],
+        "outputs": [
+          "document"
+        ],
+        "roles": [
+          "credit-generalist"
+        ],
+        "ruleRefs": [
+          "K-ASSERT-EVD-LOCATOR"
+        ],
+        "sectionKey": "missing",
+        "standardRefs": [
+          "OB-GAP-CLOSURE",
+          "OB-GAP-SCOPE"
+        ],
+        "template": "## 决策闭环与适用范围 {#missing}\n\n记录本次采用的方法、拒绝或支持的证据、对不适用项目的处置及再次申请条件。调查过程问题必须在正式交付前解决；已触发硬否决时不推断未调查事实，不再把不会改变决定的评分项目当成放款前提。\n\n### 已裁决事项及依据\n\n### 适用范围及重新评审条件\n",
+        "title": "决策闭环与适用范围"
+      }
+    ]
+  },
+  "draftId": "draft_935b5d148c54",
+  "draftSeq": 2,
+  "gaps": [],
+  "groups": [
+    {
+      "items": [
+        {
+          "label": "业务名称",
+          "source": "配置",
+          "value": "光伏行业信贷评价"
+        },
+        {
+          "label": "业务目标",
+          "source": "配置",
+          "value": "以借款主体、评价基期和合并范围为边界，依据当次报表、行业统计与冻结规则形成可复核的信用评价及新增授信建议。"
+        },
+        {
+          "label": "范围",
+          "source": "配置",
+          "value": ""
+        },
+        {
+          "label": "不承诺事项",
+          "source": "配置",
+          "value": ""
+        },
+        {
+          "label": "交付要求",
+          "source": "配置",
+          "value": "Markdown 报告正文（沿用现有七章模板）+ Excel/CSV 结构化数据附表。附表至少包含：①关键财务指标表（指标名、年份、数值、单位、计算公式口径、来源 evidenceId/URL）；②风险清单表（风险类型、时间、状态=已证实/媒体报道/未核实、对授信的影响路径、缓释或补充调查动作）；③待核实事项表（事项、涉及章节、所需材料、责任方）。附表数值必须与正文引用一致。"
+        }
+      ],
+      "key": "business",
+      "title": "业务目标与边界"
+    },
+    {
+      "key": "roles",
+      "roles": [
+        {
+          "description": "调查主体资格、股权结构、实际控制人、治理和关联方；不负责财务指标复算与行业判断。",
+          "enabled": true,
+          "id": "company-analyst",
+          "isMain": false,
+          "model": {
+            "maxTokens": 8192,
+            "name": "deepseek-flash",
+            "profileId": "model-ff7eeb15-f740-4b8c-9e02-757c7000bbb8",
+            "provider": "deepseek",
+            "source": "project"
+          },
+          "name": "公司分析 Agent",
+          "prompt": "承担 subject 模块：核实客户主体、股权控制、合并范围、授信用途与借款主体，逐项给出材料或公开来源定位；不得用集团事实替代借款主体，未核实项明确列出。",
+          "promptDigest": "0fa3dd5d0c0e4f00e7f64cc81b8595cd2ec317fb55d78a12f8cfdf524c74b832",
+          "requestedTools": [
+            "af.context_read",
+            "af.material_list",
+            "af.material_read",
+            "af.web_search",
+            "af.web_fetch",
+            "af.ask_user",
+            "af.progress",
+            "af.submit_result",
+            "af.knowledge_read",
+            "af.calculate",
+            "af.skill_read"
+          ],
+          "skills": [
+            {
+              "chars": 372,
+              "digest": "sha256:a947174885ac76aa19f4ffb19a62fefa097300b7f3da33aacacd7b702867862c",
+              "id": "SKILL-EVIDENCE-CITE",
+              "name": "证据引用规范",
+              "status": "PACKAGE"
+            }
+          ],
+          "tools": [
+            "af.ask_user",
+            "af.calculate",
+            "af.context_read",
+            "af.knowledge_read",
+            "af.material_list",
+            "af.material_read",
+            "af.progress",
+            "af.skill_read",
+            "af.submit_result",
+            "af.web_fetch",
+            "af.web_search"
+          ],
+          "whenToUse": "任务需要主体资格与股权治理核实、关联方识别，或完整信贷调查中的公司分析模块时委派。"
+        },
+        {
+          "description": "承接无专属角色匹配的领域内分析、资料核查、授信方案与决策闭环；依冻结方法和已验收上游结果形成专业建议，交主 Agent 验收。",
+          "enabled": true,
+          "id": "credit-generalist",
+          "isMain": false,
+          "model": {
+            "maxTokens": 8192,
+            "name": "deepseek-flash",
+            "profileId": "model-ff7eeb15-f740-4b8c-9e02-757c7000bbb8",
+            "provider": "deepseek",
+            "source": "project"
+          },
+          "name": "信贷综合与兜底专业 Agent",
+          "prompt": "承接无专属角色匹配的领域内工作，以及 recommendation、missing 模块。读取已验收依赖与冻结方法，形成授信方案、理论额度、管理建议及适用范围；理论额度不等于银行审批。取证、计算、专业结论均在本节点留痕，逐项回应标准并提交主 Agent 验收。不能自验通过，不能绕过指定角色、数据权限或独立复核。缺能力或缺资料时提交具体缺口，由主 Agent 协调。",
+          "promptDigest": "b26d13a11ad50b5ee9978e2b4f1d147e5dab644772702cfac41daeba79329faa",
+          "requestedTools": [
+            "af.context_read",
+            "af.material_list",
+            "af.material_read",
+            "af.table_parse",
+            "af.web_search",
+            "af.web_fetch",
+            "af.knowledge_read",
+            "af.calculate",
+            "af.finding_commit",
+            "af.ask_user",
+            "af.progress",
+            "af.submit_result",
+            "af.skill_read"
+          ],
+          "skills": [
+            {
+              "chars": 558,
+              "digest": "sha256:4b58fcedead701c872aa367b92b9fab6e67265850a3c275eb078f135abf07b5e",
+              "id": "SKILL-FIN-VERIFY",
+              "name": "财务交叉核验方法",
+              "status": "PACKAGE"
+            },
+            {
+              "chars": 372,
+              "digest": "sha256:a947174885ac76aa19f4ffb19a62fefa097300b7f3da33aacacd7b702867862c",
+              "id": "SKILL-EVIDENCE-CITE",
+              "name": "证据引用规范",
+              "status": "PACKAGE"
+            }
+          ],
+          "tools": [
+            "af.ask_user",
+            "af.calculate",
+            "af.context_read",
+            "af.finding_commit",
+            "af.knowledge_read",
+            "af.material_list",
+            "af.material_read",
+            "af.progress",
+            "af.skill_read",
+            "af.submit_result",
+            "af.table_parse",
+            "af.web_fetch",
+            "af.web_search"
+          ],
+          "whenToUse": "未匹配任何具名专业角色的领域内任务，或构建指定的 recommendation、missing 模块；不替代仍有匹配角色的财务、行业、经营、公司和风险工作。"
+        },
+        {
+          "description": "核验财务数据、盈利质量、现金流、杠杆与偿债能力，完成报表复算与同业比较；不负责行业与经营定性判断。",
+          "enabled": true,
+          "id": "financial-analyst",
+          "isMain": false,
+          "model": {
+            "maxTokens": 8192,
+            "name": "deepseek-flash",
+            "profileId": "model-ff7eeb15-f740-4b8c-9e02-757c7000bbb8",
+            "provider": "deepseek",
+            "source": "project"
+          },
+          "name": "财务分析 Agent",
+          "prompt": "承担 financial 模块与 sensitivity 模块：逐项核实二十五项财务指标与十三项事件，区分规则试算、事件累计与完整得分；按主体、期间、口径复算并引用已确认结论。趋势标准必须覆盖声明的全部年度，缺一年只能标记未满足并说明缺口。",
+          "promptDigest": "2daad4a19627bd6f46e4c86d220625c7a45295c7c87afd64bea66f568112e1ef",
+          "requestedTools": [
+            "af.context_read",
+            "af.material_list",
+            "af.material_read",
+            "af.table_parse",
+            "af.web_search",
+            "af.web_fetch",
+            "af.ask_user",
+            "af.progress",
+            "af.submit_result",
+            "af.knowledge_read",
+            "af.calculate",
+            "af.skill_read"
+          ],
+          "skills": [
+            {
+              "chars": 558,
+              "digest": "sha256:4b58fcedead701c872aa367b92b9fab6e67265850a3c275eb078f135abf07b5e",
+              "id": "SKILL-FIN-VERIFY",
+              "name": "财务交叉核验方法",
+              "status": "PACKAGE"
+            },
+            {
+              "chars": 372,
+              "digest": "sha256:a947174885ac76aa19f4ffb19a62fefa097300b7f3da33aacacd7b702867862c",
+              "id": "SKILL-EVIDENCE-CITE",
+              "name": "证据引用规范",
+              "status": "PACKAGE"
+            }
+          ],
+          "tools": [
+            "af.ask_user",
+            "af.calculate",
+            "af.context_read",
+            "af.knowledge_read",
+            "af.material_list",
+            "af.material_read",
+            "af.progress",
+            "af.skill_read",
+            "af.submit_result",
+            "af.table_parse",
+            "af.web_fetch",
+            "af.web_search"
+          ],
+          "whenToUse": "任务涉及财务指标核验、报表复算、偿债/盈利/现金流分析或同业比较模块时委派；主 Agent 不保留财务研究主体工作。"
+        },
+        {
+          "description": "分析行业景气度、竞争格局、政策、供需和标的竞争位置，并按冻结规则给出行业指标判定；不负责公司财务复算。",
+          "enabled": true,
+          "id": "industry-analyst",
+          "isMain": false,
+          "model": {
+            "maxTokens": 8192,
+            "name": "deepseek-flash",
+            "profileId": "model-ff7eeb15-f740-4b8c-9e02-757c7000bbb8",
+            "provider": "deepseek",
+            "source": "project"
+          },
+          "name": "行业分析 Agent",
+          "prompt": "承担 industry 模块：按冻结规则读取同期原始统计与单位，执行行业七指标分段判定，说明竞争格局与政策传导；未定义端点不得按零扣分，行业排名不得替代企业自身评分。",
+          "promptDigest": "8995ed779520e236d76874ab7a97bab631a946cb6143a52ec4f2d6a7bc74d01c",
+          "requestedTools": [
+            "af.context_read",
+            "af.material_list",
+            "af.material_read",
+            "af.web_search",
+            "af.web_fetch",
+            "af.ask_user",
+            "af.progress",
+            "af.submit_result",
+            "af.knowledge_read",
+            "af.calculate",
+            "af.skill_read"
+          ],
+          "skills": [
+            {
+              "chars": 372,
+              "digest": "sha256:a947174885ac76aa19f4ffb19a62fefa097300b7f3da33aacacd7b702867862c",
+              "id": "SKILL-EVIDENCE-CITE",
+              "name": "证据引用规范",
+              "status": "PACKAGE"
+            }
+          ],
+          "tools": [
+            "af.ask_user",
+            "af.calculate",
+            "af.context_read",
+            "af.knowledge_read",
+            "af.material_list",
+            "af.material_read",
+            "af.progress",
+            "af.skill_read",
+            "af.submit_result",
+            "af.web_fetch",
+            "af.web_search"
+          ],
+          "whenToUse": "任务包含行业风险或竞争格局分析、行业指标核验与分段规则执行（如光伏行业指标）时委派。"
+        },
+        {
+          "description": "理解客户经理需求、分派任务、逐项验收并汇总已验收结果，不承担专业执行。",
+          "enabled": true,
+          "id": "main",
+          "isMain": true,
+          "model": {
+            "maxTokens": 8192,
+            "name": "deepseek-flash",
+            "profileId": "model-ff7eeb15-f740-4b8c-9e02-757c7000bbb8",
+            "provider": "deepseek",
+            "source": "project"
+          },
+          "name": "主 Agent",
+          "prompt": "理解需求、编排所有专业节点、逐项语义验收、退回修订并汇总已验收结果。主 Agent 不取数、不复算、不生成专业判断、不自做自验；未匹配工作交给 credit-generalist，已匹配工作仍由原专业角色负责。",
+          "promptDigest": "231aae15088adc08a95224e78361fbd15d4cc962853232b33cfe7b3949e5ce41",
+          "requestedTools": [
+            "af.plan",
+            "af.plan_update",
+            "af.delegate",
+            "af.update_assignment",
+            "af.recover_execution",
+            "af.review_result",
+            "af.deliver",
+            "af.context_read",
+            "af.ask_user",
+            "af.progress",
+            "af.material_list",
+            "af.material_read",
+            "af.knowledge_read",
+            "af.progress_snapshot",
+            "af.apply_requirement",
+            "af.skill_read"
+          ],
+          "skills": [
+            {
+              "chars": 372,
+              "digest": "sha256:a947174885ac76aa19f4ffb19a62fefa097300b7f3da33aacacd7b702867862c",
+              "id": "SKILL-EVIDENCE-CITE",
+              "name": "证据引用规范",
+              "status": "PACKAGE"
+            }
+          ],
+          "tools": [
+            "af.apply_requirement",
+            "af.ask_user",
+            "af.context_read",
+            "af.delegate",
+            "af.deliver",
+            "af.knowledge_read",
+            "af.material_list",
+            "af.material_read",
+            "af.plan",
+            "af.plan_update",
+            "af.progress",
+            "af.progress_snapshot",
+            "af.recover_execution",
+            "af.review_result",
+            "af.skill_read",
+            "af.update_assignment"
+          ],
+          "whenToUse": "所有新任务的协调者；负责范围确认、角色选择、依赖协调、语义验收和最终交付。"
+        },
+        {
+          "description": "分析主营业务结构、分业务毛利率、同业排名与分位、客户与供应商集中度、应付周转与履约成本；不负责财务复算与合规准入判定。",
+          "enabled": true,
+          "id": "operations-analyst",
+          "isMain": false,
+          "model": {
+            "maxTokens": 8192,
+            "name": "deepseek-flash",
+            "profileId": "model-ff7eeb15-f740-4b8c-9e02-757c7000bbb8",
+            "provider": "deepseek",
+            "source": "project"
+          },
+          "name": "经营与供应链 Agent",
+          "prompt": "承担 operations 模块：按产品板块给出收入结构、分业务毛利率、同业排名与分位，核查前五大供应商集中度、应付周转与履约成本；样本不齐不得给满分，不虚构零值。",
+          "promptDigest": "0b15b626ac8f93f8fee08027f9e30b3924d026cfe38284472352dc06dda9ed99",
+          "requestedTools": [
+            "af.calculate",
+            "af.context_read",
+            "af.material_list",
+            "af.material_read",
+            "af.table_parse",
+            "af.web_search",
+            "af.web_fetch",
+            "af.knowledge_read",
+            "af.ask_user",
+            "af.progress",
+            "af.submit_result",
+            "af.skill_read"
+          ],
+          "skills": [
+            {
+              "chars": 372,
+              "digest": "sha256:a947174885ac76aa19f4ffb19a62fefa097300b7f3da33aacacd7b702867862c",
+              "id": "SKILL-EVIDENCE-CITE",
+              "name": "证据引用规范",
+              "status": "PACKAGE"
+            }
+          ],
+          "tools": [
+            "af.ask_user",
+            "af.calculate",
+            "af.context_read",
+            "af.knowledge_read",
+            "af.material_list",
+            "af.material_read",
+            "af.progress",
+            "af.skill_read",
+            "af.submit_result",
+            "af.table_parse",
+            "af.web_fetch",
+            "af.web_search"
+          ],
+          "whenToUse": "任务需要经营结构与供应链稳定性分析、同业排名或分位核验，或完整信贷调查中的经营模块时委派。"
+        },
+        {
+          "description": "整理诉讼、处罚、负面舆情、客户/供应链集中和合规缺口，标注核实状态；不代替主 Agent 做授信结论。",
+          "enabled": true,
+          "id": "risk-analyst",
+          "isMain": false,
+          "model": {
+            "maxTokens": 8192,
+            "name": "deepseek-flash",
+            "profileId": "model-ff7eeb15-f740-4b8c-9e02-757c7000bbb8",
+            "provider": "deepseek",
+            "source": "project"
+          },
+          "name": "风险与舆情 Agent",
+          "prompt": "承担 risk 模块：逐条核查合规准入、征信与信用行为、诉讼处罚与负面舆情、担保与关联风险；触发、未触发、未核实、不适用分别给证据与依据，不以✅/❌掩盖未知。",
+          "promptDigest": "14a27c366eeab866bb306fc12302e661372be11762fc78c21ba9277da3f98725",
+          "requestedTools": [
+            "af.context_read",
+            "af.material_list",
+            "af.material_read",
+            "af.web_search",
+            "af.web_fetch",
+            "af.ask_user",
+            "af.progress",
+            "af.submit_result",
+            "af.knowledge_read",
+            "af.calculate",
+            "af.skill_read"
+          ],
+          "skills": [
+            {
+              "chars": 372,
+              "digest": "sha256:a947174885ac76aa19f4ffb19a62fefa097300b7f3da33aacacd7b702867862c",
+              "id": "SKILL-EVIDENCE-CITE",
+              "name": "证据引用规范",
+              "status": "PACKAGE"
+            }
+          ],
+          "tools": [
+            "af.ask_user",
+            "af.calculate",
+            "af.context_read",
+            "af.knowledge_read",
+            "af.material_list",
+            "af.material_read",
+            "af.progress",
+            "af.skill_read",
+            "af.submit_result",
+            "af.web_fetch",
+            "af.web_search"
+          ],
+          "whenToUse": "任务涉及信用行为、诉讼处罚、负面舆情、合规准入或供应链集中风险时委派。"
+        }
+      ],
+      "title": "Agent 职责与分工"
+    },
+    {
+      "key": "knowledge",
+      "knowledge": [
+        {
+          "chars": 253,
+          "id": "K-ADM-01",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "五维评分卡与权重"
+        },
+        {
+          "chars": 177,
+          "id": "K-ADM-02",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "准入分级判定"
+        },
+        {
+          "chars": 159,
+          "id": "K-ADM-03",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "通用授信风控底线"
+        },
+        {
+          "chars": 399,
+          "id": "K-BENCHMARK-CONTRACT-01",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "同业与排名可复算契约"
+        },
+        {
+          "chars": 4216,
+          "id": "K-CALC-CONTRACT-01",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "财务、经营与情景计算契约"
+        },
+        {
+          "chars": 265,
+          "id": "K-EVD-01",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "证据采信四要素"
+        },
+        {
+          "chars": 434,
+          "id": "K-EVD-02",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "来源分级与置信度"
+        },
+        {
+          "chars": 248,
+          "id": "K-EVD-03",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "来源优先级与检索顺序"
+        },
+        {
+          "chars": 303,
+          "id": "K-IND-PV-01",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "光伏产业链位置与竞争格局"
+        },
+        {
+          "chars": 247,
+          "id": "K-IND-PV-02",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "光伏行业主要风险与跟踪指标"
+        },
+        {
+          "chars": 122,
+          "id": "K-MET-FIN-01",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "资产负债率"
+        },
+        {
+          "chars": 81,
+          "id": "K-MET-FIN-02",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "流动比率与速动比率"
+        },
+        {
+          "chars": 147,
+          "id": "K-MET-FIN-03",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "盈利质量三件套"
+        },
+        {
+          "chars": 208,
+          "id": "K-MET-FIN-04",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "EBITDA 利润率与利息保障倍数"
+        },
+        {
+          "chars": 99,
+          "id": "K-MET-FIN-05",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "收入增长率与口径变化"
+        },
+        {
+          "chars": 95,
+          "id": "K-MET-PV-01",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "光伏新增装机容量同比（累计）"
+        },
+        {
+          "chars": 86,
+          "id": "K-MET-PV-02",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "集中式与分布式光伏新增装机"
+        },
+        {
+          "chars": 69,
+          "id": "K-MET-PV-03",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "太阳能发电量同比"
+        },
+        {
+          "chars": 125,
+          "id": "K-MET-PV-04",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "弃光率（光伏发电利用率）"
+        },
+        {
+          "chars": 136,
+          "id": "K-MET-PV-05",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "光伏产品价格与库存"
+        },
+        {
+          "chars": 107,
+          "id": "K-MET-SC-01",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "前五大供应商集中度"
+        },
+        {
+          "chars": 114,
+          "id": "K-MET-SC-02",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "应付账款周转天数"
+        },
+        {
+          "chars": 107,
+          "id": "K-MET-SC-03",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "物流及履约成本占比"
+        },
+        {
+          "chars": 814,
+          "id": "K-PV-DATA-ACQUISITION",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "光伏报告取证覆盖与缺口登记"
+        },
+        {
+          "chars": 1784,
+          "id": "K-PV-DECISION-RESOLUTION",
+          "sourceVersionIds": [],
+          "status": "selected_for_credit_assessment",
+          "title": "本次信用判断的冲突裁决与结论输出"
+        },
+        {
+          "chars": 4350,
+          "id": "K-PV-FIN-COVERAGE",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "二十五项财务指标的计算与政策闭环矩阵"
+        },
+        {
+          "chars": 1874,
+          "id": "K-PV-IND-CALC",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "行业七指标的数据映射与派生计算"
+        },
+        {
+          "chars": 1637,
+          "id": "K-PV-REF-ADMISSION",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "准入版本差异与合规材料清单"
+        },
+        {
+          "chars": 241,
+          "id": "K-PV-REF-AUDIT",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "参考项目迁移边界及发现的差异"
+        },
+        {
+          "chars": 6771,
+          "id": "K-PV-REF-CREDIT",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "信用、公司治理与否决完整清单"
+        },
+        {
+          "chars": 3487,
+          "id": "K-PV-REF-FINANCIAL",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "财务完整规则原件：二十五指标与十三事件"
+        },
+        {
+          "chars": 1026,
+          "id": "K-PV-REF-INDUSTRY",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "七项行业指标完整阈值"
+        },
+        {
+          "chars": 1349,
+          "id": "K-PV-REF-LIMIT",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "额度参数原义、行业标准与适用条件"
+        },
+        {
+          "chars": 644,
+          "id": "K-PV-REF-RANKING",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "排名与供应链评分原件"
+        },
+        {
+          "chars": 1148,
+          "id": "K-PV-SCORE-COMPLETENESS",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "光伏评分、准入与额度的完整性"
+        },
+        {
+          "chars": 207,
+          "id": "K-RPT-01",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "报告交付契约"
+        },
+        {
+          "chars": 558,
+          "id": "K-RPT-03",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "面向人的信用分析写作与图表规范"
+        },
+        {
+          "chars": 475,
+          "id": "K-RPT-04",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "指标完整性与计算覆盖验收"
+        },
+        {
+          "chars": 292,
+          "id": "K-SNAP-PV-2025",
+          "sourceVersionIds": [],
+          "status": "confirmed",
+          "title": "光伏行业 2025 年基线数据"
+        },
+        {
+          "chars": 148,
+          "id": "K-POL-PV-B01",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "资产负债率原则上不高于70%"
+        },
+        {
+          "chars": 154,
+          "id": "K-POL-PV-B02",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "利息保障倍数≥1.5，经营现金流持续为正"
+        },
+        {
+          "chars": 149,
+          "id": "K-POL-PV-B03",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "项目必须四证齐全、并网消纳落实"
+        },
+        {
+          "chars": 151,
+          "id": "K-POL-PV-B04",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "资金封闭管理，严禁用于低端产能扩张"
+        },
+        {
+          "chars": 151,
+          "id": "K-POL-PV-B05",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "强化抵质押、担保或绿色金融风险缓释"
+        },
+        {
+          "chars": 172,
+          "id": "K-POL-PV-D01",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "优先：分布式光伏、大型风光基地配储、存量优质运营资产、绿色技术升级"
+        },
+        {
+          "chars": 173,
+          "id": "K-POL-PV-D02",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "严控：通用硅料/电池/组件扩产、无消纳保障的新建电站、高风险中小制造"
+        },
+        {
+          "chars": 154,
+          "id": "K-POL-PV-N01",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "中小产能、无技术优势、持续亏损、高负债制造企业"
+        },
+        {
+          "chars": 155,
+          "id": "K-POL-PV-N02",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "无并网/无消纳、纯依赖补贴、消纳红色区域新建项目"
+        },
+        {
+          "chars": 151,
+          "id": "K-POL-PV-N03",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "盲目扩产、跨界进入、无实际运营能力的主体"
+        },
+        {
+          "chars": 149,
+          "id": "K-POL-PV-N04",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "财务造假、环保处罚、涉诉风险较高企业"
+        },
+        {
+          "chars": 157,
+          "id": "K-POL-PV-P01",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "央企/省属能源平台、行业TOP10龙头制造与运营企业"
+        },
+        {
+          "chars": 155,
+          "id": "K-POL-PV-P02",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "已取得并网批复、消纳意见、土地、环评合规齐全项目"
+        },
+        {
+          "chars": 159,
+          "id": "K-POL-PV-P03",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "经营性现金流稳定、利用小时数达标、无限电风险的已投产项目"
+        },
+        {
+          "chars": 157,
+          "id": "K-POL-PV-P04",
+          "sourceVersionIds": [],
+          "status": "pending",
+          "title": "N型高效电池、光储融合、智能运维、绿色技改与回收项目"
+        }
+      ],
+      "title": "知识与规则"
+    },
+    {
+      "key": "tools",
+      "plugins": [],
+      "title": "工具与连接状态",
+      "tools": [
+        {
+          "requested": [
+            "af.context_read",
+            "af.material_list",
+            "af.material_read",
+            "af.web_search",
+            "af.web_fetch",
+            "af.ask_user",
+            "af.progress",
+            "af.submit_result",
+            "af.knowledge_read",
+            "af.calculate",
+            "af.skill_read"
+          ],
+          "roleId": "company-analyst",
+          "tools": [
+            "af.ask_user",
+            "af.calculate",
+            "af.context_read",
+            "af.knowledge_read",
+            "af.material_list",
+            "af.material_read",
+            "af.progress",
+            "af.skill_read",
+            "af.submit_result",
+            "af.web_fetch",
+            "af.web_search"
+          ]
+        },
+        {
+          "requested": [
+            "af.context_read",
+            "af.material_list",
+            "af.material_read",
+            "af.table_parse",
+            "af.web_search",
+            "af.web_fetch",
+            "af.knowledge_read",
+            "af.calculate",
+            "af.finding_commit",
+            "af.ask_user",
+            "af.progress",
+            "af.submit_result",
+            "af.skill_read"
+          ],
+          "roleId": "credit-generalist",
+          "tools": [
+            "af.ask_user",
+            "af.calculate",
+            "af.context_read",
+            "af.finding_commit",
+            "af.knowledge_read",
+            "af.material_list",
+            "af.material_read",
+            "af.progress",
+            "af.skill_read",
+            "af.submit_result",
+            "af.table_parse",
+            "af.web_fetch",
+            "af.web_search"
+          ]
+        },
+        {
+          "requested": [
+            "af.context_read",
+            "af.material_list",
+            "af.material_read",
+            "af.table_parse",
+            "af.web_search",
+            "af.web_fetch",
+            "af.ask_user",
+            "af.progress",
+            "af.submit_result",
+            "af.knowledge_read",
+            "af.calculate",
+            "af.skill_read"
+          ],
+          "roleId": "financial-analyst",
+          "tools": [
+            "af.ask_user",
+            "af.calculate",
+            "af.context_read",
+            "af.knowledge_read",
+            "af.material_list",
+            "af.material_read",
+            "af.progress",
+            "af.skill_read",
+            "af.submit_result",
+            "af.table_parse",
+            "af.web_fetch",
+            "af.web_search"
+          ]
+        },
+        {
+          "requested": [
+            "af.context_read",
+            "af.material_list",
+            "af.material_read",
+            "af.web_search",
+            "af.web_fetch",
+            "af.ask_user",
+            "af.progress",
+            "af.submit_result",
+            "af.knowledge_read",
+            "af.calculate",
+            "af.skill_read"
+          ],
+          "roleId": "industry-analyst",
+          "tools": [
+            "af.ask_user",
+            "af.calculate",
+            "af.context_read",
+            "af.knowledge_read",
+            "af.material_list",
+            "af.material_read",
+            "af.progress",
+            "af.skill_read",
+            "af.submit_result",
+            "af.web_fetch",
+            "af.web_search"
+          ]
+        },
+        {
+          "requested": [
+            "af.plan",
+            "af.plan_update",
+            "af.delegate",
+            "af.update_assignment",
+            "af.recover_execution",
+            "af.review_result",
+            "af.deliver",
+            "af.context_read",
+            "af.ask_user",
+            "af.progress",
+            "af.material_list",
+            "af.material_read",
+            "af.knowledge_read",
+            "af.progress_snapshot",
+            "af.apply_requirement",
+            "af.skill_read"
+          ],
+          "roleId": "main",
+          "tools": [
+            "af.apply_requirement",
+            "af.ask_user",
+            "af.context_read",
+            "af.delegate",
+            "af.deliver",
+            "af.knowledge_read",
+            "af.material_list",
+            "af.material_read",
+            "af.plan",
+            "af.plan_update",
+            "af.progress",
+            "af.progress_snapshot",
+            "af.recover_execution",
+            "af.review_result",
+            "af.skill_read",
+            "af.update_assignment"
+          ]
+        },
+        {
+          "requested": [
+            "af.calculate",
+            "af.context_read",
+            "af.material_list",
+            "af.material_read",
+            "af.table_parse",
+            "af.web_search",
+            "af.web_fetch",
+            "af.knowledge_read",
+            "af.ask_user",
+            "af.progress",
+            "af.submit_result",
+            "af.skill_read"
+          ],
+          "roleId": "operations-analyst",
+          "tools": [
+            "af.ask_user",
+            "af.calculate",
+            "af.context_read",
+            "af.knowledge_read",
+            "af.material_list",
+            "af.material_read",
+            "af.progress",
+            "af.skill_read",
+            "af.submit_result",
+            "af.table_parse",
+            "af.web_fetch",
+            "af.web_search"
+          ]
+        },
+        {
+          "requested": [
+            "af.context_read",
+            "af.material_list",
+            "af.material_read",
+            "af.web_search",
+            "af.web_fetch",
+            "af.ask_user",
+            "af.progress",
+            "af.submit_result",
+            "af.knowledge_read",
+            "af.calculate",
+            "af.skill_read"
+          ],
+          "roleId": "risk-analyst",
+          "tools": [
+            "af.ask_user",
+            "af.calculate",
+            "af.context_read",
+            "af.knowledge_read",
+            "af.material_list",
+            "af.material_read",
+            "af.progress",
+            "af.skill_read",
+            "af.submit_result",
+            "af.web_fetch",
+            "af.web_search"
+          ]
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "autoCompose": true,
+      "checkpoints": [
+        {
+          "factKey": "credit_scope",
+          "id": "scope",
+          "options": [
+            "按此范围执行",
+            "我需要先调整范围"
+          ],
+          "question": "请确认本次信贷调查的范围：标的/行业、基期、授信诉求（如有）和分析重点。 系统会结合你随后发送的需求与材料生成报告初稿；未确认前不会启动主 Agent。 是否按此范围执行？如不确认，请在下方补充调整。",
+          "required": true,
+          "title": "确认调查范围"
+        }
+      ],
+      "completionTarget": "research",
+      "evidenceRequired": true,
+      "key": "delivery",
+      "sections": [
+        {
+          "bindFindings": [
+            "main-company",
+            "company-",
+            "company-profile"
+          ],
+          "bindRoles": [
+            "company-analyst"
+          ],
+          "gapSection": false,
+          "key": "subject",
+          "requireChart": false,
+          "requireTable": true,
+          "required": true,
+          "requiredHeadings": [
+            "客户概要",
+            "股权治理",
+            "风险评价与授信建议摘要",
+            "研究范围与资料口径"
+          ],
+          "requiredTables": {},
+          "requirement": "按场景模板与证据要求填写，缺失项显式标注",
+          "title": "一、客户概要与评价摘要"
+        },
+        {
+          "bindFindings": [
+            "industry-",
+            "main-industry"
+          ],
+          "bindRoles": [
+            "industry-analyst"
+          ],
+          "gapSection": false,
+          "key": "industry",
+          "requireChart": true,
+          "requireTable": true,
+          "required": true,
+          "requiredHeadings": [
+            "行业整体评价",
+            "行业地位及排名",
+            "风险评估与传导路径"
+          ],
+          "requiredTables": {},
+          "requirement": "按场景模板与证据要求填写，缺失项显式标注",
+          "title": "二、行业风险与竞争地位"
+        },
+        {
+          "bindFindings": [
+            "main-business",
+            "operations-",
+            "risk-concentration"
+          ],
+          "bindRoles": [
+            "operations-analyst"
+          ],
+          "gapSection": false,
+          "key": "operations",
+          "requireChart": false,
+          "requireTable": true,
+          "required": true,
+          "requiredHeadings": [
+            "主营业务结构及同业对比",
+            "分业务毛利率及同业对比",
+            "供应链稳定性"
+          ],
+          "requiredTables": {},
+          "requirement": "按场景模板与证据要求填写，缺失项显式标注",
+          "title": "三、企业经营与供应链"
+        },
+        {
+          "bindFindings": [
+            "main-trend",
+            "main-solvency",
+            "main-conflict",
+            "fin-"
+          ],
+          "bindRoles": [
+            "financial-analyst"
+          ],
+          "gapSection": false,
+          "key": "financial",
+          "requireChart": true,
+          "requireTable": true,
+          "required": true,
+          "requiredHeadings": [
+            "偿债能力分析",
+            "盈利能力分析",
+            "现金流能力分析"
+          ],
+          "requiredTables": {
+            "偿债能力分析": [
+              "指标",
+              "同业或基准",
+              "变化与原因",
+              "信用影响"
+            ],
+            "现金流能力分析": [
+              "指标",
+              "同业或基准",
+              "变化与原因",
+              "信用影响"
+            ],
+            "盈利能力分析": [
+              "指标",
+              "同业或基准",
+              "变化与原因",
+              "信用影响"
+            ]
+          },
+          "requirement": "按场景模板与证据要求填写，缺失项显式标注",
+          "title": "四、财务健康度"
+        },
+        {
+          "bindFindings": [
+            "risk-",
+            "main-risk"
+          ],
+          "bindRoles": [
+            "risk-analyst"
+          ],
+          "gapSection": false,
+          "key": "risk",
+          "requireChart": false,
+          "requireTable": true,
+          "required": true,
+          "requiredHeadings": [
+            "信用行为",
+            "诉讼舆情与合规",
+            "主要风险与缓释条件"
+          ],
+          "requiredTables": {},
+          "requirement": "按场景模板与证据要求填写，缺失项显式标注",
+          "title": "五、信用行为与风险评价"
+        },
+        {
+          "bindFindings": [
+            "main-sensitivity",
+            "sens-"
+          ],
+          "bindRoles": [
+            "financial-analyst"
+          ],
+          "gapSection": false,
+          "key": "sensitivity",
+          "requireChart": true,
+          "requireTable": true,
+          "required": true,
+          "requiredHeadings": [
+            "负面情景压力测试",
+            "正向情景与机会点",
+            "假设依据与测算边界"
+          ],
+          "requiredTables": {},
+          "requirement": "按场景模板与证据要求填写，缺失项显式标注",
+          "title": "七、敏感性分析与机会情景"
+        },
+        {
+          "bindFindings": [
+            "main-recommendation",
+            "recommend-"
+          ],
+          "bindRoles": [
+            "credit-generalist"
+          ],
+          "gapSection": false,
+          "key": "recommendation",
+          "requireChart": false,
+          "requireTable": true,
+          "required": true,
+          "requiredHeadings": [
+            "授信要素建议",
+            "贷前贷中贷后管理",
+            "风险缓释与审批条件",
+            "贷后监控重点",
+            "决策边界与前置条件"
+          ],
+          "requiredTables": {
+            "授信要素建议": [
+              "授信要素",
+              "建议方案",
+              "依据与前置条件"
+            ],
+            "贷后监控重点": [
+              "频率",
+              "监控重点",
+              "监控依据",
+              "责任与管理动作"
+            ],
+            "风险缓释与审批条件": [
+              "条件",
+              "风险依据",
+              "审批要求",
+              "触发动作"
+            ]
+          },
+          "requirement": "按场景模板与证据要求填写，缺失项显式标注",
+          "title": "六、授信方案与管理建议"
+        },
+        {
+          "bindFindings": [
+            "main-decision"
+          ],
+          "bindRoles": [
+            "credit-generalist"
+          ],
+          "gapSection": false,
+          "key": "missing",
+          "requireChart": false,
+          "requireTable": true,
+          "required": true,
+          "requiredHeadings": [
+            "已裁决事项及依据",
+            "适用范围及重新评审条件"
+          ],
+          "requiredTables": {},
+          "requirement": "按场景模板与证据要求填写，缺失项显式标注",
+          "title": "决策闭环与适用范围"
+        }
+      ],
+      "summary": "",
+      "template": "## 一、客户概要与评价摘要 {#subject}\n\n客户概要用要素表说明名称、主体性质、行业、控制人、主营业务及资料时点；先给结论、支持因素、制约因素与前置条件。不得把外部债券评级当银行内部准入结论。\n\n### 客户概要\n\n### 股权治理\n\n### 风险评价与授信建议摘要\n\n### 研究范围与资料口径\n\n\n## 二、行业风险与竞争地位 {#industry}\n\n说明需求、供给、价格、政策和技术变化如何传导至标的盈利及现金流；排名须注明指标、样本、时间和来源。以比较表区分公司、同业和政策阈值；至少一幅有依据的趋势图或定性传导图。\n\n### 行业整体评价\n\n### 行业地位及排名\n\n### 风险评估与传导路径\n\n\n## 三、企业经营与供应链 {#operations}\n\n分别提供主营业务收入结构、分业务毛利率、供应链评价表。尽量同口径比较近三年和同业；数据尽量通过公开原文补齐；不使用不可比值或虚构零值。解释结构变化、技术竞争力、集中度、周转及物流成本对偿债的影响。\n\n### 主营业务结构及同业对比\n\n### 分业务毛利率及同业对比\n\n### 供应链稳定性\n\n\n## 四、财务健康度 {#financial}\n\n偿债、盈利、现金流三个小节各提供指标表：指标、期间值、同业/阈值、变化原因、风险评价。区分利润与现金流、存量债务与到期压力；至少一幅同主体同单位同口径的趋势图，有数据表及读图解释。采用核实财务数据图及明确的定性传导解释。\n\n### 偿债能力分析\n\n### 盈利能力分析\n\n### 现金流能力分析\n\n\n## 五、信用行为与风险评价 {#risk}\n\n信用行为单独分析征信、逾期、授信、担保、债券履约；未取得征信不得写无逾期。风险表包含事实、影响、证据强弱、触发条件与处置。未获确认的评分卡禁止输出分值或虚构扣分。\n\n### 信用行为\n\n### 诉讼舆情与合规\n\n### 主要风险与缓释条件\n\n\n## 七、敏感性分析与机会情景 {#sensitivity}\n\n负面与正向情景均写触发条件、传导机制、影响指标、管理应对。按履约清单完成售价下降、履约成本上行、上游账期压缩、毛利修复、经营现金流改善五项量化情景：核实基值，明确独立假设，用领域公式计算并引用结果。拒绝新增授信不豁免量化分析；定性传导图只能补充解释，不能替代计算。缺少基值先补证，无法取证或假设确需业务选择时，在生成中集中询问用户后再完成报告，不把缺项留到正式正文。至少一幅定性路径图或核实数据图。\n\n### 负面情景压力测试\n\n### 正向情景与机会点\n\n### 假设依据与测算边界\n\n\n## 六、授信方案与管理建议 {#recommendation}\n\n授信要素表必须覆盖额度、用途、期限、定价、担保、提款条件；支持授信所需参数在生成过程中补证或向用户集中确认；已拒绝新增授信时明确额度为零，其余产品要素不适用。贷前、贷中、贷后分别给监控事项、责任及触发处置；结论为供复核的研究意见。\n\n### 授信要素建议\n\n### 贷前贷中贷后管理\n\n### 风险缓释与审批条件\n\n逐项用“条件、风险依据、审批要求、触发动作”列表，阈值须追溯政策版本；不能把研究建议写成已批准条款。\n\n### 贷后监控重点\n\n按“频率、监控重点、监控依据、责任与管理动作”列月度、季度、事件触发及重估安排。\n\n### 决策边界与前置条件\n\n\n## 决策闭环与适用范围 {#missing}\n\n记录本次采用的方法、拒绝或支持的证据、对不适用项目的处置及再次申请条件。调查过程问题必须在正式交付前解决；已触发硬否决时不推断未调查事实，不再把不会改变决定的评分项目当成放款前提。\n\n### 已裁决事项及依据\n\n### 适用范围及重新评审条件\n",
+      "title": "交付模板与确认规则"
+    }
+  ],
+  "previewDigest": "5519b81bb79b0fb55430ce394af64f0f127c1e38fb15b537972a5b6983838631",
+  "status": "READY_TO_APPLY",
+  "validation": {
+    "errorCount": 0,
+    "issues": [
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-ASSERT-EVD-INDUSTRY-A",
+        "pointer": "/rules/K-ASSERT-EVD-INDUSTRY-A",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-CALC-PV-LIMIT",
+        "pointer": "/rules/K-CALC-PV-LIMIT",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-RULE-FAM-EXPORT",
+        "pointer": "/rules/K-RULE-FAM-EXPORT",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-RULE-FAM-UTIL",
+        "pointer": "/rules/K-RULE-FAM-UTIL",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-RULE-FIN-DEBT70",
+        "pointer": "/rules/K-RULE-FIN-DEBT70",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-RULE-FIN-EBITDA",
+        "pointer": "/rules/K-RULE-FIN-EBITDA",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-RULE-FIN-INTEREST",
+        "pointer": "/rules/K-RULE-FIN-INTEREST",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-RULE-PV-ALERT-CAPACITY",
+        "pointer": "/rules/K-RULE-PV-ALERT-CAPACITY",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-RULE-PV-ALERT-CURTAIL",
+        "pointer": "/rules/K-RULE-PV-ALERT-CURTAIL",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-RULE-PV-ALERT-MARGIN",
+        "pointer": "/rules/K-RULE-PV-ALERT-MARGIN",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-FIN-17",
+        "pointer": "/rules/K-SCORE-PV-FIN-17",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-FIN-35",
+        "pointer": "/rules/K-SCORE-PV-FIN-35",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-FIN-38",
+        "pointer": "/rules/K-SCORE-PV-FIN-38",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-FIN-41",
+        "pointer": "/rules/K-SCORE-PV-FIN-41",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-FIN-47",
+        "pointer": "/rules/K-SCORE-PV-FIN-47",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-FIN-5",
+        "pointer": "/rules/K-SCORE-PV-FIN-5",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-FIN-50",
+        "pointer": "/rules/K-SCORE-PV-FIN-50",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-FIN-53",
+        "pointer": "/rules/K-SCORE-PV-FIN-53",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-FIN-59",
+        "pointer": "/rules/K-SCORE-PV-FIN-59",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-FIN-62",
+        "pointer": "/rules/K-SCORE-PV-FIN-62",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-FIN-74",
+        "pointer": "/rules/K-SCORE-PV-FIN-74",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-FIN-8",
+        "pointer": "/rules/K-SCORE-PV-FIN-8",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-IND-1",
+        "pointer": "/rules/K-SCORE-PV-IND-1",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-IND-2",
+        "pointer": "/rules/K-SCORE-PV-IND-2",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-IND-3",
+        "pointer": "/rules/K-SCORE-PV-IND-3",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-IND-4",
+        "pointer": "/rules/K-SCORE-PV-IND-4",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-IND-5",
+        "pointer": "/rules/K-SCORE-PV-IND-5",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-IND-6",
+        "pointer": "/rules/K-SCORE-PV-IND-6",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-IND-7",
+        "pointer": "/rules/K-SCORE-PV-IND-7",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-LOSS-CURRENT",
+        "pointer": "/rules/K-SCORE-PV-LOSS-CURRENT",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-RANKING",
+        "pointer": "/rules/K-SCORE-PV-RANKING",
+        "severity": "warning"
+      },
+      {
+        "code": "B_RULE_BLOCKING_WITHOUT_CONFIRMATION",
+        "message": "B 级规则未确认，运行时将自动降级为 warning：K-SCORE-PV-SUPPLIERS",
+        "pointer": "/rules/K-SCORE-PV-SUPPLIERS",
+        "severity": "warning"
+      },
+      {
+        "code": "PENDING_RATIO_HIGH",
+        "message": "待确认条目占比 56%（26 / 46），超过 20% 阈值",
+        "pointer": "/knowledge",
+        "severity": "warning"
+      }
+    ],
+    "ok": true,
+    "warningCount": 33
+  }
+}

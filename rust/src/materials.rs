@@ -86,6 +86,8 @@ pub fn upload_by_actor(
             }));
         }
     }
+    let _publication = blobs.publication();
+    crate::deletion::require_live_task(db, task_id)?;
     let (digest, size) = blobs.put_bytes(bytes)?;
     let mime = mime.unwrap_or_else(|| guess_mime(&safe_name)).to_string();
     let now = now_iso();
@@ -214,6 +216,14 @@ pub fn upload_by_actor(
                       WHERE task_id=? AND state='CONFIRMED' AND (evidence_refs LIKE ? OR claims LIKE ?)",
                     params![task_id, format!("%{}%", evidence_id), format!("%{}%", evidence_id)],
                 )?;
+                // Lightweight self results have no plan node, but their input
+                // evidence is subject to the same revision invalidation.
+                affected_results += tx.tx.execute(
+                    "UPDATE execution_results SET review_state='REWORK'
+                      WHERE task_id=? AND plan_node_id IS NULL AND review_state IN ('PENDING','ACCEPTED','VERIFIED')
+                        AND (EXISTS (SELECT 1 FROM json_each(evidence_refs) WHERE value=?) OR frozen LIKE ?)",
+                    params![task_id, evidence_id, format!("%{}%", evidence_id)],
+                )?;
             }
             if affected_results > 0 || affected_findings > 0 {
                 crate::real::revalidate_task_deliveries(&tx.tx, task_id)?;
@@ -287,9 +297,7 @@ pub fn material_text(db: &Db, blobs: &BlobStore, version_id: &str) -> Result<Str
         // PDF text extraction. Keep the raw-bytes fallback so a malformed or
         // scanned PDF still produces a readable error/evidence instead of
         // failing the whole material read.
-        let extracted = std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem(&bytes))
-            .ok()
-            .and_then(Result::ok);
+        let extracted = crate::pdf_text::extract(&bytes).ok();
         if let Some(text) = extracted {
             if !text.trim().is_empty() {
                 if text.len() <= 16 * 1024 * 1024 {

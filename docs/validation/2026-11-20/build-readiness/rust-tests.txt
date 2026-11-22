@@ -1,0 +1,8 @@
+cargo test --manifest-path rust/Cargo.toml
+exit code: 0
+test result: ok. 441 passed; 0 failed; 8 ignored; 0 measured; 0 filtered out; finished in 32.84s
+
+cargo build --manifest-path rust/Cargo.toml
+exit code: 0
+
+8 ignored tests are not counted as passed. No live model business run was performed.

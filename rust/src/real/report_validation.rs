@@ -68,7 +68,9 @@ fn diagnostics_page(details: &Value, seq: i64, args: &Value) -> Result<Value> {
         out["readDiagnostics"] = if next < total {
             json!({"section":"report_validation","diagnosticsSeq":seq,
                 "issueIndex":index,"offset":next,"limit":limit})
-        } else { Value::Null };
+        } else {
+            Value::Null
+        };
         return Ok(out);
     }
     let section = args["reportSection"].as_str();
@@ -114,9 +116,13 @@ fn diagnostics_page(details: &Value, seq: i64, args: &Value) -> Result<Value> {
     out["readDiagnostics"] = if next < items.len() {
         let mut read = json!({"section":"report_validation","diagnosticsSeq":seq,
             "offset":next,"limit":limit});
-        if let Some(section) = section { read["reportSection"] = json!(section); }
+        if let Some(section) = section {
+            read["reportSection"] = json!(section);
+        }
         read
-    } else { Value::Null };
+    } else {
+        Value::Null
+    };
     out["diagnosticsHint"] = json!("全部诊断已完整持久化。按 issueSummary 分章节局部修复；续读直接使用 readDiagnostics（保留筛选及准确偏移），为 null 表示已读完，不要按请求 limit 推算下一页或为翻页重复预检。detailPaged 项用 issueIndex 按字符分页。修改后需重新预检，旧快照不表示当前验收结果。");
     Ok(out)
 }
@@ -179,18 +185,35 @@ pub(super) fn binding_issue(
     // Exact matches lead; alternatives retain their original dimensions and
     // still require an explicit choice. Never relax the resolver itself.
     let without_finding = selector.rsplit_once('!').map_or(selector, |(s, _)| s);
-    let without_scope = without_finding.rsplit_once('#').map_or(without_finding, |(s, _)| s);
-    matching.sort_by_key(|c| (
-        !crate::report::claim_matches(selector, c),
-        !crate::report::claim_matches(without_finding, c),
-        !crate::report::claim_matches(without_scope, c),
-    ));
-    let bound_matches = selected.iter().filter(|c| crate::report::claim_matches(selector, c)).count();
-    item["bindingStatus"] = json!(if bound_matches > 0 { "ambiguous" }
-        else if available.iter().any(|c| crate::report::claim_matches(selector, c)) { "unbound" }
-        else { "unknown_selector" });
+    let without_scope = without_finding
+        .rsplit_once('#')
+        .map_or(without_finding, |(s, _)| s);
+    matching.sort_by_key(|c| {
+        (
+            !crate::report::claim_matches(selector, c),
+            !crate::report::claim_matches(without_finding, c),
+            !crate::report::claim_matches(without_scope, c),
+        )
+    });
+    let bound_matches = selected
+        .iter()
+        .filter(|c| crate::report::claim_matches(selector, c))
+        .count();
+    item["bindingStatus"] = json!(if bound_matches > 0 {
+        "ambiguous"
+    } else if available
+        .iter()
+        .any(|c| crate::report::claim_matches(selector, c))
+    {
+        "unbound"
+    } else {
+        "unknown_selector"
+    });
     item["candidateCount"] = json!(matching.len());
-    item["exactCandidateCount"] = json!(matching.iter().filter(|c| crate::report::claim_matches(selector, c)).count());
+    item["exactCandidateCount"] = json!(matching
+        .iter()
+        .filter(|c| crate::report::claim_matches(selector, c))
+        .count());
     item["candidates"] = json!(matching.iter().take(8).map(|c| {
         let fid = c["_reportFindingId"].as_str().unwrap_or("");
         json!({"selector":format!("{}@{}#{}!{}",metric,c["period"].as_str().unwrap_or(""),c["scope"].as_str().unwrap_or(""),fid),
@@ -200,16 +223,22 @@ pub(super) fn binding_issue(
     }).collect::<Vec<_>>());
     if matching.is_empty() {
         let base = metric.strip_suffix(".latest").unwrap_or(metric);
-        let related: std::collections::BTreeSet<_> = available.iter()
-            .filter_map(|c|c["metric"].as_str())
-            .filter(|m| *m == base || m.strip_prefix(base).is_some_and(|tail|tail.starts_with('.')))
+        let related: std::collections::BTreeSet<_> = available
+            .iter()
+            .filter_map(|c| c["metric"].as_str())
+            .filter(|m| {
+                *m == base
+                    || m.strip_prefix(base)
+                        .is_some_and(|tail| tail.starts_with('.'))
+            })
             .collect();
         item["relatedMetrics"] = json!(related.into_iter().take(8).collect::<Vec<_>>());
     }
     item["read"] = json!({"section":"findings","claimSelector":metric,"offset":0,"limit":8});
     item["repairAction"] = json!("核对候选的主体、期间、口径、单位及情景后显式选择准确 selector，并将对应 findingId 绑定本章。候选不是自动裁决；无候选时先核对 relatedMetrics 或取证，不要重写整章或重算已有结果。");
     item["dependencyDigest"] = json!(crate::scenario::digest_text(
-        &json!({"selector":selector,"claims":selected}).to_string()));
+        &json!({"selector":selector,"claims":selected}).to_string()
+    ));
     item
 }
 
@@ -272,22 +301,39 @@ pub(super) fn semantic_issues(section: &Value, findings: &[&Value], body: &str) 
             // A row label can qualify a later status cell only when all bound
             // cells describe this metric. Never combine different metrics.
             let row_metric = text.trim_start().starts_with('|')
-                && text.split('|').nth(1).is_some_and(|label| names.iter().any(|n| label.to_lowercase().contains(n)))
-                && tokens.captures_iter(text).all(|cap| crate::report::resolve_claim(cap[1].trim(), &claims)
-                    .is_ok_and(|c| c["metric"] == claim["metric"]));
+                && text
+                    .split('|')
+                    .nth(1)
+                    .is_some_and(|label| names.iter().any(|n| label.to_lowercase().contains(n)))
+                && tokens.captures_iter(text).all(|cap| {
+                    crate::report::resolve_claim(cap[1].trim(), &claims)
+                        .is_ok_and(|c| c["metric"] == claim["metric"])
+                });
             text.split(|ch| matches!(ch, '。' | '！' | '？' | '；' | ';' | '，' | ','))
                 .find(|clause| {
                     let lower = clause.to_lowercase();
                     // Missing peer data says nothing about borrower data.
                     // An explicit borrower/claim reference takes precedence.
-                    let peer = ["同业", "同行", "可比公司", "可比企业"].iter().any(|s|clause.contains(s));
+                    let peer = ["同业", "同行", "可比公司", "可比企业"]
+                        .iter()
+                        .any(|s| clause.contains(s));
                     let entity = claim["entity"].as_str().unwrap_or("");
-                    let own = ["本公司", "本企业", "本主体", "借款人"].iter().any(|s|clause.contains(s))
+                    let own = ["本公司", "本企业", "本主体", "借款人"]
+                        .iter()
+                        .any(|s| clause.contains(s))
                         || (!entity.is_empty() && clause.contains(entity))
                         || clause.contains(claim["metric"].as_str().unwrap_or("\0"));
-                    if peer && !own { return false; }
-                    let years: Vec<_> = explicit_years.find_iter(clause).map(|m| m.as_str().trim_end_matches('年')).collect();
-                    if !years.is_empty() && !years.contains(&claim["period"].as_str().unwrap_or("")) {return false;}
+                    if peer && !own {
+                        return false;
+                    }
+                    let years: Vec<_> = explicit_years
+                        .find_iter(clause)
+                        .map(|m| m.as_str().trim_end_matches('年'))
+                        .collect();
+                    if !years.is_empty() && !years.contains(&claim["period"].as_str().unwrap_or(""))
+                    {
+                        return false;
+                    }
                     (row_metric || names.iter().any(|name| lower.contains(name)))
                         && words.iter().any(|word| lower.contains(word))
                 })
@@ -303,55 +349,105 @@ pub(super) fn semantic_issues(section: &Value, findings: &[&Value], body: &str) 
     // A table must not label a monthly-average claim as a single observation.
     // This checks the explicit label, not whether a model's market outlook is
     // plausible; obtaining the correct monthly source remains necessary.
-    let point_label = regex::Regex::new(r"(?:季度末|月末|周末|日)点位|时点值|时点观察|非月均").unwrap();
-    for (line,text) in body.lines().enumerate().filter(|(_,t)| t.trim_start().starts_with('|')) {
-        let refs:Vec<_>=tokens.captures_iter(text).collect();
-        if refs.len()!=1 {continue;}
-        let label=text.split('|').nth(1).unwrap_or("");
-        let Ok(claim)=crate::report::resolve_claim(refs[0][1].trim(),&claims) else {continue};
-        if claim["metric"].as_str().is_some_and(|m|m.ends_with("_monthly_average")) && point_label.is_match(label) {
+    let point_label =
+        regex::Regex::new(r"(?:季度末|月末|周末|日)点位|时点值|时点观察|非月均").unwrap();
+    for (line, text) in body
+        .lines()
+        .enumerate()
+        .filter(|(_, t)| t.trim_start().starts_with('|'))
+    {
+        let refs: Vec<_> = tokens.captures_iter(text).collect();
+        if refs.len() != 1 {
+            continue;
+        }
+        let label = text.split('|').nth(1).unwrap_or("");
+        let Ok(claim) = crate::report::resolve_claim(refs[0][1].trim(), &claims) else {
+            continue;
+        };
+        if claim["metric"]
+            .as_str()
+            .is_some_and(|m| m.ends_with("_monthly_average"))
+            && point_label.is_match(label)
+        {
             let mut item=issue("OBSERVATION_WINDOW_CONFLICT",section,
                 "月均指标被标成单日/期末时点；必须取得真实同口径月均及来源后更新claim，不能只改表头、用少数周点位代替月均或以准入否决豁免此要求");
-            item["line"]=json!(line+1);item["excerpt"]=json!(text);item["selector"]=json!(refs[0][1].trim());
+            item["line"] = json!(line + 1);
+            item["excerpt"] = json!(text);
+            item["selector"] = json!(refs[0][1].trim());
             out.push(item);
         }
     }
-    let change_magnitude = regex::Regex::new(r"(?:毛利|利润|现金流)(减少|增加)\s*\{\{claim:([^}]+)\}\}").unwrap();
-    for (line,text) in body.lines().enumerate() {
+    let change_magnitude =
+        regex::Regex::new(r"(?:毛利|利润|现金流)(减少|增加)\s*\{\{claim:([^}]+)\}\}").unwrap();
+    for (line, text) in body.lines().enumerate() {
         for cap in change_magnitude.captures_iter(text) {
-            let Ok(claim) = crate::report::resolve_claim(cap[2].trim(), &claims) else {continue};
+            let Ok(claim) = crate::report::resolve_claim(cap[2].trim(), &claims) else {
+                continue;
+            };
             let metric = claim["metric"].as_str().unwrap_or("");
-            if metric.starts_with("sensitivity.") && metric.ends_with("_change")
+            if metric.starts_with("sensitivity.")
+                && metric.ends_with("_change")
                 && claim["value"].as_f64().is_some_and(|v| v < 0.)
             {
                 let mut item = issue("SIGNED_CHANGE_AS_MAGNITUDE",section,
                     "已带负号的情景变化值不能写成增加/减少幅度；使用“变化为”保留原值符号，或先计算有依据的正幅度，避免双重负号");
-                item["line"]=json!(line+1); item["excerpt"]=json!(&cap[0]);
-                item["selector"]=json!(cap[2].trim()); out.push(item);
+                item["line"] = json!(line + 1);
+                item["excerpt"] = json!(&cap[0]);
+                item["selector"] = json!(cap[2].trim());
+                out.push(item);
             }
         }
     }
     // Only a single growth observation in a table row is unambiguous.
     // A policy's positive/negative orientation is not a factual trend.
-    let trend = regex::Regex::new(r"(?:投资|资产|收入)(?:仍在|继续|持续|同比|小幅|明显|正在)?(扩张|增长|增加|收缩|下降|减少)").unwrap();
-    for (line, text) in body.lines().enumerate().filter(|(_, t)| t.trim_start().starts_with('|')) {
+    let trend = regex::Regex::new(
+        r"(?:投资|资产|收入)(?:仍在|继续|持续|同比|小幅|明显|正在)?(扩张|增长|增加|收缩|下降|减少)",
+    )
+    .unwrap();
+    for (line, text) in body
+        .lines()
+        .enumerate()
+        .filter(|(_, t)| t.trim_start().starts_with('|'))
+    {
         let refs: Vec<_> = tokens.captures_iter(text).collect();
-        if refs.len() != 1 { continue; }
-        let Ok(claim) = crate::report::resolve_claim(refs[0][1].trim(), &claims) else {continue};
+        if refs.len() != 1 {
+            continue;
+        }
+        let Ok(claim) = crate::report::resolve_claim(refs[0][1].trim(), &claims) else {
+            continue;
+        };
         let metric = claim["metric"].as_str().unwrap_or("");
-        let subject = if metric.contains("asset_growth") {"资产"}
-            else if metric.contains("revenue_growth") {"收入"}
-            else if metric.contains("investment") && metric.ends_with("_yoy") {"投资"}
-            else {continue};
-        if !["percent", "ratio"].contains(&crate::calculation::canonical_unit(claim["unit"].as_str().unwrap_or(""))) {continue;}
-        let Some(value) = claim["value"].as_f64() else {continue};
+        let subject = if metric.contains("asset_growth") {
+            "资产"
+        } else if metric.contains("revenue_growth") {
+            "收入"
+        } else if metric.contains("investment") && metric.ends_with("_yoy") {
+            "投资"
+        } else {
+            continue;
+        };
+        if !["percent", "ratio"].contains(&crate::calculation::canonical_unit(
+            claim["unit"].as_str().unwrap_or(""),
+        )) {
+            continue;
+        }
+        let Some(value) = claim["value"].as_f64() else {
+            continue;
+        };
         // Labels such as “销售收入增长率” name a metric, not an increase.
         let interpretation = &text[refs[0].get(0).unwrap().end()..];
         for cap in trend.captures_iter(interpretation) {
             let phrase = cap.get(0).unwrap();
-            if !phrase.as_str().starts_with(subject) {continue;}
+            if !phrase.as_str().starts_with(subject) {
+                continue;
+            }
             let prefix = &interpretation[..phrase.start()];
-            if ["并非", "不是", "不代表", "不能推断", "若", "假设"].iter().any(|p| prefix.ends_with(p)) {continue;}
+            if ["并非", "不是", "不代表", "不能推断", "若", "假设"]
+                .iter()
+                .any(|p| prefix.ends_with(p))
+            {
+                continue;
+            }
             let rising = ["扩张", "增长", "增加"].contains(&&cap[1]);
             if (rising && value <= 0.) || (!rising && value >= 0.) {
                 let mut item = issue("GROWTH_DIRECTION_CONFLICT", section,
@@ -369,30 +465,53 @@ pub(super) fn semantic_issues(section: &Value, findings: &[&Value], body: &str) 
     // operands must resolve to the same metric/entity/scope/unit. A citation
     // does not make a reversed time order or increase/decrease claim correct.
     let comparison = regex::Regex::new(r"(?:由|从)\s*\{\{claim:([^}]+)\}\}\s*(上升至|增长至|升至|增加至|下降至|降至|减少至)\s*\{\{claim:([^}]+)\}\}").unwrap();
-    for (line,text) in body.lines().enumerate() {
+    for (line, text) in body.lines().enumerate() {
         for pair in comparison.captures_iter(text) {
-            let (Ok(before),Ok(after))=(crate::report::resolve_claim(pair[1].trim(),&claims),
-                crate::report::resolve_claim(pair[3].trim(),&claims)) else {continue};
-            if before["metric"]!=after["metric"] || before["entity"]!=after["entity"]
+            let (Ok(before), Ok(after)) = (
+                crate::report::resolve_claim(pair[1].trim(), &claims),
+                crate::report::resolve_claim(pair[3].trim(), &claims),
+            ) else {
+                continue;
+            };
+            if before["metric"] != after["metric"]
+                || before["entity"] != after["entity"]
                 || crate::calculation::canonical_scope(before["scope"].as_str().unwrap_or(""))
-                    !=crate::calculation::canonical_scope(after["scope"].as_str().unwrap_or(""))
+                    != crate::calculation::canonical_scope(after["scope"].as_str().unwrap_or(""))
                 || crate::calculation::canonical_unit(before["unit"].as_str().unwrap_or(""))
-                    !=crate::calculation::canonical_unit(after["unit"].as_str().unwrap_or("")) {continue;}
-            let (Some(a),Some(b))=(before["value"].as_f64(),after["value"].as_f64()) else {continue};
-            let rising=["上升至","增长至","升至","增加至"].contains(&&pair[2]);
-            let reversed=match (before["period"].as_str().and_then(|p|p.parse::<u32>().ok()),
-                after["period"].as_str().and_then(|p|p.parse::<u32>().ok())) {
-                (Some(a),Some(b)) => a>b,
+                    != crate::calculation::canonical_unit(after["unit"].as_str().unwrap_or(""))
+            {
+                continue;
+            }
+            let (Some(a), Some(b)) = (before["value"].as_f64(), after["value"].as_f64()) else {
+                continue;
+            };
+            let rising = ["上升至", "增长至", "升至", "增加至"].contains(&&pair[2]);
+            let reversed = match (
+                before["period"]
+                    .as_str()
+                    .and_then(|p| p.parse::<u32>().ok()),
+                after["period"].as_str().and_then(|p| p.parse::<u32>().ok()),
+            ) {
+                (Some(a), Some(b)) => a > b,
                 _ => false,
             };
-            for (invalid,code,message) in [
-                (reversed,"COMPARISON_PERIOD_REVERSED","增减比较把较晚年度当作起点；请按实际时间顺序引用，并重核变化原因和风险解释"),
-                ((rising && b<=a) || (!rising && b>=a),"COMPARISON_DIRECTION_CONFLICT","增减措辞与两项已核实数值方向冲突；请重核方向和风险解释"),
+            for (invalid, code, message) in [
+                (
+                    reversed,
+                    "COMPARISON_PERIOD_REVERSED",
+                    "增减比较把较晚年度当作起点；请按实际时间顺序引用，并重核变化原因和风险解释",
+                ),
+                (
+                    (rising && b <= a) || (!rising && b >= a),
+                    "COMPARISON_DIRECTION_CONFLICT",
+                    "增减措辞与两项已核实数值方向冲突；请重核方向和风险解释",
+                ),
             ] {
                 if invalid {
-                    let mut item=issue(code,section,message);
-                    item["line"]=json!(line+1);item["excerpt"]=json!(&pair[0]);
-                    item["operands"]=json!([{"selector":pair[1].trim(),"findingId":before["_reportFindingId"],"period":before["period"],"value":a},
+                    let mut item = issue(code, section, message);
+                    item["line"] = json!(line + 1);
+                    item["excerpt"] = json!(&pair[0]);
+                    item["operands"] = json!([{"selector":pair[1].trim(),"findingId":before["_reportFindingId"],"period":before["period"],"value":a},
                         {"selector":pair[3].trim(),"findingId":after["_reportFindingId"],"period":after["period"],"value":b}]);
                     out.push(item);
                 }
@@ -402,29 +521,74 @@ pub(super) fn semantic_issues(section: &Value, findings: &[&Value], body: &str) 
     // Test only explicit multi-year monotonic statements on a single metric
     // row. Sort by observation year, not presentation order (often newest first).
     let monotonic = regex::Regex::new(r"(?:(?:连续三年|三年连续|三年持续|三年[^，。；|]{0,4}逐级|逐年)(上升|增长|抬升|增加|拉长|下降|下滑|回落|减少|缩短))").unwrap();
-    for (line, text) in body.lines().enumerate().filter(|(_, t)| t.trim_start().starts_with('|')) {
-        let Some(direction) = monotonic.captures(text) else {continue};
+    for (line, text) in body
+        .lines()
+        .enumerate()
+        .filter(|(_, t)| t.trim_start().starts_with('|'))
+    {
+        let Some(direction) = monotonic.captures(text) else {
+            continue;
+        };
         let prefix = &text[..direction.get(0).unwrap().start()];
-        if ["不支持","不能推断","不能认定","未呈现","并非","可能","预计","若"].iter().any(|p| prefix.ends_with(p)) {continue;}
+        if [
+            "不支持",
+            "不能推断",
+            "不能认定",
+            "未呈现",
+            "并非",
+            "可能",
+            "预计",
+            "若",
+        ]
+        .iter()
+        .any(|p| prefix.ends_with(p))
+        {
+            continue;
+        }
         let mut points = Vec::new();
         let mut unresolved = false;
         for cap in tokens.captures_iter(text) {
             match crate::report::resolve_claim(cap[1].trim(), &claims) {
                 Ok(c) => points.push(c),
-                Err(_) => {unresolved = true; break;}
+                Err(_) => {
+                    unresolved = true;
+                    break;
+                }
             }
         }
-        if unresolved || points.len() < 3 {continue;}
+        if unresolved || points.len() < 3 {
+            continue;
+        }
         let first = &points[0];
-        if points.iter().any(|c| c["metric"] != first["metric"] || c["entity"] != first["entity"]
-            || crate::calculation::canonical_scope(c["scope"].as_str().unwrap_or("")) != crate::calculation::canonical_scope(first["scope"].as_str().unwrap_or(""))
-            || crate::calculation::canonical_unit(c["unit"].as_str().unwrap_or("")) != crate::calculation::canonical_unit(first["unit"].as_str().unwrap_or(""))) {continue;}
-        let mut observations: Vec<(u32,f64)> = points.iter().filter_map(|c| Some((c["period"].as_str()?.parse().ok()?, c["value"].as_f64()?))).collect();
-        if observations.len() != points.len() {continue;}
+        if points.iter().any(|c| {
+            c["metric"] != first["metric"]
+                || c["entity"] != first["entity"]
+                || crate::calculation::canonical_scope(c["scope"].as_str().unwrap_or(""))
+                    != crate::calculation::canonical_scope(first["scope"].as_str().unwrap_or(""))
+                || crate::calculation::canonical_unit(c["unit"].as_str().unwrap_or(""))
+                    != crate::calculation::canonical_unit(first["unit"].as_str().unwrap_or(""))
+        }) {
+            continue;
+        }
+        let mut observations: Vec<(u32, f64)> = points
+            .iter()
+            .filter_map(|c| Some((c["period"].as_str()?.parse().ok()?, c["value"].as_f64()?)))
+            .collect();
+        if observations.len() != points.len() {
+            continue;
+        }
         observations.sort_by_key(|p| p.0);
-        if observations.windows(2).any(|p| p[0].0 == p[1].0) {continue;}
-        let rising = ["上升","增长","抬升","增加","拉长"].contains(&&direction[1]);
-        if observations.windows(2).any(|p| if rising {p[1].1 <= p[0].1} else {p[1].1 >= p[0].1}) {
+        if observations.windows(2).any(|p| p[0].0 == p[1].0) {
+            continue;
+        }
+        let rising = ["上升", "增长", "抬升", "增加", "拉长"].contains(&&direction[1]);
+        if observations.windows(2).any(|p| {
+            if rising {
+                p[1].1 <= p[0].1
+            } else {
+                p[1].1 >= p[0].1
+            }
+        }) {
             let mut item = issue("MULTI_YEAR_TREND_CONFLICT", section,
                 "同一指标的连续年度数值不支持持续/逐年增减结论；请逐年核对，不把最后两年变化概括成三年趋势");
             item["line"] = json!(line + 1);
@@ -622,7 +786,10 @@ pub(super) fn render(state: &AppState, id: &ExecIdentity, args: &Value) -> Resul
     if args.get("restorePublishedVersionId").is_some() {
         bail!("restorePublishedVersionId 仅用于 stage=true、sections=[] 恢复原稿；未发布任何报告");
     }
-    if args["sections"].as_array().is_some_and(|sections| sections.iter().any(|s| s.get("bodyEdits").is_some())) {
+    if args["sections"]
+        .as_array()
+        .is_some_and(|sections| sections.iter().any(|s| s.get("bodyEdits").is_some()))
+    {
         bail!("bodyEdits 仅用于 stage=true 局部修改；未保存任何修改");
     }
     if args["assessOnly"] == true && args["draft"] == true {
@@ -705,7 +872,9 @@ pub(super) fn render(state: &AppState, id: &ExecIdentity, args: &Value) -> Resul
         if let Some(mut details) = cached.as_ref().filter(|r| r["canPublish"] == true).cloned() {
             details["cached"] = json!(true);
             details["snapshot"] = identity.clone();
-            if args["autoCompose"] != false && auto_compose_authorized(state, &id.task_id, &details)? {
+            if args["autoCompose"] != false
+                && auto_compose_authorized(state, &id.task_id, &details)?
+            {
                 let mut publish = args.clone();
                 publish["assessOnly"] = json!(false);
                 publish["expectedCandidateDigest"] = identity["candidateDigest"].clone();
@@ -729,7 +898,9 @@ pub(super) fn render(state: &AppState, id: &ExecIdentity, args: &Value) -> Resul
         Ok(mut value) => {
             value["snapshot"] = identity.clone();
             if args["assessOnly"] == true && value["canPublish"] == true {
-                if args["autoCompose"] != false && auto_compose_authorized(state, &id.task_id, &value)? {
+                if args["autoCompose"] != false
+                    && auto_compose_authorized(state, &id.task_id, &value)?
+                {
                     // A successful full preflight is the deterministic point
                     // at which an explicitly authorized delivery can converge.
                     // Do not leave publication to another model turn: context
@@ -808,7 +979,11 @@ pub(super) fn render(state: &AppState, id: &ExecIdentity, args: &Value) -> Resul
             // Still return all independent chapter diagnostics, but never hand
             // a running investigation to the user as a repeated-error decision.
             let deferred = awaiting_dependencies(&details);
-            let attempts = if deferred {0} else {no_progress_attempts(&details, &history)};
+            let attempts = if deferred {
+                0
+            } else {
+                no_progress_attempts(&details, &history)
+            };
             details["retryBudgetCharged"] = json!(!deferred);
             if deferred {
                 details["nextAction"] = json!("仍有专业结果或已有用户问题待完成。继续修复不依赖它们的章节；结果验收或用户答复后再完整预检，不反复预检等待状态、不重复提问或委派。");
@@ -890,8 +1065,11 @@ fn no_progress_attempts(current: &Value, history_newest_first: &[Value]) -> usiz
 }
 
 fn awaiting_dependencies(details: &Value) -> bool {
-    details["issues"].as_array().into_iter().flatten()
-        .any(|issue|issue["code"]=="RESULTS_PENDING" || issue["code"]=="USER_DECISION_PENDING")
+    details["issues"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|issue| issue["code"] == "RESULTS_PENDING" || issue["code"] == "USER_DECISION_PENDING")
 }
 
 fn issue_dependency_digest(

@@ -1012,10 +1012,7 @@ fn fetch_http(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
     if is_pdf {
         // Annual reports and exchange filings are usually PDFs, which the
         // DeepSeek Fetch API cannot return and the HTML path would mangle.
-        let extracted = std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem(&bytes))
-            .ok()
-            .and_then(Result::ok)
-            .unwrap_or_default();
+        let extracted = crate::pdf_text::extract(&bytes)?;
         let text = normalise_lines(&extracted);
         if text.chars().count() < 200 {
             bail!(

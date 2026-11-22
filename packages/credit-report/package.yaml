@@ -1,0 +1,25 @@
+apiVersion: af.domain/v1
+id: credit-report
+version: 1.3.1
+title: 完整信贷报告构建契约（模块与标准映射）
+requires:
+  af: ">=1.5"
+  packages: [photovoltaic-credit@^1.6]
+build: build.yaml
+assets:
+  fixtures:
+    - fixtures/financial-operations-normal.json
+    - fixtures/sensitivity-normal.json
+    - fixtures/industry-normal.json
+    - fixtures/limit-normal.json
+    - fixtures/score-segment-1.json
+    - fixtures/score-segment-2.json
+    - fixtures/score-segment-3.json
+    - fixtures/score-segment-4.json
+    - fixtures/score-segment-5.json
+    - fixtures/score-open-boundary-1.json
+    - fixtures/score-open-boundary-2.json
+    - fixtures/score-open-boundary-3.json
+    - fixtures/all-inputs-missing.json
+    - fixtures/threshold-evidence-pass.json
+    - fixtures/threshold-evidence-fail.json

@@ -1,0 +1,3 @@
+2026-11-20T03:14:32.309241Z  INFO imported legacy scenario as current revision scenario=bank-credit-research revision=
+2026-11-20T03:14:32.311848Z  INFO scenario builder task created task=task_f1b6e11c6544
+scenario build valid: bank-credit-research@1.1.0 (assets, roles, fixtures and publication checks passed)

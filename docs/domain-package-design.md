@@ -80,7 +80,7 @@
 
 结构性缺口三项：**无包抽象、无分层（common/family/industry）、无引用闭环（finding 不记规则 ID）**。
 
-> 第 7、8 项已被 `scenario-workspace-implementation.md §7.4 / §14.2` 记录为已知差距，本文与其一致，不另立方案。
+> 第 7、8 项作为已知差距保留，本文不另立方案。
 
 ---
 
@@ -569,7 +569,7 @@ domainPackages:
 
 ---
 
-## 15. 评审响应（2026-11-13，针对 `domain-package-review.md`）
+## 15. 评审响应（2026-11-13）
 
 ### 15.1 逐项处理
 

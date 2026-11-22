@@ -1,0 +1,75 @@
+{
+  "capturedAt": "2026-11-20T11:39:11.803127+00:00",
+  "rust": {
+    "passed": 474,
+    "failed": 0,
+    "ignored": 9,
+    "detail": "Single complete run of latest source; cargo test --bin af-server; final-rust-tests.log."
+  },
+  "typecheck": "passed",
+  "build": "passed",
+  "domainBuild": "passed",
+  "lint": {
+    "errors": 0,
+    "warnings": {
+      "BUILD_PENDING_ASSET_RETAINED": 43,
+      "B_RULE_BLOCKING_WITHOUT_CONFIRMATION": 32,
+      "PENDING_RATIO_HIGH": 1
+    }
+  },
+  "browserRuntime": "browser-runtime-result.json",
+  "endToEnd": "passed_with_recorded_diagnostic_interventions",
+  "findingVersionFix": {
+    "deployed": true,
+    "serverPid": 52286,
+    "rustPassed": 469,
+    "rustFailed": 0,
+    "rustIgnored": 8,
+    "build": "passed",
+    "diffCheck": "passed"
+  },
+  "serverPid": 75290,
+  "outputBudgetAdjustment": "output-budget-adjustment.json",
+  "recoveryReviewFix": {
+    "deployed": true,
+    "serverPid": 59324,
+    "test": "passed",
+    "regression": "470 passed, 0 failed, 8 ignored",
+    "extensionTypecheck": "passed",
+    "extensionBuild": "passed",
+    "serverBuild": "passed"
+  },
+  "moduleRenderingFix": {
+    "deployed": true,
+    "serverPid": 75290,
+    "regression": "472 passed, 0 failed, 9 ignored",
+    "serverBuild": "passed",
+    "realCandidateRender": "passed",
+    "realCandidatePreviewCharts": 3,
+    "finalReportVerified": true
+  },
+  "reopenedTaskRecoveryFix": {
+    "deployed": true,
+    "serverPid": 75290,
+    "health": 200,
+    "currentTaskRecovered": true,
+    "executionId": "exec_33d62bc734fc",
+    "test": "download_requires_a_current_assembly_after_a_node_is_reopened passed",
+    "serverBuild": "passed",
+    "diffCheck": "passed"
+  },
+  "health": 200,
+  "currentPublishedRevision": "rev_47a70153c0bf805c",
+  "caseFrozenRevision": "rev_b4e03eb844d1e5b4",
+  "deliverableId": "dlv_5ae2dc7384e3",
+  "artifactVersionId": "artv_6240b1e20bcd",
+  "taskStatus": "REVIEWING",
+  "deliverableStatus": "READY",
+  "userConfirmed": false,
+  "diagnosticMessages": 12,
+  "unattendedReliabilityValidated": false,
+  "finalCaseVerification": "final-case-verification.json",
+  "finalBrowserVerification": "final-report/browser-results.json",
+  "finalPdfVerification": "final-report/pdf-review.json",
+  "finalRuntimePerformance": "final-runtime-performance.json"
+}

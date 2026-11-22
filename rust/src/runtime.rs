@@ -51,6 +51,10 @@ impl AppState {
 
     pub fn new(config: Config) -> Result<Self> {
         let db = Db::open(&config.data_dir.join("db").join("af.sqlite"))?;
+        let blobs = Arc::new(BlobStore::new(&config.data_dir));
+        let task_fs = Arc::new(TaskFs::new(&config.data_dir));
+        crate::deletion::resume_pending(&db, &blobs, &task_fs)?;
+        crate::deletion::repair_legacy(&db, &blobs, &task_fs)?;
         // Recovery preserves every displayed token; an orphaned stream is not a
         // completed answer. Do this only at runtime startup, never on DB reads.
         db.write(|tx| {
@@ -71,10 +75,9 @@ impl AppState {
                     json!({ "executions": orphaned, "reason": "AF restarted; runtime processes do not survive" }),
                 )?;
             }
+            reconcile_reviewing_deliveries(&tx.tx)?;
             Ok(())
         })?;
-        let blobs = Arc::new(BlobStore::new(&config.data_dir));
-        let task_fs = Arc::new(TaskFs::new(&config.data_dir));
         let config_arc = Arc::new(config.clone());
         let scenarios = Arc::new(crate::scenario::ScenarioService::new(
             config_arc.clone(),
@@ -125,6 +128,19 @@ impl AppState {
     }
 }
 
+/// Older runtimes could reopen a module without invalidating its READY report.
+/// Reconcile those persisted states before supervision decides what to resume.
+pub(crate) fn reconcile_reviewing_deliveries(conn: &rusqlite::Connection) -> Result<()> {
+    let tasks = get_all_json(conn,
+        "SELECT id FROM tasks WHERE status='REVIEWING' AND EXISTS (
+            SELECT 1 FROM deliverables d WHERE d.task_id=tasks.id
+                AND d.status IN ('READY','DELIVERED','NEEDS_REVIEW'))", [])?;
+    for task in tasks {
+        crate::real::revalidate_task_deliveries(conn, task["id"].as_str().unwrap_or(""))?;
+    }
+    Ok(())
+}
+
 fn fallback_scenario() -> Scenario {
     use std::collections::HashMap;
     let mut roles = HashMap::new();
@@ -134,6 +150,7 @@ fn fallback_scenario() -> Scenario {
             prompt: String::new(),
             name: Some("主 Agent".into()),
             description: Some("承接业务任务并组织交付".into()),
+            when_to_use: Some("所有新任务的默认承接者".into()),
             model_profile: None,
             skills: Vec::new(),
             tools: Vec::new(),
@@ -269,9 +286,9 @@ fn commit_fact(
             )
             .unwrap_or(1);
         tx.tx.execute(
-            "INSERT INTO context_entries (id,task_id,key,version,value,source_refs,status,committed_by,created_at)
-             VALUES (?,?,?,?,?, '[]', 'CONFIRMED', 'user', ?)",
-            params![new_id("ctx"), task_id, key, version, value, now_iso()],
+            "INSERT INTO context_entries (id,task_id,key,version,value,source_refs,status,committed_by,requirement_version,created_at)
+             VALUES (?,?,?,?,?, '[]', 'CONFIRMED', 'user', (SELECT requirement_version FROM tasks WHERE id=?), ?)",
+            params![new_id("ctx"), task_id, key, version, value, task_id, now_iso()],
         )?;
         tx.tx.execute(
             "UPDATE tasks SET context_version=context_version+1, updated_at=? WHERE id=?",
@@ -517,6 +534,8 @@ pub fn confirm_report(
     user_id: &str,
     version_id: &str,
 ) -> Result<()> {
+    let legacy_delivery = crate::real::task_delivery_flow(state, task_id)?.0 == "legacy";
+    crate::real::verify_delivery_artifact(state, task_id, version_id)?;
     state.db.write(|tx| {
         let task_status: String = tx
             .tx
@@ -527,7 +546,10 @@ pub fn confirm_report(
             return Err(anyhow!("task is stopped"));
         }
         // Re-check adopted modules and recursive dependencies inside the
-        // confirmation transaction. A READY label alone is not proof.
+        // confirmation transaction. A READY label alone is not proof. The
+        // assembly stage is part of that proof: it may have been invalidated
+        // or superseded after the preflight check.
+        crate::real::require_current_assembly(&tx.tx, task_id)?;
         crate::real::revalidate_task_deliveries(&tx.tx, task_id)?;
         let report = get_json(
             &tx.tx,
@@ -541,28 +563,36 @@ pub fn confirm_report(
             .unwrap_or_else(|| serde_json::json!({}));
         let module_delivery = meta["deliverableId"].as_str();
         if module_delivery.is_none() {
-            // Legacy reports remain readable/downloadable, but a task that has
-            // already entered the module contract cannot complete through the
-            // old report-confirmation path.
-            let modular: i64 = tx.tx.query_row(
-                "SELECT (SELECT COUNT(*) FROM task_specs WHERE task_id=?)
-                      + (SELECT COUNT(*) FROM deliverables WHERE task_id=?)",
-                params![task_id, task_id],
-                |row| row.get(0),
-            )?;
-            if modular > 0 {
+            // Legacy reports remain readable/downloadable only for tasks whose
+            // frozen delivery path is legacy; module tasks cannot complete here.
+            if !legacy_delivery {
                 return Err(anyhow!(
-                    "该任务已使用模块化契约；旧报告确认路径已停用，请通过 af_deliver 统一交付并在“依据与交付”确认"
+                    "LEGACY_PATH_BLOCKED：该任务使用模块化构建交付，旧报告确认入口已停用；请通过 af_deliver 统一交付并确认"
                 ));
             }
         }
         if let Some(deliverable_id) = module_delivery {
             let deliverable = get_json(
                 &tx.tx,
-                "SELECT id,status,form,result_refs FROM deliverables WHERE id=? AND task_id=?",
+                "SELECT id,status,form,result_refs,artifact_version_id FROM deliverables WHERE id=? AND task_id=?",
                 params![deliverable_id, task_id],
             )?
             .ok_or_else(|| anyhow!("交付记录不存在，请重新组装"))?;
+            if deliverable["artifact_version_id"].as_str() != Some(version_id) {
+                return Err(anyhow!("交付报告版本已变化，请刷新后重新确认"));
+            }
+            if deliverable["form"]
+                .as_str()
+                .is_some_and(crate::delivery::is_document)
+            {
+                crate::real::verify_report_content(
+                    state,
+                    &tx.tx,
+                    task_id,
+                    deliverable_id,
+                    version_id,
+                )?;
+            }
             let refs: Vec<Value> = deliverable["result_refs"]
                 .as_str()
                 .and_then(|raw| serde_json::from_str(raw).ok())
@@ -592,7 +622,11 @@ pub fn confirm_report(
                     )?;
                     crate::real::refresh_task_status_from_deliveries(&tx.tx, task_id)?;
                 }
-                Some("DELIVERED") => {}
+                Some("DELIVERED") => {
+                    // Idempotent confirmation: the same current artifact/task
+                    // already completed; never append another report.confirmed.
+                    return Ok(());
+                }
                 other => {
                     return Err(anyhow!(
                         "该交付当前状态为 {}，已不能确认；请按最新模块版本重新组装",
@@ -638,12 +672,112 @@ pub fn confirm_report(
     Ok(())
 }
 
+/// Archive a confirmed module delivery by deliverableId. All checks run in
+/// the final write transaction; an artifact change invalidates the request.
+pub fn archive_deliverable(
+    state: &AppState,
+    task_id: &str,
+    deliverable_id: &str,
+    user_id: &str,
+) -> Result<Value> {
+    let artifact_id: String = state
+        .db
+        .read(|c| {
+            c.query_row(
+                "SELECT artifact_version_id FROM deliverables WHERE id=? AND task_id=? AND status='DELIVERED'",
+                params![deliverable_id, task_id],
+                |row| row.get(0),
+            )
+        })
+        .ok()
+        .ok_or_else(|| anyhow!("交付尚未确认或不存在，不能归档"))?;
+    crate::real::verify_delivery_artifact(state, task_id, &artifact_id)?;
+    state.db.write(|tx| {
+        crate::real::require_current_assembly(&tx.tx, task_id)?;
+        crate::real::revalidate_task_deliveries(&tx.tx, task_id)?;
+        let deliverable = get_json(
+            &tx.tx,
+            "SELECT * FROM deliverables WHERE id=? AND task_id=?",
+            params![deliverable_id, task_id],
+        )?
+        .ok_or_else(|| anyhow!("交付记录不存在"))?;
+        if deliverable["status"].as_str() != Some("DELIVERED") {
+            return Err(anyhow!("交付未确认，不能归档"));
+        }
+        if deliverable["artifact_version_id"].as_str() != Some(artifact_id.as_str()) {
+            return Err(anyhow!("交付报告版本已变化，不能归档旧版本"));
+        }
+        let markdown_digest = if deliverable["form"]
+            .as_str()
+            .is_some_and(crate::delivery::is_document)
+        {
+            crate::real::verify_report_content(
+                state,
+                &tx.tx,
+                task_id,
+                deliverable_id,
+                &artifact_id,
+            )?
+        } else {
+            String::new()
+        };
+        let refs: Vec<Value> = deliverable["result_refs"]
+            .as_str()
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or_default();
+        crate::real::delivery_gate(
+            &tx.tx,
+            task_id,
+            deliverable["form"].as_str().unwrap_or("document"),
+            &refs,
+        )?;
+        let action_key = format!("delivery-archive:{}:{}", deliverable_id, artifact_id);
+        let archive_id = new_id("arc");
+        let manifest = crate::scenario::digest_text(&format!(
+            "{}:{}:{}:{}",
+            task_id, deliverable_id, artifact_id, markdown_digest
+        ));
+        tx.tx.execute(
+            "INSERT OR IGNORE INTO archives (id,task_id,report_version_id,approval_id,manifest_digest,action_key,created_at)
+             VALUES (?,?,?,?,?,?,?)",
+            params![archive_id, task_id, artifact_id, user_id, manifest, action_key, now_iso()],
+        )?;
+        let saved: Value = get_json(
+            &tx.tx,
+            "SELECT * FROM archives WHERE action_key=?",
+            params![action_key],
+        )?
+        .ok_or_else(|| anyhow!("归档写入失败"))?;
+        tx.audit(
+            task_id,
+            None,
+            Actor::user(user_id),
+            "delivery.archived",
+            serde_json::json!({
+                "deliverableId": deliverable_id,
+                "artifactVersionId": artifact_id,
+                "archiveId": saved["id"],
+                "manifestDigest": manifest,
+                "markdownDigest": markdown_digest,
+            }),
+        )?;
+        Ok(serde_json::json!({
+            "state":"SUCCEEDED",
+            "archiveId": saved["id"],
+            "deliverableId": deliverable_id,
+            "artifactVersionId": artifact_id,
+            "manifestDigest": manifest,
+        }))
+    })
+}
+
 pub fn archive_approved(
     state: &AppState,
     task_id: &str,
     request: &Value,
     user_id: &str,
 ) -> Result<()> {
+    crate::real::require_legacy_delivery_path(state, task_id, "归档旧报告")?;
     let meta: Value = request
         .get("meta")
         .and_then(Value::as_str)
@@ -730,48 +864,22 @@ pub fn audit_approval_rejected(
 }
 
 /// Spawn a replacement execution for one role after a rework decision.
+///
+/// Re-dispatch is a recovery entry: it must reuse the same contract binding and
+/// stale checks as any other rebuild, never create an unbound execution.
 pub fn spawn_rework(
     state: &AppState,
     task_id: &str,
     role: &str,
     predecessor: &str,
 ) -> Result<String> {
-    let effective = state
-        .scenarios
-        .for_task(task_id)
-        .map_err(|e| anyhow!(e.message))?
-        .ok_or_else(|| anyhow!("task scenario definition missing"))?;
-    let tools = effective
-        .roles
-        .get(role)
-        .map(|r| r.tools.clone())
-        .unwrap_or_default();
-    let execution_id = new_id("exec");
-    let now = now_iso();
-    state.db.write(|tx| {
-        tx.tx.execute(
-            "INSERT INTO executions (id,task_id,session_id,plan_node_id,role,status,run_state,cleanup_state,generation,deadline,predecessor_execution_id,progress,allowed_tools,created_at,updated_at)
-             VALUES (?,?,?,NULL,?, 'STARTING','IDLE','PRESENT',2,NULL,?,NULL,?,?,?)",
-            params![
-                execution_id,
-                task_id,
-                format!("sess_{}", &execution_id[execution_id.len().saturating_sub(12)..]),
-                role,
-                predecessor,
-                serde_json::to_string(&tools)?,
-                now,
-                now
-            ],
-        )?;
-        tx.audit(
-            task_id,
-            Some(&execution_id),
-            Actor::af(),
-            "execution.created",
-            json!({ "role": role, "generation": 2, "predecessor": predecessor, "reason": "rework" }),
-        )?;
-        Ok(())
-    })?;
+    let execution_id = crate::real::create_respawn_execution(
+        state,
+        task_id,
+        predecessor,
+        "rework",
+        "execution.created",
+    )?;
     crate::real::spawn_execution(
         state,
         task_id,

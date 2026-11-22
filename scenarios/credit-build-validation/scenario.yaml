@@ -9,9 +9,11 @@ roles:
   main:
     name: 主智能体
     description: 按用户目标自行完成或委派适合的工作
-    tools: [af.plan, af.plan_update, af.delegate, af.review_result, af.deliver_self, af.deliver, af.context_read, af.material_list, af.material_read, af.knowledge_read, af.calculate, af.finding_commit, af.report_render, af.ask_user, af.progress]
+    whenToUse: 所有新任务的默认承接者；模块声明了专业角色时先核对是否应委派。
+    tools: [af.plan, af.plan_update, af.delegate, af.review_result, af.deliver, af.context_read, af.material_list, af.material_read, af.knowledge_read, af.calculate, af.finding_commit, af.report_render, af.ask_user, af.progress]
   financial-analyst:
     name: 财务核验智能体
     description: 承担构建契约允许的流动性核验模块
+    whenToUse: 任务绑定 liquidity 模块时委派；主 Agent 自做需显式记录接管依据。
     tools: [af.context_read, af.material_list, af.material_read, af.knowledge_read, af.calculate, af.finding_commit, af.submit_result, af.ask_user, af.progress]
 # 角色执行说明、规则和模板只由领域包构建契约提供，不在场景装配层复制。

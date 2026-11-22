@@ -34,7 +34,16 @@ CREATE TABLE IF NOT EXISTS tasks (
   model_profile TEXT,
   sim_state TEXT NOT NULL DEFAULT '{}',
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  contract_flow TEXT NOT NULL DEFAULT 'contract'
+);
+
+-- No business payload: durable stop fence and retryable erasure manifest.
+CREATE TABLE IF NOT EXISTS deleted_tasks (
+  task_id TEXT PRIMARY KEY,
+  requested_by TEXT NOT NULL,
+  blob_digests TEXT NOT NULL DEFAULT '[]',
+  completed INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS report_section_drafts (
@@ -260,6 +269,24 @@ CREATE TABLE IF NOT EXISTS execution_results (
   UNIQUE(execution_id, version)
 );
 
+/* Versioned assembly stage: once every build-required module has a current
+ * valid result, the task enters a read-only assembly phase bound to the
+ * requirement/plan and the adopted result versions. Rework, replan, requirement
+ * change or a late business write exits/invalidates it. */
+CREATE TABLE IF NOT EXISTS task_assembly_stages (
+  id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL,
+  requirement_version INTEGER NOT NULL,
+  plan_version INTEGER NOT NULL,
+  fingerprint TEXT NOT NULL,
+  adopted_refs TEXT NOT NULL,
+  status TEXT NOT NULL,
+  exit_reason TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS task_assembly_stages_task ON task_assembly_stages(task_id, status);
+
 /* One record per plan node: the scope, basis, inputs, output form and the
  * versioned standards a delivery is judged against. Standards are frozen with
  * the plan version so later edits create a new contract, not a retroactive one. */
@@ -355,6 +382,15 @@ CREATE TABLE IF NOT EXISTS audit_events (
   UNIQUE(task_id, seq)
 );
 CREATE INDEX IF NOT EXISTS audit_events_task ON audit_events(task_id, seq);
+-- Execution snapshots and recovery inspect individual histories. Without these
+-- indexes, opening a task with many rebuilds scans the entire audit per row.
+CREATE INDEX IF NOT EXISTS audit_events_execution_type ON audit_events(execution_id, type, seq);
+CREATE INDEX IF NOT EXISTS audit_events_task_execution ON audit_events(task_id, execution_id, seq);
+CREATE INDEX IF NOT EXISTS tool_calls_execution ON tool_calls(execution_id, created_at);
+CREATE INDEX IF NOT EXISTS findings_execution ON findings(execution_id);
+CREATE INDEX IF NOT EXISTS execution_results_execution_review ON execution_results(execution_id, review_state, version);
+CREATE INDEX IF NOT EXISTS executions_predecessor ON executions(predecessor_execution_id, created_at);
+
 CREATE TRIGGER IF NOT EXISTS audit_events_no_update
 BEFORE UPDATE ON audit_events
 BEGIN
@@ -375,6 +411,7 @@ CREATE TABLE IF NOT EXISTS context_entries (
   source_refs TEXT NOT NULL DEFAULT '[]',
   status TEXT NOT NULL,
   committed_by TEXT NOT NULL,
+  requirement_version INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   UNIQUE(task_id, key, version)
 );
@@ -675,6 +712,128 @@ CREATE TABLE IF NOT EXISTS connection_grants (
 );
 "#;
 
+/// Explicit, persisted compatibility boundary between itemized-contract tasks and
+/// historical tasks. Never derived from "contract fields are empty" on a single
+/// execution; migration reads persisted evidence (was a plan with itemized specs
+/// ever stored for the task) and relabels nothing else.
+pub fn backfill_contract_flow(conn: &Connection) -> Result<()> {
+    let has_flow: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM pragma_table_info('tasks') WHERE name='contract_flow'",
+        [],
+        |row| row.get(0),
+    )?;
+    if has_flow > 0 {
+        return Ok(());
+    }
+    conn.execute(
+        "ALTER TABLE tasks ADD COLUMN contract_flow TEXT NOT NULL DEFAULT 'contract'",
+        [],
+    )
+    .context("add tasks.contract_flow")?;
+    conn.execute(
+        "UPDATE tasks SET contract_flow = CASE WHEN EXISTS (SELECT 1 FROM task_specs s WHERE s.task_id = tasks.id) THEN 'contract' ELSE 'legacy' END",
+        [],
+    )
+    .context("backfill tasks.contract_flow")?;
+    Ok(())
+}
+
+/// Candidate-content binding for historical rows. The migration records the
+/// observed baseline and labels it as such: it can never prove what a past
+/// reviewer actually read.
+pub fn backfill_candidate_binding(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "DROP TRIGGER IF EXISTS execution_result_content_immutable;
+         DROP TRIGGER IF EXISTS result_reviews_no_update;
+         DROP TRIGGER IF EXISTS result_reviews_no_delete;",
+    )?;
+    let rows = conn
+        .prepare("SELECT id,content,frozen FROM execution_results WHERE candidate_digest='' AND binding_source NOT IN ('submitted') AND candidate_schema<>'af.candidate.v2' AND NOT EXISTS (SELECT 1 FROM deleted_tasks d WHERE d.task_id=execution_results.task_id)")
+        .context("prepare candidate backfill")?
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    for (id, content, frozen) in rows {
+        let content: serde_json::Value =
+            serde_json::from_str(&content).unwrap_or(serde_json::Value::Null);
+        let frozen: serde_json::Value =
+            serde_json::from_str(&frozen).unwrap_or(serde_json::Value::Null);
+        let legacy = frozen["contentDigest"]
+            .as_str()
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| crate::candidate::legacy_content_digest(&content));
+        conn.execute(
+            "UPDATE execution_results SET candidate_digest=?,candidate_schema=?,binding_source='migration_backfill' WHERE id=? AND candidate_digest='' AND binding_source NOT IN ('submitted') AND candidate_schema<>'af.candidate.v2'",
+            params![legacy, crate::candidate::LEGACY_SCHEMA, id],
+        )?;
+    }
+    // Review rows: fill only empty fields, from the result they reviewed. The
+    // binding is marked as migration-inferred, not as a verified review.
+    conn.execute(
+        "UPDATE result_reviews
+            SET result_version = COALESCE(result_version, (SELECT r.version FROM execution_results r WHERE r.id=result_reviews.result_id)),
+                contract_id = COALESCE(contract_id, (SELECT r.task_contract_id FROM execution_results r WHERE r.id=result_reviews.result_id)),
+                candidate_digest = COALESCE(candidate_digest, (SELECT r.candidate_digest FROM execution_results r WHERE r.id=result_reviews.result_id)),
+                candidate_schema = COALESCE(candidate_schema, (SELECT r.candidate_schema FROM execution_results r WHERE r.id=result_reviews.result_id)),
+                review_scope = COALESCE(review_scope, CASE WHEN decision='self_verify' THEN 'self_verify' ELSE 'delegated' END),
+                binding_source = CASE WHEN binding_source='unknown' THEN 'migration_inferred' ELSE binding_source END
+          WHERE (binding_source='unknown' OR result_version IS NULL OR candidate_digest IS NULL) AND NOT EXISTS (SELECT 1 FROM deleted_tasks d WHERE d.task_id=result_reviews.task_id)",
+        [],
+    )?;
+    // Module must come from the result's own historical contract, never from
+    // the task's current plan. Ambiguous or missing history stays NULL.
+    conn.execute(
+        "UPDATE result_reviews
+            SET module_id = (
+                SELECT CASE WHEN COUNT(DISTINCT s.module_id)=1 THEN MAX(s.module_id) ELSE NULL END
+                  FROM execution_results r
+                  JOIN task_specs s
+                    ON s.task_id=r.task_id AND s.node_id=r.plan_node_id
+                   AND ((r.task_contract_id<>'' AND s.contract_id=r.task_contract_id)
+                     OR (r.task_contract_id='' AND r.standard_digest<>'' AND s.standard_digest=r.standard_digest))
+                 WHERE r.id=result_reviews.result_id
+            )
+          WHERE binding_source='migration_inferred' AND NOT EXISTS (SELECT 1 FROM deleted_tasks d WHERE d.task_id=result_reviews.task_id)",
+        [],
+    )?;
+    Ok(())
+}
+
+/// Result payloads are immutable once submitted; only lifecycle pointers may
+/// move. Review records are append-only after the migration has labelled the
+/// historical rows.
+pub fn ensure_result_guards(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "DROP TRIGGER IF EXISTS execution_result_content_immutable;
+         CREATE TRIGGER execution_result_content_immutable
+         BEFORE UPDATE OF id,task_id,execution_id,plan_node_id,version,requirement_version,delivery_mode,revision_of,revision_reason,previous_review_id,binding_source,created_at,summary,findings,artifact_refs,evidence_refs,unresolved,content,frozen,finding_refs,standard_responses,dependency_refs,task_contract_id,standard_digest,candidate_digest,candidate_schema ON execution_results
+         WHEN OLD.review_state IN ('PENDING','ACCEPTED','VERIFIED','SUPERSEDED','STALE','REWORK','REJECTED')
+         BEGIN
+           SELECT RAISE(ABORT, 'confirmed result content is immutable; submit a new version');
+         END;
+         DROP TRIGGER IF EXISTS result_reviews_no_update;
+         CREATE TRIGGER result_reviews_no_update
+         BEFORE UPDATE ON result_reviews
+         BEGIN
+           SELECT RAISE(ABORT, 'result reviews are append-only');
+         END;
+         DROP TRIGGER IF EXISTS result_reviews_no_delete;
+         CREATE TRIGGER result_reviews_no_delete
+         BEFORE DELETE ON result_reviews
+         WHEN NOT EXISTS (SELECT 1 FROM deleted_tasks WHERE task_id=OLD.task_id)
+         BEGIN
+           SELECT RAISE(ABORT, 'result reviews are append-only');
+         END;",
+    )?;
+    Ok(())
+}
+
 pub struct Db {
     conn: std::sync::Arc<Mutex<Connection>>,
     hub: broadcast::Sender<AfEvent>,
@@ -903,6 +1062,11 @@ impl Db {
                 "ALTER TABLE tool_calls ADD COLUMN action_key TEXT",
             ),
             (
+                "context_entries",
+                "requirement_version",
+                "ALTER TABLE context_entries ADD COLUMN requirement_version INTEGER NOT NULL DEFAULT 0",
+            ),
+            (
                 "messages",
                 "thinking",
                 "ALTER TABLE messages ADD COLUMN thinking TEXT",
@@ -942,6 +1106,86 @@ impl Db {
                 "evaluation_id",
                 "ALTER TABLE findings ADD COLUMN evaluation_id TEXT",
             ),
+            (
+                "tasks",
+                "delivery_flow",
+                "ALTER TABLE tasks ADD COLUMN delivery_flow TEXT NOT NULL DEFAULT 'legacy'",
+            ),
+            (
+                "tasks",
+                "delivery_flow_source",
+                "ALTER TABLE tasks ADD COLUMN delivery_flow_source TEXT NOT NULL DEFAULT 'historical_compat'",
+            ),
+            (
+                "execution_results",
+                "candidate_digest",
+                "ALTER TABLE execution_results ADD COLUMN candidate_digest TEXT NOT NULL DEFAULT ''",
+            ),
+            (
+                "execution_results",
+                "candidate_schema",
+                "ALTER TABLE execution_results ADD COLUMN candidate_schema TEXT NOT NULL DEFAULT ''",
+            ),
+            (
+                "execution_results",
+                "binding_source",
+                "ALTER TABLE execution_results ADD COLUMN binding_source TEXT NOT NULL DEFAULT 'unknown'",
+            ),
+            (
+                "execution_results",
+                "revision_reason",
+                "ALTER TABLE execution_results ADD COLUMN revision_reason TEXT",
+            ),
+            (
+                "execution_results",
+                "previous_review_id",
+                "ALTER TABLE execution_results ADD COLUMN previous_review_id TEXT",
+            ),
+            (
+                "result_reviews",
+                "result_version",
+                "ALTER TABLE result_reviews ADD COLUMN result_version INTEGER",
+            ),
+            (
+                "result_reviews",
+                "contract_id",
+                "ALTER TABLE result_reviews ADD COLUMN contract_id TEXT",
+            ),
+            (
+                "result_reviews",
+                "module_id",
+                "ALTER TABLE result_reviews ADD COLUMN module_id TEXT",
+            ),
+            (
+                "result_reviews",
+                "candidate_digest",
+                "ALTER TABLE result_reviews ADD COLUMN candidate_digest TEXT",
+            ),
+            (
+                "result_reviews",
+                "candidate_schema",
+                "ALTER TABLE result_reviews ADD COLUMN candidate_schema TEXT",
+            ),
+            (
+                "result_reviews",
+                "review_scope",
+                "ALTER TABLE result_reviews ADD COLUMN review_scope TEXT",
+            ),
+            (
+                "result_reviews",
+                "binding_source",
+                "ALTER TABLE result_reviews ADD COLUMN binding_source TEXT NOT NULL DEFAULT 'unknown'",
+            ),
+            (
+                "result_reviews",
+                "revision_reason",
+                "ALTER TABLE result_reviews ADD COLUMN revision_reason TEXT",
+            ),
+            (
+                "result_reviews",
+                "previous_review_id",
+                "ALTER TABLE result_reviews ADD COLUMN previous_review_id TEXT",
+            ),
         ] {
             let exists: i64 = conn.query_row(
                 "SELECT COUNT(*) FROM pragma_table_info(?) WHERE name=?",
@@ -953,6 +1197,9 @@ impl Db {
                     .with_context(|| format!("add {}.{}", table, column))?;
             }
         }
+        backfill_contract_flow(&conn)?;
+        backfill_candidate_binding(&conn)?;
+        ensure_result_guards(&conn)?;
         // Phase-three review: content digest and delivery lifecycle are
         // separate. An old UNIQUE(task_id,digest) prevented recreating a
         // previously superseded version. Rebuild that table once.
@@ -999,6 +1246,7 @@ impl Db {
             )
             .context("rebuild deliverables without content uniqueness")?;
         }
+        crate::deletion::ensure_guards(&conn)?;
         let (hub, _) = broadcast::channel(4096);
         Ok(Self {
             conn: std::sync::Arc::new(Mutex::new(conn)),

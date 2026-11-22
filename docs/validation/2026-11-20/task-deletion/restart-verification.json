@@ -1,0 +1,26 @@
+{
+  "checks": {
+    "deletedTasksRemainAbsentAfterRestart": true,
+    "tasksPreserved": true,
+    "domainAssetsPreserved": true,
+    "otherTaskDataUnchanged": true,
+    "executionDataUnchangedExceptBuilderStartupTimestamp": true,
+    "noOrphanRows": true,
+    "referencedBlobsIntact": true,
+    "currentReportStillDownloadable": true,
+    "health200": true
+  },
+  "expectedMetadataChanges": [
+    {
+      "id": "exec_f8b45f542ab6",
+      "field": "updated_at",
+      "before": "2026-11-20T11:54:31.541Z",
+      "after": "2026-11-20T11:59:51.237Z",
+      "reason": "existing ensure_builder_task startup synchronization"
+    }
+  ],
+  "serverPid": 83880,
+  "currentTasks": 6,
+  "referencedBlobs": 410,
+  "blobFiles": 410
+}

@@ -1,6 +1,6 @@
 apiVersion: af.domain/v1
 id: photovoltaic-credit
-version: 1.6.2
+version: 1.6.5
 title: 光伏制造与电站（信贷插件）
 layers: [common-credit, new-energy, photovoltaic]
 requires:
@@ -153,6 +153,7 @@ assets:
         requireChart: true
       - key: missing
         title: 决策闭环与适用范围
+        findings: ["main-decision"]
         gapSection: false
         required: true
         requiredHeadings: ["已裁决事项及依据", "适用范围及重新评审条件"]

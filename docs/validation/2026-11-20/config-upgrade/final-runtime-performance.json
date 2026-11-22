@@ -1,0 +1,193 @@
+{
+  "capturedAt": "2026-11-20T11:39:11.803127+00:00",
+  "taskId": "task_dc70e68e407b",
+  "task": {
+    "created_at": "2026-11-20T09:19:43.930Z",
+    "updated_at": "2026-11-20T11:35:42.803Z",
+    "status": "REVIEWING"
+  },
+  "elapsedMinutesToReview": 135.98,
+  "usageLedger": [
+    {
+      "state": "SETTLED",
+      "entries": 1980,
+      "inputTokens": 12480732,
+      "outputTokens": 2327173
+    }
+  ],
+  "events": [
+    {
+      "type": "compaction.boundary_guard",
+      "count": 12
+    },
+    {
+      "type": "compaction.completed",
+      "count": 320
+    },
+    {
+      "type": "compaction.failed",
+      "count": 6
+    },
+    {
+      "type": "compaction.started",
+      "count": 160
+    },
+    {
+      "type": "execution.truncated",
+      "count": 23
+    },
+    {
+      "type": "recovery.checkpoint_saved",
+      "count": 235
+    },
+    {
+      "type": "recovery.compaction_requested",
+      "count": 6
+    },
+    {
+      "type": "recovery.continued",
+      "count": 5
+    }
+  ],
+  "toolsByRole": [
+    {
+      "role": "company-analyst",
+      "state": "COMPLETED",
+      "count": 64
+    },
+    {
+      "role": "company-analyst",
+      "state": "FAILED",
+      "count": 8
+    },
+    {
+      "role": "credit-generalist",
+      "state": "COMPLETED",
+      "count": 109
+    },
+    {
+      "role": "credit-generalist",
+      "state": "FAILED",
+      "count": 3
+    },
+    {
+      "role": "financial-analyst",
+      "state": "COMPLETED",
+      "count": 1211
+    },
+    {
+      "role": "financial-analyst",
+      "state": "FAILED",
+      "count": 172
+    },
+    {
+      "role": "industry-analyst",
+      "state": "COMPLETED",
+      "count": 124
+    },
+    {
+      "role": "industry-analyst",
+      "state": "FAILED",
+      "count": 6
+    },
+    {
+      "role": "main",
+      "state": "COMPLETED",
+      "count": 614
+    },
+    {
+      "role": "main",
+      "state": "FAILED",
+      "count": 8
+    },
+    {
+      "role": "operations-analyst",
+      "state": "COMPLETED",
+      "count": 270
+    },
+    {
+      "role": "operations-analyst",
+      "state": "FAILED",
+      "count": 54
+    },
+    {
+      "role": "operations-analyst",
+      "state": "RUNNING",
+      "count": 1
+    },
+    {
+      "role": "risk-analyst",
+      "state": "COMPLETED",
+      "count": 193
+    },
+    {
+      "role": "risk-analyst",
+      "state": "FAILED",
+      "count": 30
+    }
+  ],
+  "reviewRounds": [
+    {
+      "plan_node_id": "financial",
+      "decision": "accept",
+      "count": 2
+    },
+    {
+      "plan_node_id": "financial",
+      "decision": "rework",
+      "count": 7
+    },
+    {
+      "plan_node_id": "industry",
+      "decision": "accept",
+      "count": 1
+    },
+    {
+      "plan_node_id": "industry",
+      "decision": "rework",
+      "count": 1
+    },
+    {
+      "plan_node_id": "missing",
+      "decision": "accept",
+      "count": 2
+    },
+    {
+      "plan_node_id": "missing",
+      "decision": "rework",
+      "count": 1
+    },
+    {
+      "plan_node_id": "operations",
+      "decision": "accept",
+      "count": 3
+    },
+    {
+      "plan_node_id": "recommendation",
+      "decision": "accept",
+      "count": 2
+    },
+    {
+      "plan_node_id": "risk",
+      "decision": "accept",
+      "count": 2
+    },
+    {
+      "plan_node_id": "risk",
+      "decision": "rework",
+      "count": 1
+    },
+    {
+      "plan_node_id": "sensitivity",
+      "decision": "accept",
+      "count": 2
+    },
+    {
+      "plan_node_id": "subject",
+      "decision": "accept",
+      "count": 1
+    }
+  ],
+  "diagnosticMessages": 12,
+  "boundary": "Includes pre-fix runs, deliberate revisions, diagnostic intervention, model recovery and service restarts. Usage ledger is platform observation, not billing. Compaction completion events are emitted by both extension and runtime; counts are not unique compactions. Not an unattended reliability or performance benchmark."
+}

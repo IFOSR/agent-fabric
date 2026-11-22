@@ -119,6 +119,12 @@ pub(crate) fn render_html(markdown: &str) -> String {
         .unwrap()
         .replace_all(&body, "<p class=\"chart-title\"><strong>$1</strong></p>")
         .into_owned();
+    // Keep a monetary value or ratio intact even in tables with long source
+    // identifiers. Breaking a number between its decimal digits is misleading.
+    body = regex::Regex::new(r"<td>(\s*[+−-]?[0-9][0-9,]*(?:\.[0-9]+)?%?\s*)</td>")
+        .unwrap()
+        .replace_all(&body, "<td class=\"numeric-cell\">$1</td>")
+        .into_owned();
     for (token, uri) in images {
         body = body.replace(
             &token,
@@ -152,6 +158,7 @@ ul, ol {{ margin: 5px 0; padding-left: 20px; }}
 li {{ margin: 2px 0; }}
 table {{ border-collapse: collapse; width: 100%; margin: 8px 0 12px; font-size: 9.5px; }}
 th, td {{ border: 1px solid #cbd5e1; padding: 4px 6px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }}
+td.numeric-cell {{ white-space: nowrap; overflow-wrap: normal; }}
 th {{ background: #eef3f9; font-weight: 600; }}
 tr:nth-child(even) td {{ background: #fafcff; }}
 code {{ font-family: "SFMono-Regular", Menlo, monospace; font-size: 9.5px; background: #f1f5f9; padding: 1px 3px; border-radius: 3px; }}

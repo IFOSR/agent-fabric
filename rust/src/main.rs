@@ -3,15 +3,18 @@ mod assurance;
 mod audit;
 mod auth;
 mod calculation;
+mod candidate;
 mod config;
-mod decision;
 mod db;
+mod decision;
+mod deletion;
 mod delivery;
 mod domain;
 mod error;
 mod materials;
 mod models;
 mod pdf;
+mod pdf_text;
 mod real;
 mod report;
 mod runtime;
@@ -27,6 +30,7 @@ mod web;
 use anyhow::{Context, Result};
 use clap_lite::Args;
 use runtime::AppState;
+use std::fs::{File, OpenOptions};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use tracing_subscriber::EnvFilter;
@@ -131,6 +135,33 @@ fn domain_replay(repo_root: &std::path::Path, target: &str) -> Result<()> {
     }
     println!("domain replay OK");
     Ok(())
+}
+
+/// Exercise the real import/publication path in a disposable workspace.
+/// Validation must never activate a revision in the user's data directory.
+fn validate_scenario_build(config: &config::Config) -> Result<()> {
+    let validation_dir = std::env::temp_dir().join(format!("af-build-check-{}", uuid::Uuid::new_v4()));
+    let result = (|| -> Result<()> {
+        let mut isolated = config.clone();
+        isolated.data_dir = validation_dir.clone();
+        let db = db::Db::open(&validation_dir.join("db/af.sqlite"))?;
+        let service = scenario::ScenarioService::new(
+            std::sync::Arc::new(isolated), db,
+            std::sync::Arc::new(store::BlobStore::new(&validation_dir)));
+        service.bootstrap().map_err(|e| anyhow::anyhow!("{}", e.message))?;
+        let (_, editable) = service.current_editable()
+            .map_err(|e| anyhow::anyhow!("{}", e.message))?
+            .context("scenario did not produce a revision")?;
+        let validation = service.validate(&editable);
+        if validation["ok"] != true {
+            anyhow::bail!("scenario build validation failed: {}", validation);
+        }
+        Ok(())
+    })();
+    if validation_dir.exists() {
+        std::fs::remove_dir_all(&validation_dir).context("remove validation workspace")?;
+    }
+    result
 }
 
 mod clap_lite {
@@ -245,6 +276,7 @@ async fn main() -> Result<()> {
         config.http.port = port;
     }
     if args.sync_packages {
+        let _instance_lock = lock_data_dir(&config.data_dir)?;
         let state = AppState::new(config.clone()).context("initialize AF services")?;
         let references: Vec<String> = match args.packages.as_deref() {
             Some(list) => list
@@ -266,13 +298,9 @@ async fn main() -> Result<()> {
     let scenario = scenario::load_scenario(&config.scenario_dir);
     if args.validate_only {
         let scenario = scenario.context("scenario directory required for --validate")?;
-        println!(
-            "scenario valid: {}@{} digest={} roles={:?}",
-            scenario.id,
-            scenario.version,
-            scenario.digest,
-            scenario.role_ids()
-        );
+        validate_scenario_build(&config)?;
+        println!("scenario build valid: {}@{} (assets, roles, fixtures and publication checks passed)",
+            scenario.id, scenario.version);
         return Ok(());
     }
     match &scenario {
@@ -290,6 +318,7 @@ async fn main() -> Result<()> {
         ),
     }
 
+    let _instance_lock = lock_data_dir(&config.data_dir)?;
     let state = AppState::new(config.clone()).context("initialize AF services")?;
     state.start_supervisor();
     let router = api::router(state);
@@ -320,4 +349,41 @@ async fn main() -> Result<()> {
         .await
         .context("serve")?;
     Ok(())
+}
+
+fn lock_data_dir(data_dir: &std::path::Path) -> Result<File> {
+    std::fs::create_dir_all(data_dir)?;
+    let lock_path = data_dir.join("af-server.lock");
+    let lock = OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(&lock_path)
+        .with_context(|| format!("open AF data directory lock {}", lock_path.display()))?;
+    lock.try_lock().with_context(|| {
+        format!(
+            "another AF server already owns data directory {}; SQLite-backed workspaces require one server process",
+            data_dir.display()
+        )
+    })?;
+    Ok(lock)
+}
+
+#[cfg(test)]
+mod data_dir_lock_tests {
+    use super::lock_data_dir;
+
+    #[test]
+    fn only_one_server_can_own_a_data_directory() {
+        let dir = std::env::temp_dir().join(format!(
+            "af-server-lock-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        let first = lock_data_dir(&dir).unwrap();
+        assert!(lock_data_dir(&dir).is_err());
+        drop(first);
+        assert!(lock_data_dir(&dir).is_ok());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

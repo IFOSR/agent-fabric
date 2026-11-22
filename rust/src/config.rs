@@ -231,6 +231,19 @@ mod default_tests {
         assert!(!explicit.web.scrape_fallback);
         assert_eq!(explicit.web.max_fetch_chars, 500);
     }
+
+    #[test]
+    fn deployed_main_policy_grants_current_delivery_tools() {
+        let config: FileConfig =
+            serde_yaml::from_str(include_str!("../../deploy/af.config.yaml")).unwrap();
+        let tools = config
+            .policies
+            .role_tools
+            .get("main")
+            .expect("deployment must explicitly grant main role tools");
+        assert!(tools.iter().any(|tool| tool == "af.deliver"));
+        assert!(!tools.iter().any(|tool| tool == "af.deliver_self"));
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -296,6 +309,10 @@ pub struct RecoveryConfig {
     /// Minimum seconds between two automated prompts to the same execution.
     #[serde(default = "default_retry_backoff")]
     pub retry_backoff_seconds: u64,
+    /// Optional whole-task case budget. Reaching it creates a visible handoff
+    /// request with preserved work instead of silently retrying forever.
+    #[serde(default)]
+    pub case_budget_seconds: u64,
     /// Recent context kept verbatim when AF builds a boundary compaction.
     #[serde(default = "default_keep_recent")]
     pub keep_recent_tokens: u32,
@@ -342,6 +359,7 @@ impl Default for RecoveryConfig {
             max_stalled_attempts: default_max_stalled(),
             max_recovery_attempts: default_max_recovery(),
             retry_backoff_seconds: default_retry_backoff(),
+            case_budget_seconds: 0,
             keep_recent_tokens: default_keep_recent(),
             checkpoint_max_chars: default_checkpoint_chars(),
             rebuild_sessions: true,

@@ -1,7 +1,0 @@
-domain lint: 4 package(s), 1 knowledge, 1 rule(s), 10 fixture(s)
-  - common-credit@1.4.1 digest=15f3c13b57a8 layers=["common-credit"]
-  - new-energy@1.0.0 digest=3c6c77590b09 layers=["common-credit", "new-energy"]
-  - photovoltaic-credit@1.6.2 digest=95c3c9fc79ca layers=["common-credit", "new-energy", "photovoltaic"]
-  - credit-build-validation@1.0.0 digest=df8501d472bd layers=[]
-[warning] SECTION_WITHOUT_BINDING /delivery/liquidity：章节 liquidity 未绑定任何 finding 前缀
-domain lint OK (1 warning(s))

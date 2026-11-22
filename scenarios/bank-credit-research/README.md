@@ -9,18 +9,20 @@
 |---|---|---|
 | subject | 标的主体与股权治理 | company-analyst |
 | industry | 行业与竞争格局 | industry-analyst |
-| operations | 经营与商业模式 | 主 Agent（或委派） |
+| operations | 经营与商业模式 | operations-analyst |
 | financial | 财务质量与偿债能力 | financial-analyst |
 | risk | 风险、舆情与合规 | risk-analyst |
-| recommendation | 授信建议与风险缓释 | 主 Agent |
-| missing | 待核实事项与材料缺口 | 主 Agent |
+| sensitivity | 五项定量敏感性 | financial-analyst |
+| recommendation | 授信建议与风险缓释 | credit-generalist |
+| missing | 决策闭环与适用范围 | credit-generalist |
 
 ## Agent 配置与兜底
 
 - 角色与工具在 `scenario.yaml` 声明，服务端 `policies.roleTools` 做第二层白名单；
 - 删除某个角色、缩小工具范围或触达并行上限，委派会失败；
-- 主提示词要求：失败时主 Agent 自己完成该 part，并在报告中说明由主 Agent 完成；
-- 新增角色只需在 `scenario.yaml` + 服务端 roleTools 中登记，不需要改 AF 核心。
+- 无匹配角色的领域内工作交给 `credit-generalist`；它同时承担 recommendation 与 missing 模块，不替代其余模块指定的专业角色。主 Agent 仅负责协调、验收及汇总。
+- 发布构建前检查包依赖和资产冲突、模块/标准/角色绑定、技能授权，以及领域样例回放。
+- 新增角色需在 `scenario.yaml` 与服务端 roleTools 中登记，并纳入构建校验。
 
 ## 检索与证据
 

@@ -64,6 +64,10 @@
     ceiling:
       metric: tender.price.ceiling_amount
       required: true
+  params:
+    inputUnits:
+      bid: cny
+      ceiling: cny
   constraints:
     - "ceiling > 0"
   tolerance:

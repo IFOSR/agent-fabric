@@ -1,0 +1,182 @@
+{
+  "capturedAt": "2026-11-20T11:32:14.381795+00:00",
+  "taskId": "task_dc70e68e407b",
+  "records": [
+    {
+      "seq": 24389,
+      "type": "recovery.checkpoint_saved",
+      "execution_id": "exec_d0302fa32004",
+      "occurred_at": "2026-11-20T11:30:27.939Z",
+      "payload": {
+        "checkpointId": "ckpt_6399efebdba4",
+        "digest": "b4c913374b268a62cbdd6baba68667730e86294906f5c304cffce886126eb69b",
+        "drafts": 0,
+        "findings": 80,
+        "results": 12,
+        "summaryChars": 12001,
+        "trigger": "rebuild",
+        "version": 1
+      }
+    },
+    {
+      "seq": 24390,
+      "type": "execution.session_rebuilt",
+      "execution_id": "exec_d0302fa32004",
+      "occurred_at": "2026-11-20T11:30:27.946Z",
+      "payload": {
+        "contractId": "ct_85d50173b5c4f3a3efbc",
+        "newExecutionId": "exec_33d62bc734fc",
+        "planNodeId": "sensitivity",
+        "predecessor": "exec_d0302fa32004",
+        "reason": "执行停顿",
+        "role": "financial-analyst",
+        "standardDigest": "97050605a2138512a266c0d779c8dbd0bd766e25b0b7e476cfe535af60b4001e"
+      }
+    },
+    {
+      "seq": 24426,
+      "type": "result.submitted",
+      "execution_id": "exec_33d62bc734fc",
+      "occurred_at": "2026-11-20T11:31:40.460Z",
+      "payload": {
+        "dependencyRefs": [
+          {
+            "contractId": "ct_34ea0f6fa342ff798b70",
+            "nodeId": "financial",
+            "resultId": "res_aeda92d8f399",
+            "reviewState": "ACCEPTED",
+            "standardDigest": "2c53789a6f9865297c0731b54e966bc6ed72370397cf98354a5b7dd83e37e3cf",
+            "version": 1
+          },
+          {
+            "contractId": "ct_0142ca2cca7999f60b2a",
+            "nodeId": "operations",
+            "resultId": "res_ddafb5f2da78",
+            "reviewState": "ACCEPTED",
+            "standardDigest": "17e1327031ae28958d590b82b8a659a3a4667979d59f2f38f64da872c97b2f48",
+            "version": 1
+          },
+          {
+            "contractId": "ct_18b85f9c8e4db0f8cb5b",
+            "nodeId": "industry",
+            "resultId": "res_35880184bb0a",
+            "reviewState": "ACCEPTED",
+            "standardDigest": "5d8d1e68854680287cef56b2216794bd9fd15a78733b649af97ad7a7fe731262",
+            "version": 1
+          }
+        ],
+        "findingRefs": [
+          "find_cded65bf6cf4",
+          "find_d1f98b1ff627",
+          "find_fdc82f6dbbc1",
+          "find_fcc6205855d3",
+          "find_d66136e76833",
+          "find_e7fcd48c4d9a"
+        ],
+        "resultId": "res_a640a2365631",
+        "standardDigest": "97050605a2138512a266c0d779c8dbd0bd766e25b0b7e476cfe535af60b4001e",
+        "standardResponses": [
+          {
+            "artifactRefs": [],
+            "evidenceRefs": [
+              "ev_27f57e2f613e",
+              "ev_88b103c47d8f",
+              "ev_ddaf5f0b9423"
+            ],
+            "findingRefs": [
+              "find_e7fcd48c4d9a"
+            ],
+            "location": "正文第二章（五）、表 1 第 6 行、表 2 第 5 行、第五章缺口、第六章结论；图表第 5 柱",
+            "note": "基期 2025 年、合并口径；正基值 4,359,382,755.77 元适用本公式、2024 年负基值不适用已说明；K-CALC-SENS-CFO 复算改善额 871,876,551.15 元，本轮数值与表 1 第 6 行、表 2 第 5 行、表 3 第 5 行、图第 5 柱、缺口表述（实际付息原值缺失故未换算现金利息覆盖）均未改动。",
+            "quote": "871,876,551.15 元",
+            "standardId": "OB-SENS-CFO",
+            "status": "met"
+          },
+          {
+            "artifactRefs": [],
+            "evidenceRefs": [
+              "ev_b17f03ee5dd7",
+              "ev_408682bf2eb6",
+              "ev_9a9ffd2d0586"
+            ],
+            "findingRefs": [
+              "find_fdc82f6dbbc1"
+            ],
+            "location": "正文第二章（二）、表 1 第 3 行、表 2 第 2 行、第五章假设依据与边界；图表第 2 柱",
+            "note": "基期 2025 年、合并口径；独立假设比例 4.02%→5.02% 且营业成本规模与结构不变；K-CALC-SENS-LOGISTICS 复算新增成本 697,773,995.90 元，本轮数值、表 1 第 3 行、表 2 第 2 行、表 3 第 2 行与图第 2 柱均未改动；履约成本为“运输及质保等”代理口径、对现金流影响未推算已声明。",
+            "quote": "697,773,995.90 元",
+            "standardId": "OB-SENS-LOGISTICS",
+            "status": "met"
+          },
+          {
+            "artifactRefs": [],
+            "evidenceRefs": [
+              "ev_178375edcaec",
+              "ev_408682bf2eb6",
+              "ev_cc8ea9d2e7ca"
+            ],
+            "findingRefs": [
+              "find_d66136e76833"
+            ],
+            "location": "正文第二章（四）、表 1 第 5 行、表 2 第 4 行、第五章假设依据与边界；图表第 4 柱",
+            "note": "基期 2025 年、分部口径；独立假设毛利率 0.19%→2.19%、成本下降全部落到毛利；K-CALC-SENS-MARGIN 复算毛利改善 1,198,407,519.02 元，本轮数值与表 1 第 5 行、表 2 第 4 行、表 3 第 4 行、图第 4 柱均未改动；毛利改善不等于净利润或现金流已声明。",
+            "quote": "1,198,407,519.02 元",
+            "standardId": "OB-SENS-MARGIN",
+            "status": "met"
+          },
+          {
+            "artifactRefs": [],
+            "evidenceRefs": [
+              "ev_b17f03ee5dd7",
+              "ev_06f73907f99a",
+              "ev_408682bf2eb6"
+            ],
+            "findingRefs": [
+              "find_fcc6205855d3"
+            ],
+            "location": "正文第二章（三）、表 1 第 4 行、表 2 第 3 行、第五章假设依据与边界；图表第 3 柱",
+            "note": "基期 2025 年、合并口径；独立假设账期 137.04→107.04 天、仅应付账款不含应付票据；K-CALC-SENS-DPO 复算一次性付款需求 5,735,128,733.42 元，本轮数值与相关表格、图第 3 柱及“一次性存量流出、不与年度 CFO 相加”的边界表述未改动。",
+            "quote": "5,735,128,733.42 元",
+            "standardId": "OB-SENS-PAYABLE",
+            "status": "met"
+          },
+          {
+            "artifactRefs": [],
+            "evidenceRefs": [
+              "ev_178375edcaec",
+              "ev_408682bf2eb6",
+              "ev_5dc4e649e7e8"
+            ],
+            "findingRefs": [
+              "find_cded65bf6cf4",
+              "find_d1f98b1ff627"
+            ],
+            "location": "正文第二章（一）、表 1 第 1—2 行、表 2 第 1 行（负向触发条件已修正为联合条件）、第三章要点第 1 条、第四章第①点、表 3 第 1 行、第五章边界；图表第 1 柱",
+            "note": "基期 2025 年、主体隆基绿能、分部口径（组件及电池）；独立假设售价 −10% 且销量与单位成本不变；K-CALC-SENS-PRICE-REVENUE/PRICE-PROFIT 复算收入与毛利影响均 −5,992,037,595.08 元（数值未变）。本轮仅修订逻辑：删除“库存与价格同向上升即需求恶化”，改为仅在价格下行/承压且库存积压（库存上升并伴随售价或出货恶化）同时成立时作为联合条件；因未取得可核实的同期库存与价格联合数据，不将库存变动列为触发条件，仅保留价格下行与装机／增速指标。表 3 售价行的价格触发式额度冻结已限定为未来重新评审通过并获批新增授信后的管理建议，本期拒绝新增授信、新增可批额度 0。",
+            "quote": "价格上涨而库存增加本身不能单独证明需求恶化",
+            "standardId": "OB-SENS-PRICE",
+            "status": "met"
+          }
+        ],
+        "summary": "在已验收版 res_ca21195e11da 基础上完成两处定向修订并重新提交（新版本，revisionOf=res_ca21195e11da）：一、修正“行业库存与价格同向上升=需求恶化”的逻辑反向。第三节要点第 1 条、表 2 售价行负向触发条件、第四节第①点均改为联合条件——仅在组件价格下行/承压且库存积压（库存上升并伴随售价或出货恶化）同时成立时才可作为需求恶化信号，并明确“价格上涨而库存增加本身不能单独证明需求恶化”；因未取得可核实的同期行业库存与组件价格联合数据，触发条件仅保留价格下行与装机／增速指标，不再以库存单向变动判定需求恶化。二、表 3 售价行管理应对改为“价格触发式额度冻结仅为未来重新评审通过并获批新增授信后的管理建议”，并明确本期按 K-PV-DECISION-RESOLUTION 硬门槛拒绝新增授信、新增可批额度 0，该条款不是本期授信条件、不代表已有或已批准的新增额度；表 3 注释同步说明。三、五项情景数值（−5,992,037,595.08 元、697,773,995.90 元、5,735,128,733.42 元、1,198,407,519.02 元、871,876,551.15 元）、基值、冻结公式、表 1、图表 series/unit/unitNote/逐柱符号说明、假设边界、缺口与其他正文均未改动，未新增外部取数。原 findingRefs 六个已确认结论继续引用。",
+        "unresolved": []
+      }
+    },
+    {
+      "seq": 24431,
+      "type": "recovery.checkpoint_saved",
+      "execution_id": "exec_115c0e5c2244",
+      "occurred_at": "2026-11-20T11:31:48.002Z",
+      "payload": {
+        "checkpointId": "ckpt_b80fa5531aca",
+        "digest": "ffb6ce62d938a7b46b94cca1f79386d9a4a15cc0e599d5dddb727bc9bbff4599",
+        "drafts": 0,
+        "findings": 80,
+        "results": 12,
+        "summaryChars": 12001,
+        "trigger": "rebuild",
+        "version": 58
+      }
+    }
+  ]
+}

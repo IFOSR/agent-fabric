@@ -4,11 +4,11 @@
 //! numbers. It does *not* prove the rules are correct — that requires a human
 //! sampling back to the original source document (see design §9.2).
 
-use crate::domain::checker::{evaluate, EvidenceContext, FactSet, RuleDef};
+use crate::domain::checker::{evaluate, FactSet, RuleDef};
 use crate::domain::manifest::LoadedFixture;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -75,7 +75,7 @@ fn replay_one(fixture: &LoadedFixture, rules: &[RuleDef]) -> ReplayReport {
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect(),
     ));
-    let verdicts = evaluate(rules, &facts, &EvidenceContext::default());
+    let verdicts = evaluate(rules, &facts, &fixture.evidence);
     let mut report = ReplayReport {
         allow_uncovered: fixture.expect.allow_uncovered,
         uncovered: rules
@@ -200,10 +200,49 @@ fn json_number(value: &Value) -> String {
         .unwrap_or_else(|| value.to_string())
 }
 
+/// Per-case allowUncovered cannot waive aggregate coverage of a full build.
+/// Formula success needs an independently recorded numeric expectation as well
+/// as a matching claim. Missing-data coverage must actually omit input data.
+pub fn coverage_gaps(fixtures: &[LoadedFixture], rules: &[RuleDef]) -> Vec<(String, Vec<String>)> {
+    let mut covered: BTreeMap<String, BTreeSet<&str>> = BTreeMap::new();
+    for fixture in fixtures {
+        let report = replay_one(fixture, rules);
+        if !report.ok() {
+            continue;
+        }
+        for rule in rules {
+            let modes = covered.entry(rule.id.clone()).or_default();
+            match fixture.expect.verdicts.get(&rule.id).map(String::as_str) {
+                Some("pass") if rule.check != "formula"
+                    || fixture.expect.computed.contains_key(&rule.id) => { modes.insert("pass"); }
+                Some("fail") => { modes.insert("fail"); }
+                Some("not_evaluable") => {
+                    let input_missing = match rule.check.as_str() {
+                        "formula" => rule.inputs.values().any(|input| !fixture.facts.contains_key(&input.metric)),
+                        "threshold" => !fixture.facts.contains_key(&rule.metric),
+                        "assert" => fixture.evidence.count == 0,
+                        _ => false,
+                    };
+                    if input_missing { modes.insert("missing"); }
+                }
+                _ => {}
+            }
+        }
+    }
+    rules.iter().filter_map(|rule| {
+        let required: &[&str] = if rule.check == "formula" { &["pass", "missing"] }
+            else { &["pass", "fail", "missing"] };
+        let gaps: Vec<_> = required.iter()
+            .filter(|mode| covered.get(&rule.id).is_none_or(|modes| !modes.contains(**mode)))
+            .map(|mode| (*mode).to_string()).collect();
+        (!gaps.is_empty()).then(|| (rule.id.clone(), gaps))
+    }).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::checker::{RuleInput, Tolerance};
+    use crate::domain::checker::{EvidenceContext, RuleInput, Tolerance};
     use std::path::PathBuf;
 
     fn threshold_rule() -> RuleDef {
@@ -225,6 +264,7 @@ mod tests {
         LoadedFixture {
             case: "case-a".into(),
             path: PathBuf::from("case-a.json"),
+            evidence: EvidenceContext::default(),
             facts: facts
                 .iter()
                 .map(|(k, v)| (k.to_string(), Value::from(*v)))
@@ -301,7 +341,7 @@ mod tests {
 #[cfg(test)]
 mod coverage_tests {
     use super::*;
-    use crate::domain::checker::RuleDef;
+    use crate::domain::checker::{EvidenceContext, RuleDef};
     use std::path::PathBuf;
 
     fn fixture_with(expect: ReplayExpectation) -> LoadedFixture {
@@ -309,6 +349,7 @@ mod coverage_tests {
             case: "c".into(),
             path: PathBuf::from("c.json"),
             facts: Default::default(),
+            evidence: EvidenceContext::default(),
             expect,
         }
     }

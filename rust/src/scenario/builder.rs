@@ -334,6 +334,9 @@ fn ensure_role(editable: &mut EditableScenario, index: usize, goal: &str) -> Str
         if existing.description.trim().is_empty() {
             existing.description = description.into();
         }
+        if existing.when_to_use.trim().is_empty() {
+            existing.when_to_use = when.into();
+        }
         if existing.prompt.trim().is_empty() {
             existing.prompt = role_prompt(id, name, description, goal);
         }

@@ -40,54 +40,92 @@ pub fn compile_tables(section: &Value) -> Result<String> {
     let body = section["body"].as_str().unwrap_or("");
     let tables = match section.get("tables") {
         None => Vec::new(),
-        Some(value) => value.as_array().cloned()
-            .ok_or_else(||anyhow::anyhow!("tables 必须是数组"))?,
+        Some(value) => value
+            .as_array()
+            .cloned()
+            .ok_or_else(|| anyhow::anyhow!("tables 必须是数组"))?,
     };
-    if tables.len() > 12 { bail!("每章最多十二张结构化表"); }
+    if tables.len() > 12 {
+        bail!("每章最多十二张结构化表");
+    }
     let mut ids = std::collections::BTreeSet::new();
     let mut compiled = BTreeMap::new();
     for table in tables {
         let id = table["id"].as_str().unwrap_or("");
-        if id.is_empty() || id.len() > 64 || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
-            || !ids.insert(id.to_string()) {
+        if id.is_empty()
+            || id.len() > 64
+            || !id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+            || !ids.insert(id.to_string())
+        {
             bail!("结构化表 id 必须唯一且由字母、数字、下划线或短横线组成（最多六十四字节）");
         }
         let text = |v: &Value| -> Result<String> {
-            let s = v.as_str().ok_or_else(||anyhow::anyhow!("表 {} 的标题、表头和 text 必须是文本",id))?;
+            let s = v
+                .as_str()
+                .ok_or_else(|| anyhow::anyhow!("表 {} 的标题、表头和 text 必须是文本", id))?;
             if s.contains("{{") || s.contains("}}") || s.chars().any(char::is_control) {
-                bail!("表 {} 的文本不能含占位符或控制字符；数值请用 claim 单元格",id);
+                bail!(
+                    "表 {} 的文本不能含占位符或控制字符；数值请用 claim 单元格",
+                    id
+                );
             }
             Ok(cell(s))
         };
-        let columns = table["columns"].as_array().filter(|a|(2..=12).contains(&a.len()))
-            .ok_or_else(||anyhow::anyhow!("表 {} 需要二至十二列",id))?;
+        let columns = table["columns"]
+            .as_array()
+            .filter(|a| (2..=12).contains(&a.len()))
+            .ok_or_else(|| anyhow::anyhow!("表 {} 需要二至十二列", id))?;
         let headers = columns.iter().map(text).collect::<Result<Vec<_>>>()?;
-        if headers.iter().any(|h|h.trim().is_empty()) { bail!("表 {} 的表头不能为空",id); }
-        let rows = table["rows"].as_array().filter(|a|!a.is_empty() && a.len()<=100)
-            .ok_or_else(||anyhow::anyhow!("表 {} 需要一至一百行",id))?;
+        if headers.iter().any(|h| h.trim().is_empty()) {
+            bail!("表 {} 的表头不能为空", id);
+        }
+        let rows = table["rows"]
+            .as_array()
+            .filter(|a| !a.is_empty() && a.len() <= 100)
+            .ok_or_else(|| anyhow::anyhow!("表 {} 需要一至一百行", id))?;
         let mut markdown = String::new();
-        if let Some(title) = table.get("title") { markdown.push_str(&format!("**{}**\n\n",text(title)?)); }
-        markdown.push_str(&format!("| {} |\n| {} |\n",headers.join(" | "),vec!["---";headers.len()].join(" | ")));
+        if let Some(title) = table.get("title") {
+            markdown.push_str(&format!("**{}**\n\n", text(title)?));
+        }
+        markdown.push_str(&format!(
+            "| {} |\n| {} |\n",
+            headers.join(" | "),
+            vec!["---"; headers.len()].join(" | ")
+        ));
         for row in rows {
-            let cells = row.as_array().filter(|a|a.len()==headers.len())
-                .ok_or_else(||anyhow::anyhow!("表 {} 行列数不一致",id))?;
+            let cells = row
+                .as_array()
+                .filter(|a| a.len() == headers.len())
+                .ok_or_else(|| anyhow::anyhow!("表 {} 行列数不一致", id))?;
             let mut rendered = Vec::new();
             for entry in cells {
-                let object = entry.as_object().filter(|o|o.len()==1)
-                    .ok_or_else(||anyhow::anyhow!("表 {} 的每个单元格必须且只能提供 text 或 claim",id))?;
+                let object = entry.as_object().filter(|o| o.len() == 1).ok_or_else(|| {
+                    anyhow::anyhow!("表 {} 的每个单元格必须且只能提供 text 或 claim", id)
+                })?;
                 rendered.push(if let Some(selector) = object.get("claim") {
-                    let selector = selector.as_str().filter(|s|!s.trim().is_empty()
-                        && !s.chars().any(|c|c=='{' || c=='}' || c.is_control()))
-                        .ok_or_else(||anyhow::anyhow!("表 {} 的 claim 需要有效 selector",id))?;
-                    format!("{{{{claim:{}}}}}",selector.trim())
-                } else if let Some(value) = object.get("text") { text(value)? }
-                else { bail!("表 {} 的单元格只接受 text 或 claim，不接受手填数值",id); });
+                    let selector = selector
+                        .as_str()
+                        .filter(|s| {
+                            !s.trim().is_empty()
+                                && !s.chars().any(|c| c == '{' || c == '}' || c.is_control())
+                        })
+                        .ok_or_else(|| anyhow::anyhow!("表 {} 的 claim 需要有效 selector", id))?;
+                    format!("{{{{claim:{}}}}}", selector.trim())
+                } else if let Some(value) = object.get("text") {
+                    text(value)?
+                } else {
+                    bail!("表 {} 的单元格只接受 text 或 claim，不接受手填数值", id);
+                });
             }
-            markdown.push_str(&format!("| {} |\n",rendered.join(" | ")));
+            markdown.push_str(&format!("| {} |\n", rendered.join(" | ")));
         }
         let marker = format!("{{{{table:{id}}}}}");
-        if body.matches(&marker).count()!=1 { bail!("表 {} 必须在正文用 {} 定位一次",id,marker); }
-        compiled.insert(marker,markdown);
+        if body.matches(&marker).count() != 1 {
+            bail!("表 {} 必须在正文用 {} 定位一次", id, marker);
+        }
+        compiled.insert(marker, markdown);
     }
     // One pass over the original body: generated content cannot add references.
     let pattern = regex::Regex::new(r"\{\{table:[^}]*\}\}").unwrap();
@@ -95,12 +133,17 @@ pub fn compile_tables(section: &Value) -> Result<String> {
     let mut end = 0;
     for marker in pattern.find_iter(body) {
         output.push_str(&body[end..marker.start()]);
-        output.push_str(compiled.get(marker.as_str())
-            .ok_or_else(||anyhow::anyhow!("正文引用了未提供的结构化表 {}",marker.as_str()))?);
+        output.push_str(
+            compiled
+                .get(marker.as_str())
+                .ok_or_else(|| anyhow::anyhow!("正文引用了未提供的结构化表 {}", marker.as_str()))?,
+        );
         end = marker.end();
     }
     output.push_str(&body[end..]);
-    if output.contains("{{table:") { bail!("table 占位符未闭合"); }
+    if output.contains("{{table:") {
+        bail!("table 占位符未闭合");
+    }
     Ok(output)
 }
 fn xml(text: &str) -> String {
@@ -163,25 +206,57 @@ pub fn resolve_claim<'a>(selector: &str, all: &'a [Value]) -> Result<&'a Value> 
     let Some(first) = matches.first() else {
         bail!("指标 {} 未核实：请在本章 finding 中绑定证据", selector);
     };
+    fn optional_text<'a>(value: &'a Value, key: &str) -> &'a str {
+        value[key].as_str().unwrap_or("").trim()
+    }
+    fn both_nonempty_differ(a: &str, b: &str) -> bool {
+        !a.is_empty() && !b.is_empty() && a != b
+    }
     if matches.iter().any(|c| {
         c["value"] != first["value"]
             || canonical_unit(c["unit"].as_str().unwrap_or(""))
                 != canonical_unit(first["unit"].as_str().unwrap_or(""))
-            || c["period"] != first["period"]
-            || c["entity"] != first["entity"]
-            || canonical_scope(c["scope"].as_str().unwrap_or(""))
-                != canonical_scope(first["scope"].as_str().unwrap_or(""))
+            || both_nonempty_differ(
+                optional_text(c, "period"),
+                optional_text(first, "period"),
+            )
+            || both_nonempty_differ(
+                optional_text(c, "entity"),
+                optional_text(first, "entity"),
+            )
+            || both_nonempty_differ(
+                canonical_scope(optional_text(c, "scope")),
+                canonical_scope(optional_text(first, "scope")),
+            )
     }) {
         let candidates: std::collections::BTreeSet<_> = matches.iter().map(|c| serde_json::json!({
             "findingId":c["_reportFindingId"],"entity":c["entity"],"period":c["period"],"scope":c["scope"],"value":c["value"],"unit":c["unit"],"evidenceId":c["evidenceId"]
         }).to_string()).collect();
         bail!("指标 {} 有冲突值或口径；不同期间用 metric@period、不同分部/列报基础用 metric@period#scope 消歧；核实原文后可用 metric@period#scope!findingId 显式选择本章已绑定结论中的指标，或调整本章 findingIds，不得自动取最新值。候选（共{}项，最多列12项）：{}", selector, candidates.len(), candidates.iter().take(12).cloned().collect::<Vec<_>>().join("；"));
     }
-    Ok(matches
+    let scoped: Vec<_> = matches
         .iter()
         .copied()
-        .find(|c| scope.is_some_and(|s| c["scope"].as_str() == Some(s)))
-        .unwrap_or(*first))
+        .filter(|c| scope.is_none_or(|s| c["scope"].as_str() == Some(s)))
+        .collect();
+    if let Some(claim) = scoped
+        .iter()
+        .copied()
+        .find(|c| !optional_text(c, "entity").is_empty())
+    {
+        return Ok(claim);
+    }
+    if let Some(claim) = scoped.first() {
+        return Ok(*claim);
+    }
+    if let Some(claim) = matches
+        .iter()
+        .copied()
+        .find(|c| !optional_text(c, "entity").is_empty())
+    {
+        return Ok(claim);
+    }
+    Ok(*first)
 }
 pub fn claim_matches(selector: &str, claim: &Value) -> bool {
     let (selector, finding) = selector
@@ -208,9 +283,14 @@ pub fn claim_matches(selector: &str, claim: &Value) -> bool {
 pub fn metric_selectors(section: &Value) -> Vec<String> {
     let pattern = regex::Regex::new(r"\{\{claim:([^}]+)\}\}").unwrap();
     let mut out = Vec::new();
-    let compiled = compile_tables(section).unwrap_or_else(|_|section["body"].as_str().unwrap_or("").to_string());
+    let compiled = compile_tables(section)
+        .unwrap_or_else(|_| section["body"].as_str().unwrap_or("").to_string());
     for field in ["body", "title"] {
-        if let Some(text) = if field=="body" {Some(compiled.as_str())} else {section[field].as_str()} {
+        if let Some(text) = if field == "body" {
+            Some(compiled.as_str())
+        } else {
+            section[field].as_str()
+        } {
             out.extend(pattern.captures_iter(text).map(|c| c[1].trim().to_string()));
         }
     }
@@ -814,24 +894,38 @@ mod tests {
     #[test]
     fn structured_tables_preserve_selectors_and_reject_ambiguous_structure() {
         let section = json!({"body":"分析原文\n\n{{table:profit}}\n\n结论保留", "tables":[{
-            "id":"profit","columns":["指标","2025年"],"rows":[
-                [{"text":"净利润"},{"claim":"finance.profit.fy2025@2025#合并!finding"}]
-            ]}]});
+        "id":"profit","columns":["指标","2025年"],"rows":[
+            [{"text":"净利润"},{"claim":"finance.profit.fy2025@2025#合并!finding"}]
+        ]}]});
         let body = compile_tables(&section).unwrap();
         assert!(body.contains("| 净利润 | {{claim:finance.profit.fy2025@2025#合并!finding}} |"));
-        assert_eq!(metric_selectors(&section),vec!["finance.profit.fy2025@2025#合并!finding"]);
+        assert_eq!(
+            metric_selectors(&section),
+            vec!["finance.profit.fy2025@2025#合并!finding"]
+        );
         assert!(body.starts_with("分析原文"));
         assert!(body.ends_with("结论保留"));
-        for entry in [json!({"value":123}),json!({"text":"值","claim":"metric"}),
-            json!({"text":"{{claim:fake}}"}),json!({"claim":"metric}}伪造{{claim:fake"})] {
-            let mut invalid=section.clone(); invalid["tables"][0]["rows"][0][1]=entry;
+        for entry in [
+            json!({"value":123}),
+            json!({"text":"值","claim":"metric"}),
+            json!({"text":"{{claim:fake}}"}),
+            json!({"claim":"metric}}伪造{{claim:fake"}),
+        ] {
+            let mut invalid = section.clone();
+            invalid["tables"][0]["rows"][0][1] = entry;
             assert!(compile_tables(&invalid).is_err());
         }
-        for body in ["{{table:missing}}","{{table:profit}} {{table:profit}}","{{table:profit"] {
-            let mut invalid=section.clone();invalid["body"]=json!(body);
+        for body in [
+            "{{table:missing}}",
+            "{{table:profit}} {{table:profit}}",
+            "{{table:profit",
+        ] {
+            let mut invalid = section.clone();
+            invalid["body"] = json!(body);
             assert!(compile_tables(&invalid).is_err());
         }
-        let mut invalid=section.clone();invalid["tables"][0]["rows"][0]=json!([{"text":"少列"}]);
+        let mut invalid = section.clone();
+        invalid["tables"][0]["rows"][0] = json!([{"text":"少列"}]);
         assert!(compile_tables(&invalid).is_err());
     }
     fn finding() -> Value {
@@ -1117,6 +1211,20 @@ mod tests {
             verify_source_excerpt(&short, &evidence, Some("产量增长28%。装机同比增长14%。"))
                 .is_err()
         );
+    }
+
+    #[test]
+    fn duplicate_claims_with_missing_entity_are_not_a_conflict() {
+        let all = vec![
+            json!({"metric":"financials.cashflow.operating_net","value":8117363683.48,"unit":"cny","period":"2023","scope":"合并口径"}),
+            json!({"metric":"financials.cashflow.operating_net","value":8117363683.48,"unit":"cny","period":"2023","entity":"隆基绿能科技股份有限公司","scope":"合并口径"}),
+        ];
+        let resolved = resolve_claim(
+            "financials.cashflow.operating_net@2023#合并口径",
+            &all,
+        )
+        .unwrap();
+        assert_eq!(resolved["entity"], "隆基绿能科技股份有限公司");
     }
 
     #[test]

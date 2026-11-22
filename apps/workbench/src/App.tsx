@@ -1,4 +1,5 @@
 import { ReportDownload } from './ReportDownload';
+import { AgentConversations } from './AgentConversations';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   createTask,
@@ -71,7 +72,6 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('chat');
   const [showAllTasks, setShowAllTasks] = useState(false);
   const [chatView, setChatView] = useState<'timeline' | 'agents'>('timeline');
-  const [focusAgent, setFocusAgent] = useState('all');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [composer, setComposer] = useState('');
@@ -85,6 +85,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [rerunningWithCurrentConfig, setRerunningWithCurrentConfig] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(COLLAPSED_KEY) === '1';
@@ -111,6 +112,12 @@ export default function App() {
       const next = await getTask(id);
       if (activeTaskRef.current !== id) return;
       setSnap(prev => ({ ...next, messages: mergeMessages(prev?.task.id === id ? prev.messages : [], next.messages) }));
+      setSession(prev => prev ? {
+        ...prev,
+        tasks: prev.tasks.map(task => task.id === id ? {
+          ...task, title: next.task.title, status: next.task.status, updatedAt: next.task.updatedAt,
+        } : task),
+      } : prev);
       setError(null);
       getArchives(id).then((res) => setArchives(res.archives ?? [])).catch(() => undefined);
     } catch (err: any) {
@@ -146,7 +153,6 @@ export default function App() {
     history.replaceState(null, '', url);
     if (!taskId || !session) return;
     setSnap(null);
-    setFocusAgent('all');
     chatStickRef.current = true;
     setShowChatJump(false);
     setNewWhileAway(false);
@@ -193,7 +199,7 @@ export default function App() {
   // Any growth in the conversation (new message, streaming text, expanded
   // thinking, images, markdown) must pull the viewport down when it is pinned.
   useEffect(() => {
-    if (tab !== 'chat') return;
+    if (tab !== 'chat' || chatView !== 'timeline') return;
     const element = chatRef.current;
     if (!element) return;
     const stream = element.firstElementChild ?? element;
@@ -220,10 +226,10 @@ export default function App() {
       resize?.disconnect();
       window.removeEventListener('resize', pin);
     };
-  }, [tab, taskId, scrollToLatest]);
+  }, [tab, taskId, chatView, scrollToLatest]);
 
   useEffect(() => {
-    if (tab !== 'chat') return;
+    if (tab !== 'chat' || chatView !== 'timeline') return;
     const changed = chatSignal !== chatSignalRef.current;
     chatSignalRef.current = chatSignal;
     if (chatStickRef.current) {
@@ -234,7 +240,7 @@ export default function App() {
       setShowChatJump(true);
       setNewWhileAway(true);
     }
-  }, [chatSignal, tab, scrollToLatest]);
+  }, [chatSignal, tab, chatView, scrollToLatest]);
 
   const jumpChatToLatest = () => {
     scrollToLatest(true);
@@ -243,6 +249,7 @@ export default function App() {
     setNewWhileAway(false);
   };
   const handleChatScroll = () => {
+    if (chatView !== 'timeline') return;
     const element = chatRef.current;
     if (!element) return;
     const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
@@ -334,6 +341,43 @@ export default function App() {
       setError(`创建任务失败：${err.message}`);
     } finally {
       setBusy(false);
+    }
+  };
+
+  // Publishing can happen in another tab while this workbench stays open.
+  useEffect(() => {
+    if (!session) return;
+    const update = () => { void getMeta().then(setMeta).catch(() => undefined); };
+    update();
+    window.addEventListener('focus', update);
+    const timer = window.setInterval(update, 30000);
+    return () => { window.removeEventListener('focus', update); window.clearInterval(timer); };
+  }, [session?.user?.id, newTaskOpen]);
+
+  const doRerunWithCurrentConfig = async () => {
+    if (!snap || !meta?.scenario) return;
+    const originalRequest = snap.messages.find((message) => message.sender === 'user')?.content?.trim()
+      || snap.task.goal;
+    if (!originalRequest) return;
+    const uploadedMaterials = snap.artifacts.filter((artifact) => artifact.kind === 'material').length;
+    setRerunningWithCurrentConfig(true);
+    try {
+      const created = await createTask(`${snap.task.title}（当前配置）`, originalRequest);
+      setTaskId(created.task.id);
+      setSnap(created);
+      setTab('chat');
+      await reloadSession();
+      if (uploadedMaterials > 0) {
+        setComposer(originalRequest);
+        setNotice(`已按当前配置创建新案例。请重新上传原案例的 ${uploadedMaterials} 份材料后发送需求，避免缺少材料时自动执行。原任务保留。`);
+      } else {
+        await sendMessage(created.task.id, originalRequest);
+        setNotice(`已按当前配置 ${created.scenario?.version || meta.scenario.version} 启动新案例。原任务及其冻结版本仍保留。`);
+      }
+    } catch (err: any) {
+      setError(`按最新配置重跑失败：${err.message}`);
+    } finally {
+      setRerunningWithCurrentConfig(false);
     }
   };
 
@@ -627,6 +671,20 @@ export default function App() {
           </div>
         ) : (
           <>
+            {meta?.scenario?.revisionId && snap.task.scenarioRevisionId && meta.scenario.revisionId !== snap.task.scenarioRevisionId && (
+              <div className="config-revision-notice" role="status">
+                <div>
+                  <strong>当前任务使用旧配置</strong>
+                  <span>任务版本 {snap.scenario.version} · 当前生效 {meta.scenario.version}。任务配置在创建时固定；重跑会自动使用当前版本。</span>
+                  {snap.artifacts.some((artifact) => artifact.kind === 'material') && (
+                    <small>重跑会复制原始需求，上传材料需重新添加。</small>
+                  )}
+                </div>
+                <button className="btn compact" onClick={() => void doRerunWithCurrentConfig()} disabled={rerunningWithCurrentConfig}>
+                  {rerunningWithCurrentConfig ? '正在启动…' : '按最新配置重跑此案例'}
+                </button>
+              </div>
+            )}
             <header className="task-header">
               <div className="task-heading">
                 <button className="icon-button mobile-menu" onClick={() => { setSidebarCollapsed(false); setMobileNav(true); }} title="打开任务列表" aria-expanded={mobileNav}>☰</button>
@@ -662,13 +720,6 @@ export default function App() {
                     requestAnimationFrame(() => { if (chatRef.current) chatRef.current.scrollTop = 0; });
                   }}>按 Agent 分块</button>
                 </div>
-                {chatView === 'agents' && (
-                  <div className="agent-focus" role="group" aria-label="聚焦 Agent">
-                    <button className={`chip ${focusAgent === 'all' ? 'ok' : ''}`} aria-pressed={focusAgent === 'all'} onClick={() => setFocusAgent('all')}>全部 Agent</button>
-                    {Array.from(new Set([...snap.executions.map(e => e.role), ...snap.messages.filter(m => m.sender === 'assistant').map(m => m.role)])).map(role =>
-                      <button key={role} className={`chip ${focusAgent === role ? 'ok' : ''}`} aria-pressed={focusAgent === role} onClick={() => setFocusAgent(role)}>{roleLabel(role)}</button>)}
-                  </div>
-                )}
                 <div
                   className="chat-scroll"
                   ref={chatRef}
@@ -686,27 +737,14 @@ export default function App() {
                     userHoldRef.current = Date.now();
                   }}
                 >
-                  <div className="chat-stream">
+                  <div className={`chat-stream${chatView === 'agents' ? ' chat-stream-agents' : ''}`}>
                     {chatView === 'timeline' ? chatItems.map((item) =>
                       item.type === 'message' ? <MessageItem key={item.id} message={item.data} /> :
                         <RequestCard key={item.id} request={item.data} taskId={snap.task.id} onChanged={() => scheduleRefresh(snap.task.id)} canAnswer={canAnswer} />,
                     ) : (
-                      <div className="agent-conversations">
-                        {Array.from(new Set([...snap.executions.map(e => e.role), ...snap.messages.filter(m => m.sender === 'assistant').map(m => m.role)])).filter(role => focusAgent === 'all' || focusAgent === role).map(role => (
-                          <section className={`agent-conversation agent-${role}`} key={role}>
-                            <header><h3>{roleLabel(role)}</h3><span className="hint">{snap.messages.filter(m => m.role === role && m.sender === 'assistant').length} 条记录 · 按执行代次保留</span></header>
-                            {snap.executions.filter(e => e.role === role).map(execution => (
-                              <details className="agent-execution" key={execution.id} open>
-                                <summary>第 {execution.generation} 代 · {label(execution.status)} · {execution.id}</summary>
-                                {snap.messages.filter(m => m.executionId === execution.id && m.sender === 'assistant').map(message => <MessageItem key={message.id} message={message} />)}
-                                {snap.requests.filter(r => r.executionId === execution.id && r.status !== 'PENDING').map(request => <RequestCard key={request.id} request={request} taskId={snap.task.id} onChanged={() => scheduleRefresh(snap.task.id)} canAnswer={canAnswer} />)}
-                              </details>
-                            ))}
-                            {snap.messages.filter(m => m.sender === 'assistant' && m.role === role && !snap.executions.some(e => e.id === m.executionId)).map(message => <MessageItem key={message.id} message={message} />)}
-                          </section>
-                        ))}
-                        <details className="agent-shared"><summary>用户输入与系统记录</summary>{snap.messages.filter(m => m.sender !== 'assistant').map(message => <MessageItem key={message.id} message={message} />)}</details>
-                      </div>
+                      <AgentConversations key={snap.task.id} snap={snap} canAnswer={canAnswer}
+                        onChanged={() => scheduleRefresh(snap.task.id)}
+                        renderMessage={message => <MessageItem key={message.id} message={message} />} />
                     )}
 
                     {showReportReview && latestReport && latestReportVersion && (
@@ -821,7 +859,7 @@ export default function App() {
                     </div>
                   </div>
                 </div>
-                {showChatJump && (
+                {showChatJump && chatView === 'timeline' && (
                   <button type="button" className="chat-jump" onClick={jumpChatToLatest}>
                     {newWhileAway ? '有新内容 · 回到最新' : '回到最新'}
                   </button>
@@ -937,6 +975,7 @@ export default function App() {
           onClose={() => setNewTaskOpen(false)}
           onCreate={doCreateTask}
           canCreate={canCreate}
+          scenario={meta?.scenario ?? null}
         />
       )}
       {settingsOpen && (
@@ -1100,6 +1139,7 @@ function NewTaskDialog({
   onClose,
   onCreate,
   canCreate,
+  scenario,
 }: {
   title: string;
   setTitle: (value: string) => void;
@@ -1107,6 +1147,7 @@ function NewTaskDialog({
   onClose: () => void;
   onCreate: () => void;
   canCreate: boolean;
+  scenario: Meta['scenario'];
 }) {
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -1118,6 +1159,12 @@ function NewTaskDialog({
           </div>
           <button className="link" onClick={onClose}>关闭</button>
         </div>
+        {scenario && (
+          <div className="new-task-config" role="status">
+            <strong>当前配置 · {scenario.version}</strong>
+            <span>新任务会自动使用此版本，无需手动选择。开始后版本固定；后续配置更新用于新任务。</span>
+          </div>
+        )}
         <label className="field-label">
           任务名称
           <input

@@ -383,13 +383,21 @@ export default function afExtension(pi: PiLike) {
     });
   };
 
-  define('af_plan', '提交任务图 DAG 并冻结每个节点的任务标准。仅主 Agent。自做节点 assignee=main，委派节点写专业角色；委派节点必须声明可验收标准（模块标准由 moduleId 自动绑定，可补充本次要求）。缺少标准不能正式派发。', Type.Object({
+  define('af_plan', '主 Agent 提交业务任务 DAG。每个节点委派给专业角色；有匹配角色时优先，无匹配时交构建指定的兜底角色。主 Agent 不能自做或接管。写明分派理由、输入、依赖和验收标准，moduleId 自动绑定冻结标准。', Type.Object({
+    deliveryScope: Type.Optional(Type.Union([Type.Literal('full'), Type.Literal('focused')], { description: '默认 full：完整构建的模块全部落实；局部问答/计算选择 focused，不能据此缩减已承诺报告' })),
+    scopeReason: Type.Optional(Type.String({ description: 'focused 必填：本次用户目标及限定范围，写入任务契约' })),
     nodes: Type.Array(Type.Object({
       nodeId: Type.String(), title: Type.String(), assignee: Type.String(),
       deps: Type.Optional(Type.Array(Type.String())),
       moduleId: Type.Optional(Type.String({ description: '当前有效构建中的模块；自动绑定该模块的冻结标准并校验允许角色' })),
-      mode: Type.Optional(Type.String({ description: 'self|delegate；缺省 main=self、其他角色=delegate' })),
-      decisionReason: Type.Optional(Type.String({ minLength: 1, description: '简述为何自做或委派：能力与工具、专业优势、独立交付边界、依赖及协作收益；理由不替代角色权限或独立复核要求' })),
+      mode: Type.Optional(Type.Literal('delegate')),
+      decisionReason: Type.Optional(Type.String({ minLength: 1, description: '为何由该负责人承担：角色职责与适用时机、权限、依赖；不要只写“任务复杂”' })),
+      ownerBasis: Type.Optional(Type.Literal('specialist', { description: '专业或兜底角色执行，主 Agent 验收' })),
+      candidateRoles: Type.Optional(Type.Array(Type.Object({
+        role: Type.String({ description: '场景中已启用的专业角色 ID' }),
+        fit: Type.Optional(Type.String({ description: 'fit|partial|none：与本次任务的职能匹配程度' })),
+        note: Type.Optional(Type.String({ description: '选择或排除依据；兜底选择须说明专属角色为何不匹配' })),
+      }), { description: '候选专业角色与选择依据；无匹配模块的兜底委派必填' })),
       scope: Type.Optional(Type.String({ description: '做什么：范围、必答问题与交付内容' })),
       inputs: Type.Optional(Type.Record(Type.String(), Type.Any(), { description: '用什么输入：材料范围、主体、期间、口径与共享数据' })),
       expectedOutput: Type.Optional(Type.String({ description: '结果形式与交付位置；仅文档任务要求章节' })),
@@ -413,13 +421,13 @@ export default function afExtension(pi: PiLike) {
     expectedOutput: Type.Optional(Type.String()),
     materials: Type.Optional(Type.Array(Type.String())),
   }));
-  define('af_update_assignment', '给运行中的子执行补充要求。', Type.Object({
-    executionId: Type.String(), goal: Type.Optional(Type.String()), note: Type.Optional(Type.String()),
+  define('af_update_assignment', '给本任务专业执行补充要求或答复内部协调请求；回复时携 requestId，内容以 note 保存。', Type.Object({
+    executionId: Type.String(), requestId: Type.Optional(Type.String()), goal: Type.Optional(Type.String()), note: Type.Optional(Type.String()),
   }));
-  define('af_recover_execution', '处理失败/停止的子执行。', Type.Object({
+  define('af_recover_execution', '恢复本任务失败/停止/状态不明的专业执行，沿用原角色和契约。decision=retry|restart|resume；待审须先审核，不能接管或取消用户问题。', Type.Object({
     executionId: Type.String(), decision: Type.String(), note: Type.Optional(Type.String()),
   }));
-  define('af_context_read', '读取任务上下文。默认返回索引（事实、计划、材料、子结果、结论+指标取值+判定计数），索引按需分页；超大单项结果返回 contentPage 和 read，按 read 参数续读，拼接 content 后得到完整 JSON，contentDigest 防止跨版本拼接，不要重复计算。section=report_validation 按 diagnosticsSeq 读取不可变完整预检诊断，reportSection 按章过滤，offset/limit 按条分页；detailPaged 项以 issueIndex 加 offset/limit 按字符读取，翻页无需重新预检；section=published_report 读取最新已发布报告以复用修订；section=report_drafts 读取草稿索引，reportSection 指定章节、offset/limit 按字符分页；section=obligations 读取任务冻结的业务履约清单，reportSection 按章过滤后按 offset/limit 分页；section=findings|results|materials|facts|plan 单独翻页（offset/limit，可按 role 过滤）；findingId/key 读单条结论详情；claimSelector=metric@period#scope!findingId 可按已绑定 finding 精确选择，省略 findingId 时保留主体/口径冲突；inputPath=[公式变量,...] 按层展开原始计算链；resultId 读子结果详情。', Type.Object({
+  define('af_context_read', '读取任务上下文。默认返回索引（事实、计划、材料、子结果、结论+指标取值+判定计数），索引按需分页；超大单项结果返回 contentPage 和 read，按 read 参数续读，拼接 content 后得到完整 JSON，contentDigest 防止跨版本拼接，不要重复计算。section=report_validation 按 diagnosticsSeq 读取不可变完整预检诊断，reportSection 按章过滤，offset/limit 按条分页；detailPaged 项以 issueIndex 加 offset/limit 按字符读取，翻页无需重新预检；section=assignment 读取本节点委派目标、补充纠正与尚未通过的各轮返工，超大内容按 read 续读；section=published_report 读取最新已发布报告以复用修订；section=report_drafts 读取草稿索引，reportSection 指定章节、offset/limit 按字符分页；section=obligations 读取任务冻结的业务履约清单，reportSection 按章过滤后按 offset/limit 分页；section=findings|results|materials|facts|plan 单独翻页（offset/limit，可按 role 过滤）；findingId/key 读单条结论详情；claimSelector=metric@period#scope!findingId 可按已绑定 finding 精确选择，省略 findingId 时保留主体/口径冲突；inputPath=[公式变量,...] 按层展开原始计算链；resultId 读子结果详情。', Type.Object({
     section: Type.Optional(Type.String()),
     reportSection: Type.Optional(Type.String()),
     textSearch: Type.Optional(Type.String({ minLength: 1, description: '仅 section=report_drafts：只读搜索草稿正文的精确原文，可按 reportSection 过滤；返回命中次数、行号和上下文，offset/limit 按命中条目分页。检查旧错误是否残留用此字段，不要用 bodyEdits 或替换为 X 试探。' })),
@@ -441,20 +449,22 @@ export default function afExtension(pi: PiLike) {
     key: Type.String(), value: Type.String(), sourceRefs: Type.Optional(Type.Array(Type.String())), baseContextVersion: Type.Optional(Type.Number()),
   }));
   define('af_progress_snapshot', '读取当前任务所有执行、计划节点、待验收结果与待答复请求；用于回答进度问题。', Empty);
-  define('af_apply_requirement', '主 Agent 判断用户需求变更后调用。content 必填；affectedNodes 可选（节点 id 或角色名，缺省=全部业务节点，含主 Agent 自做）。服务端会做下游闭包、重置节点、作废旧结果与失效引用。', Type.Object({
+  define('af_apply_requirement', '主 Agent 判断用户需求变更后调用。content 必填；局部变更传 affectedNodes（节点 id 或角色名），确认全任务变化必须显式传 scope="global"；仅协调既有执行阻塞时不要调用。服务端会做下游闭包、重置节点、作废旧结果与失效引用。', Type.Object({
     content: Type.String(), affectedNodes: Type.Optional(Type.Array(Type.String())),
+    scope: Type.Optional(Type.Union([Type.Literal('global'), Type.Literal('nodes')])),
   }));
   define('af_progress', '上报进度。label, percent, detail。', Type.Object({
     label: Type.String(), percent: Type.Optional(Type.Number()), detail: Type.Optional(Type.String()),
   }));
-  define('af_ask_user', '向用户提问；服务端会等待用户在 AF 卡片中答复后返回。', Type.Object({
+  define('af_ask_user', '主 Agent 向用户提问并等待答复；专业 Agent 调用时只把问题交给主 Agent，返回 ESCALATED，通过 context_read(section=coordination) 读取协调回复。', Type.Object({
     question: Type.String(), options: Type.Optional(Type.Array(Type.String())),
     allowText: Type.Optional(Type.Boolean()), factKey: Type.Optional(Type.String()),
     kind: Type.Optional(Type.String()), title: Type.Optional(Type.String()),
   }));
-  define('af_submit_result', '提交子执行结果并等待主 Agent 验收。必须按任务下发的当前契约逐项回应 standardResponses（met 绑定真实 finding/证据/文件或结果原文；领域标准要求的指标必须有已确认 claim；not_applicable 说明依据）；契约被重规划替代后旧执行不能再提交。未满足的必需项不能作为待验收交付提交。content 是模块最终发布载荷（body/tables/charts/data/checks），正文数字必须来自已确认 claim；allowedLiterals 仅接受带出处的日期/编号对象，不接受业务语句。已有 af_calculate/af_finding_commit 结论通过 findingRefs 引用本执行 CONFIRMED findingId，不重写 claims/derivation。findings 仅提交新增结论：数字放 claims，服务端重新核算。summary 简明，未完成项放 unresolved。', Type.Object({
+  define('af_submit_result', '提交子执行结果并等待主 Agent 验收。必须按任务下发的当前契约逐项回应 standardResponses（met 绑定真实 finding/证据/文件或结果原文；指标引用已确认 claim 或实际证据，覆盖是否充分交主 Agent 审核；not_applicable 说明依据）；契约被重规划替代后旧执行不能再提交。未满足项也可提交待审，必须如实说明原因和影响；提交不等于通过或授权缩减范围。期间/口径文字、回应释义由主 Agent 结合冻结证据语义审核，不为内部表达差异向用户索要授权。content 是模块最终发布载荷（body/tables/charts/data/checks），正文数字必须来自已确认 claim；allowedLiterals 仅接受带出处的日期/时间/编号对象，不接受业务语句。已有 af_calculate/af_finding_commit 结论通过 findingRefs 引用本执行 CONFIRMED findingId，不重写 claims/derivation。findings 仅提交新增结论：数字放 claims，服务端重新核算。summary 简明，未完成项放 unresolved。', Type.Object({
     summary: Type.String(),
-    content: Type.Optional(Type.Record(Type.String(), Type.Any(), { description: '模块最终内容：body、tables、charts、data、checks；allowedLiterals 仅用于带 source/evidenceId 的日期或编号对象' })),
+    limitedReason: Type.Optional(Type.String({ description: '用户已明确授权限定范围时必填；说明授权来源、未满足标准、资料限制和交付影响。仅用于受限研究结果，不得视为完整通过' })),
+    content: Type.Optional(Type.Record(Type.String(), Type.Any(), { description: '模块最终内容：body、tables、charts、data、checks；allowedLiterals 仅用于带 source/evidenceId 的日期/时间/编号对象（type=date|time|identifier|code，时间 HH:MM[:SS]，支持普通/新能源车牌）' })),
     standardResponses: Type.Optional(Type.Array(Type.Object({
       standardId: Type.String(),
       status: Type.Union([Type.Literal('met'), Type.Literal('not_met'), Type.Literal('not_applicable')]),
@@ -477,8 +487,11 @@ export default function afExtension(pi: PiLike) {
     evidenceRefs: Type.Optional(Type.Array(Type.String())),
     unresolved: Type.Optional(Type.Array(Type.String())),
   }));
-  define('af_review_result', '主 Agent 按结果的当前有效契约逐项验收。契约已被重规划替代、依赖结果版本已失效或提交引用不实，均不能接受。accept 必须为每条必需标准记录 pass 与判断依据；rework 必须逐条指出标准、位置、问题与预期修改结果，由原责任方修订，不能代替改写。', Type.Object({
+  define('af_review_result', '主 Agent 按结果的当前有效契约逐项验收。契约已被重规划替代、依赖结果版本已失效或提交引用不实，均不能接受。读取 semanticReview、numericObservation 和冻结候选，按业务含义核实期间、口径与证据覆盖；不以字面一致代替判断，也不把作者的 met 当作通过。accept 必须为每条必需标准记录 pass 与具体依据和疑点处置；rework 必须逐条指出标准、位置、问题与预期修改结果，由原责任方修订，不能代替改写。', Type.Object({
     resultId: Type.String(), decision: Type.String(), feedback: Type.Optional(Type.String()), allowPreviousRequirement: Type.Optional(Type.Boolean()),
+    resultVersion: Type.Optional(Type.Number({ description: '审核对应的结果版本；与当前版本不一致时拒绝，避免旧版本被误审' })),
+    candidateDigest: Type.Optional(Type.String({ description: '预期候选摘要（snapshot/af_context_read 返回）；与冻结候选不一致时拒绝' })),
+    contentDigest: Type.Optional(Type.String({ description: '预期正文摘要（历史兼容）；与结果正文不一致时拒绝' })),
     standardReviews: Type.Optional(Type.Array(Type.Object({
       standardId: Type.String(), verdict: Type.Union([Type.Literal('pass'), Type.Literal('fail')]),
       basis: Type.Optional(Type.String({ description: '判断依据：核对的数值、来源、解释或依赖结果' })),
@@ -491,27 +504,6 @@ export default function afExtension(pi: PiLike) {
       expectedChange: Type.String({ description: '预期修改结果' }),
       keep: Type.Optional(Type.String({ description: '需保留的已合格内容' })),
     }), { description: 'rework 时必须提供；退回原责任方修订并重新提交' })),
-  }));
-  define('af_deliver_self', '主 Agent 自做交付：记录本次范围与结果，按节点同一标准版本逐项核验并冻结，标记节点完成。这不是独立审核；委派结果仍须 af_review_result。简单任务可省略 nodeId（轻量核验，不建立报告）。', Type.Object({
-    nodeId: Type.Optional(Type.String({ description: '计划中 assignee=main 的节点；省略表示不绑定计划节点' })),
-    summary: Type.String({ description: '本次自做交付的范围与结果' }),
-    content: Type.Optional(Type.Record(Type.String(), Type.Any(), { description: '模块最终内容：body、tables、charts、data、checks；正文数字必须来自已确认 claim，allowedLiterals 仅接受带出处的日期/编号对象' })),
-    scope: Type.Optional(Type.String()),
-    standardResponses: Type.Optional(Type.Array(Type.Object({
-      standardId: Type.String(),
-      status: Type.Union([Type.Literal('met'), Type.Literal('not_met'), Type.Literal('not_applicable')]),
-      location: Type.Optional(Type.String()),
-      findingRefs: Type.Optional(Type.Array(Type.String())),
-      evidenceRefs: Type.Optional(Type.Array(Type.String())),
-      artifactRefs: Type.Optional(Type.Array(Type.String())),
-      quote: Type.Optional(Type.String({ description: '本次结果的一段真实原文，必须出现在 summary 或引用结论中' })),
-      note: Type.Optional(Type.String()),
-    }))),
-    evidenceRefs: Type.Optional(Type.Array(Type.String())),
-    findingRefs: Type.Optional(Type.Array(Type.String(), { description: '本执行已确认的 findingId' })),
-    artifactRefs: Type.Optional(Type.Array(Type.String())),
-    unresolved: Type.Optional(Type.Array(Type.String())),
-    verificationNote: Type.Optional(Type.String({ description: '核验说明：检查了什么、与哪些标准/来源/依赖核对' })),
   }));
   define('af_web_search', '公网检索（默认 DeepSeek 搜索 API，失败回退 HTML 引擎）。query, limit?, oriQuestion?。返回 engine、results[title,url,snippet,summary?,siteName?,date?,authority?,rerankScore?]。结果不是证据，需 web_fetch 或材料引用。', Type.Object({
     query: Type.String(), limit: Type.Optional(Type.Number()), oriQuestion: Type.Optional(Type.String()), page: Type.Optional(Type.Number()),
@@ -526,7 +518,7 @@ export default function afExtension(pi: PiLike) {
     materialVersionId: Type.String(), offset: Type.Optional(Type.Number()), maxChars: Type.Optional(Type.Number()), focus: Type.Optional(Type.Array(Type.String())),
   }));
   define('af_table_parse', '解析 CSV 表格并返回行与 evidenceId。materialVersionId', Type.Object({ materialVersionId: Type.String() }));
-  define('af_calculate', '由任务冻结领域包公式计算，禁止自填结果。先 af_knowledge_read(id=ruleId) 读取 inputs/inputUnits/params.inputSources。inputs 按公式变量提供原始 Claim 或 findingId/metric/period 引用，同主体、期间、口径及单位。规则参数仅限冻结 inputSources 的 knowledge_parameter：提供 metric/unit/entity/period/scope/parameter:{choice,rationale}，值由冻结分类生成。情景假设限冻结 inputSources 的 scenario_assumption 允许值或 sensitivity.assumptions.*：提供 metric/value/unit/entity/period/scope/assumption:{rationale,limitations}。参数与假设不传 evidenceId/quote；服务器独立登记C级分析输入、冻结知识谱系与审计，不视作银行审批、用户确认或公司事实。财务原值必须取证。旧冻结契约没有声明时，不重复尝试同一输入；补真实资料或提出具体用户请求。', Type.Object({
+  define('af_calculate', '由任务冻结领域包公式计算，禁止自填结果。先 af_knowledge_read(id=ruleId) 读取 inputs/inputUnits/params.inputSources。inputs 按公式变量提供原始 Claim 或 findingId/metric/period 引用，同主体、期间及规定单位。未声明 scopeContract 时各输入须同口径；声明后逐变量遵守其口径角色，分部以 分部:实际分部名称 标记，不能把合并与母公司混用。数值行未带单位时 unitEvidence 引用同一原文快照的真实表头 evidenceId，可省略 quote 由服务端读取，不得跨快照套用表头。规则参数仅限冻结 inputSources 的 knowledge_parameter：提供 metric/unit/entity/period/scope/parameter:{choice,rationale}，值由冻结分类生成。情景假设限冻结 inputSources 的 scenario_assumption 允许值或 sensitivity.assumptions.*：提供 metric/value/unit/entity/period/scope/assumption:{rationale,limitations}。参数与假设不传 evidenceId/quote；服务器独立登记C级分析输入、冻结知识谱系与审计，不视作银行审批、用户确认或公司事实。财务原值必须取证。旧冻结契约没有声明时，不重复尝试同一输入；补真实资料或提出具体用户请求。', Type.Object({
     key: Type.String(), title: Type.String(), statement: Type.String(), ruleId: Type.String(),
     inputs: Type.Record(Type.String(), Type.Union([ClaimSchema, Type.Object({findingId: Type.String(), metric: Type.String({description:'指标名；期间与分部口径分别填写 period、scope'}), period: Type.Optional(Type.String()), scope: Type.Optional(Type.String({description:'同年多个分部时必填，精确选择已有 claim 口径；不改变原始口径'}))}), Type.Object({
       metric:Type.String(), value:Type.Number(), unit:Type.String(), entity:Type.String(), period:Type.String(), scope:Type.String(),
@@ -548,7 +540,7 @@ export default function afExtension(pi: PiLike) {
     title: Type.Optional(Type.String()),
     text: Type.Optional(Type.String({ description: '仅 answer 使用的直接答复内容' })),
     checks: Type.Optional(Type.Array(Type.Any(), { description: '材料检查项；任务已有有效模块时必须通过 resultIds 采用' })),
-    allowedLiterals: Type.Optional(Type.Array(Type.Any(), { description: 'answer 的日期/编号豁免；仅结构化 {type,value,source|evidenceId} 或日期/编号字符串' })),
+    allowedLiterals: Type.Optional(Type.Array(Type.Any(), { description: 'answer/material_check 的日期/时间/编号豁免；仅结构化 {type:date|time|identifier|code,value,source|evidenceId}；时间 HH:MM[:SS]，支持普通/新能源车牌；不接受字符串或业务数值' })),
     receipt: Type.Optional(Type.Object({ toolCallId: Type.String(), effect: Type.Optional(Type.String()) }, { description: '领域操作的实际回执；必须是本任务已完成的 plugin_call' })),
     effect: Type.Optional(Type.String({ description: '本次操作要求的业务效果（read/write/...），必须与回执一致' })),
     resultIds: Type.Optional(Type.Array(Type.String(), { description: '采用的已验收/已核验模块结果 ID；必须是当前适用版本' })),

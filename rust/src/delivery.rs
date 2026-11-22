@@ -9,6 +9,10 @@ use anyhow::{bail, Result};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+#[path = "delivery_render.rs"]
+mod render;
+pub use render::{body_markdown, rendered_module_markdown};
+
 /// Supported delivery forms. `report` and `document` share the module-only
 /// assembly path; the others do not create a report.
 pub const FORMS: [&str; 6] = [
@@ -29,11 +33,7 @@ pub fn normalize_form(value: &str) -> Result<String> {
         "operation" | "action" => "operation",
         "doc" | "document" => "document",
         "report" => "report",
-        other => bail!(
-            "未知交付形式 {}；可用形式：{}",
-            other,
-            FORMS.join(" / ")
-        ),
+        other => bail!("未知交付形式 {}；可用形式：{}", other, FORMS.join(" / ")),
     };
     Ok(form.to_string())
 }
@@ -46,13 +46,13 @@ pub fn is_document(form: &str) -> bool {
 /// tables and charts are definitions stored with the accepted module.
 pub fn module_markdown(content: &Value) -> String {
     let mut out = String::new();
-    if let Some(body) = content["body"].as_str().map(str::trim) {
-        if !body.is_empty() {
-            out.push_str(body);
-            out.push_str("\n\n");
-        }
+    let body = body_markdown(&content["body"]);
+    if !body.is_empty() {
+        out.push_str(&body);
+        out.push_str("\n\n");
     }
     for table in content["tables"].as_array().into_iter().flatten() {
+        let table_start = out.len();
         if let Some(title) = table["title"].as_str().filter(|t| !t.trim().is_empty()) {
             out.push_str(&format!("**{}**\n\n", title.trim()));
         }
@@ -77,6 +77,7 @@ pub fn module_markdown(content: &Value) -> String {
                 .flatten()
                 .map(|cell| {
                     cell.as_str()
+                        .or_else(|| cell["text"].as_str())
                         .map(str::to_string)
                         .unwrap_or_else(|| cell.to_string())
                         .replace('|', "\\|")
@@ -86,6 +87,17 @@ pub fn module_markdown(content: &Value) -> String {
             out.push_str(&format!("| {} |\n", cells.join(" | ")));
         }
         out.push('\n');
+        if let Some(note) = table["note"].as_str().filter(|s| !s.trim().is_empty()) {
+            out.push_str(note);
+            out.push_str("\n\n");
+        }
+        if let Some(id) = table["id"].as_str() {
+            let marker = format!("{{{{table:{id}}}}}");
+            if out[..table_start].contains(&marker) {
+                let rendered = out.split_off(table_start);
+                out = out.replace(&marker, rendered.trim());
+            }
+        }
     }
     for chart in content["charts"].as_array().into_iter().flatten() {
         let title = chart["title"].as_str().unwrap_or("图表").trim();
@@ -103,6 +115,27 @@ pub fn module_markdown(content: &Value) -> String {
         }
         if !caption.is_empty() {
             out.push_str(&format!("\n>\n> {}", caption));
+        }
+        if let Some(description) = chart["description"]
+            .as_str()
+            .filter(|text| !text.trim().is_empty())
+        {
+            out.push_str(&format!(
+                "\n>\n> {}",
+                description.trim().replace('\n', "\n> ")
+            ));
+        }
+        let steps: Vec<&str> = chart["steps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        if !steps.is_empty() {
+            out.push_str(&format!(
+                "\n>\n> {}",
+                steps.join(" → ").replace('\n', "\n> ")
+            ));
         }
         let series = chart["series"].as_array().cloned().unwrap_or_default();
         if !series.is_empty() {
@@ -125,47 +158,131 @@ pub fn module_markdown(content: &Value) -> String {
     out.trim_end().to_string()
 }
 
+fn labelled_numeric_cells(cells: &[String], columns: &[String]) -> Vec<(usize, String)> {
+    let mut out = Vec::new();
+    for (index, cell) in cells.iter().enumerate() {
+        if cell.trim().replace(',', "").parse::<f64>().is_err() {
+            continue;
+        }
+        let next_unit = cells.get(index + 1).and_then(|next| text_unit(next.trim()));
+        let header = columns.get(index).map(String::as_str).unwrap_or("");
+        let header_unit = ["亿元", "万元", "人民币元", "元", "倍", "%", "°C", "℃"]
+            .iter()
+            .find_map(|label| header.contains(label).then(|| text_unit(label)).flatten());
+        if let Some(unit) = next_unit.or(header_unit) {
+            out.push((index, format!("{}{}", cell.trim(), unit_suffix(unit))));
+        }
+    }
+    out
+}
+
+fn markdown_table_unit_values(body: &str) -> String {
+    let lines: Vec<&str> = body.lines().collect();
+    let mut out = String::new();
+    let mut headers = Vec::new();
+    let cells = |line: &str| {
+        line.trim()
+            .trim_matches('|')
+            .split('|')
+            .map(|cell| cell.trim().to_string())
+            .collect::<Vec<_>>()
+    };
+    for (index, line) in lines.iter().enumerate() {
+        let separator = line.contains('|')
+            && line.contains('-')
+            && line.chars().all(|c| c.is_whitespace() || "|:-".contains(c));
+        if separator && index > 0 {
+            headers = cells(lines[index - 1]);
+            out.push_str(line);
+        } else if line.contains('|') && !headers.is_empty() {
+            let mut row = cells(line);
+            for (index, labelled) in labelled_numeric_cells(&row, &headers) {
+                row[index] = labelled;
+            }
+            out.push_str(&row.join(" | "));
+        } else {
+            headers.clear();
+            out.push_str(line);
+        }
+        out.push('\n');
+    }
+    out
+}
+
 /// All human-visible text in a module payload. Submission, acceptance and
 /// document assembly use this same text for quote and numeric checks.
 pub fn content_text(content: &Value) -> String {
     let mut out = String::new();
-    if let Some(body) = content["body"].as_str() {
-        out.push_str(body);
-        out.push('\n');
-    }
+    out.push_str(&body_markdown(&content["body"]));
+    out.push('\n');
     for table in content["tables"].as_array().into_iter().flatten() {
-        for key in ["title"] {
+        for key in ["title", "note"] {
             if let Some(text) = table[key].as_str() {
                 out.push_str(text);
                 out.push('\n');
             }
         }
         for cell in table["columns"].as_array().into_iter().flatten() {
-            if let Some(text) = cell.as_str() {
+            if let Some(text) = cell.as_str().or_else(|| cell["text"].as_str()) {
                 out.push_str(text);
                 out.push('\n');
             }
         }
         for row in table["rows"].as_array().into_iter().flatten() {
-            for cell in row.as_array().into_iter().flatten() {
-                if let Some(text) = cell.as_str() {
-                    out.push_str(text);
-                    out.push('\n');
-                } else {
-                    out.push_str(&cell.to_string());
-                    out.push('\n');
+            let cells: Vec<String> = row
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|cell| {
+                    cell.as_str()
+                        .or_else(|| cell["text"].as_str())
+                        .map(str::to_string)
+                        .unwrap_or_else(|| cell.to_string())
+                })
+                .collect();
+            for (index, cell) in cells.iter().enumerate() {
+                out.push_str(cell);
+                // Preserve row/column units next to numeric cells. Separating
+                // cells by newlines used to accept yuan values labelled 万元.
+                let numeric = cell.trim().replace(',', "").parse::<f64>().is_ok();
+                if numeric {
+                    let next_unit = cells.get(index + 1).and_then(|next| text_unit(next.trim()));
+                    let column = table["columns"][index].as_str().unwrap_or("");
+                    let header_unit = ["亿元", "万元", "人民币元", "元", "倍", "%", "°C", "℃"]
+                        .iter()
+                        .find_map(|label| {
+                            column.contains(label).then(|| text_unit(label)).flatten()
+                        });
+                    if let Some(unit) = next_unit.or(header_unit) {
+                        out.push_str(unit_suffix(unit));
+                    }
                 }
+                out.push(' ');
             }
+            out.push('\n');
         }
     }
     for chart in content["charts"].as_array().into_iter().flatten() {
-        for key in ["title", "caption"] {
+        for key in ["title", "caption", "description", "interpretation", "note", "source"] {
             if let Some(text) = chart[key].as_str() {
                 out.push_str(text);
                 out.push('\n');
             }
         }
+        for step in chart["steps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            out.push_str(step);
+            out.push('\n');
+        }
         for series in chart["series"].as_array().into_iter().flatten() {
+            if let Some(name) = series["name"].as_str() {
+                out.push_str(name);
+                out.push('\n');
+            }
             for point in series["data"].as_array().into_iter().flatten() {
                 if let Some(number) = point.as_f64() {
                     out.push_str(&number.to_string());
@@ -187,9 +304,12 @@ pub fn content_text(content: &Value) -> String {
 
 fn is_opaque_id(value: &str) -> bool {
     let lower = value.to_ascii_lowercase();
-    ["ev_", "find_", "res_", "art_", "artv_", "dlv_", "rev_", "ct_", "exec_", "task_", "user_", "msg_", "req_", "review_", "plan_", "node_", "scn_"]
-        .iter()
-        .any(|prefix| lower.starts_with(prefix))
+    [
+        "ev_", "find_", "res_", "art_", "artv_", "dlv_", "rev_", "ct_", "exec_", "task_", "user_",
+        "msg_", "req_", "review_", "plan_", "node_", "scn_",
+    ]
+    .iter()
+    .any(|prefix| lower.starts_with(prefix))
 }
 
 fn append_structured_text(value: &Value, out: &mut String) {
@@ -252,15 +372,57 @@ fn valid_date_literal(value: &str) -> bool {
         Some(day) => day
             .trim_end_matches('日')
             .parse::<u32>()
-            .map(|day| (1..=31).contains(&day))
-            .unwrap_or(false),
+            .ok()
+            .and_then(|day| chrono::NaiveDate::from_ymd_opt(year as i32, month, day))
+            .is_some(),
     }
+}
+
+fn valid_time_literal(value: &str) -> bool {
+    let parts: Vec<&str> = value.split(':').collect();
+    (2..=3).contains(&parts.len())
+        && parts
+            .iter()
+            .all(|part| part.len() == 2 && part.bytes().all(|c| c.is_ascii_digit()))
+        && parts.iter().enumerate().all(|(index, part)| {
+            part.parse::<u32>()
+                .map(|number| number < if index == 0 { 24 } else { 60 })
+                .unwrap_or(false)
+        })
+}
+
+fn valid_vehicle_identifier(value: &str) -> bool {
+    let mut chars = value.chars();
+    let Some(province) = chars.next() else {
+        return false;
+    };
+    if !"京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼".contains(province)
+    {
+        return false;
+    }
+    if !chars
+        .next()
+        .map(|c| c.is_ascii_uppercase())
+        .unwrap_or(false)
+    {
+        return false;
+    }
+    let suffix: String = chars.collect();
+    let suffix = suffix.strip_prefix(['·', '.']).unwrap_or(&suffix);
+    (5..=6).contains(&suffix.len())
+        && suffix
+            .bytes()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+        && suffix.bytes().any(|c| c.is_ascii_digit())
 }
 
 fn valid_identifier_literal(value: &str) -> bool {
     let value = value.trim();
     if value.is_empty() || value.chars().count() > 64 {
         return false;
+    }
+    if valid_vehicle_identifier(value) {
+        return true;
     }
     if !value
         .chars()
@@ -273,7 +435,7 @@ fn valid_identifier_literal(value: &str) -> bool {
     value.chars().any(|c| c.is_ascii_alphabetic())
 }
 
-/// Allowed literals are typed date/code exemptions, not free text. Every entry
+/// Allowed literals are typed date/time/code exemptions, not free text. Every entry
 /// must declare `type`, a formatted `value`, and `source` or `evidenceId`.
 pub fn allowed_literal_values(content: &Value, extra: &[String]) -> anyhow::Result<Vec<String>> {
     let mut values = Vec::new();
@@ -281,12 +443,16 @@ pub fn allowed_literal_values(content: &Value, extra: &[String]) -> anyhow::Resu
         match entry {
             Value::String(text) => {
                 anyhow::bail!(
-                    "allowedLiterals 的“{}”缺少类型和出处；请改用 {{\"type\":\"date|identifier|code\",\"value\":\"...\",\"source\":\"...\"}}，业务语句和纯数值不能作为豁免",
+                    "allowedLiterals 的“{}”缺少类型和出处；请改用 {{\"type\":\"date|time|identifier|code\",\"value\":\"...\",\"source\":\"...\"}}，业务语句和纯数值不能作为豁免",
                     text
                 );
             }
             Value::Object(object) => {
-                let kind = object.get("type").and_then(Value::as_str).unwrap_or("").trim();
+                let kind = object
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim();
                 let value = object
                     .get("value")
                     .and_then(Value::as_str)
@@ -295,15 +461,16 @@ pub fn allowed_literal_values(content: &Value, extra: &[String]) -> anyhow::Resu
                     .ok_or_else(|| anyhow::anyhow!("allowedLiterals 结构化项缺少 value"))?;
                 let valid = match kind {
                     "date" => valid_date_literal(value),
+                    "time" => valid_time_literal(value),
                     "identifier" | "code" => valid_identifier_literal(value),
                     other => anyhow::bail!(
-                        "allowedLiterals 类型 {} 无效；只允许 date/identifier/code",
+                        "allowedLiterals 类型 {} 无效；只允许 date/time/identifier/code",
                         if other.is_empty() { "缺失" } else { other }
                     ),
                 };
                 if !valid {
                     anyhow::bail!(
-                        "allowedLiterals 的 {} 值“{}”格式无效；日期使用 YYYY-MM-DD，编号只含字母/数字/-_.:/#()",
+                        "allowedLiterals 的 {} 值“{}”格式无效；日期使用 YYYY-MM-DD，时间使用 HH:MM[:SS]，编号使用字母/数字/-_.:/#() 或普通/新能源车牌",
                         kind,
                         value
                     );
@@ -327,7 +494,9 @@ pub fn allowed_literal_values(content: &Value, extra: &[String]) -> anyhow::Resu
                 }
                 values.push(value.to_string());
             }
-            _ => anyhow::bail!("allowedLiterals 项必须是日期/编号字符串或 {{\"type\",\"value\",\"source\"}} 对象"),
+            _ => anyhow::bail!(
+                "allowedLiterals 项必须是带出处的 {{\"type\",\"value\",\"source\"}} 对象"
+            ),
         }
     }
     for text in extra {
@@ -359,10 +528,44 @@ pub fn validate_allowed_literals(content: &Value, extra: &[String]) -> anyhow::R
 /// Numbers in a module payload that are not backed by a confirmed claim and not
 /// explicitly allowed as identifiers/dates. This is deliberately the same
 /// payload that document assembly publishes, not a separate summary.
-pub fn conflicting_numbers(content: &Value, claims: &[Value], extra_allowed: &[String]) -> Vec<String> {
-    let text = content_text(content).replace(',', "");
-    let allowed_entries: Vec<String> = allowed_literal_values(content, extra_allowed)
-        .unwrap_or_default();
+fn claim_value_in_text_unit(value: f64, claim_unit: &str, text_unit: &str) -> Option<f64> {
+    let text = canonical_unit_name(text_unit);
+    let claim = canonical_unit_name(claim_unit);
+    match text {
+        "percent" => match claim {
+            "percent" => Some(value),
+            "ratio" => Some(value * 100.0),
+            _ => None,
+        },
+        "times" => match claim {
+            "times" | "ratio" => Some(value),
+            _ => None,
+        },
+        "cny" | "cny_10k" | "cny_100m" => {
+            if !matches!(claim, "cny" | "cny_10k" | "cny_100m") {
+                return None;
+            }
+            let base = normalize_amount(value, claim);
+            let divisor = match text {
+                "cny_100m" => 100_000_000.0,
+                "cny_10k" => 10_000.0,
+                _ => 1.0,
+            };
+            Some(base / divisor)
+        }
+        "celsius" => (claim == "celsius").then_some(value),
+        other => (claim == other || (other == "ratio" && claim == "times")).then_some(value),
+    }
+}
+
+pub fn conflicting_numbers(
+    content: &Value,
+    claims: &[Value],
+    extra_allowed: &[String],
+) -> Vec<String> {
+    let text = markdown_table_unit_values(&content_text(content)).replace(',', "");
+    let allowed_entries: Vec<String> =
+        allowed_literal_values(content, extra_allowed).unwrap_or_default();
     let allowed_spans: Vec<(usize, usize)> = allowed_entries
         .iter()
         .flat_map(|literal| {
@@ -392,6 +595,22 @@ pub fn conflicting_numbers(content: &Value, claims: &[Value], extra_allowed: &[S
         {
             continue;
         }
+        let line_start = text[..token_start].rfind('\n').map(|i| i + 1).unwrap_or(0);
+        let prefix = text[line_start..token_start].trim();
+        let markdown_prefix =
+            prefix.is_empty() || (prefix.len() <= 6 && prefix.bytes().all(|b| b == b'#'));
+        let digits_end = text[token_start..]
+            .find(|c: char| !c.is_ascii_digit())
+            .map(|offset| token_start + offset)
+            .unwrap_or(text.len());
+        let suffix = &text[digits_end..];
+        if markdown_prefix
+            && [". ", ") ", "、 ", "． "]
+                .iter()
+                .any(|marker| suffix.starts_with(marker))
+        {
+            continue;
+        }
         let token = text[token_start..index].trim_matches('.');
         if token.is_empty() {
             continue;
@@ -415,18 +634,31 @@ pub fn conflicting_numbers(content: &Value, claims: &[Value], extra_allowed: &[S
         if year {
             continue;
         }
+        let decimals = token
+            .split_once('.')
+            .map(|(_, fraction)| fraction.len())
+            .unwrap_or(0);
         let matched = claims.iter().any(|claim| {
             let Some(claim_value) = claim["value"].as_f64() else {
                 return false;
             };
             let claim_unit = claim["unit"].as_str().unwrap_or("");
             if let Some(text_unit) = unit {
-                if !units_compatible(text_unit, claim_unit) {
+                let Some(claim_value) = claim_value_in_text_unit(claim_value, claim_unit, text_unit)
+                else {
                     return false;
-                }
-                let text_value = normalize_amount(value, text_unit);
-                let claim_value = normalize_amount(claim_value, claim_unit);
-                (text_value - claim_value).abs() <= 1e-9 * claim_value.abs().max(1.0)
+                };
+                // A rendered value is allowed to round the frozen claim to the
+                // displayed precision (e.g. 0.644280438 -> 64.428% or
+                // 99,092,656,484.29 -> 990.9266亿元). The tolerance follows the
+                // number of written decimals; integers remain effectively exact.
+                let rounding = if decimals > 0 {
+                    0.5 * 10f64.powi(-(decimals as i32))
+                } else {
+                    0.0
+                };
+                (value - claim_value).abs()
+                    <= rounding.max(1e-9 * claim_value.abs().max(1.0))
             } else {
                 (value - claim_value).abs() <= 1e-9 * claim_value.abs().max(1.0)
             }
@@ -449,6 +681,7 @@ pub fn conflicting_numbers(content: &Value, claims: &[Value], extra_allowed: &[S
 }
 
 fn text_unit(after: &str) -> Option<&'static str> {
+    let after = after.strip_prefix("人民币").unwrap_or(after).trim_start();
     if after.starts_with('%') || after.starts_with('％') {
         Some("percent")
     } else if after.starts_with('倍') || after.starts_with("times") {
@@ -459,7 +692,11 @@ fn text_unit(after: &str) -> Option<&'static str> {
         Some("cny_10k")
     } else if after.starts_with("元") || after.starts_with("cny") {
         Some("cny")
-    } else if after.starts_with("°C") || after.starts_with("℃") || after.starts_with("摄氏度") || after.starts_with("celsius") {
+    } else if after.starts_with("°C")
+        || after.starts_with("℃")
+        || after.starts_with("摄氏度")
+        || after.starts_with("celsius")
+    {
         Some("celsius")
     } else {
         None
@@ -544,7 +781,10 @@ pub fn claim_conflicts(adopted: &[(String, Vec<Value>)]) -> Vec<Value> {
             .map(|(_, claim)| {
                 format!(
                     "{}|{}",
-                    normalize_amount(claim["value"].as_f64().unwrap_or(0.0), claim["unit"].as_str().unwrap_or("")),
+                    normalize_amount(
+                        claim["value"].as_f64().unwrap_or(0.0),
+                        claim["unit"].as_str().unwrap_or("")
+                    ),
                     base_unit(claim["unit"].as_str().unwrap_or(""))
                 )
             })
@@ -571,17 +811,21 @@ pub fn assemble_markdown(
     references: &[Value],
 ) -> String {
     let mut out = format!("# {}\n\n", title.trim());
-    for (index, (heading, body)) in sections.iter().enumerate() {
-        out.push_str(&format!("## {}. {}\n\n", index + 1, heading.trim()));
-        out.push_str(body.trim());
+    for (heading, body) in sections {
+        out.push_str(&format!("## {}\n\n", heading.trim()));
+        out.push_str(&nest_module_headings(body.trim()));
         out.push_str("\n\n");
     }
     out.push_str("## 附：采用模块与版本\n\n");
-    out.push_str("| 模块 | 交付方式 | 结果版本 | 标准版本 | 依据 |\n| --- | --- | --- | --- | --- |\n");
+    out.push_str(
+        "| 模块 | 交付方式 | 结果版本 | 标准版本 | 依据 |\n| --- | --- | --- | --- | --- |\n",
+    );
     for item in adopted {
         out.push_str(&format!(
             "| {} | {} | v{} | {}… | {} 条证据 |\n",
-            item["title"].as_str().unwrap_or(item["nodeId"].as_str().unwrap_or("模块")),
+            item["title"]
+                .as_str()
+                .unwrap_or(item["nodeId"].as_str().unwrap_or("模块")),
             if item["deliveryMode"].as_str() == Some("SELF") {
                 "主 Agent 自做并核验"
             } else {
@@ -616,9 +860,91 @@ pub fn assemble_markdown(
     out
 }
 
+/// Module authors can use their own heading hierarchy. Nest that hierarchy
+/// under the assembled chapter without changing prose, tables or code blocks.
+fn nest_module_headings(body: &str) -> String {
+    let mut fence: Option<(char, usize)> = None;
+    let mut levels = Vec::new();
+    for line in body.lines() {
+        let trimmed = line.trim_start();
+        let marker = trimmed.chars().next().unwrap_or(' ');
+        let count = trimmed.chars().take_while(|c| *c == marker).count();
+        if matches!(marker, '`' | '~') && count >= 3 {
+            match fence {
+                None => fence = Some((marker, count)),
+                Some((kind, size)) if marker == kind && count >= size
+                    && trimmed[count..].trim().is_empty() => fence = None,
+                _ => {}
+            }
+            levels.push(None);
+            continue;
+        }
+        let level = line.chars().take_while(|c| *c == '#').count();
+        levels.push((fence.is_none() && (1..=6).contains(&level)
+            && line.as_bytes().get(level).is_some_and(u8::is_ascii_whitespace))
+            .then_some(level));
+    }
+    let shift = 3usize.saturating_sub(levels.iter().flatten().copied().min().unwrap_or(3));
+    body.lines().zip(levels).map(|(line, level)| {
+        if let Some(level) = level {
+            format!("{}{}", "#".repeat((level + shift).min(6)), &line[level..])
+        } else { line.to_string() }
+    }).collect::<Vec<_>>().join("\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn markdown_tables_cannot_bypass_unit_consistency() {
+        let claims = vec![json!({"value":1210000000.0,"unit":"cny"})];
+        let wrong = json!({"body":"| 项目 | 数值 | 单位 |\n| --- | --- | --- |\n| 资产 | 1210000000 | 万元 |"});
+        assert!(!conflicting_numbers(&wrong, &claims, &[]).is_empty());
+        let right = json!({"body":"| 项目 | 金额（万元） |\n| --- | --- |\n| 资产 | 121000 |"});
+        assert!(conflicting_numbers(&right, &claims, &[]).is_empty());
+    }
+
+    #[test]
+    fn qualitative_chart_content_is_published_and_checked() {
+        let content = json!({"charts":[
+            {"kind":"flow","title":"核验链路","steps":["核对来源","计算比率 999 倍"]},
+            {"type":"flow","description":"复核边界 888 倍"}
+        ]});
+        let markdown = module_markdown(&content);
+        assert!(markdown.contains("核对来源 → 计算比率 999 倍"));
+        assert!(markdown.contains("复核边界 888 倍"));
+        let offending = conflicting_numbers(&content, &[], &[]);
+        assert!(offending.iter().any(|v| v.contains("999")));
+        assert!(offending.iter().any(|v| v.contains("888")));
+    }
+
+    #[test]
+    fn table_units_apply_to_numeric_cells_from_row_or_column() {
+        let claims = vec![json!({"value":1_210_000_000.0,"unit":"cny"})];
+        let bad_row = json!({"tables":[{"columns":["项目","本期数值","单位与口径"],"rows":[["流动资产",1_210_000_000.0,{"text":"人民币万元；合并口径"}]]}]});
+        assert!(!conflicting_numbers(&bad_row, &claims, &[]).is_empty());
+        let correct =
+            json!({"tables":[{"columns":["项目","金额（万元）"],"rows":[["流动资产",121000.0]]}]});
+        assert!(conflicting_numbers(&correct, &claims, &[]).is_empty());
+        let bad_column = json!({"tables":[{"columns":["项目","金额（万元）"],"rows":[["流动资产",1_210_000_000.0]]}]});
+        assert!(!conflicting_numbers(&bad_column, &claims, &[]).is_empty());
+    }
+
+    #[test]
+    fn markdown_numbering_is_not_a_business_value_but_chart_names_are() {
+        let content = json!({"body":"### 1. 材料边界\n1. 仅核验提供的材料\n2. 比率为 1.21 倍"});
+        let claims = vec![json!({"value":1.21,"unit":"times"})];
+        assert!(conflicting_numbers(&content, &claims, &[]).is_empty());
+        let content = json!({"body":"1. 比率为 999 倍", "charts":[{"series":[{"name":"比率 888 倍", "data":[1.21]}]}]});
+        let conflicts = conflicting_numbers(&content, &claims, &[]);
+        assert!(conflicts.contains(&"999倍".to_string()));
+        assert!(conflicts.contains(&"888倍".to_string()));
+        let content = json!({"body":"核验结果\n{{table:metrics}}", "tables":[{"id":"metrics", "columns":["结论"],"rows":[[{"text":"流动比率 1.21 倍"}]]}]});
+        assert!(!module_markdown(&content).contains("{{table:"));
+        assert!(module_markdown(&content).contains("| 流动比率 1.21 倍 |"));
+        assert!(!module_markdown(&content).contains("\"text\""));
+    }
 
     #[test]
     fn forms_are_explicit_and_aliases_are_stable() {
@@ -631,9 +957,18 @@ mod tests {
     #[test]
     fn conflicting_metric_values_are_reported_not_resolved() {
         let claims = vec![
-            ("r1".to_string(), vec![json!({"metric":"m","period":"2024","scope":"合并","value":1.2})]),
-            ("r2".to_string(), vec![json!({"metric":"m","period":"2024","scope":"合并","value":1.3})]),
-            ("r3".to_string(), vec![json!({"metric":"m","period":"2024","scope":"合并","value":1.2})]),
+            (
+                "r1".to_string(),
+                vec![json!({"metric":"m","period":"2024","scope":"合并","value":1.2})],
+            ),
+            (
+                "r2".to_string(),
+                vec![json!({"metric":"m","period":"2024","scope":"合并","value":1.3})],
+            ),
+            (
+                "r3".to_string(),
+                vec![json!({"metric":"m","period":"2024","scope":"合并","value":1.2})],
+            ),
         ];
         let conflicts = claim_conflicts(&claims);
         assert_eq!(conflicts.len(), 1);
@@ -651,20 +986,65 @@ mod tests {
             {"type":"identifier","value":"流动比率为 999","source":"材料"}]});
         assert!(validate_allowed_literals(&content, &[]).is_err());
         let claims = vec![json!({"metric":"m","value":1.21})];
-        assert_eq!(conflicting_numbers(&content, &claims, &[]), vec!["999".to_string()]);
+        assert_eq!(
+            conflicting_numbers(&content, &claims, &[]),
+            vec!["999".to_string()]
+        );
         let content = json!({"body":"报告日期 2024-01-01，编号 HK-2024-7。",
-            "allowedLiterals":[
-                {"type":"date","value":"2024-01-01","source":"年报封面"},
-                {"type":"identifier","value":"HK-2024-7","source":"材料第 3 页"}
-            ]});
+        "allowedLiterals":[
+            {"type":"date","value":"2024-01-01","source":"年报封面"},
+            {"type":"identifier","value":"HK-2024-7","source":"材料第 3 页"}
+        ]});
         assert!(validate_allowed_literals(&content, &[]).is_ok());
         assert!(conflicting_numbers(&content, &claims, &[]).is_empty());
         let content = json!({"body":"报告日期 2024-01-01。","allowedLiterals":["2024-01-01"]});
-        assert!(validate_allowed_literals(&content, &[]).is_err(), "plain string cannot carry provenance");
+        assert!(
+            validate_allowed_literals(&content, &[]).is_err(),
+            "plain string cannot carry provenance"
+        );
         let content = json!({"body":"报告日期 2024-01-01。","allowedLiterals":[{"type":"identifier","value":"HK-2024-7"}]});
-        assert!(validate_allowed_literals(&content, &[]).is_err(), "structured literal needs provenance");
+        assert!(
+            validate_allowed_literals(&content, &[]).is_err(),
+            "structured literal needs provenance"
+        );
         let content = json!({"body":"流动比率为 1.21。","allowedLiterals":["2024-01-01"]});
         assert!(conflicting_numbers(&content, &claims, &[]).is_empty());
+    }
+
+    #[test]
+    fn sourced_times_and_vehicle_identifiers_are_not_business_numbers() {
+        let content = json!({"body":"沪A·12345 于 16:00 记录，复核时间 16:00:59。温度 9.1°C。",
+        "allowedLiterals":[
+            {"type":"identifier","value":"沪A·12345","source":"运输记录车牌列"},
+            {"type":"time","value":"16:00","source":"运输记录时间列"},
+            {"type":"time","value":"16:00:59","source":"核验日志"}
+        ]});
+        assert!(validate_allowed_literals(&content, &[]).is_ok());
+        assert!(
+            conflicting_numbers(&content, &[json!({"value":9.1,"unit":"celsius"})], &[]).is_empty()
+        );
+        assert!(valid_identifier_literal("沪AD12345"));
+        for invalid in ["24:00", "16:60", "16:00:60", "1:00", "16:00 999", "999"] {
+            let invalid =
+                json!({"allowedLiterals":[{"type":"time","value":invalid,"source":"材料"}]});
+            assert!(validate_allowed_literals(&invalid, &[]).is_err());
+        }
+        for invalid in ["流动比率为999", "沪A999", "沪A·12345温度999", "999"] {
+            assert!(
+                !valid_identifier_literal(invalid),
+                "invalid identifier {invalid}"
+            );
+        }
+        let unsourced = json!({"allowedLiterals":[{"type":"time","value":"16:00"}]});
+        assert!(validate_allowed_literals(&unsourced, &[]).is_err());
+    }
+
+    #[test]
+    fn sourced_dates_must_be_calendar_dates() {
+        assert!(valid_date_literal("2024-02-29"));
+        assert!(valid_date_literal("2024年02月29日"));
+        assert!(!valid_date_literal("2025-02-29"));
+        assert!(!valid_date_literal("2026-04-31"));
     }
 
     #[test]
@@ -686,11 +1066,56 @@ mod tests {
         let doc = assemble_markdown(
             "交付文档",
             &[("流动性".into(), body)],
-            &[json!({"title":"流动性","version":2,"deliveryMode":"DELEGATED","standardDigest":"abc","evidenceCount":1})],
+            &[
+                json!({"title":"流动性","version":2,"deliveryMode":"DELEGATED","standardDigest":"abc","evidenceCount":1}),
+            ],
             &[],
         );
         assert!(doc.contains("结论：流动比率 1.21。"));
         assert!(doc.contains("| 指标 | 数值 |"));
         assert!(doc.contains("委派验收"));
+    }
+
+    #[test]
+    fn assembly_nests_author_headings_and_preserves_fenced_content() {
+        let body = "# 原模块标题\n\n## 依据\n数值 1.21，文字保持。\n```markdown\n# 示例原文\n```\n### 表格\n| 指标 | 值 |\n| --- | --- |\n| 比率 | 1.21 |";
+        let doc = assemble_markdown("报告", &[("一、财务".into(), body.into())], &[], &[]);
+        assert!(doc.contains("## 一、财务\n\n### 原模块标题\n\n#### 依据"));
+        assert!(doc.contains("```markdown\n# 示例原文\n```\n##### 表格"));
+        assert!(doc.contains("数值 1.21，文字保持。"));
+        assert!(doc.contains("| 比率 | 1.21 |"));
+        assert!(!doc.contains("## 1. 一、"));
+    }
+}
+
+#[cfg(test)]
+mod rendered_precision_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn rendered_percent_and_cny_rounding_match_frozen_claims() {
+        let content = json!({
+            "body": "资产负债率 64.428%，经营现金流 990.9266亿元，同比下降 -10.4769%。"
+        });
+        let claims = vec![
+            json!({"metric":"debt","value":0.6442804382295411,"unit":"ratio"}),
+            json!({"metric":"cash","value":99092656484.29,"unit":"cny"}),
+            json!({"metric":"growth","value":-0.10476855,"unit":"ratio"}),
+        ];
+        let offending = conflicting_numbers(&content, &claims, &[]);
+        assert!(offending.is_empty(), "{offending:?}");
+    }
+
+    #[test]
+    fn rendered_numbers_still_reject_unrelated_values() {
+        let content = json!({"body": "资产负债率 64.5%，经营现金流 991.5亿元。"});
+        let claims = vec![
+            json!({"metric":"debt","value":0.644280438,"unit":"ratio"}),
+            json!({"metric":"cash","value":99092656484.29,"unit":"cny"}),
+        ];
+        let offending = conflicting_numbers(&content, &claims, &[]);
+        assert!(offending.iter().any(|v| v == "64.5%"), "{offending:?}");
+        assert!(offending.iter().any(|v| v == "991.5亿元"), "{offending:?}");
     }
 }

@@ -18,7 +18,7 @@ pub mod replay;
 pub use checker::RuleDef;
 pub use manifest::{
     compose, lint, lint_with, ComposedDelivery, ComposedPackage, KnowledgeEntry, LintIssue,
-    LintOptions, LoadedFixture, LoadedPackage, PackageRef, PackageSkill, SectionBind, SkillAsset,
+    LintOptions, LoadedFixture, LoadedPackage, PackageRef, PackageSkill, SectionBind,
 };
 pub use replay::replay;
 
@@ -322,12 +322,25 @@ pub fn lint_resolved(
     if metrics.is_empty() {
         for obligation in &editable.delivery.obligations {
             for id in &obligation.metrics {
-                metrics.insert(id.clone(), manifest::MetricDef {id:id.clone(),..Default::default()});
+                metrics.insert(
+                    id.clone(),
+                    manifest::MetricDef {
+                        id: id.clone(),
+                        ..Default::default()
+                    },
+                );
             }
         }
         if let Some(policy) = &editable.delivery.decision_policy {
             for gate in &policy.gates {
-                metrics.insert(gate.metric.clone(),manifest::MetricDef {id:gate.metric.clone(),unit:gate.unit.clone(),..Default::default()});
+                metrics.insert(
+                    gate.metric.clone(),
+                    manifest::MetricDef {
+                        id: gate.metric.clone(),
+                        unit: gate.unit.clone(),
+                        ..Default::default()
+                    },
+                );
             }
         }
     }

@@ -7,13 +7,13 @@
     "main": {
       "name": "主 Agent",
       "description": "根据运输记录核查冷链异常与材料缺口",
+      "whenToUse": "所有新任务的默认承接者；负责范围确认、核查分工、逐项验收与交付。",
       "prompt": "prompts/main.md",
       "tools": [
         "af.plan",
         "af.plan_update",
         "af.delegate",
         "af.review_result",
-        "af.deliver_self",
         "af.deliver",
         "af.report_render",
         "af.context_commit",
@@ -34,6 +34,7 @@
     "domain-reviewer": {
       "name": "食品冷链验收（演示）审查 Agent",
       "description": "根据运输记录核查冷链异常与材料缺口",
+      "whenToUse": "任务需要独立复核冷链异常判定或材料缺口时委派；主 Agent 不得自做自验同一检查。",
       "prompt": "prompts/reviewer.md",
       "tools": [
         "af.context_read",

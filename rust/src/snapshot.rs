@@ -983,7 +983,35 @@ pub fn build_snapshot(
             "reworkItems": parse_json(v.get("rework_items").and_then(Value::as_str).unwrap_or("[]"), json!([])),
             "feedback": v["feedback"],
             "createdAt": v["created_at"],
+            "resultVersion": v["result_version"],
+            "contractId": v["contract_id"],
+            "moduleId": v["module_id"],
+            "candidateDigest": v["candidate_digest"],
+            "candidateSchema": v["candidate_schema"],
+            "reviewScope": v["review_scope"],
+            "bindingSource": v["binding_source"],
+            "revisionReason": v["revision_reason"],
+            "previousReviewId": v["previous_review_id"],
         }));
+        let (current_applicable, not_applicable_reason) =
+            crate::real::result_applicability(&conn, task_id, r["id"].as_str().unwrap_or(""))
+                .unwrap_or((false, Some("无法判定当前适用性".into())));
+        let module_id: Option<String> = r["plan_node_id"]
+            .as_str()
+            .and_then(|node| {
+                conn.query_row(
+                    "SELECT module_id FROM task_specs WHERE task_id=? AND node_id=? AND plan_version=(SELECT plan_version FROM tasks WHERE id=?)",
+                    rusqlite::params![task_id, node, task_id],
+                    |row| row.get::<_, Option<String>>(0),
+                )
+                .ok()
+                .flatten()
+            });
+        let historical_review_missing = review.is_none()
+            && matches!(
+                r["review_state"].as_str(),
+                Some("ACCEPTED") | Some("VERIFIED")
+            );
         json!({
             "id": r["id"],
             "executionId": r["execution_id"],
@@ -1004,6 +1032,16 @@ pub fn build_snapshot(
             "planNodeId": r["plan_node_id"],
             "review": review,
             "createdAt": r["created_at"],
+            "moduleId": module_id,
+            "historicalReviewMissing": historical_review_missing,
+            "candidateDigest": r["candidate_digest"],
+            "candidateSchema": r["candidate_schema"],
+            "bindingSource": r["binding_source"],
+            "revisionOf": r["revision_of"],
+            "revisionReason": r["revision_reason"],
+            "previousReviewId": r["previous_review_id"],
+            "currentApplicable": current_applicable,
+            "notApplicableReason": not_applicable_reason,
             "role": role_by_execution.get(r["execution_id"].as_str().unwrap_or("")),
         })
     })
@@ -1058,14 +1096,19 @@ pub fn build_snapshot(
     )?
     .into_iter()
     .map(|row| {
+        let content = parse_json(row.get("content").and_then(Value::as_str).unwrap_or("{}"), json!({}));
+        let snapshot = parse_json(row.get("snapshot").and_then(Value::as_str).unwrap_or("{}"), json!({}));
+        let limited = snapshot["limited"].as_bool().unwrap_or(false)
+            || content["limited"].as_bool().unwrap_or(false);
         json!({
             "id": row["id"],
             "form": row["form"],
             "status": row["status"],
             "title": row["title"],
-            "content": parse_json(row.get("content").and_then(Value::as_str).unwrap_or("{}"), json!({})),
+            "content": content,
             "resultRefs": parse_json(row.get("result_refs").and_then(Value::as_str).unwrap_or("[]"), json!([])),
-            "snapshot": parse_json(row.get("snapshot").and_then(Value::as_str).unwrap_or("{}"), json!({})),
+            "snapshot": snapshot,
+            "limited": limited,
             "digest": row["digest"],
             "revisionOf": row["revision_of"],
             "supersededBy": row["superseded_by"],
@@ -1093,7 +1136,7 @@ pub fn build_snapshot(
                 .rev()
                 .find(|row| row["status"].as_str() != Some("SUPERSEDED"))
         });
-    let completion = match latest_delivery {
+    let mut completion = match latest_delivery {
         None => json!({"state": "IN_PROGRESS", "deliverableId": Value::Null}),
         Some(row) => json!({
             "state": match row["status"].as_str().unwrap_or("") {
@@ -1109,6 +1152,94 @@ pub fn build_snapshot(
             "taskStatus": task["status"],
         }),
     };
+    let mut blockers: Vec<Value> = Vec::new();
+    for node in crate::real::pending_required_nodes(&conn, task_id)? {
+        blockers.push(json!({"code":"MODULE_INCOMPLETE","nodeId":node["node_id"],"title":node["title"],"detail":node["status"]}));
+    }
+    if let Some(modules) = frozen
+        .get("buildReport")
+        .and_then(|report| report.get("retainedModules"))
+        .and_then(Value::as_array)
+    {
+        let planned: std::collections::BTreeSet<String> = get_all_json(
+            &conn,
+            "SELECT module_id FROM task_specs WHERE task_id=? AND plan_version=(SELECT plan_version FROM tasks WHERE id=?) AND module_id IS NOT NULL",
+            rusqlite::params![task_id, task_id],
+        )?
+        .into_iter()
+        .filter_map(|row| row["module_id"].as_str().map(str::to_string))
+        .collect();
+        for module in modules {
+            let module_id = module["id"].as_str().unwrap_or("");
+            if !planned.contains(module_id) {
+                blockers.push(json!({
+                    "code":"MODULE_NOT_PLANNED",
+                    "moduleId":module_id,
+                    "sectionKey":module["sectionKey"],
+                    "detail":"构建必需模块尚未规划节点"
+                }));
+            }
+        }
+    }
+    let pending_results: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM execution_results WHERE task_id=? AND review_state='PENDING'",
+        rusqlite::params![task_id],
+        |row| row.get(0),
+    )?;
+    if pending_results > 0 {
+        blockers.push(json!({"code":"RESULT_PENDING_REVIEW","count":pending_results,"detail":"仍有待验收结果"}));
+    }
+    for limited in get_all_json(
+        &conn,
+        "SELECT id,plan_node_id,json_extract(frozen,'$.limitedReason') AS reason
+           FROM execution_results
+          WHERE task_id=? AND review_state IN ('ACCEPTED','VERIFIED')
+            AND COALESCE(json_extract(frozen,'$.limitedReason'),'')<>''",
+        rusqlite::params![task_id],
+    )? {
+        blockers.push(json!({
+            "code":"LIMITED_RESULT",
+            "resultId":limited["id"],
+            "nodeId":limited["plan_node_id"],
+            "detail":limited["reason"],
+        }));
+    }
+    for request in get_all_json(
+        &conn,
+        "SELECT id,kind,title FROM human_requests WHERE task_id=? AND status='PENDING' ORDER BY created_at",
+        rusqlite::params![task_id],
+    )? {
+        blockers.push(json!({"code":"USER_DECISION_PENDING","requestId":request["id"],"kind":request["kind"],"title":request["title"]}));
+    }
+    if let Some(stage) = get_json(
+        &conn,
+        "SELECT status,exit_reason,updated_at FROM task_assembly_stages WHERE task_id=? ORDER BY updated_at DESC, rowid DESC LIMIT 1",
+        rusqlite::params![task_id],
+    )? {
+        if stage["status"].as_str() == Some("invalidated") {
+            blockers.push(json!({"code":"ASSEMBLY_INVALIDATED","detail":stage["exit_reason"]}));
+        }
+    }
+    if let Some(row) = &latest_delivery {
+        if row["status"].as_str() == Some("NEEDS_REVIEW") {
+            blockers.push(json!({"code":"DELIVERY_NEEDS_REVIEW","deliverableId":row["id"],"detail":row["reviewReason"]}));
+        }
+        if row["limited"].as_bool().unwrap_or(false) {
+            blockers.push(json!({
+                "code":"LIMITED_DELIVERY",
+                "deliverableId":row["id"],
+                "detail":row["reviewReason"],
+            }));
+        }
+    }
+    completion["blockers"] = json!(blockers);
+    completion["deliveryFlow"] = json!(task["delivery_flow"]);
+    completion["deliveryFlowSource"] = json!(task["delivery_flow_source"]);
+    let assembly = get_json(
+        &conn,
+        "SELECT id,status,exit_reason,requirement_version,plan_version,adopted_refs,created_at,updated_at FROM task_assembly_stages WHERE task_id=? ORDER BY updated_at DESC, rowid DESC LIMIT 1",
+        rusqlite::params![task_id],
+    )?;
     let report_review = report_review_state(&conn, task_id)?;
     drop(conn);
 
@@ -1116,17 +1247,24 @@ pub fn build_snapshot(
         "reportReview": report_review,
         "deliverables": deliverables,
         "completion": completion,
+        "assembly": assembly,
         "task": {
             "id": task["id"],
             "title": task["title"],
             "goal": task["goal"],
             "ownerId": task["owner_id"],
+            "scenarioRevisionId": task["scenario_revision_id"],
             "status": task["status"],
             "scenarioId": task["scenario_id"],
             "requirementVersion": task["requirement_version"],
             "contextVersion": task["context_version"],
             "planVersion": task["plan_version"],
             "stopEpoch": task["stop_epoch"],
+            // Persisted compatibility boundary: legacy tasks keep the old
+            // acceptance path; contract tasks require itemized standards.
+            "contractFlow": task["contract_flow"],
+            "deliveryFlow": task["delivery_flow"],
+            "deliveryFlowSource": task["delivery_flow_source"],
             "createdAt": task["created_at"],
             "updatedAt": task["updated_at"],
         },

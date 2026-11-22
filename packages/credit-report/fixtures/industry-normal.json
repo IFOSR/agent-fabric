@@ -1,0 +1,42 @@
+{
+  "case": "build-industry-normal",
+  "note": "构建阶段合成样例，非企业事实；预期值按明确算例登记，不从规则表达式自动求值。",
+  "facts": {
+    "industry.raw.new_installed_capacity_pv": 120,
+    "industry.raw.prior_new_installed_capacity_pv": 100,
+    "industry.raw.new_installed_capacity_power_station": 90,
+    "industry.raw.prior_new_installed_capacity_power_station": 100,
+    "industry.raw.new_installed_capacity_distributed_pv": 150,
+    "industry.raw.prior_new_installed_capacity_distributed_pv": 100,
+    "industry.raw.solar_power_generation": 110,
+    "industry.raw.prior_solar_power_generation": 100,
+    "industry.raw.solar_power_investment_completed": 125,
+    "industry.raw.prior_solar_power_investment_completed": 100,
+    "industry.raw.national_pv_utilization_rate": 97.5,
+    "industry.metrics.new_installed_capacity_pv_yoy": 20,
+    "industry.metrics.new_installed_capacity_power_station_yoy": -10,
+    "industry.metrics.new_installed_capacity_distributed_pv_yoy": 50,
+    "industry.metrics.solar_power_generation_yoy": 10,
+    "industry.metrics.solar_power_investment_completed_yoy": 25,
+    "industry.metrics.national_pv_curtailment_rate": 2.5
+  },
+  "expect": {
+    "allowUncovered": true,
+    "verdicts": {
+      "K-CALC-PV-IND-PV-YOY": "pass",
+      "K-CALC-PV-IND-STATION-YOY": "pass",
+      "K-CALC-PV-IND-DISTRIBUTED-YOY": "pass",
+      "K-CALC-PV-IND-GENERATION-YOY": "pass",
+      "K-CALC-PV-IND-INVESTMENT-YOY": "pass",
+      "K-CALC-PV-IND-CURTAILMENT": "pass"
+    },
+    "computed": {
+      "K-CALC-PV-IND-PV-YOY": 20,
+      "K-CALC-PV-IND-STATION-YOY": -10,
+      "K-CALC-PV-IND-DISTRIBUTED-YOY": 50,
+      "K-CALC-PV-IND-GENERATION-YOY": 10,
+      "K-CALC-PV-IND-INVESTMENT-YOY": 25,
+      "K-CALC-PV-IND-CURTAILMENT": 2.5
+    }
+  }
+}

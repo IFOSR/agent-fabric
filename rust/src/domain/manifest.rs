@@ -247,6 +247,8 @@ pub struct FixtureFile {
     #[serde(default)]
     pub facts: BTreeMap<String, Value>,
     #[serde(default)]
+    pub evidence: super::checker::EvidenceContext,
+    #[serde(default)]
     pub expect: ReplayExpectation,
 }
 
@@ -284,6 +286,7 @@ pub struct LoadedFixture {
     pub case: String,
     pub path: PathBuf,
     pub facts: BTreeMap<String, Value>,
+    pub evidence: super::checker::EvidenceContext,
     pub expect: ReplayExpectation,
 }
 
@@ -361,12 +364,17 @@ pub fn load_package(dir: &Path) -> Result<LoadedPackage> {
     if manifest.id.trim().is_empty() {
         bail!("package.yaml 缺少 id：{}", manifest_path.display());
     }
-    let build = manifest.build.as_ref().map(|file| -> Result<super::build::BuildPlan> {
-        let mut plan: super::build::BuildPlan = serde_yaml::from_str(&fs::read_to_string(dir.join(file))?)?;
-        plan.package_id = manifest.id.clone();
-        plan.source_file = file.clone();
-        Ok(plan)
-    }).transpose()?;
+    let build = manifest
+        .build
+        .as_ref()
+        .map(|file| -> Result<super::build::BuildPlan> {
+            let mut plan: super::build::BuildPlan =
+                serde_yaml::from_str(&fs::read_to_string(dir.join(file))?)?;
+            plan.package_id = manifest.id.clone();
+            plan.source_file = file.clone();
+            Ok(plan)
+        })
+        .transpose()?;
     let digest = digest_dir(dir)?;
     let mut package = LoadedPackage {
         dir: dir.to_path_buf(),
@@ -533,6 +541,7 @@ pub fn load_package(dir: &Path) -> Result<LoadedPackage> {
             case: parsed.case.clone(),
             path: path.clone(),
             facts: parsed.facts,
+            evidence: parsed.evidence,
             expect: parsed.expect,
         });
     }
@@ -701,7 +710,12 @@ pub fn compose(packages: &[LoadedPackage]) -> ComposedPackage {
     for package in packages {
         if let Some(build) = &package.build {
             if out.build.is_some() {
-                out.issues.push(LintIssue {code: "MULTIPLE_BUILD_CONTRACTS".into(), severity:"error".into(), pointer:"/build".into(), message:"一次构建只能选择一份范围契约".into()});
+                out.issues.push(LintIssue {
+                    code: "MULTIPLE_BUILD_CONTRACTS".into(),
+                    severity: "error".into(),
+                    pointer: "/build".into(),
+                    message: "一次构建只能选择一份范围契约".into(),
+                });
             }
             out.build = Some(build.clone());
         }
@@ -731,7 +745,7 @@ pub fn compose(packages: &[LoadedPackage]) -> ComposedPackage {
             out.metrics.insert(metric.id.clone(), metric.clone());
         }
         let mut insert_with_override = |kind: &str, id: &str, exists: bool, declared: bool| {
-            if exists && !declared && kind != "policy" {
+            if exists && !declared {
                 out.issues.push(LintIssue {
                     code: "CROSS_PACKAGE_OVERRIDE_UNDECLARED".into(),
                     severity: "error".into(),
@@ -775,6 +789,8 @@ pub fn compose(packages: &[LoadedPackage]) -> ComposedPackage {
             rules.insert(rule.id.clone(), rule.clone());
         }
         for clause in &package.policy {
+            insert_with_override("policy", &clause.id, policy.contains_key(&clause.id),
+                package.manifest.overrides.contains(&clause.id));
             policy.insert(clause.id.clone(), clause.clone());
         }
         if let Some(policy) = &package.authority {
@@ -815,6 +831,45 @@ pub fn compose(packages: &[LoadedPackage]) -> ComposedPackage {
     out.rules = rules.into_values().collect();
     out.policy = policy.into_values().collect();
     super::build::compile(&mut out);
+    // A full build promises all modules. Replay the effective rules, including
+    // the fixtures of inherited packages, before any entry point can publish it.
+    if let Some(report) = out.build_report.as_mut().filter(|r| r.plan.coverage == "full") {
+        let mut replay_issues = Vec::new();
+        let mut count = 0;
+        for package in packages {
+            for result in super::replay(&package.fixtures, &out.rules) {
+                count += 1;
+                let key = format!("{}/{}", package.manifest.id, result.case);
+                if result.ok() && !report.replay_passed.contains_key(&key) {
+                    report.replay_passed.insert(key, result.passed);
+                } else {
+                    let failed = result.results.iter().filter(|r| !r.ok)
+                        .map(|r| format!("{} 预期 {} 实际 {}", r.rule_id, r.expected, r.actual))
+                        .collect::<Vec<_>>();
+                    replay_issues.push(LintIssue {
+                        code: "BUILD_REPLAY_FAILED".into(), severity: "error".into(),
+                        pointer: format!("/fixtures/{key}"),
+                        message: format!("回放未通过或案例名重复。断言数 {}，失败项 {:?}，需覆盖的规则 {:?}",
+                            result.results.len(), failed, if result.allow_uncovered { &[][..] } else { &result.uncovered }),
+                    });
+                }
+            }
+        }
+        if count == 0 {
+            replay_issues.push(LintIssue { code: "BUILD_REPLAY_MISSING".into(), severity: "error".into(),
+                pointer: "/fixtures".into(), message: "完整构建须提供有预期结果的回放案例".into() });
+        }
+        let fixtures: Vec<_> = packages.iter().flat_map(|p| p.fixtures.iter().cloned()).collect();
+        for (rule_id, gaps) in super::replay::coverage_gaps(&fixtures, &out.rules) {
+            replay_issues.push(LintIssue {
+                code: "BUILD_REPLAY_COVERAGE_MISSING".into(), severity: "error".into(),
+                pointer: format!("/fixtures/coverage/{rule_id}"),
+                message: format!("规则 {rule_id} 缺少通过的回放类型 {:?}；完整构建不能用 allowUncovered 豁免整体覆盖", gaps),
+            });
+        }
+        report.issues.extend(replay_issues.iter().cloned());
+        out.issues.extend(replay_issues);
+    }
     out
 }
 
@@ -1193,7 +1248,9 @@ pub fn lint_with(
             BTreeSet::new()
         } else {
             crate::scenario::template_sections(&delivery.template_text)
-                .into_iter().map(|(k, _)| k).collect()
+                .into_iter()
+                .map(|(k, _)| k)
+                .collect()
         };
         if let Some(policy) = &delivery.decision_policy {
             if !composed
@@ -1248,8 +1305,16 @@ pub fn lint_with(
         for obligation in &delivery.obligations {
             let errors = crate::assurance::lint(
                 obligation,
-                &delivery.sections.iter().map(|s| s.key.clone())
-                    .chain(composed.build_report.iter().flat_map(|b| b.retained_modules.iter().map(|m| m.id.clone())))
+                &delivery
+                    .sections
+                    .iter()
+                    .map(|s| s.key.clone())
+                    .chain(
+                        composed
+                            .build_report
+                            .iter()
+                            .flat_map(|b| b.retained_modules.iter().map(|m| m.id.clone())),
+                    )
                     .collect(),
                 &composed.metrics.keys().cloned().collect(),
                 &composed
@@ -1496,7 +1561,7 @@ mod contract_tests {
         let delivery = composed.delivery.expect("photovoltaic delivery contract");
         assert_eq!(delivery.completion_target, "formal_decision");
         assert_eq!(delivery.auto_compose, Some(true));
-        assert_eq!(delivery.obligations.len(), 95);
+        assert_eq!(delivery.obligations.len(), 97);
     }
 
     #[test]
