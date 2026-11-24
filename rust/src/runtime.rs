@@ -55,6 +55,7 @@ impl AppState {
         let task_fs = Arc::new(TaskFs::new(&config.data_dir));
         crate::deletion::resume_pending(&db, &blobs, &task_fs)?;
         crate::deletion::repair_legacy(&db, &blobs, &task_fs)?;
+        retire_legacy_scope_requests(&db)?;
         // Recovery preserves every displayed token; an orphaned stream is not a
         // completed answer. Do this only at runtime startup, never on DB reads.
         db.write(|tx| {
@@ -180,21 +181,6 @@ fn fallback_scenario() -> Scenario {
  * small helpers shared by the lifecycle functions
  * ------------------------------------------------------------------ */
 
-fn latest_user_message(state: &AppState, task_id: &str) -> Option<String> {
-    state
-        .db
-        .read(|c| {
-            get_json(
-                c,
-                "SELECT content FROM messages WHERE task_id=? AND sender='user' ORDER BY created_at DESC, rowid DESC LIMIT 1",
-                params![task_id],
-            )
-        })
-        .ok()
-        .flatten()
-        .and_then(|v| v["content"].as_str().map(ToString::to_string))
-}
-
 fn task_status(state: &AppState, task_id: &str) -> Result<String> {
     Ok(state.db.read(|c| {
         c.query_row(
@@ -213,60 +199,6 @@ fn latest_main_execution(state: &AppState, task_id: &str) -> Result<String> {
             |row| row.get(0),
         )
     })?)
-}
-
-fn create_request(
-    state: &AppState,
-    task_id: &str,
-    execution_id: &str,
-    kind: &str,
-    title: &str,
-    body: &str,
-    options: Vec<String>,
-    meta: Value,
-    expires_at: &str,
-    actor_role: &str,
-) -> Result<String> {
-    let id = new_id("req");
-    state.db.write(|tx| {
-        tx.tx.execute(
-            "INSERT INTO human_requests
-              (id,task_id,execution_id,generation,kind,status,title,body,options,action_id,action_hash,expires_at,answer,answered_by,answered_at,meta,created_at)
-             VALUES (?,?,?,1,?, 'PENDING', ?,?,?, NULL,NULL,?,NULL,NULL,NULL,?,?)",
-            params![
-                id,
-                task_id,
-                execution_id,
-                kind,
-                title,
-                body,
-                serde_json::to_string(&options)?,
-                expires_at,
-                serde_json::to_string(&meta)?,
-                now_iso()
-            ],
-        )?;
-        tx.tx.execute(
-            "UPDATE executions SET run_state='WAITING_USER', updated_at=? WHERE id=?",
-            params![now_iso(), execution_id],
-        )?;
-        tx.audit(
-            task_id,
-            Some(execution_id),
-            Actor::agent(execution_id, actor_role),
-            "execution.waiting_user",
-            json!({ "requestId": id, "kind": kind }),
-        )?;
-        tx.audit(
-            task_id,
-            Some(execution_id),
-            Actor::agent(execution_id, actor_role),
-            "request.created",
-            json!({ "requestId": id, "kind": kind, "title": title }),
-        )?;
-        Ok(())
-    })?;
-    Ok(id)
 }
 
 fn commit_fact(
@@ -309,72 +241,114 @@ fn commit_fact(
  * lifecycle
  * ------------------------------------------------------------------ */
 
-pub fn create_scope_checkpoint(
-    state: &AppState,
-    task_id: &str,
-    main_execution: &str,
-    requirement: Option<&str>,
-) -> Result<()> {
-    let Some(checkpoint) = state.scenario.checkpoints.first() else {
-        return Ok(());
-    };
-    let task = state
-        .db
-        .get_task(task_id)?
-        .ok_or_else(|| anyhow!("task not found"))?;
-    let title = task["title"].as_str().unwrap_or("本次任务");
-    let requirement = requirement
-        .map(ToString::to_string)
-        .or_else(|| latest_user_message(state, task_id))
-        .or_else(|| {
-            let goal = task["goal"].as_str().unwrap_or("");
-            if goal.is_empty() || goal.contains("用户将在对话中说明任务需求") {
-                None
-            } else {
-                Some(goal.to_string())
+/// Retire only the old, automatically created scope gate. Never record a user
+/// answer or touch genuine Agent questions, approvals or final-review gates.
+/// This startup repair is idempotent and does not start any execution.
+fn retire_legacy_scope_requests(db: &Db) -> Result<()> {
+    db.write(|tx| {
+        let requests = get_all_json(
+            &tx.tx,
+            "SELECT r.id, r.task_id, r.execution_id FROM human_requests r
+             JOIN executions e ON e.id=r.execution_id AND e.role='main'
+             WHERE r.status='PENDING' AND r.kind='question' AND r.action_id IS NULL
+               AND json_extract(r.meta,'$.checkpointId')='scope'
+               AND json_extract(r.meta,'$.askId') IS NULL
+               AND json_extract(r.meta,'$.validationDecision') IS NULL",
+            [],
+        )?;
+        for request in requests {
+            let request_id = request["id"].as_str().unwrap_or("");
+            let task_id = request["task_id"].as_str().unwrap_or("");
+            let execution_id = request["execution_id"].as_str().unwrap_or("");
+            tx.tx.execute(
+                "UPDATE human_requests SET status='CANCELLED', answered_at=?,
+                    meta=json_set(meta,'$.cancellationReason','automatic_scope_gate_removed')
+                 WHERE id=? AND status='PENDING'",
+                params![now_iso(), request_id],
+            )?;
+            tx.tx.execute(
+                "UPDATE executions SET run_state='IDLE', updated_at=?
+                 WHERE id=? AND run_state='WAITING_USER'
+                   AND NOT EXISTS (SELECT 1 FROM human_requests WHERE execution_id=? AND status='PENDING')",
+                params![now_iso(), execution_id, execution_id],
+            )?;
+            tx.audit(task_id, Some(execution_id), Actor::af(), "request.cancelled",
+                json!({"requestId": request_id, "reason": "取消固定的任务启动范围确认；未代替用户作答，其他业务确认保留。"}))?;
+        }
+        Ok(())
+    })
+}
+
+#[cfg(test)]
+mod scope_retirement_tests {
+    use super::*;
+
+    #[test]
+    fn retires_only_pending_automatic_scope_requests_without_fabricating_answers() {
+        let dir = std::env::temp_dir().join(format!("af-scope-retire-{}", uuid::Uuid::new_v4()));
+        let db = Db::open(&dir.join("af.sqlite")).unwrap();
+        db.write(|tx| {
+            tx.tx.execute("INSERT INTO tasks (id,title,goal,owner_id,status,scenario_id,scenario_snapshot_id,created_at,updated_at) VALUES ('task_scope','test','test','u','ACTIVE','s','snap',?,?)", params![now_iso(),now_iso()])?;
+            for (id, kind, status, meta) in [
+                ("automatic", "question", "PENDING", json!({"checkpointId":"scope","factKey":"credit_scope"})),
+                ("answered", "question", "ANSWERED", json!({"checkpointId":"scope"})),
+                ("approval", "approval", "PENDING", json!({"checkpointId":"scope"})),
+                ("question", "question", "PENDING", json!({"checkpointId":"scope","askId":"ask_1"})),
+                ("validation", "question", "PENDING", json!({"checkpointId":"scope","validationDecision":true})),
+                ("final", "question", "PENDING", json!({"checkpointId":"final_review"})),
+            ] {
+                tx.tx.execute("INSERT INTO executions (id,task_id,session_id,role,status,run_state,cleanup_state,created_at,updated_at) VALUES (?,'task_scope','sess','main','ACTIVE','WAITING_USER','PRESENT',?,?)",params![id,now_iso(),now_iso()])?;
+                tx.tx.execute("INSERT INTO human_requests (id,task_id,execution_id,kind,status,title,body,options,expires_at,answer,answered_by,meta,created_at) VALUES (?,'task_scope',?,?,?,'原始问题','原始需求','[]','9999-12-31',?,?,?,?)", params![id,id,kind,status,if status=="ANSWERED" {Some("已确认")} else {None},if status=="ANSWERED" {Some("u")} else {None},meta.to_string(),now_iso()])?;
             }
-        });
-    let requirement_line = requirement
-        .as_deref()
-        .map(|value| format!("\n- 需求：{}", value.chars().take(300).collect::<String>()))
-        .unwrap_or_default();
-    // Checkpoint text comes from the scenario definition; never hardcode a
-    // vertical (the former credit wording lived here).
-    let body = format!(
-        "{}\n- 任务：{}{}",
-        checkpoint.question.trim(),
-        title,
-        requirement_line
-    );
-    create_request(
-        state,
-        task_id,
-        main_execution,
-        "question",
-        &checkpoint.title,
-        &body,
-        checkpoint.options.clone(),
-        json!({ "checkpointId": checkpoint.id, "factKey": checkpoint.fact_key, "required": checkpoint.required }),
-        "9999-12-31T23:59:59.999Z",
-        "main",
-    )?;
-    Ok(())
+            Ok(())
+        }).unwrap();
+        let rows = || db.read(|c| get_all_json(c,"SELECT * FROM human_requests ORDER BY id",[])).unwrap();
+        let before = rows();
+        retire_legacy_scope_requests(&db).unwrap();
+        let after = rows();
+        for row in &after {
+            if row["id"] == "automatic" {
+                assert_eq!(row["status"], "CANCELLED");
+                assert!(row["answer"].is_null());
+                assert!(row["answered_by"].is_null());
+                assert_eq!(row["body"], "原始需求");
+            } else {
+                assert_eq!(Some(row), before.iter().find(|r| r["id"] == row["id"]));
+            }
+        }
+        let run_state: String = db.read(|c| Ok(c.query_row("SELECT run_state FROM executions WHERE id='automatic'",[],|r|r.get(0))?)).unwrap();
+        assert_eq!(run_state,"IDLE");
+        assert_eq!(db.read(|c| Ok(c.query_row("SELECT COUNT(*) FROM context_entries",[],|r|r.get::<_,i64>(0))?)).unwrap(),0);
+        retire_legacy_scope_requests(&db).unwrap();
+        assert_eq!(after, rows(), "startup repair must be idempotent");
+        assert_eq!(db.read(|c| Ok(c.query_row("SELECT COUNT(*) FROM audit_events WHERE type='request.cancelled'",[],|r|r.get::<_,i64>(0))?)).unwrap(),1);
+        drop(db);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn retiring_scope_does_not_release_other_pending_questions_on_the_execution() {
+        let dir = std::env::temp_dir().join(format!("af-scope-other-{}", uuid::Uuid::new_v4()));
+        let db = Db::open(&dir.join("af.sqlite")).unwrap();
+        db.write(|tx| {
+            tx.tx.execute("INSERT INTO tasks (id,title,goal,owner_id,status,scenario_id,scenario_snapshot_id,created_at,updated_at) VALUES ('t','test','test','u','ACTIVE','s','snap',?,?)",params![now_iso(),now_iso()])?;
+            tx.tx.execute("INSERT INTO executions (id,task_id,session_id,role,status,run_state,cleanup_state,created_at,updated_at) VALUES ('e','t','s','main','ACTIVE','WAITING_USER','PRESENT',?,?)",params![now_iso(),now_iso()])?;
+            for (id,meta) in [("scope",json!({"checkpointId":"scope"})),("real",json!({"askId":"q"}))] {
+                tx.tx.execute("INSERT INTO human_requests (id,task_id,execution_id,kind,status,title,body,options,expires_at,meta,created_at) VALUES (?,'t','e','question','PENDING','question','question','[]','9999',?,?)",params![id,meta.to_string(),now_iso()])?;
+            }
+            Ok(())
+        }).unwrap();
+        retire_legacy_scope_requests(&db).unwrap();
+        assert_eq!(db.read(|c| Ok(c.query_row("SELECT run_state FROM executions WHERE id='e'",[],|r|r.get::<_,String>(0))?)).unwrap(),"WAITING_USER");
+        drop(db);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }
 
 fn pending_checkpoint_count(state: &AppState, task_id: &str) -> Result<i64> {
     Ok(state.db.read(|c| {
         c.query_row(
             "SELECT COUNT(*) FROM human_requests WHERE task_id=? AND status='PENDING' AND json_extract(meta,'$.checkpointId') IS NOT NULL",
-            params![task_id],
-            |row| row.get(0),
-        )
-    })?)
-}
-
-fn checkpoint_count(state: &AppState, task_id: &str) -> Result<i64> {
-    Ok(state.db.read(|c| {
-        c.query_row(
-            "SELECT COUNT(*) FROM human_requests WHERE task_id=? AND json_extract(meta,'$.checkpointId') IS NOT NULL",
             params![task_id],
             |row| row.get(0),
         )
@@ -406,7 +380,7 @@ pub fn start_main_if_needed(state: &AppState, task_id: &str) -> Result<bool> {
             Some(&main_execution),
             Actor::af(),
             "execution.recovered",
-            json!({ "reason": "scope confirmed; starting main agent" }),
+            json!({ "reason": "human checkpoint answered; starting main agent" }),
         )?;
         Ok(())
     })?;
@@ -428,14 +402,11 @@ pub fn handle_user_message_with_target(
     if matches!(status, "STOPPED" | "STOPPING") {
         return Ok(());
     }
-    let main_execution = latest_main_execution(state, task_id)?;
     if pending_checkpoint_count(state, task_id)? > 0 {
         return Ok(());
     }
-    if checkpoint_count(state, task_id)? == 0 && !state.scenario.checkpoints.is_empty() {
-        create_scope_checkpoint(state, task_id, &main_execution, Some(content))?;
-        return Ok(());
-    }
+    // The first user message is an instruction, not a request to create another
+    // confirmation. The main Agent asks only when the actual work needs input.
     crate::real::handle_user_message(state, task_id, content, target_role)
 }
 

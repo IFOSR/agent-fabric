@@ -25,12 +25,41 @@ fn strings(value: &Value) -> Vec<String> {
 }
 
 pub(crate) fn versions(conn: &Connection, task: &str) -> Result<Vec<Value>> {
-    Ok(get_all_json(conn, "SELECT id,title,form,status,artifact_version_id AS artifactVersionId,created_at AS createdAt,revision_of AS revisionOf,digest AS fingerprint
+    let mut rows = get_all_json(conn, "SELECT id,title,form,status,artifact_version_id AS artifactVersionId,created_at AS createdAt,revision_of AS revisionOf,digest AS fingerprint,NULL AS artifactId
         FROM deliverables WHERE task_id=?
-        UNION ALL SELECT 'artifact:'||av.id,av.name,'report','LEGACY',av.id,av.created_at,NULL,av.blob_digest
+        UNION ALL SELECT 'artifact:'||av.id,av.name,'report','LEGACY',av.id,av.created_at,NULL,av.blob_digest,av.artifact_id
         FROM artifact_versions av WHERE av.task_id=? AND av.kind='report'
         AND NOT EXISTS(SELECT 1 FROM deliverables d WHERE d.task_id=av.task_id AND d.artifact_version_id=av.id)
-        ORDER BY createdAt,id", params![task,task])?)
+        ORDER BY createdAt,id", params![task,task])?;
+    // Only explicit revision links (or versions of one legacy artifact) form
+    // a series. Similar titles and chronological adjacency prove no lineage.
+    let original = rows.clone();
+    for row in &mut rows {
+        let mut current = &*row;
+        let mut seen = BTreeSet::new();
+        let mut previous = None;
+        while let Some(parent) = current["revisionOf"].as_str().and_then(|id|original.iter().find(|v|v["id"]==id)) {
+            if !seen.insert(text(&parent["id"]).to_string()) { break; }
+            if previous.is_none() { previous=Some(parent["id"].clone()); }
+            current=parent;
+        }
+        let root = current["id"].clone();
+        let artifact = row["artifactId"].as_str();
+        let legacy: Vec<&Value> = original.iter().filter(|v|artifact.is_some() && v["artifactId"].as_str()==artifact).collect();
+        let (series,number) = if artifact.is_some() {
+            let n=legacy.iter().position(|v|v["id"]==row["id"]).unwrap_or(0);
+            previous=n.checked_sub(1).map(|i|legacy[i]["id"].clone());
+            (legacy.first().map(|v|v["id"].clone()).unwrap_or(root), n+1)
+        } else { (root,seen.len()+1) };
+        row["seriesId"]=series;
+        row["number"]=json!(number);
+        row["previousId"]=json!(previous);
+    }
+    for i in 0..rows.len() {
+        let latest=rows.iter().rev().find(|v|v["seriesId"]==rows[i]["seriesId"]).map(|v|v["id"].clone());
+        rows[i]["seriesCurrentId"]=json!(latest);
+    }
+    Ok(rows)
 }
 
 struct Edition {
@@ -225,18 +254,15 @@ pub(crate) fn overview_conn(conn: &Connection, task: &str, requested: Option<&st
     let versions = versions(&conn, task)?;
     let current = selected(&versions, None)?.map(|(_, v)| v["id"].clone());
     let requests=get_all_json(&conn,"SELECT id,title,body FROM human_requests WHERE task_id=? AND status='PENDING' ORDER BY created_at",params![task])?;
-    let Some((index, version)) = selected(&versions, requested)? else {
+    let Some((_index, version)) = selected(&versions, requested)? else {
         return Ok(
             json!({"cursor":task_row["event_seq"],"versions":[],"selected":null,"sections":[],"requests":requests,"goal":task_row["goal"]}),
         );
     };
     let edition = edition(&conn, task, version)?;
     let mut sections = section_rows(&conn, task, &edition)?;
-    let previous = if index > 0 {
-        Some(edition_at(&conn, task, &versions[index - 1])?)
-    } else {
-        None
-    };
+    let previous_version = version["previousId"].as_str().and_then(|id|versions.iter().find(|v|v["id"]==id));
+    let previous = previous_version.map(|v|edition_at(&conn,task,v)).transpose()?;
     let mut changes = Vec::new();
     for s in &mut sections {
         let old = previous
@@ -280,9 +306,8 @@ pub(crate) fn overview_conn(conn: &Connection, task: &str, requested: Option<&st
             }
         }
     }
-    if index > 0
+    if previous_version.is_some_and(|p|p["fingerprint"]!=version["fingerprint"])
         && changes.is_empty()
-        && version["fingerprint"] != versions[index - 1]["fingerprint"]
     {
         changes.push(json!({"title":"交付正文或附属内容","kind":"content","after":"该版本的完整交付内容已变化。可切换上一版阅读原文进行核对。"}));
     }
@@ -300,13 +325,13 @@ pub(crate) fn overview_conn(conn: &Connection, task: &str, requested: Option<&st
     };
     Ok(
         json!({"cursor":task_row["event_seq"],"versions":versions,"currentId":current,"goal":task_row["goal"],"requests":requests,
-        "selected":{"id":version["id"],"number":index+1,"title":version["title"],"form":version["form"],"status":version["status"],"createdAt":version["createdAt"],"artifactVersionId":version["artifactVersionId"],
+        "selected":{"id":version["id"],"number":version["number"],"seriesId":version["seriesId"],"seriesCurrentId":version["seriesCurrentId"],"title":version["title"],"form":version["form"],"status":version["status"],"createdAt":version["createdAt"],"artifactVersionId":version["artifactVersionId"],
             "reviewState":review_state,"confirmedBy":confirmation,"reviewReason":edition.row["review_reason"],
             "summary":readable(text(&edition.content["note"]),&edition.effective),"limitedReasons":edition.snapshot["limitedReasons"],"text":edition.content["text"],"data":edition.content["data"],"checks":edition.content["checks"],"explanations":edition.content["explanations"],"receiptState":edition.content["receipt"]["state"],
             "requirementVersion":edition.snapshot["requirementVersion"].as_i64().or_else(||edition.meta["requirementVersion"].as_i64()),
             "scenarioName":edition.effective["business"]["name"],"scenarioVersion":edition.revision.as_ref().map(|r|&r["version"]),
             "scenarioCreatedAt":edition.revision.as_ref().map(|r|&r["created_at"]),"basisAvailable":!edition.effective.is_null()},
-        "sections":sections,"changes":changes,"previousNumber":if index>0 {Some(index)} else {None}}),
+        "sections":sections,"changes":changes,"previousNumber":previous_version.map(|v|&v["number"])}),
     )
 }
 fn edition_at(conn: &Connection, task: &str, version: &Value) -> Result<Vec<Value>> {
@@ -416,6 +441,30 @@ pub fn basis(db: &Db, task: &str, version_id: &str, section_index: usize) -> Res
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn independent_deliveries_are_not_revisions_and_diff_uses_explicit_parent() {
+        let dir=std::env::temp_dir().join(format!("af-delivery-series-{}",uuid::Uuid::new_v4()));
+        let db=Db::open(&dir.join("af.sqlite")).unwrap();
+        db.write(|tx| {
+            tx.tx.execute("INSERT INTO tasks(id,title,goal,owner_id,status,scenario_id,scenario_snapshot_id,created_at,updated_at) VALUES ('t','task','goal','u','ACTIVE','s','s','2026-01-01','2026-01-01')",[])?;
+            for (id,parent,title,at) in [("a",None,"主营业务","2026-01-01"),("b",None,"盈利分析","2026-01-02"),("a2",Some("a"),"主营业务（修订）","2026-01-03")] {
+                tx.tx.execute("INSERT INTO deliverables(id,task_id,form,status,title,content,result_refs,snapshot,digest,revision_of,created_by_execution_id,created_at) VALUES (?,'t','answer','DELIVERED',?,?,'[]','{}',?,?,'e',?)",params![id,title,json!({"text":title}).to_string(),id,parent,at])?;
+            }
+            Ok(())
+        }).unwrap();
+        let independent=overview(&db,"t",Some("b")).unwrap();
+        assert_eq!(independent["selected"]["number"],1);
+        assert_eq!(independent["selected"]["seriesId"],"b");
+        assert!(independent["previousNumber"].is_null());
+        assert_eq!(independent["changes"],json!([]));
+        let revised=overview(&db,"t",Some("a2")).unwrap();
+        assert_eq!(revised["selected"]["seriesId"],"a");
+        assert_eq!(revised["selected"]["number"],2);
+        assert_eq!(revised["previousNumber"],1);
+        assert_eq!(revised["versions"][1]["seriesCurrentId"],"b");
+        assert_eq!(revised["versions"][2]["previousId"],"a");
+        drop(db);std::fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn delivery_versions_keep_frozen_legacy_evidence_and_reject_foreign_ids() {
         let dir = std::env::temp_dir().join(format!("af-delivery-view-{}", uuid::Uuid::new_v4()));

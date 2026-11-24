@@ -1,0 +1,1988 @@
+[
+  {
+    "assurance": {
+      "canPublish": true,
+      "configDigest": "",
+      "criticalOpenItems": [],
+      "decision": {
+        "conclusion": "本次申请未通过",
+        "entity": "company",
+        "incrementalLimitCny": 0,
+        "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+        "period": "2025",
+        "policyRef": "policy",
+        "scope": "consolidated",
+        "status": "declined",
+        "tests": [
+          {
+            "evidenceIds": [
+              "ev"
+            ],
+            "exclusive": false,
+            "findingId": "f",
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "minimum": 1.5,
+            "period": "2024",
+            "status": "failed",
+            "unit": "times",
+            "value": -2.8425
+          },
+          {
+            "evidenceIds": [
+              "ev"
+            ],
+            "exclusive": false,
+            "findingId": "f",
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "minimum": 1.5,
+            "period": "2025",
+            "status": "failed",
+            "unit": "times",
+            "value": -3.0302
+          }
+        ]
+      },
+      "decisionBoundary": "decision_complete",
+      "decisionResolved": 1,
+      "errors": [],
+      "gaps": 0,
+      "meaning": "履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或业务审批",
+      "obligationCount": 1,
+      "packages": [],
+      "policyPending": 0,
+      "revisionId": "",
+      "rows": [
+        {
+          "assessment": {
+            "analysis": "按已核验偿债底线作出拒绝决定；本项不用于推导无风险事实或完整评分",
+            "creditImpact": "不得覆盖已触发的偿债否决条件",
+            "decisionProof": [
+              {
+                "evidenceIds": [
+                  "ev"
+                ],
+                "exclusive": false,
+                "findingId": "f",
+                "gate": "interest",
+                "metric": "financials.interest_coverage",
+                "minimum": 1.5,
+                "period": "2024",
+                "status": "failed",
+                "unit": "times",
+                "value": -2.8425
+              },
+              {
+                "evidenceIds": [
+                  "ev"
+                ],
+                "exclusive": false,
+                "findingId": "f",
+                "gate": "interest",
+                "metric": "financials.interest_coverage",
+                "minimum": 1.5,
+                "period": "2025",
+                "status": "failed",
+                "unit": "times",
+                "value": -3.0302
+              }
+            ],
+            "findingIds": [
+              "f"
+            ],
+            "nextAction": "本次新增申请拒绝；存量按原合同管理；新的申请另行完整审查",
+            "obligationId": "coverage",
+            "resolutionPolicy": "policy",
+            "status": "decision_resolved"
+          },
+          "availablePeriods": 2,
+          "calculationsReady": [],
+          "decisionCritical": true,
+          "dimension": "财务健康度",
+          "evidenceIds": [
+            "ev"
+          ],
+          "findingIds": [
+            "f"
+          ],
+          "id": "coverage",
+          "invalidFindingIds": [],
+          "issues": [],
+          "knowledgeRefs": [],
+          "methodApplicability": [],
+          "metrics": [
+            "financials.interest_coverage"
+          ],
+          "missingKnowledgeRefs": [],
+          "omittedClaims": [],
+          "owner": "financial",
+          "ownerName": "financial",
+          "packageId": "",
+          "policyPending": false,
+          "reportCoverage": "complete",
+          "reportedPeriods": 2,
+          "requiredPeriodLabels": [
+            "2025",
+            "2024"
+          ],
+          "requiredPeriods": 2,
+          "section": "financial",
+          "sourceRef": "test original",
+          "status": "decision_resolved",
+          "title": "偿债比率"
+        }
+      ],
+      "schemaVersion": 1,
+      "supported": 0,
+      "unaddressed": 0
+    },
+    "decision": {
+      "conclusion": "本次申请未通过",
+      "entity": "company",
+      "incrementalLimitCny": 0,
+      "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+      "period": "2025",
+      "policyRef": "policy",
+      "scope": "consolidated",
+      "status": "declined",
+      "tests": [
+        {
+          "evidenceIds": [
+            "ev"
+          ],
+          "exclusive": false,
+          "findingId": "f",
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "minimum": 1.5,
+          "period": "2024",
+          "status": "failed",
+          "unit": "times",
+          "value": -2.8425
+        },
+        {
+          "evidenceIds": [
+            "ev"
+          ],
+          "exclusive": false,
+          "findingId": "f",
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "minimum": 1.5,
+          "period": "2025",
+          "status": "failed",
+          "unit": "times",
+          "value": -3.0302
+        }
+      ]
+    },
+    "decisionMarkdown": "## 决策结论\n\n**本次申请未通过；新增建议额度为 0 元。**\n\n采用领域包的硬门槛优先方法。以下已核验事实触发否决，评分和理论额度不能覆盖该结果。该结论是业务分析建议。\n\n| 决策门槛 | 年度 | 实际值 | 最低条件 | 判定 |\n|---|---|---|---|---|\n| interest | 2024 | -2.8425倍 | ≥ 1.5倍 | 不满足，拒绝 |\n| interest | 2025 | -3.0302倍 | ≥ 1.5倍 | 不满足，拒绝 |\n\n本次不设新增提款、期限、利率或担保条件；已拒绝的新增申请不通过附加条件变为批准。存量授信按原合同管理。未来重新申请时须以新的期间数据重新完成准入审查。完整取证、计算链及各项处置记录保存在本报告审计快照中。\n\n",
+    "markdown": "## 业务履约与决策边界\n\n**取证与交付清单已完成，仍须人工复核业务判断和审批。**\n\n| 必查事项 | 覆盖状态 | 责任方 | 结论影响与下一步 |\n|---|---|---|---|\n| 偿债比率 | 已核实并纳入拒绝决策 | financial | 不得覆盖已触发的偿债否决条件；本次新增申请拒绝；存量按原合同管理；新的申请另行完整审查 |\n\n清单按本报告生成时冻结；完整规范出处、知识引用、结论和证据定位见该报告版本的审计记录。覆盖状态不等于业务评级。\n\n",
+    "mode": "normal",
+    "overview": "## 维度概览\n\n| 维度 | 已有证据支持 | 待补证或待确认 | 评分与判断边界 |\n|---|---|---|---|\n| 行业风险 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 企业经营 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 财务健康度 | 尚无完整覆盖项 | 偿债比率 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 信用行为 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 供应链稳定性 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n\n上述为业务取证与交付状态，不是信用评分。各维度结论、趋势、风险成因与管理建议见对应章节。\n\n",
+    "policy": ""
+  },
+  {
+    "assurance": {
+      "canPublish": false,
+      "configDigest": "",
+      "criticalOpenItems": [
+        "coverage"
+      ],
+      "decision": {
+        "conclusion": "本次申请未通过",
+        "entity": "company",
+        "incrementalLimitCny": 0,
+        "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+        "period": "2025",
+        "policyRef": "policy",
+        "scope": "consolidated",
+        "status": "declined",
+        "tests": [
+          {
+            "evidenceIds": [
+              "ev"
+            ],
+            "exclusive": false,
+            "findingId": "f",
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "minimum": 1.5,
+            "period": "2024",
+            "status": "failed",
+            "unit": "times",
+            "value": -2.8425
+          },
+          {
+            "gate": "interest",
+            "period": "2025",
+            "status": "needs_evidence"
+          }
+        ]
+      },
+      "decisionBoundary": "decision_complete",
+      "decisionResolved": 0,
+      "errors": [
+        "coverage 偿债比率：拒绝结论不豁免报告分析：本章仍须引用 financials.interest_coverage 的 2025、2024 年度同主体同口径已核验值；缺原值先取证，无法取得时提交具体用户请求，不能以定性分析或不影响拒绝结论替代"
+      ],
+      "gaps": 0,
+      "meaning": "履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或业务审批",
+      "obligationCount": 1,
+      "packages": [],
+      "policyPending": 0,
+      "revisionId": "",
+      "rows": [
+        {
+          "assessment": {
+            "analysis": "按已核验偿债底线作出拒绝决定；本项不用于推导无风险事实或完整评分",
+            "creditImpact": "不得覆盖已触发的偿债否决条件",
+            "decisionProof": [
+              {
+                "evidenceIds": [
+                  "ev"
+                ],
+                "exclusive": false,
+                "findingId": "f",
+                "gate": "interest",
+                "metric": "financials.interest_coverage",
+                "minimum": 1.5,
+                "period": "2024",
+                "status": "failed",
+                "unit": "times",
+                "value": -2.8425
+              },
+              {
+                "gate": "interest",
+                "period": "2025",
+                "status": "needs_evidence"
+              }
+            ],
+            "findingIds": [
+              "f"
+            ],
+            "nextAction": "本次新增申请拒绝；存量按原合同管理；新的申请另行完整审查",
+            "obligationId": "coverage",
+            "resolutionPolicy": "policy",
+            "status": "decision_resolved"
+          },
+          "availablePeriods": 1,
+          "calculationsReady": [],
+          "decisionCritical": true,
+          "dimension": "财务健康度",
+          "evidenceIds": [
+            "ev"
+          ],
+          "findingIds": [
+            "f"
+          ],
+          "id": "coverage",
+          "invalidFindingIds": [],
+          "issues": [
+            "拒绝结论不豁免报告分析：本章仍须引用 financials.interest_coverage 的 2025、2024 年度同主体同口径已核验值；缺原值先取证，无法取得时提交具体用户请求，不能以定性分析或不影响拒绝结论替代"
+          ],
+          "knowledgeRefs": [],
+          "methodApplicability": [],
+          "metrics": [
+            "financials.interest_coverage"
+          ],
+          "missingKnowledgeRefs": [],
+          "omittedClaims": [],
+          "owner": "financial",
+          "ownerName": "financial",
+          "packageId": "",
+          "policyPending": false,
+          "reportCoverage": "incomplete",
+          "reportedPeriods": 1,
+          "requiredPeriodLabels": [
+            "2025",
+            "2024"
+          ],
+          "requiredPeriods": 2,
+          "section": "financial",
+          "sourceRef": "test original",
+          "status": "report_incomplete",
+          "title": "偿债比率"
+        }
+      ],
+      "schemaVersion": 1,
+      "supported": 0,
+      "unaddressed": 0
+    },
+    "decision": {
+      "conclusion": "本次申请未通过",
+      "entity": "company",
+      "incrementalLimitCny": 0,
+      "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+      "period": "2025",
+      "policyRef": "policy",
+      "scope": "consolidated",
+      "status": "declined",
+      "tests": [
+        {
+          "evidenceIds": [
+            "ev"
+          ],
+          "exclusive": false,
+          "findingId": "f",
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "minimum": 1.5,
+          "period": "2024",
+          "status": "failed",
+          "unit": "times",
+          "value": -2.8425
+        },
+        {
+          "gate": "interest",
+          "period": "2025",
+          "status": "needs_evidence"
+        }
+      ]
+    },
+    "decisionMarkdown": "## 决策结论\n\n**本次申请未通过；新增建议额度为 0 元。**\n\n采用领域包的硬门槛优先方法。以下已核验事实触发否决，评分和理论额度不能覆盖该结果。该结论是业务分析建议。\n\n| 决策门槛 | 年度 | 实际值 | 最低条件 | 判定 |\n|---|---|---|---|---|\n| interest | 2024 | -2.8425倍 | ≥ 1.5倍 | 不满足，拒绝 |\n\n本次不设新增提款、期限、利率或担保条件；已拒绝的新增申请不通过附加条件变为批准。存量授信按原合同管理。未来重新申请时须以新的期间数据重新完成准入审查。完整取证、计算链及各项处置记录保存在本报告审计快照中。\n\n",
+    "markdown": "## 业务履约与决策边界\n\n**取证与交付清单已完成，仍须人工复核业务判断和审批。**\n\n| 必查事项 | 覆盖状态 | 责任方 | 结论影响与下一步 |\n|---|---|---|---|\n| 偿债比率 | 尚未完成 | financial | 不得覆盖已触发的偿债否决条件；本次新增申请拒绝；存量按原合同管理；新的申请另行完整审查 |\n\n清单按本报告生成时冻结；完整规范出处、知识引用、结论和证据定位见该报告版本的审计记录。覆盖状态不等于业务评级。\n\n",
+    "mode": "missing",
+    "overview": "## 维度概览\n\n| 维度 | 已有证据支持 | 待补证或待确认 | 评分与判断边界 |\n|---|---|---|---|\n| 行业风险 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 企业经营 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 财务健康度 | 尚无完整覆盖项 | 偿债比率 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 信用行为 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 供应链稳定性 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n\n上述为业务取证与交付状态，不是信用评分。各维度结论、趋势、风险成因与管理建议见对应章节。\n\n",
+    "policy": ""
+  },
+  {
+    "assurance": {
+      "canPublish": false,
+      "configDigest": "",
+      "criticalOpenItems": [
+        "coverage"
+      ],
+      "decision": {
+        "conclusion": "",
+        "entity": "company",
+        "incrementalLimitCny": null,
+        "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+        "period": "2025",
+        "policyRef": "policy",
+        "scope": "consolidated",
+        "status": "conflicting_evidence",
+        "tests": [
+          {
+            "candidates": [
+              {
+                "evidenceIds": [
+                  "ev"
+                ],
+                "findingId": "f",
+                "unit": "times",
+                "value": -2.8425
+              },
+              {
+                "evidenceIds": [
+                  "ev"
+                ],
+                "findingId": "f",
+                "unit": "times",
+                "value": 99
+              }
+            ],
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "period": "2024",
+            "status": "conflicting_evidence"
+          },
+          {
+            "evidenceIds": [
+              "ev"
+            ],
+            "exclusive": false,
+            "findingId": "f",
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "minimum": 1.5,
+            "period": "2025",
+            "status": "failed",
+            "unit": "times",
+            "value": -3.0302
+          }
+        ]
+      },
+      "decisionBoundary": "research_only",
+      "decisionResolved": 0,
+      "errors": [
+        "coverage 偿债比率：已核实指标未充分写入本章；应引用已有结果而不是登记缺口",
+        "coverage 偿债比率：需要同主体同口径至少 2 个期间，正文实际覆盖 1"
+      ],
+      "gaps": 0,
+      "meaning": "履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或业务审批",
+      "obligationCount": 1,
+      "packages": [],
+      "policyPending": 0,
+      "revisionId": "",
+      "rows": [
+        {
+          "assessment": {
+            "analysis": "变化已核对",
+            "creditImpact": "需考察债务到期",
+            "findingIds": [
+              "f"
+            ],
+            "nextAction": "核实现金预算",
+            "obligationId": "coverage",
+            "status": "supported"
+          },
+          "availablePeriods": 2,
+          "calculationsReady": [],
+          "decisionCritical": true,
+          "dimension": "财务健康度",
+          "evidenceIds": [
+            "ev"
+          ],
+          "findingIds": [
+            "f"
+          ],
+          "id": "coverage",
+          "invalidFindingIds": [],
+          "issues": [
+            "已核实指标未充分写入本章；应引用已有结果而不是登记缺口",
+            "需要同主体同口径至少 2 个期间，正文实际覆盖 1"
+          ],
+          "knowledgeRefs": [],
+          "methodApplicability": [],
+          "metrics": [
+            "financials.interest_coverage"
+          ],
+          "missingKnowledgeRefs": [],
+          "omittedClaims": [
+            {
+              "entity": "company",
+              "findingId": "f",
+              "metric": "financials.interest_coverage",
+              "period": "2024",
+              "scope": "consolidated",
+              "selector": "financials.interest_coverage@2024#consolidated!f",
+              "unit": "times",
+              "value": -2.8425
+            },
+            {
+              "entity": "company",
+              "findingId": "f",
+              "metric": "financials.interest_coverage",
+              "period": "2024",
+              "scope": "consolidated",
+              "selector": "financials.interest_coverage@2024#consolidated!f",
+              "unit": "times",
+              "value": 99
+            }
+          ],
+          "owner": "financial",
+          "ownerName": "financial",
+          "packageId": "",
+          "policyPending": false,
+          "reportCoverage": "incomplete",
+          "reportedPeriods": 1,
+          "requiredPeriodLabels": [
+            "2025",
+            "2024"
+          ],
+          "requiredPeriods": 2,
+          "section": "financial",
+          "sourceRef": "test original",
+          "status": "unaddressed",
+          "title": "偿债比率"
+        }
+      ],
+      "schemaVersion": 1,
+      "supported": 0,
+      "unaddressed": 1
+    },
+    "decision": {
+      "conclusion": "",
+      "entity": "company",
+      "incrementalLimitCny": null,
+      "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+      "period": "2025",
+      "policyRef": "policy",
+      "scope": "consolidated",
+      "status": "conflicting_evidence",
+      "tests": [
+        {
+          "candidates": [
+            {
+              "evidenceIds": [
+                "ev"
+              ],
+              "findingId": "f",
+              "unit": "times",
+              "value": -2.8425
+            },
+            {
+              "evidenceIds": [
+                "ev"
+              ],
+              "findingId": "f",
+              "unit": "times",
+              "value": 99
+            }
+          ],
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "period": "2024",
+          "status": "conflicting_evidence"
+        },
+        {
+          "evidenceIds": [
+            "ev"
+          ],
+          "exclusive": false,
+          "findingId": "f",
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "minimum": 1.5,
+          "period": "2025",
+          "status": "failed",
+          "unit": "times",
+          "value": -3.0302
+        }
+      ]
+    },
+    "decisionMarkdown": "",
+    "markdown": "## 业务履约与决策边界\n\n**当前仅可作为研究意见。关键取证或政策条件尚未闭环，不形成完整评分、正式准入或审批额度。**\n\n| 必查事项 | 覆盖状态 | 责任方 | 结论影响与下一步 |\n|---|---|---|---|\n| 偿债比率 | 尚未完成 | financial | 需考察债务到期；核实现金预算 |\n\n清单按本报告生成时冻结；完整规范出处、知识引用、结论和证据定位见该报告版本的审计记录。覆盖状态不等于业务评级。\n\n",
+    "mode": "conflicting",
+    "overview": "## 维度概览\n\n| 维度 | 已有证据支持 | 待补证或待确认 | 评分与判断边界 |\n|---|---|---|---|\n| 行业风险 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 企业经营 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 财务健康度 | 尚无完整覆盖项 | 偿债比率 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 信用行为 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 供应链稳定性 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n\n上述为业务取证与交付状态，不是信用评分。各维度结论、趋势、风险成因与管理建议见对应章节。\n\n",
+    "policy": ""
+  },
+  {
+    "assurance": {
+      "canPublish": false,
+      "configDigest": "",
+      "criticalOpenItems": [
+        "coverage"
+      ],
+      "decision": {
+        "conclusion": "本次申请未通过",
+        "entity": "company",
+        "incrementalLimitCny": 0,
+        "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+        "period": "2025",
+        "policyRef": "policy",
+        "scope": "consolidated",
+        "status": "declined",
+        "tests": [
+          {
+            "gate": "interest",
+            "period": "2024",
+            "status": "needs_evidence"
+          },
+          {
+            "evidenceIds": [
+              "ev"
+            ],
+            "exclusive": false,
+            "findingId": "f",
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "minimum": 1.5,
+            "period": "2025",
+            "status": "failed",
+            "unit": "times",
+            "value": -3.0302
+          }
+        ]
+      },
+      "decisionBoundary": "decision_complete",
+      "decisionResolved": 0,
+      "errors": [
+        "coverage 偿债比率：拒绝结论不豁免报告分析：本章仍须引用 financials.interest_coverage 的 2025、2024 年度同主体同口径已核验值；缺原值先取证，无法取得时提交具体用户请求，不能以定性分析或不影响拒绝结论替代"
+      ],
+      "gaps": 0,
+      "meaning": "履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或业务审批",
+      "obligationCount": 1,
+      "packages": [],
+      "policyPending": 0,
+      "revisionId": "",
+      "rows": [
+        {
+          "assessment": {
+            "analysis": "按已核验偿债底线作出拒绝决定；本项不用于推导无风险事实或完整评分",
+            "creditImpact": "不得覆盖已触发的偿债否决条件",
+            "decisionProof": [
+              {
+                "gate": "interest",
+                "period": "2024",
+                "status": "needs_evidence"
+              },
+              {
+                "evidenceIds": [
+                  "ev"
+                ],
+                "exclusive": false,
+                "findingId": "f",
+                "gate": "interest",
+                "metric": "financials.interest_coverage",
+                "minimum": 1.5,
+                "period": "2025",
+                "status": "failed",
+                "unit": "times",
+                "value": -3.0302
+              }
+            ],
+            "findingIds": [
+              "f"
+            ],
+            "nextAction": "本次新增申请拒绝；存量按原合同管理；新的申请另行完整审查",
+            "obligationId": "coverage",
+            "resolutionPolicy": "policy",
+            "status": "decision_resolved"
+          },
+          "availablePeriods": 1,
+          "calculationsReady": [],
+          "decisionCritical": true,
+          "dimension": "财务健康度",
+          "evidenceIds": [
+            "ev"
+          ],
+          "findingIds": [
+            "f"
+          ],
+          "id": "coverage",
+          "invalidFindingIds": [],
+          "issues": [
+            "拒绝结论不豁免报告分析：本章仍须引用 financials.interest_coverage 的 2025、2024 年度同主体同口径已核验值；缺原值先取证，无法取得时提交具体用户请求，不能以定性分析或不影响拒绝结论替代"
+          ],
+          "knowledgeRefs": [],
+          "methodApplicability": [],
+          "metrics": [
+            "financials.interest_coverage"
+          ],
+          "missingKnowledgeRefs": [],
+          "omittedClaims": [],
+          "owner": "financial",
+          "ownerName": "financial",
+          "packageId": "",
+          "policyPending": false,
+          "reportCoverage": "incomplete",
+          "reportedPeriods": 1,
+          "requiredPeriodLabels": [
+            "2025",
+            "2024"
+          ],
+          "requiredPeriods": 2,
+          "section": "financial",
+          "sourceRef": "test original",
+          "status": "report_incomplete",
+          "title": "偿债比率"
+        }
+      ],
+      "schemaVersion": 1,
+      "supported": 0,
+      "unaddressed": 0
+    },
+    "decision": {
+      "conclusion": "本次申请未通过",
+      "entity": "company",
+      "incrementalLimitCny": 0,
+      "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+      "period": "2025",
+      "policyRef": "policy",
+      "scope": "consolidated",
+      "status": "declined",
+      "tests": [
+        {
+          "gate": "interest",
+          "period": "2024",
+          "status": "needs_evidence"
+        },
+        {
+          "evidenceIds": [
+            "ev"
+          ],
+          "exclusive": false,
+          "findingId": "f",
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "minimum": 1.5,
+          "period": "2025",
+          "status": "failed",
+          "unit": "times",
+          "value": -3.0302
+        }
+      ]
+    },
+    "decisionMarkdown": "## 决策结论\n\n**本次申请未通过；新增建议额度为 0 元。**\n\n采用领域包的硬门槛优先方法。以下已核验事实触发否决，评分和理论额度不能覆盖该结果。该结论是业务分析建议。\n\n| 决策门槛 | 年度 | 实际值 | 最低条件 | 判定 |\n|---|---|---|---|---|\n| interest | 2025 | -3.0302倍 | ≥ 1.5倍 | 不满足，拒绝 |\n\n本次不设新增提款、期限、利率或担保条件；已拒绝的新增申请不通过附加条件变为批准。存量授信按原合同管理。未来重新申请时须以新的期间数据重新完成准入审查。完整取证、计算链及各项处置记录保存在本报告审计快照中。\n\n",
+    "markdown": "## 业务履约与决策边界\n\n**取证与交付清单已完成，仍须人工复核业务判断和审批。**\n\n| 必查事项 | 覆盖状态 | 责任方 | 结论影响与下一步 |\n|---|---|---|---|\n| 偿债比率 | 尚未完成 | financial | 不得覆盖已触发的偿债否决条件；本次新增申请拒绝；存量按原合同管理；新的申请另行完整审查 |\n\n清单按本报告生成时冻结；完整规范出处、知识引用、结论和证据定位见该报告版本的审计记录。覆盖状态不等于业务评级。\n\n",
+    "mode": "wrong_scope",
+    "overview": "## 维度概览\n\n| 维度 | 已有证据支持 | 待补证或待确认 | 评分与判断边界 |\n|---|---|---|---|\n| 行业风险 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 企业经营 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 财务健康度 | 尚无完整覆盖项 | 偿债比率 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 信用行为 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 供应链稳定性 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n\n上述为业务取证与交付状态，不是信用评分。各维度结论、趋势、风险成因与管理建议见对应章节。\n\n",
+    "policy": ""
+  },
+  {
+    "assurance": {
+      "canPublish": true,
+      "configDigest": "",
+      "criticalOpenItems": [],
+      "decision": {
+        "conclusion": "",
+        "entity": "company",
+        "incrementalLimitCny": null,
+        "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+        "period": "2025",
+        "policyRef": "policy",
+        "scope": "consolidated",
+        "status": "needs_full_assessment",
+        "tests": [
+          {
+            "evidenceIds": [
+              "ev"
+            ],
+            "exclusive": false,
+            "findingId": "f",
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "minimum": 1.5,
+            "period": "2024",
+            "status": "passed",
+            "unit": "times",
+            "value": 1.5
+          },
+          {
+            "evidenceIds": [
+              "ev"
+            ],
+            "exclusive": false,
+            "findingId": "f",
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "minimum": 1.5,
+            "period": "2025",
+            "status": "passed",
+            "unit": "times",
+            "value": 1.5
+          }
+        ]
+      },
+      "decisionBoundary": "human_review_required",
+      "decisionResolved": 0,
+      "errors": [],
+      "gaps": 0,
+      "meaning": "履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或业务审批",
+      "obligationCount": 1,
+      "packages": [],
+      "policyPending": 0,
+      "revisionId": "",
+      "rows": [
+        {
+          "assessment": {
+            "analysis": "变化已核对",
+            "creditImpact": "需考察债务到期",
+            "findingIds": [
+              "f"
+            ],
+            "nextAction": "核实现金预算",
+            "obligationId": "coverage",
+            "status": "supported"
+          },
+          "availablePeriods": 2,
+          "calculationsReady": [],
+          "decisionCritical": true,
+          "dimension": "财务健康度",
+          "evidenceIds": [
+            "ev"
+          ],
+          "findingIds": [
+            "f"
+          ],
+          "id": "coverage",
+          "invalidFindingIds": [],
+          "issues": [],
+          "knowledgeRefs": [],
+          "methodApplicability": [],
+          "metrics": [
+            "financials.interest_coverage"
+          ],
+          "missingKnowledgeRefs": [],
+          "omittedClaims": [],
+          "owner": "financial",
+          "ownerName": "financial",
+          "packageId": "",
+          "policyPending": false,
+          "reportCoverage": "complete",
+          "reportedPeriods": 2,
+          "requiredPeriodLabels": [
+            "2025",
+            "2024"
+          ],
+          "requiredPeriods": 2,
+          "section": "financial",
+          "sourceRef": "test original",
+          "status": "supported",
+          "title": "偿债比率"
+        }
+      ],
+      "schemaVersion": 1,
+      "supported": 1,
+      "unaddressed": 0
+    },
+    "decision": {
+      "conclusion": "",
+      "entity": "company",
+      "incrementalLimitCny": null,
+      "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+      "period": "2025",
+      "policyRef": "policy",
+      "scope": "consolidated",
+      "status": "needs_full_assessment",
+      "tests": [
+        {
+          "evidenceIds": [
+            "ev"
+          ],
+          "exclusive": false,
+          "findingId": "f",
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "minimum": 1.5,
+          "period": "2024",
+          "status": "passed",
+          "unit": "times",
+          "value": 1.5
+        },
+        {
+          "evidenceIds": [
+            "ev"
+          ],
+          "exclusive": false,
+          "findingId": "f",
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "minimum": 1.5,
+          "period": "2025",
+          "status": "passed",
+          "unit": "times",
+          "value": 1.5
+        }
+      ]
+    },
+    "decisionMarkdown": "",
+    "markdown": "## 业务履约与决策边界\n\n**取证与交付清单已完成，仍须人工复核业务判断和审批。**\n\n| 必查事项 | 覆盖状态 | 责任方 | 结论影响与下一步 |\n|---|---|---|---|\n| 偿债比率 | 有证据支持，待业务复核 | financial | 需考察债务到期；核实现金预算 |\n\n清单按本报告生成时冻结；完整规范出处、知识引用、结论和证据定位见该报告版本的审计记录。覆盖状态不等于业务评级。\n\n",
+    "mode": "normal",
+    "overview": "## 维度概览\n\n| 维度 | 已有证据支持 | 待补证或待确认 | 评分与判断边界 |\n|---|---|---|---|\n| 行业风险 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 企业经营 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 财务健康度 | 偿债比率 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 信用行为 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 供应链稳定性 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n\n上述为业务取证与交付状态，不是信用评分。各维度结论、趋势、风险成因与管理建议见对应章节。\n\n",
+    "policy": ""
+  },
+  {
+    "assurance": {
+      "canPublish": false,
+      "configDigest": "",
+      "criticalOpenItems": [
+        "coverage"
+      ],
+      "decision": {
+        "conclusion": "",
+        "entity": "company",
+        "incrementalLimitCny": null,
+        "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+        "period": "2025",
+        "policyRef": "policy",
+        "scope": "consolidated",
+        "status": "needs_full_assessment",
+        "tests": [
+          {
+            "evidenceIds": [
+              "ev"
+            ],
+            "exclusive": false,
+            "findingId": "f",
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "minimum": 1.5,
+            "period": "2024",
+            "status": "passed",
+            "unit": "times",
+            "value": 1.5
+          },
+          {
+            "gate": "interest",
+            "period": "2025",
+            "status": "needs_evidence"
+          }
+        ]
+      },
+      "decisionBoundary": "research_only",
+      "decisionResolved": 0,
+      "errors": [
+        "coverage 偿债比率：需要同主体同口径至少 2 个期间，正文实际覆盖 1"
+      ],
+      "gaps": 0,
+      "meaning": "履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或业务审批",
+      "obligationCount": 1,
+      "packages": [],
+      "policyPending": 0,
+      "revisionId": "",
+      "rows": [
+        {
+          "assessment": {
+            "analysis": "变化已核对",
+            "creditImpact": "需考察债务到期",
+            "findingIds": [
+              "f"
+            ],
+            "nextAction": "核实现金预算",
+            "obligationId": "coverage",
+            "status": "supported"
+          },
+          "availablePeriods": 1,
+          "calculationsReady": [],
+          "decisionCritical": true,
+          "dimension": "财务健康度",
+          "evidenceIds": [
+            "ev"
+          ],
+          "findingIds": [
+            "f"
+          ],
+          "id": "coverage",
+          "invalidFindingIds": [],
+          "issues": [
+            "需要同主体同口径至少 2 个期间，正文实际覆盖 1"
+          ],
+          "knowledgeRefs": [],
+          "methodApplicability": [],
+          "metrics": [
+            "financials.interest_coverage"
+          ],
+          "missingKnowledgeRefs": [],
+          "omittedClaims": [],
+          "owner": "financial",
+          "ownerName": "financial",
+          "packageId": "",
+          "policyPending": false,
+          "reportCoverage": "incomplete",
+          "reportedPeriods": 1,
+          "requiredPeriodLabels": [
+            "2025",
+            "2024"
+          ],
+          "requiredPeriods": 2,
+          "section": "financial",
+          "sourceRef": "test original",
+          "status": "unaddressed",
+          "title": "偿债比率"
+        }
+      ],
+      "schemaVersion": 1,
+      "supported": 0,
+      "unaddressed": 1
+    },
+    "decision": {
+      "conclusion": "",
+      "entity": "company",
+      "incrementalLimitCny": null,
+      "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+      "period": "2025",
+      "policyRef": "policy",
+      "scope": "consolidated",
+      "status": "needs_full_assessment",
+      "tests": [
+        {
+          "evidenceIds": [
+            "ev"
+          ],
+          "exclusive": false,
+          "findingId": "f",
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "minimum": 1.5,
+          "period": "2024",
+          "status": "passed",
+          "unit": "times",
+          "value": 1.5
+        },
+        {
+          "gate": "interest",
+          "period": "2025",
+          "status": "needs_evidence"
+        }
+      ]
+    },
+    "decisionMarkdown": "",
+    "markdown": "## 业务履约与决策边界\n\n**当前仅可作为研究意见。关键取证或政策条件尚未闭环，不形成完整评分、正式准入或审批额度。**\n\n| 必查事项 | 覆盖状态 | 责任方 | 结论影响与下一步 |\n|---|---|---|---|\n| 偿债比率 | 尚未完成 | financial | 需考察债务到期；核实现金预算 |\n\n清单按本报告生成时冻结；完整规范出处、知识引用、结论和证据定位见该报告版本的审计记录。覆盖状态不等于业务评级。\n\n",
+    "mode": "missing",
+    "overview": "## 维度概览\n\n| 维度 | 已有证据支持 | 待补证或待确认 | 评分与判断边界 |\n|---|---|---|---|\n| 行业风险 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 企业经营 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 财务健康度 | 尚无完整覆盖项 | 偿债比率 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 信用行为 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 供应链稳定性 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n\n上述为业务取证与交付状态，不是信用评分。各维度结论、趋势、风险成因与管理建议见对应章节。\n\n",
+    "policy": ""
+  },
+  {
+    "assurance": {
+      "canPublish": false,
+      "configDigest": "",
+      "criticalOpenItems": [
+        "coverage"
+      ],
+      "decision": {
+        "conclusion": "",
+        "entity": "company",
+        "incrementalLimitCny": null,
+        "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+        "period": "2025",
+        "policyRef": "policy",
+        "scope": "consolidated",
+        "status": "conflicting_evidence",
+        "tests": [
+          {
+            "candidates": [
+              {
+                "evidenceIds": [
+                  "ev"
+                ],
+                "findingId": "f",
+                "unit": "times",
+                "value": 1.5
+              },
+              {
+                "evidenceIds": [
+                  "ev"
+                ],
+                "findingId": "f",
+                "unit": "times",
+                "value": 99
+              }
+            ],
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "period": "2024",
+            "status": "conflicting_evidence"
+          },
+          {
+            "evidenceIds": [
+              "ev"
+            ],
+            "exclusive": false,
+            "findingId": "f",
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "minimum": 1.5,
+            "period": "2025",
+            "status": "passed",
+            "unit": "times",
+            "value": 1.5
+          }
+        ]
+      },
+      "decisionBoundary": "research_only",
+      "decisionResolved": 0,
+      "errors": [
+        "coverage 偿债比率：已核实指标未充分写入本章；应引用已有结果而不是登记缺口",
+        "coverage 偿债比率：需要同主体同口径至少 2 个期间，正文实际覆盖 1"
+      ],
+      "gaps": 0,
+      "meaning": "履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或业务审批",
+      "obligationCount": 1,
+      "packages": [],
+      "policyPending": 0,
+      "revisionId": "",
+      "rows": [
+        {
+          "assessment": {
+            "analysis": "变化已核对",
+            "creditImpact": "需考察债务到期",
+            "findingIds": [
+              "f"
+            ],
+            "nextAction": "核实现金预算",
+            "obligationId": "coverage",
+            "status": "supported"
+          },
+          "availablePeriods": 2,
+          "calculationsReady": [],
+          "decisionCritical": true,
+          "dimension": "财务健康度",
+          "evidenceIds": [
+            "ev"
+          ],
+          "findingIds": [
+            "f"
+          ],
+          "id": "coverage",
+          "invalidFindingIds": [],
+          "issues": [
+            "已核实指标未充分写入本章；应引用已有结果而不是登记缺口",
+            "需要同主体同口径至少 2 个期间，正文实际覆盖 1"
+          ],
+          "knowledgeRefs": [],
+          "methodApplicability": [],
+          "metrics": [
+            "financials.interest_coverage"
+          ],
+          "missingKnowledgeRefs": [],
+          "omittedClaims": [
+            {
+              "entity": "company",
+              "findingId": "f",
+              "metric": "financials.interest_coverage",
+              "period": "2024",
+              "scope": "consolidated",
+              "selector": "financials.interest_coverage@2024#consolidated!f",
+              "unit": "times",
+              "value": 1.5
+            },
+            {
+              "entity": "company",
+              "findingId": "f",
+              "metric": "financials.interest_coverage",
+              "period": "2024",
+              "scope": "consolidated",
+              "selector": "financials.interest_coverage@2024#consolidated!f",
+              "unit": "times",
+              "value": 99
+            }
+          ],
+          "owner": "financial",
+          "ownerName": "financial",
+          "packageId": "",
+          "policyPending": false,
+          "reportCoverage": "incomplete",
+          "reportedPeriods": 1,
+          "requiredPeriodLabels": [
+            "2025",
+            "2024"
+          ],
+          "requiredPeriods": 2,
+          "section": "financial",
+          "sourceRef": "test original",
+          "status": "unaddressed",
+          "title": "偿债比率"
+        }
+      ],
+      "schemaVersion": 1,
+      "supported": 0,
+      "unaddressed": 1
+    },
+    "decision": {
+      "conclusion": "",
+      "entity": "company",
+      "incrementalLimitCny": null,
+      "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+      "period": "2025",
+      "policyRef": "policy",
+      "scope": "consolidated",
+      "status": "conflicting_evidence",
+      "tests": [
+        {
+          "candidates": [
+            {
+              "evidenceIds": [
+                "ev"
+              ],
+              "findingId": "f",
+              "unit": "times",
+              "value": 1.5
+            },
+            {
+              "evidenceIds": [
+                "ev"
+              ],
+              "findingId": "f",
+              "unit": "times",
+              "value": 99
+            }
+          ],
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "period": "2024",
+          "status": "conflicting_evidence"
+        },
+        {
+          "evidenceIds": [
+            "ev"
+          ],
+          "exclusive": false,
+          "findingId": "f",
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "minimum": 1.5,
+          "period": "2025",
+          "status": "passed",
+          "unit": "times",
+          "value": 1.5
+        }
+      ]
+    },
+    "decisionMarkdown": "",
+    "markdown": "## 业务履约与决策边界\n\n**当前仅可作为研究意见。关键取证或政策条件尚未闭环，不形成完整评分、正式准入或审批额度。**\n\n| 必查事项 | 覆盖状态 | 责任方 | 结论影响与下一步 |\n|---|---|---|---|\n| 偿债比率 | 尚未完成 | financial | 需考察债务到期；核实现金预算 |\n\n清单按本报告生成时冻结；完整规范出处、知识引用、结论和证据定位见该报告版本的审计记录。覆盖状态不等于业务评级。\n\n",
+    "mode": "conflicting",
+    "overview": "## 维度概览\n\n| 维度 | 已有证据支持 | 待补证或待确认 | 评分与判断边界 |\n|---|---|---|---|\n| 行业风险 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 企业经营 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 财务健康度 | 尚无完整覆盖项 | 偿债比率 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 信用行为 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 供应链稳定性 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n\n上述为业务取证与交付状态，不是信用评分。各维度结论、趋势、风险成因与管理建议见对应章节。\n\n",
+    "policy": ""
+  },
+  {
+    "assurance": {
+      "canPublish": false,
+      "configDigest": "",
+      "criticalOpenItems": [
+        "coverage"
+      ],
+      "decision": {
+        "conclusion": "",
+        "entity": "company",
+        "incrementalLimitCny": null,
+        "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+        "period": "2025",
+        "policyRef": "policy",
+        "scope": "consolidated",
+        "status": "needs_full_assessment",
+        "tests": [
+          {
+            "gate": "interest",
+            "period": "2024",
+            "status": "needs_evidence"
+          },
+          {
+            "evidenceIds": [
+              "ev"
+            ],
+            "exclusive": false,
+            "findingId": "f",
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "minimum": 1.5,
+            "period": "2025",
+            "status": "passed",
+            "unit": "times",
+            "value": 1.5
+          }
+        ]
+      },
+      "decisionBoundary": "research_only",
+      "decisionResolved": 0,
+      "errors": [
+        "coverage 偿债比率：需要同主体同口径至少 2 个期间，正文实际覆盖 1"
+      ],
+      "gaps": 0,
+      "meaning": "履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或业务审批",
+      "obligationCount": 1,
+      "packages": [],
+      "policyPending": 0,
+      "revisionId": "",
+      "rows": [
+        {
+          "assessment": {
+            "analysis": "变化已核对",
+            "creditImpact": "需考察债务到期",
+            "findingIds": [
+              "f"
+            ],
+            "nextAction": "核实现金预算",
+            "obligationId": "coverage",
+            "status": "supported"
+          },
+          "availablePeriods": 1,
+          "calculationsReady": [],
+          "decisionCritical": true,
+          "dimension": "财务健康度",
+          "evidenceIds": [
+            "ev"
+          ],
+          "findingIds": [
+            "f"
+          ],
+          "id": "coverage",
+          "invalidFindingIds": [],
+          "issues": [
+            "需要同主体同口径至少 2 个期间，正文实际覆盖 1"
+          ],
+          "knowledgeRefs": [],
+          "methodApplicability": [],
+          "metrics": [
+            "financials.interest_coverage"
+          ],
+          "missingKnowledgeRefs": [],
+          "omittedClaims": [],
+          "owner": "financial",
+          "ownerName": "financial",
+          "packageId": "",
+          "policyPending": false,
+          "reportCoverage": "incomplete",
+          "reportedPeriods": 1,
+          "requiredPeriodLabels": [
+            "2025",
+            "2024"
+          ],
+          "requiredPeriods": 2,
+          "section": "financial",
+          "sourceRef": "test original",
+          "status": "unaddressed",
+          "title": "偿债比率"
+        }
+      ],
+      "schemaVersion": 1,
+      "supported": 0,
+      "unaddressed": 1
+    },
+    "decision": {
+      "conclusion": "",
+      "entity": "company",
+      "incrementalLimitCny": null,
+      "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+      "period": "2025",
+      "policyRef": "policy",
+      "scope": "consolidated",
+      "status": "needs_full_assessment",
+      "tests": [
+        {
+          "gate": "interest",
+          "period": "2024",
+          "status": "needs_evidence"
+        },
+        {
+          "evidenceIds": [
+            "ev"
+          ],
+          "exclusive": false,
+          "findingId": "f",
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "minimum": 1.5,
+          "period": "2025",
+          "status": "passed",
+          "unit": "times",
+          "value": 1.5
+        }
+      ]
+    },
+    "decisionMarkdown": "",
+    "markdown": "## 业务履约与决策边界\n\n**当前仅可作为研究意见。关键取证或政策条件尚未闭环，不形成完整评分、正式准入或审批额度。**\n\n| 必查事项 | 覆盖状态 | 责任方 | 结论影响与下一步 |\n|---|---|---|---|\n| 偿债比率 | 尚未完成 | financial | 需考察债务到期；核实现金预算 |\n\n清单按本报告生成时冻结；完整规范出处、知识引用、结论和证据定位见该报告版本的审计记录。覆盖状态不等于业务评级。\n\n",
+    "mode": "wrong_scope",
+    "overview": "## 维度概览\n\n| 维度 | 已有证据支持 | 待补证或待确认 | 评分与判断边界 |\n|---|---|---|---|\n| 行业风险 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 企业经营 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 财务健康度 | 尚无完整覆盖项 | 偿债比率 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 信用行为 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 供应链稳定性 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n\n上述为业务取证与交付状态，不是信用评分。各维度结论、趋势、风险成因与管理建议见对应章节。\n\n",
+    "policy": ""
+  },
+  {
+    "assurance": {
+      "canPublish": true,
+      "configDigest": "",
+      "criticalOpenItems": [],
+      "decision": {
+        "conclusion": "",
+        "entity": "company",
+        "incrementalLimitCny": null,
+        "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+        "period": "2025",
+        "policyRef": "policy",
+        "scope": "consolidated",
+        "status": "needs_full_assessment",
+        "tests": [
+          {
+            "evidenceIds": [
+              "ev"
+            ],
+            "exclusive": false,
+            "findingId": "f",
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "minimum": 1.5,
+            "period": "2024",
+            "status": "passed",
+            "unit": "times",
+            "value": 2.0
+          },
+          {
+            "evidenceIds": [
+              "ev"
+            ],
+            "exclusive": false,
+            "findingId": "f",
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "minimum": 1.5,
+            "period": "2025",
+            "status": "passed",
+            "unit": "times",
+            "value": 3.0
+          }
+        ]
+      },
+      "decisionBoundary": "human_review_required",
+      "decisionResolved": 0,
+      "errors": [],
+      "gaps": 0,
+      "meaning": "履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或业务审批",
+      "obligationCount": 1,
+      "packages": [],
+      "policyPending": 0,
+      "revisionId": "",
+      "rows": [
+        {
+          "assessment": {
+            "analysis": "变化已核对",
+            "creditImpact": "需考察债务到期",
+            "findingIds": [
+              "f"
+            ],
+            "nextAction": "核实现金预算",
+            "obligationId": "coverage",
+            "status": "supported"
+          },
+          "availablePeriods": 2,
+          "calculationsReady": [],
+          "decisionCritical": true,
+          "dimension": "财务健康度",
+          "evidenceIds": [
+            "ev"
+          ],
+          "findingIds": [
+            "f"
+          ],
+          "id": "coverage",
+          "invalidFindingIds": [],
+          "issues": [],
+          "knowledgeRefs": [],
+          "methodApplicability": [],
+          "metrics": [
+            "financials.interest_coverage"
+          ],
+          "missingKnowledgeRefs": [],
+          "omittedClaims": [],
+          "owner": "financial",
+          "ownerName": "financial",
+          "packageId": "",
+          "policyPending": false,
+          "reportCoverage": "complete",
+          "reportedPeriods": 2,
+          "requiredPeriodLabels": [
+            "2025",
+            "2024"
+          ],
+          "requiredPeriods": 2,
+          "section": "financial",
+          "sourceRef": "test original",
+          "status": "supported",
+          "title": "偿债比率"
+        }
+      ],
+      "schemaVersion": 1,
+      "supported": 1,
+      "unaddressed": 0
+    },
+    "decision": {
+      "conclusion": "",
+      "entity": "company",
+      "incrementalLimitCny": null,
+      "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+      "period": "2025",
+      "policyRef": "policy",
+      "scope": "consolidated",
+      "status": "needs_full_assessment",
+      "tests": [
+        {
+          "evidenceIds": [
+            "ev"
+          ],
+          "exclusive": false,
+          "findingId": "f",
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "minimum": 1.5,
+          "period": "2024",
+          "status": "passed",
+          "unit": "times",
+          "value": 2.0
+        },
+        {
+          "evidenceIds": [
+            "ev"
+          ],
+          "exclusive": false,
+          "findingId": "f",
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "minimum": 1.5,
+          "period": "2025",
+          "status": "passed",
+          "unit": "times",
+          "value": 3.0
+        }
+      ]
+    },
+    "decisionMarkdown": "",
+    "markdown": "## 业务履约与决策边界\n\n**取证与交付清单已完成，仍须人工复核业务判断和审批。**\n\n| 必查事项 | 覆盖状态 | 责任方 | 结论影响与下一步 |\n|---|---|---|---|\n| 偿债比率 | 有证据支持，待业务复核 | financial | 需考察债务到期；核实现金预算 |\n\n清单按本报告生成时冻结；完整规范出处、知识引用、结论和证据定位见该报告版本的审计记录。覆盖状态不等于业务评级。\n\n",
+    "mode": "normal",
+    "overview": "## 维度概览\n\n| 维度 | 已有证据支持 | 待补证或待确认 | 评分与判断边界 |\n|---|---|---|---|\n| 行业风险 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 企业经营 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 财务健康度 | 偿债比率 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 信用行为 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n| 供应链稳定性 | 尚无完整覆盖项 | 清单范围内已覆盖 | 已核对交付覆盖，评级与业务审批仍待人工复核 |\n\n上述为业务取证与交付状态，不是信用评分。各维度结论、趋势、风险成因与管理建议见对应章节。\n\n",
+    "policy": ""
+  },
+  {
+    "assurance": {
+      "canPublish": false,
+      "configDigest": "",
+      "criticalOpenItems": [
+        "coverage"
+      ],
+      "decision": {
+        "conclusion": "",
+        "entity": "company",
+        "incrementalLimitCny": null,
+        "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+        "period": "2025",
+        "policyRef": "policy",
+        "scope": "consolidated",
+        "status": "needs_full_assessment",
+        "tests": [
+          {
+            "evidenceIds": [
+              "ev"
+            ],
+            "exclusive": false,
+            "findingId": "f",
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "minimum": 1.5,
+            "period": "2024",
+            "status": "passed",
+            "unit": "times",
+            "value": 2.0
+          },
+          {
+            "gate": "interest",
+            "period": "2025",
+            "status": "needs_evidence"
+          }
+        ]
+      },
+      "decisionBoundary": "research_only",
+      "decisionResolved": 0,
+      "errors": [
+        "coverage 偿债比率：需要同主体同口径至少 2 个期间，正文实际覆盖 1"
+      ],
+      "gaps": 0,
+      "meaning": "履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或业务审批",
+      "obligationCount": 1,
+      "packages": [],
+      "policyPending": 0,
+      "revisionId": "",
+      "rows": [
+        {
+          "assessment": {
+            "analysis": "变化已核对",
+            "creditImpact": "需考察债务到期",
+            "findingIds": [
+              "f"
+            ],
+            "nextAction": "核实现金预算",
+            "obligationId": "coverage",
+            "status": "supported"
+          },
+          "availablePeriods": 1,
+          "calculationsReady": [],
+          "decisionCritical": true,
+          "dimension": "财务健康度",
+          "evidenceIds": [
+            "ev"
+          ],
+          "findingIds": [
+            "f"
+          ],
+          "id": "coverage",
+          "invalidFindingIds": [],
+          "issues": [
+            "需要同主体同口径至少 2 个期间，正文实际覆盖 1"
+          ],
+          "knowledgeRefs": [],
+          "methodApplicability": [],
+          "metrics": [
+            "financials.interest_coverage"
+          ],
+          "missingKnowledgeRefs": [],
+          "omittedClaims": [],
+          "owner": "financial",
+          "ownerName": "financial",
+          "packageId": "",
+          "policyPending": false,
+          "reportCoverage": "incomplete",
+          "reportedPeriods": 1,
+          "requiredPeriodLabels": [
+            "2025",
+            "2024"
+          ],
+          "requiredPeriods": 2,
+          "section": "financial",
+          "sourceRef": "test original",
+          "status": "unaddressed",
+          "title": "偿债比率"
+        }
+      ],
+      "schemaVersion": 1,
+      "supported": 0,
+      "unaddressed": 1
+    },
+    "decision": {
+      "conclusion": "",
+      "entity": "company",
+      "incrementalLimitCny": null,
+      "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+      "period": "2025",
+      "policyRef": "policy",
+      "scope": "consolidated",
+      "status": "needs_full_assessment",
+      "tests": [
+        {
+          "evidenceIds": [
+            "ev"
+          ],
+          "exclusive": false,
+          "findingId": "f",
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "minimum": 1.5,
+          "period": "2024",
+          "status": "passed",
+          "unit": "times",
+          "value": 2.0
+        },
+        {
+          "gate": "interest",
+          "period": "2025",
+          "status": "needs_evidence"
+        }
+      ]
+    },
+    "decisionMarkdown": "",
+    "markdown": "## 业务履约与决策边界\n\n**当前仅可作为研究意见。关键取证或政策条件尚未闭环，不形成完整评分、正式准入或审批额度。**\n\n| 必查事项 | 覆盖状态 | 责任方 | 结论影响与下一步 |\n|---|---|---|---|\n| 偿债比率 | 尚未完成 | financial | 需考察债务到期；核实现金预算 |\n\n清单按本报告生成时冻结；完整规范出处、知识引用、结论和证据定位见该报告版本的审计记录。覆盖状态不等于业务评级。\n\n",
+    "mode": "missing",
+    "overview": "## 维度概览\n\n| 维度 | 已有证据支持 | 待补证或待确认 | 评分与判断边界 |\n|---|---|---|---|\n| 行业风险 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 企业经营 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 财务健康度 | 尚无完整覆盖项 | 偿债比率 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 信用行为 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 供应链稳定性 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n\n上述为业务取证与交付状态，不是信用评分。各维度结论、趋势、风险成因与管理建议见对应章节。\n\n",
+    "policy": ""
+  },
+  {
+    "assurance": {
+      "canPublish": false,
+      "configDigest": "",
+      "criticalOpenItems": [
+        "coverage"
+      ],
+      "decision": {
+        "conclusion": "",
+        "entity": "company",
+        "incrementalLimitCny": null,
+        "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+        "period": "2025",
+        "policyRef": "policy",
+        "scope": "consolidated",
+        "status": "conflicting_evidence",
+        "tests": [
+          {
+            "candidates": [
+              {
+                "evidenceIds": [
+                  "ev"
+                ],
+                "findingId": "f",
+                "unit": "times",
+                "value": 2.0
+              },
+              {
+                "evidenceIds": [
+                  "ev"
+                ],
+                "findingId": "f",
+                "unit": "times",
+                "value": 99
+              }
+            ],
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "period": "2024",
+            "status": "conflicting_evidence"
+          },
+          {
+            "evidenceIds": [
+              "ev"
+            ],
+            "exclusive": false,
+            "findingId": "f",
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "minimum": 1.5,
+            "period": "2025",
+            "status": "passed",
+            "unit": "times",
+            "value": 3.0
+          }
+        ]
+      },
+      "decisionBoundary": "research_only",
+      "decisionResolved": 0,
+      "errors": [
+        "coverage 偿债比率：已核实指标未充分写入本章；应引用已有结果而不是登记缺口",
+        "coverage 偿债比率：需要同主体同口径至少 2 个期间，正文实际覆盖 1"
+      ],
+      "gaps": 0,
+      "meaning": "履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或业务审批",
+      "obligationCount": 1,
+      "packages": [],
+      "policyPending": 0,
+      "revisionId": "",
+      "rows": [
+        {
+          "assessment": {
+            "analysis": "变化已核对",
+            "creditImpact": "需考察债务到期",
+            "findingIds": [
+              "f"
+            ],
+            "nextAction": "核实现金预算",
+            "obligationId": "coverage",
+            "status": "supported"
+          },
+          "availablePeriods": 2,
+          "calculationsReady": [],
+          "decisionCritical": true,
+          "dimension": "财务健康度",
+          "evidenceIds": [
+            "ev"
+          ],
+          "findingIds": [
+            "f"
+          ],
+          "id": "coverage",
+          "invalidFindingIds": [],
+          "issues": [
+            "已核实指标未充分写入本章；应引用已有结果而不是登记缺口",
+            "需要同主体同口径至少 2 个期间，正文实际覆盖 1"
+          ],
+          "knowledgeRefs": [],
+          "methodApplicability": [],
+          "metrics": [
+            "financials.interest_coverage"
+          ],
+          "missingKnowledgeRefs": [],
+          "omittedClaims": [
+            {
+              "entity": "company",
+              "findingId": "f",
+              "metric": "financials.interest_coverage",
+              "period": "2024",
+              "scope": "consolidated",
+              "selector": "financials.interest_coverage@2024#consolidated!f",
+              "unit": "times",
+              "value": 2.0
+            },
+            {
+              "entity": "company",
+              "findingId": "f",
+              "metric": "financials.interest_coverage",
+              "period": "2024",
+              "scope": "consolidated",
+              "selector": "financials.interest_coverage@2024#consolidated!f",
+              "unit": "times",
+              "value": 99
+            }
+          ],
+          "owner": "financial",
+          "ownerName": "financial",
+          "packageId": "",
+          "policyPending": false,
+          "reportCoverage": "incomplete",
+          "reportedPeriods": 1,
+          "requiredPeriodLabels": [
+            "2025",
+            "2024"
+          ],
+          "requiredPeriods": 2,
+          "section": "financial",
+          "sourceRef": "test original",
+          "status": "unaddressed",
+          "title": "偿债比率"
+        }
+      ],
+      "schemaVersion": 1,
+      "supported": 0,
+      "unaddressed": 1
+    },
+    "decision": {
+      "conclusion": "",
+      "entity": "company",
+      "incrementalLimitCny": null,
+      "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+      "period": "2025",
+      "policyRef": "policy",
+      "scope": "consolidated",
+      "status": "conflicting_evidence",
+      "tests": [
+        {
+          "candidates": [
+            {
+              "evidenceIds": [
+                "ev"
+              ],
+              "findingId": "f",
+              "unit": "times",
+              "value": 2.0
+            },
+            {
+              "evidenceIds": [
+                "ev"
+              ],
+              "findingId": "f",
+              "unit": "times",
+              "value": 99
+            }
+          ],
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "period": "2024",
+          "status": "conflicting_evidence"
+        },
+        {
+          "evidenceIds": [
+            "ev"
+          ],
+          "exclusive": false,
+          "findingId": "f",
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "minimum": 1.5,
+          "period": "2025",
+          "status": "passed",
+          "unit": "times",
+          "value": 3.0
+        }
+      ]
+    },
+    "decisionMarkdown": "",
+    "markdown": "## 业务履约与决策边界\n\n**当前仅可作为研究意见。关键取证或政策条件尚未闭环，不形成完整评分、正式准入或审批额度。**\n\n| 必查事项 | 覆盖状态 | 责任方 | 结论影响与下一步 |\n|---|---|---|---|\n| 偿债比率 | 尚未完成 | financial | 需考察债务到期；核实现金预算 |\n\n清单按本报告生成时冻结；完整规范出处、知识引用、结论和证据定位见该报告版本的审计记录。覆盖状态不等于业务评级。\n\n",
+    "mode": "conflicting",
+    "overview": "## 维度概览\n\n| 维度 | 已有证据支持 | 待补证或待确认 | 评分与判断边界 |\n|---|---|---|---|\n| 行业风险 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 企业经营 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 财务健康度 | 尚无完整覆盖项 | 偿债比率 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 信用行为 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 供应链稳定性 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n\n上述为业务取证与交付状态，不是信用评分。各维度结论、趋势、风险成因与管理建议见对应章节。\n\n",
+    "policy": ""
+  },
+  {
+    "assurance": {
+      "canPublish": false,
+      "configDigest": "",
+      "criticalOpenItems": [
+        "coverage"
+      ],
+      "decision": {
+        "conclusion": "",
+        "entity": "company",
+        "incrementalLimitCny": null,
+        "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+        "period": "2025",
+        "policyRef": "policy",
+        "scope": "consolidated",
+        "status": "needs_full_assessment",
+        "tests": [
+          {
+            "gate": "interest",
+            "period": "2024",
+            "status": "needs_evidence"
+          },
+          {
+            "evidenceIds": [
+              "ev"
+            ],
+            "exclusive": false,
+            "findingId": "f",
+            "gate": "interest",
+            "metric": "financials.interest_coverage",
+            "minimum": 1.5,
+            "period": "2025",
+            "status": "passed",
+            "unit": "times",
+            "value": 3.0
+          }
+        ]
+      },
+      "decisionBoundary": "research_only",
+      "decisionResolved": 0,
+      "errors": [
+        "coverage 偿债比率：需要同主体同口径至少 2 个期间，正文实际覆盖 1"
+      ],
+      "gaps": 0,
+      "meaning": "履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或业务审批",
+      "obligationCount": 1,
+      "packages": [],
+      "policyPending": 0,
+      "revisionId": "",
+      "rows": [
+        {
+          "assessment": {
+            "analysis": "变化已核对",
+            "creditImpact": "需考察债务到期",
+            "findingIds": [
+              "f"
+            ],
+            "nextAction": "核实现金预算",
+            "obligationId": "coverage",
+            "status": "supported"
+          },
+          "availablePeriods": 1,
+          "calculationsReady": [],
+          "decisionCritical": true,
+          "dimension": "财务健康度",
+          "evidenceIds": [
+            "ev"
+          ],
+          "findingIds": [
+            "f"
+          ],
+          "id": "coverage",
+          "invalidFindingIds": [],
+          "issues": [
+            "需要同主体同口径至少 2 个期间，正文实际覆盖 1"
+          ],
+          "knowledgeRefs": [],
+          "methodApplicability": [],
+          "metrics": [
+            "financials.interest_coverage"
+          ],
+          "missingKnowledgeRefs": [],
+          "omittedClaims": [],
+          "owner": "financial",
+          "ownerName": "financial",
+          "packageId": "",
+          "policyPending": false,
+          "reportCoverage": "incomplete",
+          "reportedPeriods": 1,
+          "requiredPeriodLabels": [
+            "2025",
+            "2024"
+          ],
+          "requiredPeriods": 2,
+          "section": "financial",
+          "sourceRef": "test original",
+          "status": "unaddressed",
+          "title": "偿债比率"
+        }
+      ],
+      "schemaVersion": 1,
+      "supported": 0,
+      "unaddressed": 1
+    },
+    "decision": {
+      "conclusion": "",
+      "entity": "company",
+      "incrementalLimitCny": null,
+      "meaning": "授信分析建议，不代表银行已完成审批；已通过的单项条件不能替代完整准入审查",
+      "period": "2025",
+      "policyRef": "policy",
+      "scope": "consolidated",
+      "status": "needs_full_assessment",
+      "tests": [
+        {
+          "gate": "interest",
+          "period": "2024",
+          "status": "needs_evidence"
+        },
+        {
+          "evidenceIds": [
+            "ev"
+          ],
+          "exclusive": false,
+          "findingId": "f",
+          "gate": "interest",
+          "metric": "financials.interest_coverage",
+          "minimum": 1.5,
+          "period": "2025",
+          "status": "passed",
+          "unit": "times",
+          "value": 3.0
+        }
+      ]
+    },
+    "decisionMarkdown": "",
+    "markdown": "## 业务履约与决策边界\n\n**当前仅可作为研究意见。关键取证或政策条件尚未闭环，不形成完整评分、正式准入或审批额度。**\n\n| 必查事项 | 覆盖状态 | 责任方 | 结论影响与下一步 |\n|---|---|---|---|\n| 偿债比率 | 尚未完成 | financial | 需考察债务到期；核实现金预算 |\n\n清单按本报告生成时冻结；完整规范出处、知识引用、结论和证据定位见该报告版本的审计记录。覆盖状态不等于业务评级。\n\n",
+    "mode": "wrong_scope",
+    "overview": "## 维度概览\n\n| 维度 | 已有证据支持 | 待补证或待确认 | 评分与判断边界 |\n|---|---|---|---|\n| 行业风险 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 企业经营 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 财务健康度 | 尚无完整覆盖项 | 偿债比率 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 信用行为 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n| 供应链稳定性 | 尚无完整覆盖项 | 清单范围内已覆盖 | 仅列已核实指标与局部试算，不形成完整维度分数 |\n\n上述为业务取证与交付状态，不是信用评分。各维度结论、趋势、风险成因与管理建议见对应章节。\n\n",
+    "policy": ""
+  }
+]

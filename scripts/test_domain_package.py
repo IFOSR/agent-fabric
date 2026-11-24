@@ -2,6 +2,8 @@ import copy
 import hashlib
 import importlib.util
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -145,6 +147,105 @@ class PackageContractTests(unittest.TestCase):
             self.assertEqual(manifest['packageVersion'], intake['version'])
             for name, digest in manifest['files'].items():
                 self.assertEqual(hashlib.sha256((ROOT / name).read_bytes()).hexdigest(), digest, name)
+            self.assertEqual(builder.verify_intake(intake, ROOT), [], str(path))
+
+    def test_verify_is_read_only_and_accepts_generated_package(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            builder.compile_intake(self.intake, root)
+            before = {p: p.read_bytes() for p in root.rglob('*') if p.is_file()}
+            self.assertEqual(builder.verify_intake(self.intake, root), [])
+            result = subprocess.run([sys.executable, str(ROOT / 'scripts/build-domain-package.py'),
+                str(ROOT / 'examples/domain-intake/food-cold-chain.json'), '--output', folder, '--verify'],
+                capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(before, {p: p.read_bytes() for p in root.rglob('*') if p.is_file()})
+
+    def test_verify_catches_changed_missing_and_untracked_assets(self):
+        mutations = [
+            ('scenarios/food-cold-chain/prompts/main.md', lambda p: p.write_text('changed')),
+            ('packages/food-cold-chain/rules/checks.yaml', lambda p: p.unlink()),
+            ('packages/food-cold-chain/build.yaml', lambda p: p.write_text('version: 1.0.0')),
+        ]
+        for name, mutate in mutations:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                builder.compile_intake(self.intake, root)
+                mutate(root / name)
+                errors = builder.verify_intake(self.intake, root)
+                self.assertTrue(any(name in e for e in errors), errors)
+
+    def test_checksum_refresh_alone_cannot_hide_code_customization(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            pkg = builder.compile_intake(self.intake, root)
+            name = 'scenarios/food-cold-chain/prompts/main.md'
+            path = root / name
+            manifest_path = pkg / 'build-manifest.json'
+            manifest = json.loads(manifest_path.read_text())
+            generated = manifest['files'][name]
+            path.write_text(path.read_text() + '经代码评审补充的角色职责说明。\n')
+            manifest['files'][name] = hashlib.sha256(path.read_bytes()).hexdigest()
+            manifest_path.write_text(json.dumps(manifest))
+            self.assertTrue(any('缺少代码定制记录' in e for e in builder.verify_intake(self.intake, root)))
+            manifest['customizations'] = {name: {'generatedDigest': generated,
+                'sourceRef': 'test:review-123', 'reason': '补充角色职责'}}
+            manifest_path.write_text(json.dumps(manifest))
+            self.assertEqual(builder.verify_intake(self.intake, root), [])
+            for key, value in [('generatedDigest', 'wrong'), ('reason', ''), ('sourceRef', '')]:
+                invalid = copy.deepcopy(manifest)
+                invalid['customizations'][name][key] = value
+                manifest_path.write_text(json.dumps(invalid))
+                self.assertTrue(builder.verify_intake(self.intake, root), key)
+
+    def test_customization_cannot_rewrite_intake_or_embedded_provenance(self):
+        for relative in ['intake.json', 'knowledge/handbook.md']:
+            with self.subTest(relative=relative), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                pkg = builder.compile_intake(self.intake, root)
+                path = pkg / relative
+                if relative == 'intake.json':
+                    data = copy.deepcopy(self.intake)
+                    data['knowledge'][0]['status'] = 'confirmed'
+                    path.write_text(json.dumps(data))
+                else:
+                    path.write_text(path.read_text().replace('"reviewedBy": null', '"reviewedBy": "invented"'))
+                manifest_path = pkg / 'build-manifest.json'
+                manifest = json.loads(manifest_path.read_text())
+                name = path.relative_to(root).as_posix()
+                manifest['customizations'] = {name: {'generatedDigest': manifest['files'][name],
+                    'sourceRef': 'test:invalid', 'reason': '尝试覆盖生成来源'}}
+                manifest['files'][name] = hashlib.sha256(path.read_bytes()).hexdigest()
+                manifest_path.write_text(json.dumps(manifest))
+                self.assertTrue(any(relative in e for e in builder.verify_intake(self.intake, root)))
+
+    def test_legacy_demo_status_is_preserved_without_inventing_a_reviewer(self):
+        pkg = ROOT / 'packages/food-cold-chain'
+        rules = json.loads((pkg / 'rules/checks.yaml').read_text())
+        self.assertEqual(rules[0]['status'], 'confirmed')
+        self.assertEqual(rules[0]['value'], 8)
+        self.assertNotIn('reviewedBy', rules[0])
+        manifest = json.loads((pkg / 'build-manifest.json').read_text())
+        self.assertEqual(manifest['rules'][0]['status'], 'pending')
+        self.assertIsNone(manifest['rules'][0]['reviewedBy'])
+        self.assertIn('packages/food-cold-chain/build.yaml', manifest['files'])
+        self.assertIn('历史提交未登记审核人', manifest['customizations']['packages/food-cold-chain/rules/checks.yaml']['reason'])
+
+    def test_verify_reports_bad_manifest_and_paths_without_writing(self):
+        for value in ['{broken', json.dumps([]), json.dumps({'files': []})]:
+            with tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                pkg = builder.compile_intake(self.intake, root)
+                (pkg / 'build-manifest.json').write_text(value)
+                self.assertTrue(builder.verify_intake(self.intake, root))
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            pkg = builder.compile_intake(self.intake, root)
+            path = pkg / 'build-manifest.json'
+            manifest = json.loads(path.read_text())
+            manifest['files']['../../outside'] = '0' * 64
+            path.write_text(json.dumps(manifest))
+            self.assertTrue(any('../../outside' in e for e in builder.verify_intake(self.intake, root)))
 
     def test_confirmed_knowledge_and_rules_need_reviewer(self):
         data = copy.deepcopy(self.intake)

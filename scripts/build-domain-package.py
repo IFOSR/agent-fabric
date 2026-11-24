@@ -178,6 +178,16 @@ def compile_intake(data, root, previous=None):
     pkg = root / 'packages' / data['id']
     scenario = root / 'scenarios' / data['id']
     if pkg.exists() or scenario.exists() or (root / 'deploy' / (data['id'] + '.yaml')).exists(): raise ValueError('目标目录已存在，请升版并在新输出目录生成、复核后合并')
+    files = render_intake(data, root, _digest(previous) if previous is not None else None)
+    for path, content in files.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding='utf-8')
+    return pkg
+
+def render_intake(data, root, previous_digest=None):
+    """Render a validated input without writing; also used to check the generated baseline."""
+    pkg = root / 'packages' / data['id']
+    scenario = root / 'scenarios' / data['id']
     files = {}
     def put(path, value): files[path] = json.dumps(value, ensure_ascii=False, indent=2) + '\n' if not isinstance(value, str) else value
     knowledge = []
@@ -187,7 +197,7 @@ def compile_intake(data, root, previous=None):
         knowledge.append('<!--@\n' + json.dumps(item, ensure_ascii=False, indent=2) + '\n-->\n' + text + '\n')
     provenance = {
         'specVersion': SPEC_VERSION, 'id': data['id'], 'packageVersion': data['version'],
-        'intakeDigest': _digest(data), 'previousIntakeDigest': _digest(previous) if previous is not None else None,
+        'intakeDigest': _digest(data), 'previousIntakeDigest': previous_digest,
         'knowledge': [{'id': k['id'], 'sourceRef': k['sourceRef'], 'contentDigest': _digest(k), 'reviewedBy': k.get('reviewedBy'), 'status': k.get('status', 'pending')} for k in data['knowledge']],
         'rules': [{'id': r['id'], 'sourceRef': r['sourceRef'], 'contentDigest': _digest(r), 'reviewedBy': r.get('reviewedBy'), 'status': r.get('status', 'pending')} for r in data['rules']],
     }
@@ -228,24 +238,90 @@ def compile_intake(data, root, previous=None):
     put(root / 'deploy' / (data['id'] + '.yaml'), {'projectId': data['id'], 'dataDir': 'var-' + data['id'], 'http': {'host': '127.0.0.1', 'port': 8901}, 'scenario': {'dir': str(scenario.resolve())}, 'auth': {'allowDevLogin': True}, 'policies': {'roleTools': {'main': MAIN, 'domain-reviewer': TOOLS}}, 'model': {'profiles': {'bank-default': {'provider': 'configure-me', 'name': 'configure-me'}}}})
     put(pkg / 'intake.json', data)
     put(pkg / 'build-manifest.json', {**provenance, 'files': {str(path.relative_to(root)): hashlib.sha256(content.encode()).hexdigest() for path, content in files.items() if path.is_relative_to(pkg) or path.is_relative_to(scenario)}})
-    for path, content in files.items():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content)
-    return pkg
+    return files
+
+def verify_intake(data, root, previous=None):
+    """Check the input, generated baseline and explicitly recorded code customizations.
+
+    This is a read-only integrity check, not a policy approval or a manifest refresh.
+    Deployment configuration is intentionally outside the package/scenario manifest.
+    """
+    gaps = validate(data, previous)
+    if gaps: return gaps
+    pkg = root / 'packages' / data['id']
+    scenario = root / 'scenarios' / data['id']
+    manifest_path = pkg / 'build-manifest.json'
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+        if not isinstance(manifest, dict): return ['build-manifest.json: 必须是对象']
+        baseline = render_intake(data, root, manifest.get('previousIntakeDigest'))
+        expected = json.loads(baseline[manifest_path])
+        for key, value in expected.items():
+            if key != 'files' and manifest.get(key) != value:
+                gaps.append(f'build-manifest.json: {key} 与生成输入不一致')
+        if previous is not None and manifest.get('previousIntakeDigest') != _digest(previous):
+            gaps.append('build-manifest.json: previousIntakeDigest 与上一版输入不一致')
+        snapshot = json.loads((pkg / 'intake.json').read_text(encoding='utf-8'))
+        if snapshot != data: gaps.append('intake.json: 原始生成输入被修改；业务定制不能改写输入快照')
+        recorded = manifest.get('files')
+        changes = manifest.get('customizations', {})
+        if not isinstance(recorded, dict) or not isinstance(changes, dict):
+            return gaps + ['build-manifest.json: files/customizations 必须是对象']
+        # Enumerate only inside these two asset directories; never follow manifest paths.
+        actual = {}
+        for folder in (pkg, scenario):
+            for path in folder.rglob('*'):
+                if path.is_symlink():
+                    gaps.append(f'{path.relative_to(root)}: 不允许符号链接资产')
+                elif path.is_file() and path != manifest_path:
+                    actual[path.relative_to(root).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+        for name in sorted(set(recorded) | set(actual) | set(expected['files'])):
+            if name not in actual:
+                gaps.append(f'{name}: 清单中的文件缺失或路径不在当前领域资产目录')
+            elif recorded.get(name) != actual[name]:
+                gaps.append(f'{name}: 文件摘要不一致或未登记到清单')
+            generated = expected['files'].get(name)
+            if recorded.get(name) != generated:
+                change = changes.get(name)
+                if not isinstance(change, dict):
+                    gaps.append(f'{name}: 与生成基线不同，缺少代码定制记录')
+                elif (change.get('generatedDigest') != generated or 'generatedDigest' not in change or
+                      any(not isinstance(change.get(k), str) or not change[k].strip() for k in ('reason', 'sourceRef'))):
+                    gaps.append(f'{name}: 定制记录需匹配生成基线摘要并注明原因和来源')
+            elif name in changes:
+                gaps.append(f'{name}: 没有实际差异，不应登记为定制')
+        for name in changes.keys() - recorded.keys():
+            gaps.append(f'{name}: 定制文件未登记到清单')
+        # A customized handbook must still describe the original build truthfully.
+        handbook = (pkg / 'knowledge/handbook.md').read_text(encoding='utf-8')
+        build_id = f'K-AF-BUILD-{data["id"].upper()}'
+        blocks = []
+        for match in re.finditer(r'<!--@\s*(.*?)\s*-->(.*?)(?=<!--@|\Z)', handbook, re.S):
+            if json.loads(match[1]).get('id') == build_id: blocks.append(match[2])
+        contract = re.search(r'```json\s*(.*?)\s*```', blocks[0], re.S) if len(blocks) == 1 else None
+        expected_contract = re.search(r'```json\s*(.*?)\s*```', baseline[pkg / 'knowledge/handbook.md'], re.S)
+        if not contract or json.loads(contract[1]) != json.loads(expected_contract[1]):
+            gaps.append('knowledge/handbook.md: 内嵌构建契约与原始生成输入不一致')
+    except (OSError, ValueError, TypeError, AttributeError) as error:
+        gaps.append(f'资产完整性检查失败: {error}')
+    return gaps
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('intake', type=Path)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--check', action='store_true', help='只检查缺口，不生成文件')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--check', action='store_true', help='只检查缺口，不生成文件')
+    mode.add_argument('--verify', action='store_true', help='只读核对已有资产、生成基线及代码定制记录')
     parser.add_argument('--previous', type=Path, help='升级时传入上一版 intake.json，校验版本递增')
     args = parser.parse_args()
     try:
         data = json.loads(args.intake.read_text())
         previous = json.loads(args.previous.read_text()) if args.previous else None
-        gaps = validate(data, previous)
+        gaps = verify_intake(data, args.output, previous) if args.verify else validate(data, previous)
         if gaps: raise ValueError('\n'.join(gaps))
-        if not args.check: print(compile_intake(data, args.output, previous))
+        if args.verify: print('生成输入、资产摘要及代码定制记录一致；不代表业务审核或来源确认。')
+        elif not args.check: print(compile_intake(data, args.output, previous))
         else: print('材料结构与必填出处检查通过；仍需领域专家审核及 AF lint/replay。')
-    except (ValueError, KeyError, TypeError) as error:
+    except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, str(error) + '\n')

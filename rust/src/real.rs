@@ -16,6 +16,7 @@ use std::time::Duration;
 mod calculation_inputs;
 mod report_validation;
 mod convergence;
+mod scoped_work;
 
 /// A turn has one AF identity from its first token through durable replay.
 #[derive(Clone)]
@@ -861,6 +862,10 @@ fn build_system_prompt(state: &AppState, task_id: &str, execution_id: &str) -> R
         }
         prompt
     };
+    if role == "main" && !is_builder {
+        prompt.push_str("\n\n## 用户需求的处理\n需求明确就直接开展，不要先询问是否开始或重复确认用户原话；新任务与后续提问均如此。不同问题产生独立成果；仅当用户要求修改已有成果时，在 af_deliver 中用 revisionOf 指向该成果的最新交付标识，不能仅因形式相同就替换前一份答复。只有缺少影响当前结果的关键信息、存在实质歧义或到达必要业务审批节点时，才使用 af_ask_user，说明具体问题并优先提供明确选项。不要为单项问答索要完整报告才需要的信息。正式审批与报告最终复核仍按业务要求执行。\n");
+    }
+    prompt.push_str("\n\n## 问题范围与局部修订\n先理解用户这次究竟要什么，再拆解必需工作。领域知识、规则和公式可供所有适用任务使用，不意味着必须完成整个领域模块。单项问答或比较用 af_plan(deliveryScope=focused, scopeReason=用户问题)，通常不填 moduleId，自定义仅覆盖本次问题的 standards；已验收结果可用 answer + resultIds 正常交付，不能为输出形式失败改成完整模块、额外年份或额外指标。完整报告仍按 full 与模块标准验收。不要为局部修订重规划、重研究已通过内容。\n退回时一次列清当前实际缺口，并用 reworkItems.editTargets 指定 content 内的 path 与唯一 quote（结构化单元格用 before；补充用 append=true）；保留通过部分，不重复提出已解决的问题，不把排版小问题变成业务返工。专业 Agent 必须 af_context_read(resultId) 读取底稿与最新退回项，通过 af_submit_result.revision={baseResultId,candidateDigest,changes:[{item:0,target:0,value:修改后的片段}]} 提交，仅更新退回标准的 standardResponses，不传整份 content。服务端继承未改部分和来源。补证只查缺口，引用可复用的已确认 finding，禁止重算未受影响指标。主 Agent 审核修改处及其真实影响，确认继承内容没有变化；新发现实质错误才新增明确修订项。\n");
     prompt.push_str("\n面向用户的审计说明：提交、验收、退回和变更的说明用简明中文。先写做了什么，再写具体理由、影响和仍受限的条件，保留原数值与单位。用章节名、指标名和提交时间区分版本。机器编号放在对应的结构化引用字段，正文不用变量名代替业务含义。\n");
     prompt.push_str("\n\n## 语义验收与责任覆盖（优先于旧提交/验收说明）\n契约约定要完成的业务要求，不规定答案必须逐字一致。子 Agent 如实逐项回应 met/not_met/not_applicable，附实际产物、证据和缺口后提交待审；提交不是验收，未满足项可交主 Agent 审核，不为内部标签/模板差异索要用户授权。来源摘录、原始数值与公式仍必须真实可核验。\n主 Agent 读取结果的 semanticReview、numericObservation 与冻结候选，逐项判断主体、期间、口径、证据覆盖及结论含义，并按 presentationRequirements 核对表格、图表和必交内容是否实质满足；标题和列名允许等价表达。字符串差异、正文释义和数字扫描提示不等于业务错误；也不能把真实缺数、母公司与合并口径混用解释成同义表达。standardReviews 的 basis/note 写明实际依据及疑点处置；不能仅复制作者的 met，不能把 not_met 或受限理由自动改成通过。证据不足或实质不符用 reworkItems 退回原角色。主 Agent 不生成或自验业务模块。\n完整报告规划必须覆盖冻结构建的每个模块及其标准，一个节点当前只绑定一个 moduleId；两个章节合写也必须分别建立承担标准的节点。确为用户要求的局部问答/计算可用 deliveryScope=focused 并说明 scopeReason；这不授权省略已经承诺的完整报告。\n");
     if !task["goal"].as_str().unwrap_or("").trim().is_empty() {
@@ -1145,7 +1150,7 @@ pub fn spawn_execution(
             "UPDATE executions SET status='ACTIVE', run_state='RUNNING', cleanup_state='PRESENT', updated_at=? WHERE id=?",
             params![now(), execution_id],
         )?;
-        tx.audit(task_id, Some(execution_id), Actor::af(), "execution.started", json!({ "role": role, "runtime": "pi" }))?;
+        tx.audit(task_id, Some(execution_id), Actor::af(), "execution.started", json!({ "role": role, "runtime": "pi", "implementation": crate::composition::implementation() }))?;
         tx.audit(task_id, Some(execution_id), Actor::agent(execution_id, &role), "execution.running", json!({ "runtime": "pi" }))?;
         Ok(())
     })?;
@@ -1834,6 +1839,10 @@ fn checkpoint_snapshot(state: &AppState, task_id: &str, execution_id: &str) -> R
          JOIN task_specs s ON s.task_id=r.task_id AND s.node_id=r.plan_node_id
            AND s.contract_id=r.task_contract_id AND s.plan_version=?
          WHERE v.task_id=? AND v.decision='rework' AND (?='main' OR r.plan_node_id=?)
+           AND (COALESCE(json_extract(s.basis,'$.revisionPolicy'),'')<>'targeted-patch-v1'
+             OR NOT EXISTS (SELECT 1 FROM result_reviews newer JOIN execution_results nr ON nr.id=newer.result_id
+               WHERE newer.task_id=r.task_id AND nr.plan_node_id=r.plan_node_id AND nr.task_contract_id=r.task_contract_id
+                 AND newer.rowid>v.rowid))
            AND NOT EXISTS (SELECT 1 FROM execution_results accepted
              WHERE accepted.task_id=r.task_id AND accepted.plan_node_id=r.plan_node_id
                AND accepted.task_contract_id=r.task_contract_id AND accepted.review_state IN ('ACCEPTED','VERIFIED')
@@ -1971,7 +1980,7 @@ fn render_checkpoint_rework(snapshot: &Value, max_chars: usize) -> String {
     // Detailed reviews remain available by resultId even if the excerpt is cut.
     let rework = snapshot["rework"].as_array().cloned().unwrap_or_default();
     if !rework.is_empty() {
-        out.push_str("\n### 尚未通过的返工要求（恢复后仍有效）\n提交前必须用 af_context_read(resultId=...) 回读以下各轮的 review.feedback、reworkItems 与上一版内容，逐项修订；后轮未重复某条不代表前轮已通过。摘要省略的细节仍需回读，不要仅凭结果摘要重新生成。\n");
+        out.push_str("\n### 当前待修订要求\n用 af_context_read(resultId=...) 读取原稿与 review.reworkItems。仅修订本次列明的缺口，其他正文、表格、结论和来源保留；不能凭摘要重写全文或重做已完成研究。targeted-patch-v1 契约通过 af_submit_result.revision 提交局部修改，服务端继承原稿。历史退回记录供追溯，不是重复执行的任务清单。\n");
         for review in &rework {
             let ids = review["items"].as_array().into_iter().flatten()
                 .filter_map(|item| item["standardId"].as_str()).collect::<Vec<_>>().join("、");
@@ -4004,7 +4013,7 @@ pub fn start_main(state: &AppState, task_id: &str, requirement: Option<&str>) ->
         .collect::<Vec<_>>()
         .join("、");
     let prompt = format!(
-        "用户需求：{}\n\n当前可用材料：{}。请理解需求并按场景要求规划，委派专业角色取证和分析，无匹配时委派兜底角色；你负责验收和汇总。需要用户确认时使用 af_ask_user。",
+        "用户需求：{}\n\n当前可用材料：{}。请理解需求并按场景要求规划，委派专业角色取证和分析，无匹配时委派兜底角色；你负责验收和汇总。需求明确就直接开展，不要先询问是否开始或重复确认用户原话。只有缺少影响当前结果的关键信息、存在实质歧义或到达必要业务审批节点时，才使用 af_ask_user，说明具体问题，优先提供明确选项；不要为单项问答索要完整报告才需要的信息。正式审批与报告最终复核仍按业务要求执行。",
         text,
         if material_lines.is_empty() { "（暂无）" } else { &material_lines }
     );
@@ -4160,6 +4169,7 @@ fn apply_revision_plan(
     }
     let new_plan_version = plan_version + 1;
     let requirement_version: i64 = state.db.write(|tx| {
+        crate::execution_history::archive_current(&tx.tx, task_id, &now())?;
         tx.tx.execute(
             "UPDATE tasks SET requirement_version=requirement_version+?, plan_version=?, status='ACTIVE', updated_at=? WHERE id=?",
             params![i64::from(requirement_change), new_plan_version, now(), task_id],
@@ -4179,6 +4189,7 @@ fn apply_revision_plan(
                 now()
             ],
         )?;
+        crate::execution_history::record_context(&tx.tx, task_id, new_plan_version)?;
         for node in &nodes {
             let node_id = node["node_id"].as_str().unwrap_or("");
             let old_exec = node["execution_id"].as_str();
@@ -6000,6 +6011,11 @@ fn tool_plan(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value>
     for spec in &mut specs {
         spec.basis["deliveryScope"] = json!(delivery_scope);
         spec.basis["scopeReason"] = json!(scope_reason);
+        // Protocol negotiation keeps old clients/contracts readable. The shipped
+        // bridge always requests v1; an established v1 plan cannot downgrade.
+        if args["workProtocol"]=="scoped-v1" {
+            spec.basis["revisionPolicy"] = json!("targeted-patch-v1");
+        }
         spec.standard_digest = crate::task_contract::standard_digest(spec);
         spec.contract_id = crate::task_contract::contract_id(&id.task_id, &spec.node_id, &spec.standard_digest);
     }
@@ -6101,6 +6117,8 @@ fn tool_plan(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value>
     let now = now();
     let mut carried_done: Vec<String> = Vec::new();
     let version: i64 = state.db.write(|tx| {
+        scoped_work::preserve_question_scope(&tx.tx,&id.task_id,&specs)?;
+        crate::execution_history::archive_current(&tx.tx, &id.task_id, &now)?;
         let version: i64 = tx.tx.query_row(
             "SELECT COALESCE(MAX(version),0)+1 FROM plan_versions WHERE task_id=?",
             params![id.task_id],
@@ -6110,6 +6128,7 @@ fn tool_plan(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value>
             "INSERT INTO plan_versions (id,task_id,version,digest,created_by,created_at) VALUES (?,?,?,?, 'main', ?)",
             params![new_id("plan"), id.task_id, version, crate::scenario::digest_text(&serde_json::to_string(&nodes)?), now],
         )?;
+        crate::execution_history::record_context(&tx.tx, &id.task_id, version)?;
         for node in &nodes {
             let node_id = node["nodeId"].as_str().unwrap_or("");
             let deps = node["deps"].as_array().cloned().unwrap_or_default();
@@ -7180,6 +7199,9 @@ fn tool_delegate(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Va
     };
     if let Some(blocker) = blocker {
         bail!("不能委派 {}：{}", node_id, blocker);
+    }
+    if let Some(result)=valid_result_for_node(&state.db.read_conn(),&id.task_id,node_id)? {
+        return Ok(json!({"reused":true,"resultId":result["id"],"executionId":result["execution_id"],"note":"该工作已验收，直接采用现有结果；只有明确退回的缺口才需修订，不重复研究"}));
     }
     // One live execution per role. A model may call delegate twice for the same
     // part while the first child is still searching; reuse it instead of paying
@@ -10673,6 +10695,7 @@ pub(crate) fn delivery_gate(
     // modules even when the requested output is a short answer or check.
     if task_module_flow(conn, task_id)?
         && matches!(form, "answer" | "material_check" | "calculation")
+        && !scoped_work::focused_plan(conn, task_id)?
     {
         let modules = build_required_modules(conn, task_id)?.unwrap_or_default();
         let mut adopted_module = false;
@@ -10698,6 +10721,9 @@ pub(crate) fn delivery_gate(
                     .join("、")
             );
         }
+    }
+    if scoped_work::focused_plan(conn, task_id)? && matches!(form, "answer" | "material_check" | "calculation") {
+        scoped_work::require_scoped_results(conn, task_id, adopted)?;
     }
     let pending = pending_required_nodes(conn, task_id)?;
     if !pending.is_empty() {
@@ -11203,7 +11229,9 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
     let form = crate::delivery::normalize_form(args["form"].as_str().unwrap_or(""))?;
     let is_document = crate::delivery::is_document(&form);
     let delivery_flow = task_delivery_flow(state, &id.task_id)?.0;
-    if delivery_flow == "module" && !is_document {
+    let focused_answer = matches!(form.as_str(), "answer" | "calculation" | "material_check")
+        && scoped_work::focused_plan(&state.db.read_conn(), &id.task_id)?;
+    if delivery_flow == "module" && !is_document && !focused_answer {
         let forms = build_delivery_forms(&state.db.read_conn(), &id.task_id)?;
         if !forms.iter().any(|allowed| allowed == &form) {
             bail!(
@@ -11295,14 +11323,8 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
         .collect();
     let limited = !limited_reasons.is_empty();
     let limited_review_reason = limited.then(|| {
-        format!(
-            "受限研究交付：{}。不得作为完整标准通过、正式审批或新增授信依据。",
-            limited_reasons
-                .iter()
-                .filter_map(|item| item["reason"].as_str())
-                .collect::<Vec<_>>()
-                .join("；")
-        )
+        crate::domain::adapter::business_text(crate::domain::adapter::BusinessText::RestrictedDelivery).replace("{}", &limited_reasons
+            .iter().filter_map(|item| item["reason"].as_str()).collect::<Vec<_>>().join("；"))
     });
 
     let mut content = json!({"note": args["note"]});
@@ -11544,6 +11566,10 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
     }
     let requirement_version = state.db.requirement_version(&id.task_id)?;
     let plan_version = task_row(&state.db, &id.task_id)?["plan_version"].clone();
+    let source_message_id = state.db.read(|conn| {
+        Ok(get_json(conn,"SELECT id FROM messages WHERE task_id=? AND sender='user' ORDER BY created_at DESC,rowid DESC LIMIT 1",params![id.task_id])?
+            .map(|row|row["id"].clone()).unwrap_or(Value::Null))
+    })?;
     let snapshot = json!({
         "form": form,
         "limited": limited,
@@ -11557,6 +11583,7 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
         },
         "requirementVersion": requirement_version,
         "planVersion": plan_version,
+        "sourceMessageId": source_message_id,
         "receipt": receipt_snapshot,
         "conflicts": [],
     });
@@ -11624,9 +11651,15 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
             }));
         }
         let rows = deliverable_rows(&tx.tx, &id.task_id)?;
-        // A new requirement can change the requested form. Historical
-        // deliveries from that requirement must not keep the task permanently
-        // NEEDS_REVIEW after its replacement has been delivered.
+        let explicit_revision = args.get("revisionOf").and_then(Value::as_str);
+        if let Some(parent) = explicit_revision {
+            if !rows.iter().any(|row| row["id"] == parent && row["status"] != "SUPERSEDED") {
+                bail!("修订目标不是本任务的有效成果，请选择该成果的最新版本");
+            }
+        }
+        // Same output format alone does not make a later question a revision.
+        // Preserve existing work/review replacement semantics, while independent
+        // conversational answers remain separate deliverables.
         let replaced: Vec<&Value> = rows.iter().rev().filter(|row| {
             if !matches!(row["status"].as_str(), Some("READY") | Some("DELIVERED") | Some("NEEDS_REVIEW")) {
                 return false;
@@ -11634,9 +11667,16 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
             let old_form = row["form"].as_str().unwrap_or("");
             let old_snapshot: Value = row["snapshot"].as_str()
                 .and_then(|raw| serde_json::from_str(raw).ok()).unwrap_or(Value::Null);
-            old_form == form
-                || (is_document && crate::delivery::is_document(old_form))
-                || old_snapshot["requirementVersion"].as_i64().is_some_and(|version| version != requirement_version)
+            if let Some(parent) = explicit_revision { return row["id"] == parent; }
+            let same_context = source_message_id.is_string() && old_snapshot["sourceMessageId"] == source_message_id;
+            let shared_work = old_snapshot["adopted"].as_array().into_iter().flatten().any(|old| adopted.iter().any(|new|
+                old["resultId"].is_string() && old["resultId"] == new["resultId"] ||
+                old["nodeId"].is_string() && old["nodeId"] == new["nodeId"]
+                    && old_snapshot["planVersion"] == plan_version));
+            let legacy_context = source_message_id.is_null() && old_snapshot["sourceMessageId"].is_null();
+            let replacing_invalid = row["status"] == "NEEDS_REVIEW" && old_snapshot["requirementVersion"].as_i64().is_some_and(|v|v != requirement_version);
+            replacing_invalid || ((same_context || shared_work || legacy_context)
+                && (old_form == form || (is_document && crate::delivery::is_document(old_form))))
         }).collect();
         let revision_of = replaced.first().and_then(|row| row["id"].as_str().map(str::to_string));
         for previous in replaced {
@@ -12218,6 +12258,13 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
     if id.role == "main" {
         bail!("af_submit_result is for child executions");
     }
+    if let Some(receipt)=scoped_work::existing_submission(&state.db.read_conn(),id)? {
+        return Ok(receipt);
+    }
+    let mut incoming=args.clone();
+    if let Some(object)=incoming.as_object_mut() {object.remove("_revisionAudit");}
+    let composed=scoped_work::submission(state,id,&incoming)?;
+    let args=&composed;
     let summary = args["summary"].as_str().unwrap_or("");
     let limited_reason = args["limitedReason"].as_str().unwrap_or("").trim();
     let findings = args["findings"].as_array().cloned().unwrap_or_default();
@@ -12477,6 +12524,10 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
     if !limited_reason.is_empty() {
         frozen["limitedReason"] = json!(limited_reason);
     }
+    if args["_revisionAudit"].is_object() {
+        frozen["candidate"]["revision"]=args["_revisionAudit"].clone();
+        frozen["candidateDigest"]=json!(crate::candidate::digest(&frozen["candidate"]));
+    }
     state.db.write(|tx| {
         if let Some(spec) = &spec {
             require_current_contract(
@@ -12504,8 +12555,16 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         }
         let version: i64 = tx.tx.query_row("SELECT COALESCE(MAX(version),0)+1 FROM execution_results WHERE execution_id=?", params![id.execution_id], |row| row.get(0))?;
         let node_param = if execution_node.is_empty() { None } else { Some(execution_node.as_str()) };
+        if scoped_work::existing_submission(&tx.tx,id)?.is_some() {
+            bail!("该节点已提交待审或已验收，不能并发替换底稿；请读取现有结果并等待明确退回意见");
+        }
         let (revision_of, revision_reason, previous_review_id) =
             revision_context(&tx.tx, &id.task_id, node_param, &contract_id)?;
+        if args["_revisionAudit"].is_object()
+            && (revision_of.as_deref()!=args["_revisionAudit"]["baseResultId"].as_str()
+                || previous_review_id.as_deref()!=args["_revisionAudit"]["reviewId"].as_str()) {
+            bail!("修订底稿或退回意见在提交期间已变化，请读取最新版本");
+        }
         let candidate_digest = frozen["candidateDigest"].as_str().unwrap_or("").to_string();
         let candidate_schema = frozen["candidateSchema"].as_str().unwrap_or("").to_string();
         tx.tx.execute(
@@ -12585,6 +12644,7 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
     Ok(json!({
         "resultId": result_id,
         "status": "SUBMITTED",
+        "next": "提交已成功。请结束本轮，等待主 Agent 验收；numericObservation 是供审核参考的提示，不是退回指令，不得据此自行重交或重写。",
         "semanticReview": frozen["candidate"]["semanticReview"],
         "numericObservation": frozen["candidate"]["numericObservation"],
         "standardDigest": standard_digest,
@@ -13289,6 +13349,9 @@ fn tool_review_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
                 &args["reworkItems"],
                 feedback,
             )?;
+            if decision=="rework" && spec.basis["revisionPolicy"]=="targeted-patch-v1" {
+                scoped_work::validate_targets(&serde_json::from_str::<Value>(row["content"].as_str().unwrap_or("{}"))?,&items)?;
+            }
             if decision != "rework" {
                 let responses: Vec<Value> =
                     serde_json::from_str(row["standard_responses"].as_str().unwrap_or("[]"))
@@ -15253,54 +15316,7 @@ fn render_report_candidate(state: &AppState, id: &ExecIdentity, args: &Value) ->
                 .is_some_and(|id| audit_evidence.contains(id)))
             .collect::<Vec<_>>());
         assurance["requirementVersion"] = task["requirement_version"].clone();
-        let boundary = if decision_complete {
-            "已按领域硬门槛形成未通过结论；新增建议额度为零。"
-        } else if assurance["decisionBoundary"] == "research_only" {
-            "关键取证或政策条件未闭环：本报告仅供研究复核，不形成完整评分、正式准入或审批额度。"
-        } else {
-            "履约取证与交付清单已核对；业务判断及审批仍须人工复核。"
-        };
-        markdown = markdown.replacen(
-            "## 阅读说明",
-            &format!("> **决策边界：{}**\n\n## 阅读说明", boundary),
-            1,
-        );
-        if !decision_complete {
-            if let Some(first) = contract.first() {
-                let heading = format!("## {}\n", first.title);
-                markdown = markdown.replacen(
-                    &heading,
-                    &format!("{}{}", crate::assurance::overview(&assurance), heading),
-                    1,
-                );
-            }
-            if let Some(industry) = contract.iter().find(|s| s.key == "industry") {
-                let heading = format!("## {}\n\n", industry.title);
-                markdown = markdown.replacen(
-                    &heading,
-                    &format!(
-                        "{}{}",
-                        heading,
-                        crate::assurance::policy_markdown(&assurance)
-                    ),
-                    1,
-                );
-            }
-            markdown.push_str(&crate::assurance::markdown(&assurance));
-        } else {
-            markdown = markdown.replacen(
-                "## 阅读说明",
-                &format!(
-                    "{}## 阅读说明",
-                    crate::decision::markdown(&assurance["decision"])
-                ),
-                1,
-            );
-            markdown = markdown.replace("研究初稿 ·", "信用评审报告 ·").replace(
-                "本文区分已核实事实、分析判断与适用边界。",
-                "本文按已核实事实、领域规则和适用范围形成明确分析结论。",
-            );
-        }
+        markdown = crate::domain::adapter::active().decorate_report(markdown, &assurance, &contract, decision_complete);
     }
 
     // Policy hits are appended by the server so a verified risk cannot be hidden.
@@ -15901,6 +15917,8 @@ mod scenario_runtime_tests {
             .unwrap();
 
         let prompt = build_system_prompt(&state, task_id, execution_id).unwrap();
+        assert!(prompt.contains("需求明确就直接开展"));
+        assert!(prompt.contains("正式审批与报告最终复核仍按业务要求执行"));
         assert!(
             prompt.contains("`{{claim:<metric>}}`"),
             "Pi must receive the exact double-brace syntax accepted by report rendering"
@@ -16817,6 +16835,36 @@ mod finding_gate_tests {
         let mut child = process.child.lock().unwrap();
         let _ = child.kill();
         let _ = child.wait();
+    }
+
+    #[test]
+    fn first_and_followup_messages_run_without_scope_confirmation() {
+        let (state, id) = setup();
+        assert!(!state.scenario.checkpoints.is_empty(), "exercise the legacy scope declaration");
+        state.db.write(|tx| {
+            tx.tx.execute("INSERT INTO executions (id,task_id,session_id,role,status,run_state,cleanup_state,created_at,updated_at) VALUES (?,?,'sess_start','main','ACTIVE','IDLE','PRESENT',?,?)", params![id.execution_id, id.task_id, now(), now()])?;
+            Ok(())
+        }).unwrap();
+        let process = live_process(&state, &id.execution_id);
+        for content in ["固德威的主营业务是什么？", "再说明一下其产品。"] {
+            let result = crate::runtime::handle_user_message_with_target(&state, &id.task_id, content, None);
+            if result.is_err() { kill_process(process.clone()); }
+            result.unwrap();
+            assert_eq!(execution_row(&state.db, &id.execution_id).unwrap()["run_state"], "RUNNING");
+            assert_eq!(state.db.read(|c| Ok(c.query_row("SELECT COUNT(*) FROM human_requests WHERE task_id=?", params![id.task_id], |r| r.get::<_,i64>(0))?)).unwrap(), 0);
+        }
+        // An existing final-review gate remains blocking; removing the automatic
+        // startup gate must not implicitly answer or bypass it.
+        *process.run_state.lock().unwrap() = "IDLE".into();
+        state.db.write(|tx| {
+            tx.tx.execute("UPDATE executions SET run_state='WAITING_USER' WHERE id=?", params![id.execution_id])?;
+            tx.tx.execute("INSERT INTO human_requests (id,task_id,execution_id,kind,status,title,body,options,expires_at,meta,created_at) VALUES ('req_final',?,?,'question','PENDING','交付复核','确认交付内容','[]','9999-12-31','{\"checkpointId\":\"final_review\"}',?)", params![id.task_id,id.execution_id,now()])?;
+            Ok(())
+        }).unwrap();
+        let result = crate::runtime::handle_user_message_with_target(&state, &id.task_id, "补充一句话", None);
+        kill_process(process);
+        result.unwrap();
+        assert_eq!(execution_row(&state.db, &id.execution_id).unwrap()["run_state"], "WAITING_USER");
     }
 
     fn audit_event(state: &AppState, identity: &ExecIdentity, kind: &str, payload: Value) {
@@ -20133,6 +20181,7 @@ mod phase_two_tests {
     include!("real/specialist_first_tests.rs");
     include!("real/w4_freeze_tests.rs");
     include!("real/w5_delivery_gate_tests.rs");
+    include!("real/scoped_work_tests.rs");
     include!("real/semantic_review_tests.rs");
     include!("real/deletion_tests.rs");
 
@@ -22213,6 +22262,31 @@ mod phase_two_tests {
             assert_eq!(row["review_state"], "SUPERSEDED");
             assert_eq!(row["superseded_by"], second["resultId"]);
             assert!(row["content"].as_str().unwrap().contains("原始已核验内容"));
+        }
+
+        #[test]
+        fn different_questions_keep_answers_separate_and_explicit_revision_links_only_its_target() {
+            let (state, id) = setup("credit-build-validation", "independent_answers");
+            force_legacy_delivery(&state, &id.task_id);
+            main_execution(&state, &id);
+            let message = |mid: &str| state.db.write(|tx| {
+                tx.tx.execute("INSERT INTO messages(id,task_id,session_id,execution_id,sender,role,content,created_at) VALUES (?,?,'s',?,'user','user',?,?)",params![mid,id.task_id,id.execution_id,mid,now()])?;
+                Ok(())
+            }).unwrap();
+            message("first_question");
+            let first=tool_deliver(&state,&id,&json!({"form":"answer","title":"主营业务","text":"主营业务说明。"})).unwrap();
+            message("second_question");
+            let second=tool_deliver(&state,&id,&json!({"form":"answer","title":"产品说明","text":"产品说明内容。"})).unwrap();
+            assert_eq!(deliverable_status(&state,first["deliverableId"].as_str().unwrap()),"DELIVERED");
+            let rows=crate::delivery_view::versions(&state.db.read_conn(),&id.task_id).unwrap();
+            assert_ne!(rows[0]["seriesId"],rows[1]["seriesId"]);
+            message("revision_question");
+            let revised=tool_deliver(&state,&id,&json!({"form":"answer","revisionOf":first["deliverableId"],"title":"主营业务补充","text":"补充主营业务说明。"})).unwrap();
+            assert_eq!(deliverable_status(&state,first["deliverableId"].as_str().unwrap()),"SUPERSEDED");
+            assert_eq!(deliverable_status(&state,second["deliverableId"].as_str().unwrap()),"DELIVERED");
+            let revision=crate::delivery_view::overview(&state.db,&id.task_id,revised["deliverableId"].as_str()).unwrap();
+            assert_eq!(revision["selected"]["number"],2);
+            assert!(tool_deliver(&state,&id,&json!({"form":"answer","revisionOf":"foreign","text":"不能覆盖其他任务成果。"})).is_err());
         }
 
         #[test]

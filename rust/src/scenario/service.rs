@@ -1257,6 +1257,7 @@ impl ScenarioService {
             serde_json::from_str(row["effective"].as_str().unwrap_or("{}")).map_err(|e| {
                 ApiError::internal(format!("stored effective definition invalid: {e}"))
             })?;
+        crate::domain::adapter::ensure_compatible(&effective.delivery)?;
         Ok(Some(Arc::new(effective)))
     }
 
@@ -1280,6 +1281,7 @@ impl ScenarioService {
                         "任务冻结配置无法读取；请升级服务或按最新配置创建新任务，原任务历史保留：{error}"
                     ))
                 })?;
+                crate::domain::adapter::ensure_compatible(&effective.delivery)?;
                 return Ok(Some(Arc::new(effective)));
             }
         }
@@ -1936,6 +1938,9 @@ impl ScenarioService {
                 "severity": severity,
             }));
         };
+        if let Err(error) = crate::domain::adapter::ensure_compatible(&editable.delivery) {
+            push("/delivery/decisionPolicy", "DOMAIN_ADAPTER_INCOMPATIBLE", &error.message, "error");
+        }
         if editable.schema_version != SCHEMA_VERSION {
             push(
                 "/schemaVersion",

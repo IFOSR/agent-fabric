@@ -6,7 +6,7 @@ import { NodeResultContent } from './NodeResultContent';
 import { metricDisplayName } from './domain-metric-labels';
 import type { Snapshot } from './types';
 
-interface Version { id: string; title: string; form: string; status: string; createdAt: string; artifactVersionId: string | null }
+interface Version { seriesId?: string; seriesCurrentId?: string; number?: number; id: string; title: string; form: string; status: string; createdAt: string; artifactVersionId: string | null }
 interface Section { index: number; key: string; title: string; status: string; accepted: boolean; conclusion: string; requirement?: string; owners: string[]; limitationCount: number; findingCount: number; change?: string }
 interface Overview {
   cursor: number; goal: string; currentId?: string; versions: Version[];
@@ -70,20 +70,27 @@ export function DeliveryWorkspace({focus,snap,active,canOperate,busy,confirming,
   const resource=useRead<Overview>(`${base}/deliveries/overview${chosen ? `?version=${encodeURIComponent(chosen)}`:''}`,active,snap.cursor);
   const data=resource.data;
   const selected=data?.selected;
-  const delivery=selected && selected.artifactVersionId===snap.reportReview?.versionId && snap.reportReview.state==='confirmed'
+  const delivery=selected && selected.artifactVersionId && selected.artifactVersionId===snap.reportReview?.versionId && snap.reportReview?.state==='confirmed'
     ? {...selected,reviewState:'confirmed'} : selected;
-  const historical=Boolean(delivery && delivery.id!==data?.currentId);
+  const historical=Boolean(delivery && delivery.id!==(delivery.seriesCurrentId||data?.currentId));
+  const series = new Map<string,Version[]>();
+  for(const version of data?.versions||[]){const key=version.seriesId||'legacy';series.set(key,[...(series.get(key)||[]),version]);}
+  const selectDelivery=(id:string)=>{setChosen(id);setSection(null);setFull(false);};
   const [full,setFull]=useState(false);
   if (!active) return null;
   return <div className="tab-scroll"><div className="tab-inner delivery-workspace">
-    <header className="delivery-page-head"><div><h2>交付与依据</h2><p>验收本次成果，核对关键结论，并追溯每一版采用的依据。</p></div><div className="option-row"><button className="link" onClick={onMaterials}>全部材料</button><button className="link" onClick={onAudit}>审计记录</button></div></header>
+    <header className="delivery-page-head"><div><h2>交付与依据</h2><p>汇总整个任务的交付成果；每份成果分别保留修订版本与采用的依据。</p></div><div className="option-row"><button className="link" onClick={onMaterials}>全部材料</button><button className="link" onClick={onAudit}>审计记录</button></div></header>
     {resource.error && <ReadError retry={resource.retry} />}
     {!data && !resource.error && <div className="delivery-loading" role="status">正在读取交付概览…</div>}
     {data && <>
+      {series.size>0&&<section className="task-delivery-catalog" aria-label="本任务全部成果"><div className="panel-head"><h3>本任务全部成果</h3><span className="hint">{series.size} 份成果 · {data.versions.length} 次交付</span></div><div className="task-delivery-items">
+        {[...series.entries()].reverse().map(([id,versions])=>{const latest=versions.at(-1)!;return <button key={id} type="button" aria-pressed={(delivery?.seriesId||'legacy')===id} className={`task-delivery-item ${(delivery?.seriesId||'legacy')===id?'selected':''}`} onClick={()=>selectDelivery(latest.id)}><strong>{latest.title}</strong><span>{formLabels[latest.form]||'成果'} · {versions.length} 个版本</span><small>{when(latest.createdAt)}</small></button>;})}
+      </div></section>}
+
       <section className="delivery-hero" aria-label="本次交付">
-        <div className="delivery-hero-top"><span className="delivery-eyebrow">{historical ? '历史交付' : '本次交付'}</span>
+        <div className="delivery-hero-top"><span className="delivery-eyebrow">{historical ? '本成果的历史版本' : '所选成果'}</span>
           {data.versions.length>0 && <label className="delivery-version-label">交付版本<select aria-label="交付版本" value={chosen || data.currentId || ''} onChange={e=>{setChosen(e.target.value===data.currentId?'':e.target.value);setSection(null);setFull(false);}}>
-            {[...data.versions].reverse().map((v,i)=><option key={v.id} value={v.id}>第 {data.versions.length-i} 版{v.id===data.currentId?' · 当前':''} · {when(v.createdAt)}</option>)}
+            {[...(series.get(delivery?.seriesId||'legacy')||[])].reverse().map((v,i,vs)=><option key={v.id} value={v.id}>第 {v.number||vs.length-i} 版{v.id===(delivery?.seriesCurrentId||data.currentId)?' · 最新':''} · {when(v.createdAt)}</option>)}
           </select></label>}
         </div>
         {delivery ? <>
@@ -92,11 +99,11 @@ export function DeliveryWorkspace({focus,snap,active,canOperate,busy,confirming,
             <span className={`pill tone-${delivery.reviewState==='confirmed'?'ok':'neutral'}`}>{delivery.reviewState==='confirmed'?'用户已确认':delivery.status==='NEEDS_REVIEW'?'需要重新复核':historical?'历史版本':delivery.reviewState==='pending'?'已生成 · 待用户复核':delivery.status==='DELIVERED'?'已交付':'已生成'}</span>
             {resource.pending && <span role="status">正在更新…</span>}
           </div>
-          {historical && <p className="delivery-notice">正在查看第 {delivery.number} 版，以下结论与依据均对应这一版。<button className="link" onClick={()=>{setChosen('');setSection(null);setFull(false);}}>返回当前交付</button></p>}
+          {historical && <p className="delivery-notice">正在查看第 {delivery.number} 版，以下结论与依据均对应这一版。<button className="link" onClick={()=>{setChosen(delivery.seriesCurrentId||'');setSection(null);setFull(false);}}>返回本成果最新版</button></p>}
           {delivery.summary && <DeliverySummary key={delivery.id} text={delivery.summary}/>}
           <div className="delivery-actions">
             {delivery.artifactVersionId && <><button className="btn primary" onClick={()=>setFull(!full)} aria-expanded={full}>{full?'收起全文':'阅读成果'}</button><ReportDownload taskId={snap.task.id} versionId={delivery.artifactVersionId} label="下载成果" /></>}
-            {!historical && <button className="btn" disabled={!canOperate || busy || resource.pending} onClick={()=>onRevise(`交付第 ${delivery.number} 版`)}>提出修改</button>}
+            {!historical && <button className="btn" disabled={!canOperate || busy || resource.pending} onClick={()=>onRevise(`「${delivery.title}」第 ${delivery.number} 版`)}>提出修改</button>}
             {!historical && delivery.reviewState==='pending' && !['NEEDS_REVIEW','SUPERSEDED'].includes(delivery.status) && delivery.artifactVersionId===snap.reportReview?.versionId && <button className="btn" disabled={!canOperate || !canConfirm || busy || resource.pending} onClick={onConfirm}>{confirming ? '正在保存确认…' : '确认交付无误'}</button>}
           </div>
           {delivery.confirmedBy && <p className="hint">确认人：{delivery.confirmedBy.name} · {when(delivery.confirmedBy.at)}</p>}
@@ -128,7 +135,7 @@ export function DeliveryWorkspace({focus,snap,active,canOperate,busy,confirming,
             <span className="delivery-section-number">{String(item.index+1).padStart(2,'0')}</span><span className="delivery-section-main"><strong>{item.title}</strong><span>{item.conclusion ? excerpt(item.conclusion):'本版没有单独的结论摘要，请展开核对或阅读成果原文。'}</span><small>{item.owners.join('、')}{item.limitationCount>0 ? ` · ${item.limitationCount} 项适用限制，展开查看`:''}</small></span>
             <span className="delivery-section-status">{item.change && <span className="pill tone-warn">{changeLabels[item.change]}</span>}<span className={`pill tone-${item.accepted?'ok':'neutral'}`}>{item.accepted?'Agent 已验收':item.status==='pending'?'待补充':'验收记录待核对'}</span><span>{section===item.index?'收起':'查看依据'} {section===item.index?'−':'＋'}</span></span>
           </button>
-          {section===item.index && <div id={`delivery-basis-${item.index}`}><SectionBasis key={`${delivery.id}:${item.index}`} base={base} taskId={snap.task.id} versionId={delivery.id} revision={snap.cursor} section={item} canRevise={!historical&&canOperate&&!busy&&!resource.pending} onRevise={()=>onRevise(`交付第 ${delivery.number} 版「${item.title}」`)}/></div>}
+          {section===item.index && <div id={`delivery-basis-${item.index}`}><SectionBasis key={`${delivery.id}:${item.index}`} base={base} taskId={snap.task.id} versionId={delivery.id} revision={snap.cursor} section={item} canRevise={!historical&&canOperate&&!busy&&!resource.pending} onRevise={()=>onRevise(`「${delivery.title}」第 ${delivery.number} 版的「${item.title}」`)}/></div>}
         </article>)}
       </section>}
     </>}

@@ -1,5 +1,5 @@
-import { Markdown } from './Markdown';
-import type { DomainReviewDraft } from './types';
+import { Markdown } from '../../Markdown';
+import type { DomainReviewDraft } from '../../types';
 
 type Knowledge = DomainReviewDraft['editable']['knowledge'][number];
 type Row = string[];

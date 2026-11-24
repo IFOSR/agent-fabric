@@ -107,6 +107,7 @@ export type ChatSnapshot = Pick<Snapshot, 'reportReview' | 'task' | 'scenario' |
 export type TaskView = ChatSnapshot | Snapshot;
 
 export interface Snapshot {
+  historicalGraph?: boolean;
   view?: 'full' | 'detail' | 'run';
   reportReview?: { versionId: string; state: 'pending' | 'superseded' | 'confirmed' } | null;
   task: {

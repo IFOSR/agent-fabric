@@ -64,6 +64,7 @@ python3 scripts/build-domain-package.py examples/domain-intake/food-cold-chain.j
 # 升级时比较上一版输入；内容变更而未升版、降版均拒绝生成
 python3 scripts/build-domain-package.py examples/domain-intake/food-cold-chain.json --previous packages/food-cold-chain/intake.json --output /tmp/my-af-next --check
 # 复核后将 packages/<id>、scenarios/<id> 放入 AF 仓库；已存在目录禁止覆盖
+python3 scripts/build-domain-package.py examples/domain-intake/food-cold-chain.json --output . --verify
 ./rust/target/debug/af-server --domain-lint=food-cold-chain
 ./rust/target/debug/af-server --domain-replay=food-cold-chain
 ```
@@ -79,7 +80,19 @@ python3 scripts/build-domain-package.py examples/domain-intake/food-cold-chain.j
 - `food-cold-chain`：食品运输记录验收；合成委托条件最高温度 8°C，正常（含临界值）、超温、缺温度记录三个 fixture。
 - `construction-acceptance`：工程质量抽检；合成委托条件关键缺陷为零，正常（临界）、有缺陷、缺抽检数三个 fixture。
 
-二者当前版本为 `0.2.0`，均从本规范 intake 生成，使用同一个通用主 Agent/领域审查装配方法，无行业核心代码分支；知识、阈值、metric、来源政策和模板由 package 提供。全部政策为 `B/pending`，预期 lint 提醒待确认及高待确认比例；不得声称已获得真实行业监管认证。除了 6 个数值重放案例，Rust 集成测试还实际装配两个场景，读取冻结知识及构建契约、上传证据、调用 finding_commit、校验正常/异常/缺数三种判定及拒绝越权调用的审计记录。章节绑定的必检规则在缺输入时返回 not_evaluable，不能以 not_applicable 绕过；两个场景分别验证漏小节、无表格、表头缺列均拒绝发布，补齐后使用精确 finding 引用发布带履约及引用快照的报告，pending政策保持研究边界。生成器测试另核对仓库示例与 intake 一致、生成文件摘要一致。这些测试证明装配及执行契约可用。真实业务上线仍需领域专家用实际材料做抽查、确认政策并配置真实模型。
+二者的原始生成输入版本为 `0.2.0`，使用同一个通用主 Agent/领域审查装配方法，无行业核心代码分支；知识、阈值、metric、来源政策和模板由 package 提供。生成后又通过代码定制了角色指令、工具授权，冷链另增加了模块构建契约。原始输入政策均为 `B/pending`；冷链在 2026-11-17 的合成验收改动中将运行资产设为 `confirmed`，工程示例仍为 `pending`。冷链历史提交未登记审核人，本次只保留事实及追溯记录，不补签审核，也不表示真实监管认可。
+
+除了 6 个数值重放案例，Rust 集成测试还实际装配两个场景，读取冻结知识、上传证据、调用 finding_commit、校验正常/异常/缺数三种判定及拒绝越权调用的审计记录；按场景分别检查模块构建与旧报告交付契约。生成器测试核对原始 intake、内嵌构建契约、代码定制记录及最终资产摘要。这些测试证明装配及执行契约可用。真实业务上线仍需领域专家用实际材料做抽查、确认政策并配置真实模型。
+
+### 生成后代码定制的追溯
+
+`intake.json` 是原始生成输入快照，不能为了与手工修改后的运行资产一致而覆盖它。`build-manifest.json` 的顶层 provenance 和知识中的内嵌构建契约也描述原始输入；运行时的有效规则、状态、提示词和模块以实际资产及任务冻结版本为准。
+
+生成后由实施人员修改资产时，在清单的 `customizations` 中逐文件登记 `generatedDigest`（生成基线 SHA-256；新增文件为 null）、`sourceRef`（代码提交或评审依据）和 `reason`，同时将最终字节摘要登记到 `files`。新增的 `build.yaml` 等文件也必须入清单。这份记录由代码评审维护，生成器不会自动把未登记差异认定为合法变更。
+
+`--check` 只校验输入；`--verify` 只读核对已有输出：重新渲染生成基线，检查原始输入、内嵌契约、最终文件摘要、文件清单完整性和定制记录。修改文件后仅刷新最终摘要仍会失败，必须说明相对生成基线的改动。缺文件、多文件、来源矛盾均显示具体路径。部署配置含环境路径与凭据设置，不在这份领域资产清单内。检查通过只证明记录一致，不代替业务审核、来源确认、AF lint/replay 或版本发布流程。
+
+本次修复补记已有代码定制，并恢复被改写的原始生成输入及其 provenance；运行规则、知识条目状态、阈值、角色权限、提示词、模块和报告模板保持原样。历史记录以所引用 Git 提交为依据。后续业务变更仍须正常升版，不能把这种历史记录修复用于复用旧版本。
 
 ## 六、财务计算与规则原件迁移补充
 

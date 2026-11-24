@@ -144,7 +144,7 @@ impl Default for ScenarioConfig {
     }
 }
 fn default_scenario_dir() -> String {
-    "scenarios/bank-credit-research".into()
+    crate::composition::default_scenario_dir().into()
 }
 
 #[derive(Debug, Clone, Deserialize)]

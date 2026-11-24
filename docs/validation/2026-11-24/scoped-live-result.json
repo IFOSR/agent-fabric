@@ -1,0 +1,130 @@
+{
+  "task": {
+    "id": "task_9010444ea42a",
+    "status": "DELIVERED",
+    "created_at": "2026-11-24T11:33:01.604Z",
+    "updated_at": "2026-11-24T11:40:58.011Z",
+    "plan_version": 1
+  },
+  "delivery": {
+    "id": "dlv_36688f882174",
+    "form": "answer",
+    "status": "DELIVERED",
+    "delivered_at": "2026-11-24T11:40:55.913Z"
+  },
+  "secondsFromUserMessage": 474.217,
+  "adoptedResults": [
+    {
+      "nodeId": "fin-compare",
+      "resultId": "res_a7f4a5591e49",
+      "reviewState": "ACCEPTED",
+      "revisionOf": "res_4cdc8b2b46a6",
+      "candidateDigest": "befc621f33180333f7590bc0d2f5202524bf1729c3d4e9dd5e96e6f718c49443",
+      "evidenceCount": 12,
+      "claimCount": 49
+    },
+    {
+      "nodeId": "ops-structure",
+      "resultId": "res_96ae9eaf1ec2",
+      "reviewState": "ACCEPTED",
+      "revisionOf": "res_17936b015918",
+      "candidateDigest": "4e25a0f3f46d8360723a5d075cfea6c213529efc27b0b9166148531800fc9e59",
+      "evidenceCount": 16,
+      "claimCount": 60
+    }
+  ],
+  "planVersions": 1,
+  "moduleBindings": 0,
+  "reviews": [
+    {
+      "decision": "accept",
+      "count": 2
+    },
+    {
+      "decision": "rework",
+      "count": 2
+    }
+  ],
+  "tools": [
+    {
+      "tool_name": "af.calculate",
+      "state": "COMPLETED",
+      "count": 40
+    },
+    {
+      "tool_name": "af.calculate",
+      "state": "FAILED",
+      "count": 12
+    },
+    {
+      "tool_name": "af.context_read",
+      "state": "COMPLETED",
+      "count": 36
+    },
+    {
+      "tool_name": "af.delegate",
+      "state": "COMPLETED",
+      "count": 4
+    },
+    {
+      "tool_name": "af.deliver",
+      "state": "COMPLETED",
+      "count": 1
+    },
+    {
+      "tool_name": "af.deliver",
+      "state": "FAILED",
+      "count": 1
+    },
+    {
+      "tool_name": "af.knowledge_read",
+      "state": "COMPLETED",
+      "count": 12
+    },
+    {
+      "tool_name": "af.material_list",
+      "state": "COMPLETED",
+      "count": 5
+    },
+    {
+      "tool_name": "af.material_read",
+      "state": "FAILED",
+      "count": 1
+    },
+    {
+      "tool_name": "af.plan",
+      "state": "COMPLETED",
+      "count": 1
+    },
+    {
+      "tool_name": "af.progress_snapshot",
+      "state": "COMPLETED",
+      "count": 1
+    },
+    {
+      "tool_name": "af.review_result",
+      "state": "COMPLETED",
+      "count": 4
+    },
+    {
+      "tool_name": "af.submit_result",
+      "state": "COMPLETED",
+      "count": 4
+    },
+    {
+      "tool_name": "af.submit_result",
+      "state": "FAILED",
+      "count": 4
+    },
+    {
+      "tool_name": "af.web_fetch",
+      "state": "COMPLETED",
+      "count": 61
+    },
+    {
+      "tool_name": "af.web_search",
+      "state": "COMPLETED",
+      "count": 14
+    }
+  ]
+}

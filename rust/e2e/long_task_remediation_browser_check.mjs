@@ -58,12 +58,11 @@ try {
   };
   const tab = async name => page.locator('button.workspace-tab').filter({hasText:name}).click();
   const shot = async name => page.screenshot({path:path.join(out,name),fullPage:false});
-  const confirmScope = async record => {
-    const checkpoint=page.locator('.card-checkpoint.card-pending');
-    await checkpoint.waitFor({timeout:15000});
-    await checkpoint.getByRole('button',{name:'按此范围执行',exact:true}).click();
-    await checkpoint.waitFor({state:'detached'});
-    record.actions.push('confirm investigation scope via UI');
+  const assertDirectStart = async record => {
+    const snap = await snapshot(record.taskId);
+    assert.ok(!snap.requests.some(r => r.status === 'PENDING' && r.checkpointId === 'scope'),
+      'new requirements must not create a fixed scope confirmation');
+    record.actions.push('requirement starts directly without scope confirmation');
   };
 
   if (phase === 'start') {
@@ -106,14 +105,14 @@ try {
     await page.getByRole('button',{name:'发送',exact:true}).click();
     assert.ok((await sent).ok());
     record.actions.push('send research request via UI');
-    await confirmScope(record);
+    await assertDirectStart(record);
     fs.writeFileSync(caseFile,JSON.stringify(record,null,2));
     await shot('03-case-started.png');
     console.log(JSON.stringify(record,null,2));
   } else if (phase === 'scope') {
     const record=JSON.parse(fs.readFileSync(caseFile,'utf8'));
     await page.goto(`${base}/?task=${record.taskId}`);
-    await confirmScope(record);
+    await assertDirectStart(record);
     fs.writeFileSync(caseFile,JSON.stringify(record,null,2));
     await shot('03-case-started.png');
     console.log(JSON.stringify(record,null,2));
@@ -136,7 +135,7 @@ try {
     await page.getByRole('button',{name:'发送',exact:true}).click();
     assert.ok((await sent).ok());
     record.actions.push('send research request via UI');
-    await confirmScope(record);
+    await assertDirectStart(record);
     fs.writeFileSync(caseFile,JSON.stringify(record,null,2));
     await shot('03-case-started.png');
     console.log(JSON.stringify(record,null,2));

@@ -32,8 +32,7 @@ pub(super) fn failure(issues: Vec<Value>) -> anyhow::Error {
 }
 
 pub(super) fn issue(code: &str, section: &Value, message: impl ToString) -> Value {
-    json!({"code":code,"section":section["key"],"message":message.to_string(),
-        "blocks":["claim","dependent_decisions"],"repairAction":"仅修复本项所指输入、证据或绑定，保留其他草稿"})
+    crate::report::validation_issue(code, section, message)
 }
 
 /// Diagnostics live in the audit log in full. Tool replies are pages of that
@@ -269,22 +268,7 @@ pub(super) fn semantic_issues(section: &Value, findings: &[&Value], body: &str) 
     let aliases = |metric: &str| -> Vec<String> {
         let leaf = metric.rsplit('.').next().unwrap_or(metric);
         let mut out = vec![metric.to_lowercase(), leaf.replace('_', " ").to_lowercase()];
-        let mapped = match leaf {
-            "revenue" | "prior_revenue" => vec!["营业收入", "收入"],
-            "operating_net" => vec!["经营活动现金流", "经营现金流"],
-            "interest_coverage" => vec!["利息保障倍数", "利息覆盖"],
-            "ebitda_margin" => vec!["ebitda", "息税折旧摊销前利润率"],
-            "asset_liability_ratio" => vec!["资产负债率", "负债率"],
-            "net_margin" => vec!["净利率", "净利润率"],
-            "price_change" => vec!["售价", "价格"],
-            "margin_change" => vec!["毛利率"],
-            "payables_days_reduction" => vec!["账期", "应付账款"],
-            "cfo_growth" => vec!["经营现金流", "现金流"],
-            "logistics_cost_ratio" => vec!["履约成本占营业成本", "物流成本占比"],
-            _ if metric.contains("ebitda") => vec!["ebitda", "息税折旧摊销前利润"],
-            _ if metric.starts_with("sensitivity.") => vec!["售价", "价格", "敏感性", "定量敏感性"],
-            _ => Vec::new(),
-        };
+        let mapped = crate::domain::adapter::active().metric_aliases(metric);
         out.extend(mapped.into_iter().map(str::to_lowercase));
         out
     };
@@ -318,7 +302,7 @@ pub(super) fn semantic_issues(section: &Value, findings: &[&Value], body: &str) 
                         .iter()
                         .any(|s| clause.contains(s));
                     let entity = claim["entity"].as_str().unwrap_or("");
-                    let own = ["本公司", "本企业", "本主体", "借款人"]
+                    let own = crate::domain::adapter::active().subject_aliases()
                         .iter()
                         .any(|s| clause.contains(s))
                         || (!entity.is_empty() && clause.contains(entity))
@@ -370,97 +354,14 @@ pub(super) fn semantic_issues(section: &Value, findings: &[&Value], body: &str) 
             && point_label.is_match(label)
         {
             let mut item=issue("OBSERVATION_WINDOW_CONFLICT",section,
-                "月均指标被标成单日/期末时点；必须取得真实同口径月均及来源后更新claim，不能只改表头、用少数周点位代替月均或以准入否决豁免此要求");
+                crate::domain::adapter::business_text(crate::domain::adapter::BusinessText::ObservationWindow));
             item["line"] = json!(line + 1);
             item["excerpt"] = json!(text);
             item["selector"] = json!(refs[0][1].trim());
             out.push(item);
         }
     }
-    let change_magnitude =
-        regex::Regex::new(r"(?:毛利|利润|现金流)(减少|增加)\s*\{\{claim:([^}]+)\}\}").unwrap();
-    for (line, text) in body.lines().enumerate() {
-        for cap in change_magnitude.captures_iter(text) {
-            let Ok(claim) = crate::report::resolve_claim(cap[2].trim(), &claims) else {
-                continue;
-            };
-            let metric = claim["metric"].as_str().unwrap_or("");
-            if metric.starts_with("sensitivity.")
-                && metric.ends_with("_change")
-                && claim["value"].as_f64().is_some_and(|v| v < 0.)
-            {
-                let mut item = issue("SIGNED_CHANGE_AS_MAGNITUDE",section,
-                    "已带负号的情景变化值不能写成增加/减少幅度；使用“变化为”保留原值符号，或先计算有依据的正幅度，避免双重负号");
-                item["line"] = json!(line + 1);
-                item["excerpt"] = json!(&cap[0]);
-                item["selector"] = json!(cap[2].trim());
-                out.push(item);
-            }
-        }
-    }
-    // Only a single growth observation in a table row is unambiguous.
-    // A policy's positive/negative orientation is not a factual trend.
-    let trend = regex::Regex::new(
-        r"(?:投资|资产|收入)(?:仍在|继续|持续|同比|小幅|明显|正在)?(扩张|增长|增加|收缩|下降|减少)",
-    )
-    .unwrap();
-    for (line, text) in body
-        .lines()
-        .enumerate()
-        .filter(|(_, t)| t.trim_start().starts_with('|'))
-    {
-        let refs: Vec<_> = tokens.captures_iter(text).collect();
-        if refs.len() != 1 {
-            continue;
-        }
-        let Ok(claim) = crate::report::resolve_claim(refs[0][1].trim(), &claims) else {
-            continue;
-        };
-        let metric = claim["metric"].as_str().unwrap_or("");
-        let subject = if metric.contains("asset_growth") {
-            "资产"
-        } else if metric.contains("revenue_growth") {
-            "收入"
-        } else if metric.contains("investment") && metric.ends_with("_yoy") {
-            "投资"
-        } else {
-            continue;
-        };
-        if !["percent", "ratio"].contains(&crate::calculation::canonical_unit(
-            claim["unit"].as_str().unwrap_or(""),
-        )) {
-            continue;
-        }
-        let Some(value) = claim["value"].as_f64() else {
-            continue;
-        };
-        // Labels such as “销售收入增长率” name a metric, not an increase.
-        let interpretation = &text[refs[0].get(0).unwrap().end()..];
-        for cap in trend.captures_iter(interpretation) {
-            let phrase = cap.get(0).unwrap();
-            if !phrase.as_str().starts_with(subject) {
-                continue;
-            }
-            let prefix = &interpretation[..phrase.start()];
-            if ["并非", "不是", "不代表", "不能推断", "若", "假设"]
-                .iter()
-                .any(|p| prefix.ends_with(p))
-            {
-                continue;
-            }
-            let rising = ["扩张", "增长", "增加"].contains(&&cap[1]);
-            if (rising && value <= 0.) || (!rising && value >= 0.) {
-                let mut item = issue("GROWTH_DIRECTION_CONFLICT", section,
-                    "同一行增长率与文字方向相反；请按已核实增长率重核变化及业务影响，不要将指标评分方向当成实际增减方向");
-                item["line"] = json!(line + 1);
-                item["excerpt"] = json!(text);
-                item["selector"] = json!(refs[0][1].trim());
-                item["value"] = json!(value);
-                item["period"] = claim["period"].clone();
-                out.push(item);
-            }
-        }
-    }
+    out.extend(crate::domain::adapter::active().metric_interpretation_issues(section, &claims, body));
     // Check explicit like-for-like changes, not free-form sentiment. Both
     // operands must resolve to the same metric/entity/scope/unit. A citation
     // does not make a reversed time order or increase/decrease claim correct.
@@ -605,15 +506,12 @@ pub(super) fn semantic_issues(section: &Value, findings: &[&Value], body: &str) 
         }
         // A confirmed assumption does not establish a calculated result, nor
         // prove that unrelated payment records have been obtained.
-        if metric.starts_with("sensitivity.assumptions.") && !body.contains(metric) {
+        if crate::domain::adapter::active().is_assumption(metric) && !body.contains(metric) {
             continue;
         }
         let names = aliases(metric);
         if let Some((line, excerpt)) = nearby_pending(&pending_words, &names, &claim) {
-            let code = if metric.starts_with("sensitivity.")
-                || claim
-                    .get("derivation")
-                    .is_some_and(|v| v["ruleId"].as_str().unwrap_or("").contains("SENS"))
+            let code = if crate::domain::adapter::active().is_sensitivity_claim(claim)
             {
                 "SENSITIVITY_RESULT_WRITTEN_AS_PENDING"
             } else {
@@ -666,41 +564,12 @@ pub(super) fn presentation_issues(section: &Value, findings: &[&Value], body: &s
             "已带 % 的比例即使后接证据引用，也不能再追加百分点。",
         ));
     }
-    let claims = crate::report::claims(findings);
-    for claim in claims {
-        let metric = claim["metric"].as_str().unwrap_or("");
-        if !(metric.starts_with("sensitivity.assumptions.price_change")
-            || metric.starts_with("sensitivity.price."))
-        {
-            continue;
-        }
-        let has_price_conflict = body
-            .split(|ch| matches!(ch, '。' | '！' | '？' | '；' | ';' | '\n' | '|'))
-            .any(|clause| {
-                (clause.contains("售价") || clause.contains("价格"))
-                    && clause.contains("百分点")
-                    && !["毛利率", "利润率", "占比", "负债率"]
-                        .iter()
-                        .any(|ratio| clause.contains(ratio))
-            });
-        if has_price_conflict {
-            let mut item = issue(
-                "PRICE_CHANGE_UNIT_CONFLICT",
-                section,
-                "售价变化是价格比例，应使用“百分之X”或“X%”；“百分点”只用于比例相减。",
-            );
-            item["metric"] = json!(metric);
-            item["findingId"] = claim["_reportFindingId"].clone();
-            out.push(item);
-        }
-    }
+    out.extend(crate::domain::adapter::active().presentation_issues(section, findings, body));
     for item in &mut out {
         let code = item["code"].as_str().unwrap_or("");
         if let Some((line, text)) = body.lines().enumerate().find(|(_, text)| {
             text.contains("百分点")
-                && (code != "PRICE_CHANGE_UNIT_CONFLICT"
-                    || text.contains("售价")
-                    || text.contains("价格"))
+                && (crate::domain::adapter::active().matches_issue_excerpt(code, text))
         }) {
             item["line"] = json!(line + 1);
             item["excerpt"] = json!(text.trim().chars().take(500).collect::<String>());
@@ -1191,7 +1060,7 @@ pub(super) fn validation_decision_request(
             "报告中的比例或单位表述不一致，需要按已核验口径修正。"
         }
         "REPORT_METRIC_COVERAGE_MISSING" => {
-            "授信结论已有依据，但完整报告仍缺少必需的数据或测算。请补充下列资料或明确可采用的口径，答复后继续相关章节。"
+            crate::domain::adapter::business_text(crate::domain::adapter::BusinessText::MissingCoverage)
         }
         _ => first["message"].as_str().unwrap_or("报告预检仍未通过"),
     };
@@ -1215,7 +1084,7 @@ pub(super) fn validation_decision_request(
         "接受本项限制并生成受限研究结果".to_string(),
     ];
     let impact_label = if impact == "formal_decision" {
-        "正式授信结论与发布"
+        crate::domain::adapter::business_text(crate::domain::adapter::BusinessText::FormalImpact)
     } else {
         "相关章节"
     };
@@ -1337,4 +1206,20 @@ pub(super) fn compensate(state: &AppState, id: &ExecIdentity) -> Result<bool> {
     args["expectedCandidateDigest"] = identity["candidateDigest"].clone();
     render(state, id, &args)?;
     Ok(true)
+}
+
+#[cfg(test)]
+mod architecture_output_tests {
+    use super::*;
+    #[test]
+    fn frozen_report_diagnostics() {
+        let section=json!({"key":"financial"});
+        let findings=vec![json!({"id":"f","state":"CONFIRMED","claims":[
+            {"metric":"financials.income.revenue","value":123.0,"unit":"cny","period":"2025","scope":"consolidated","entity":"company","evidenceId":"ev"},
+            {"metric":"sensitivity.assumptions.price_change","value":-0.05,"unit":"ratio","period":"2025","scope":"consolidated","entity":"company","evidenceId":"ev"}
+        ]})];
+        let refs:Vec<_>=findings.iter().collect();
+        let outputs:Vec<_>=["2025年营业收入尚未取得。", "2025年营业收入已核实；公司登记材料待补证。", "售价下降5个百分点。", "毛利率下降5个百分点。", "同比变化5%[证据1]个百分点。", "售价变化已测算，后续补做定量敏感性分析。"].iter().map(|body|json!({"body":body,"semantic":semantic_issues(&section,&refs,body),"presentation":presentation_issues(&section,&refs,body)})).collect();
+        crate::architecture_equivalence_tests::snapshot("report-diagnostics",json!(outputs));
+    }
 }

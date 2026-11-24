@@ -1,0 +1,114 @@
+{
+  "numbers": [
+    {
+      "claim": {
+        "metric": "financials.cashflow.operating_net",
+        "unit": "cny",
+        "value": -4724978931.84
+      },
+      "display": [
+        -47.249789318400005,
+        "亿元"
+      ],
+      "text": "-47.2498亿元"
+    },
+    {
+      "claim": {
+        "metric": "financials.asset_liability_ratio.latest",
+        "unit": "ratio",
+        "value": 0.6443
+      },
+      "display": [
+        64.42999999999999,
+        "%"
+      ],
+      "text": "64.43%"
+    },
+    {
+      "claim": {
+        "metric": "financials.interest_coverage",
+        "unit": "times",
+        "value": -3.0302
+      },
+      "display": [
+        -3.0302,
+        "倍"
+      ],
+      "text": "-3.0302倍"
+    },
+    {
+      "claim": {
+        "metric": "sensitivity.assumptions.margin_change",
+        "unit": "ratio",
+        "value": -0.05
+      },
+      "display": [
+        -5.0,
+        "个百分点"
+      ],
+      "text": "-5个百分点"
+    },
+    {
+      "claim": {
+        "metric": "sensitivity.assumptions.price_change",
+        "unit": "ratio",
+        "value": -0.05
+      },
+      "display": [
+        -5.0,
+        "%"
+      ],
+      "text": "-5%"
+    },
+    {
+      "claim": {
+        "metric": "financials.metrics.inventory_turnover.latest",
+        "unit": "times",
+        "value": 4.99
+      },
+      "display": [
+        4.99,
+        "次/年"
+      ],
+      "text": "4.99次/年"
+    },
+    {
+      "claim": {
+        "metric": "score.total",
+        "unit": "point",
+        "value": 75.0
+      },
+      "display": [
+        75.0,
+        "分"
+      ],
+      "text": "75分"
+    },
+    {
+      "claim": {
+        "metric": "coldchain.temperature.max",
+        "unit": "celsius",
+        "value": 8.0
+      },
+      "display": [
+        8.0,
+        "°C"
+      ],
+      "text": "8°C"
+    }
+  ],
+  "options": [
+    {
+      "content": "- ≤70分：禁止准入\n- 71-85分：有条件准入\n- ≥86分：优先准入",
+      "key": "excel",
+      "source": "光伏滤网规则更新-0413.xlsx / 模型框架 B9:E20；补充规则-to殷总20260427.xlsx / 合规准入规则 C5:C27; IFOSR/credit-agent@24f13cea44b12216e359092ed28420886bae7cc5",
+      "title": "Excel 原件 · 综合评分区间"
+    },
+    {
+      "content": "- ≥ 90：优先\n- 75 < 分数 < 90：有条件\n- ≤ 75：不通过",
+      "key": "reference",
+      "source": "授信准入分级整理规则（待银行确认）",
+      "title": "参考实现 · 准入分级判定"
+    }
+  ]
+}

@@ -506,7 +506,7 @@ pub fn overview(db: &Db, task: &str, version: Option<&str>, users: &[UserConfig]
         });
     }
     Ok(
-        json!({"cursor":scope.upper,"historical":scope.historical,"at":scope.at,"startedAt":task_row["created_at"],"taskTitle":task_row["title"],"delivery":delivery["selected"],"versions":delivery["versions"],"sectionCount":list(&delivery["sections"]).len(),"reviewedCount":reviewed,"limitedSections":limitations,"missingCount":missing.len(),"attention":attention,"eventCount":event_count,"keyCount":key_count,"actors":actors,"recordNote":"验收与引用记录的存在性已核对；材料内容、授权范围和业务判断请结合对应原文核查。"}),
+        json!({"cursor":scope.upper,"historical":scope.historical,"at":scope.at,"startedAt":task_row["created_at"],"taskTitle":task_row["title"],"delivery":delivery["selected"],"versions":delivery["versions"],"outcomeCount":list(&delivery["versions"]).iter().filter_map(|v|v["seriesId"].as_str().map(str::to_owned)).collect::<std::collections::BTreeSet<_>>().len(),"deliveryCount":list(&delivery["versions"]).len(),"sectionCount":list(&delivery["sections"]).len(),"reviewedCount":reviewed,"limitedSections":limitations,"missingCount":missing.len(),"attention":attention,"eventCount":event_count,"keyCount":key_count,"actors":actors,"recordNote":"验收与引用记录的存在性已核对；材料内容、授权范围和业务判断请结合对应原文核查。"}),
     )
 }
 

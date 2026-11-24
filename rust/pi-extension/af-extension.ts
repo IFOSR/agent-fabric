@@ -371,7 +371,8 @@ export default function afExtension(pi: PiLike) {
       async execute(toolCallId: string, params: any) {
         if (ALLOWED.length > 0 && !ALLOWED.includes(name)) throw new Error(`tool ${name} is not enabled`);
         try {
-          const response = await postJson(`/tools/${callName}`, { toolCallId, args: params ?? {} });
+          const args = name === 'af_plan' ? { ...params, workProtocol: 'scoped-v1' } : params ?? {};
+          const response = await postJson(`/tools/${callName}`, { toolCallId, args });
           return result(response.result);
         } catch (error: any) {
           if (error?.details && error?.code === 'REPORT_VALIDATION_FAILED') {
@@ -383,7 +384,7 @@ export default function afExtension(pi: PiLike) {
     });
   };
 
-  define('af_plan', '主 Agent 提交业务任务 DAG。每个节点委派给专业角色；有匹配角色时优先，无匹配时交构建指定的兜底角色。主 Agent 不能自做或接管。写明分派理由、输入、依赖和验收标准，moduleId 自动绑定冻结标准。', Type.Object({
+  define('af_plan', '主 Agent 按用户问题拆解工作，不按完整领域模板扩展范围。局部问答用 focused 与问题专属 standards，通常不填 moduleId；仍使用相关领域知识、公式和证据校验。仅用户要求完整模块评价时才用 moduleId 引入整套标准。不能为交付形式错误扩展任务，也不能为局部修订重规划已验收节点。每个节点委派专业或兜底角色，主 Agent 验收。', Type.Object({
     deliveryScope: Type.Optional(Type.Union([Type.Literal('full'), Type.Literal('focused')], { description: '默认 full：完整构建的模块全部落实；局部问答/计算选择 focused，不能据此缩减已承诺报告' })),
     scopeReason: Type.Optional(Type.String({ description: 'focused 必填：本次用户目标及限定范围，写入任务契约' })),
     nodes: Type.Array(Type.Object({
@@ -462,8 +463,13 @@ export default function afExtension(pi: PiLike) {
     allowText: Type.Optional(Type.Boolean()), factKey: Type.Optional(Type.String()),
     kind: Type.Optional(Type.String()), title: Type.Optional(Type.String()),
   }));
-  define('af_submit_result', '提交子执行结果并等待主 Agent 验收。必须按任务下发的当前契约逐项回应 standardResponses（met 绑定真实 finding/证据/文件或结果原文；指标引用已确认 claim 或实际证据，覆盖是否充分交主 Agent 审核；not_applicable 说明依据）；契约被重规划替代后旧执行不能再提交。未满足项也可提交待审，必须如实说明原因和影响；提交不等于通过或授权缩减范围。期间/口径文字、回应释义由主 Agent 结合冻结证据语义审核，不为内部表达差异向用户索要授权。content 是模块最终发布载荷（body/tables/charts/data/checks），正文数字必须来自已确认 claim；allowedLiterals 仅接受带出处的日期/时间/编号对象，不接受业务语句。已有 af_calculate/af_finding_commit 结论通过 findingRefs 引用本执行 CONFIRMED findingId，不重写 claims/derivation。findings 仅提交新增结论：数字放 claims，服务端重新核算。summary 简明，未完成项放 unresolved。', Type.Object({
+  define('af_submit_result', '返工必须读取原稿和最新退回意见，使用 revision 提交局部补丁，不传 content，不重写全文；未被退回的标准回应、正文、表格和来源由服务端继承。提交子执行结果并等待主 Agent 验收。必须按任务下发的当前契约逐项回应 standardResponses（met 绑定真实 finding/证据/文件或结果原文；指标引用已确认 claim 或实际证据，覆盖是否充分交主 Agent 审核；not_applicable 说明依据）；契约被重规划替代后旧执行不能再提交。未满足项也可提交待审，必须如实说明原因和影响；提交不等于通过或授权缩减范围。期间/口径文字、回应释义由主 Agent 结合冻结证据语义审核，不为内部表达差异向用户索要授权。content 是模块最终发布载荷（body/tables/charts/data/checks），正文数字必须来自已确认 claim；allowedLiterals 仅接受带出处的日期/时间/编号对象，不接受业务语句。已有 af_calculate/af_finding_commit 结论通过 findingRefs 引用本执行 CONFIRMED findingId，不重写 claims/derivation。findings 仅提交新增结论：数字放 claims，服务端重新核算。summary 简明，未完成项放 unresolved。', Type.Object({
     summary: Type.String(),
+    revision: Type.Optional(Type.Object({
+      baseResultId: Type.String(), candidateDigest: Type.String(),
+      changes: Type.Array(Type.Object({item: Type.Integer({minimum:0}),target: Type.Integer({minimum:0}),value:Type.Any()}), {description:'item 为最新 reworkItems 下标，target 为该项 editTargets 下标；仅传修改后 value。其余内容继承原稿，无需改正文可传空数组'}),
+      findingReplacements: Type.Optional(Type.Array(Type.Object({from:Type.String(),to:Type.String()}),{description:'只替换退回标准使用的错误结论，to 为已核实的新 findingId；其他来源自动保留'})),
+    })),
     limitedReason: Type.Optional(Type.String({ description: '用户已明确授权限定范围时必填；说明授权来源、未满足标准、资料限制和交付影响。仅用于受限研究结果，不得视为完整通过' })),
     content: Type.Optional(Type.Record(Type.String(), Type.Any(), { description: '模块最终内容：body、tables、charts、data、checks；allowedLiterals 仅用于带 source/evidenceId 的日期/时间/编号对象（type=date|time|identifier|code，时间 HH:MM[:SS]，支持普通/新能源车牌）' })),
     standardResponses: Type.Optional(Type.Array(Type.Object({
@@ -475,7 +481,7 @@ export default function afExtension(pi: PiLike) {
       artifactRefs: Type.Optional(Type.Array(Type.String(), { description: '本任务已存在的交付文件 id' })),
       quote: Type.Optional(Type.String({ description: '本次结果的一段真实原文（不少于 8 字），必须出现在 summary 或引用结论中' })),
       note: Type.Optional(Type.String({ description: 'not_met / not_applicable 必须说明原因与依据' })),
-    }), { description: '逐项回应任务标准；met 必须绑定真实交付（finding/证据/文件/真实原文），必需标准不得遗漏或以 not_met 提交' })),
+    }), { description: '逐项回应任务标准；met 必须绑定真实交付（finding/证据/文件/真实原文），初次提交必需标准不得遗漏，未满足项如实标 not_met；revision 时仅传退回标准的更新，其余自动继承' })),
     findingRefs: Type.Optional(Type.Array(Type.String(), { description: '本任务、本执行已保存且 CONFIRMED 的 findingId；完整计算链由服务端关联' })),
     findings: Type.Optional(Type.Array(Type.Object({
       key: Type.String(), title: Type.String(), statement: Type.String(),
@@ -504,6 +510,12 @@ export default function afExtension(pi: PiLike) {
       issue: Type.String({ description: '问题依据：与标准/数据/依赖的哪一点不符' }),
       expectedChange: Type.String({ description: '预期修改结果' }),
       keep: Type.Optional(Type.String({ description: '需保留的已合格内容' })),
+      editTargets: Type.Optional(Type.Array(Type.Object({
+        path:Type.String({description:'content 内 JSON Pointer，如 /body、/tables/0/rows/2/1；不能指向整个 content'}),
+        quote:Type.Optional(Type.String({description:'授权修订的唯一原文片段；其他段落原样保留'})),
+        before:Type.Optional(Type.Any({description:'结构化单元格的原值；不可整表替换'})),
+        append:Type.Optional(Type.Boolean({description:'只需补充时为 true，在该字符串/数组末尾追加，不删除原文'})),
+      }),{description:'新契约退回必填：逐项圈定可改位置，按原文定位；不能笼统授权全文重写。仅补证/回应可给正文追加位置，提交可用空 changes'})),
     }), { description: 'rework 时必须提供；退回原责任方修订并重新提交' })),
   }));
   define('af_web_search', '公网检索（默认 DeepSeek 搜索 API，失败回退 HTML 引擎）。query, limit?, oriQuestion?。返回 engine、results[title,url,snippet,summary?,siteName?,date?,authority?,rerankScore?]。结果不是证据，需 web_fetch 或材料引用。', Type.Object({
@@ -545,6 +557,7 @@ export default function afExtension(pi: PiLike) {
     receipt: Type.Optional(Type.Object({ toolCallId: Type.String(), effect: Type.Optional(Type.String()) }, { description: '领域操作的实际回执；必须是本任务已完成的 plugin_call' })),
     effect: Type.Optional(Type.String({ description: '本次操作要求的业务效果（read/write/...），必须与回执一致' })),
     resultIds: Type.Optional(Type.Array(Type.String(), { description: '采用的已验收/已核验模块结果 ID；必须是当前适用版本' })),
+    revisionOf: Type.Optional(Type.String({ description: '仅修订已有成果时填写本任务该成果最新 deliverableId；独立的新问题不填，不因交付形式相同而替换旧答复。' })),
     sections: Type.Optional(Type.Array(Type.Object({
       title: Type.String(),
       resultIds: Type.Array(Type.String()),

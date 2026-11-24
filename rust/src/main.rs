@@ -6,12 +6,16 @@ mod auth;
 mod calculation;
 mod candidate;
 mod config;
+mod composition;
+mod deployment;
+mod verticals;
 mod db;
 mod decision;
 mod deletion;
 mod delivery;
 mod delivery_view;
 mod dispatch;
+mod execution_history;
 mod domain;
 mod error;
 mod materials;
@@ -175,6 +179,7 @@ mod clap_lite {
         pub data_dir: Option<String>,
         pub port: Option<u16>,
         pub validate_only: bool,
+        pub bundle_dir: Option<String>,
         pub help: bool,
         pub new_scenario: Option<String>,
         pub name: Option<String>,
@@ -196,6 +201,7 @@ mod clap_lite {
                     "--data-dir" => out.data_dir = args.next(),
                     "--port" | "-p" => out.port = args.next().and_then(|v| v.parse().ok()),
                     "--validate" => out.validate_only = true,
+                    "--bundle" => out.bundle_dir = args.next(),
                     "--help" | "-h" => out.help = true,
                     other if other.starts_with("--config=") => {
                         out.config = Some(other["--config=".len()..].to_string())
@@ -240,7 +246,7 @@ async fn main() -> Result<()> {
     if args.help {
         println!(
             "af-server (Rust rewrite)\n\n\
-             Usage: af-server [--config deploy/af.config.yaml] [--data-dir var-rust] [--port 8901] [--validate]\n\n\
+             Usage: af-server [--config deploy/af.config.yaml] [--data-dir var-rust] [--port 8901] [--validate] [--bundle OUTPUT_DIR]\n\n\
              The server exposes the same REST/SSE API as the TypeScript AF server and serves the built workbench."
         );
         return Ok(());
@@ -276,6 +282,11 @@ async fn main() -> Result<()> {
     }
 
     let mut config = config::load_config(args.config.as_deref(), args.data_dir.as_deref())?;
+    if let Some(output) = args.bundle_dir.as_deref() {
+        let manifest = deployment::bundle(&config, std::path::Path::new(output))?;
+        println!("{}", serde_json::to_string_pretty(&manifest)?);
+        return Ok(());
+    }
     if let Some(port) = args.port {
         config.http.port = port;
     }
@@ -391,3 +402,6 @@ mod data_dir_lock_tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
+
+#[cfg(test)]
+mod architecture_equivalence_tests;

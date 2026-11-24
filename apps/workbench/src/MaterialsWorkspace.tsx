@@ -118,7 +118,7 @@ type Detail = {
   notices: string[];
 };
 const usageLabels: Record<string, string> = {
-  adopted: "当前交付采用",
+  adopted: "任务成果采用",
   analysis: "分析中有引用",
   history: "仅历史结论引用",
   unused: "尚无引用记录",
@@ -258,7 +258,7 @@ export function MaterialsWorkspace({
         <header className="materials-page-head">
           <div>
             <h2>材料</h2>
-            <p>管理任务原件、补充材料，核对实际采用的内容和版本。</p>
+            <p>汇总整个任务的原件与补充材料，保留历次版本，核对各份成果实际采用的内容。</p>
           </div>
           <div className="option-row">
             <button className="link" onClick={() => onDelivery()}>
@@ -289,7 +289,7 @@ export function MaterialsWorkspace({
                     .filter((c) => c.usage === "adopted")
                     .reduce((n, c) => n + c.count, 0)}
                 </strong>
-                <span>份被当前交付采用</span>
+                <span>份被任务成果采用</span>
               </div>
               <div>
                 <strong>
@@ -310,7 +310,7 @@ export function MaterialsWorkspace({
             </section>
             {data.delivery ? (
               <p className="materials-scope">
-                采用状态对应：
+                采用状态汇总本任务全部交付及历史版本。最近交付：
                 <button
                   className="link"
                   onClick={() => onDelivery(data.delivery?.id)}
@@ -806,7 +806,7 @@ function MaterialDetail({
                     <span
                       className={`pill tone-${f.current ? "ok" : "neutral"}`}
                     >
-                      {f.current ? "当前交付采用" : "历史交付采用"}
+                      {f.current ? "任务成果采用" : "历史交付采用"}
                     </span>{" "}
                     {f.sections.map((s) => s.title).join("、") ||
                       f.deliveryTitle}{" "}

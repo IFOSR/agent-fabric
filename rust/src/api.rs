@@ -212,6 +212,7 @@ async fn meta(State(state): State<AppState>) -> Json<Value> {
         })
     });
     Json(json!({
+        "implementation": crate::composition::implementation(),
         "projectId": state.config.project_id,
         "scenario": scenario,
         "readiness": readiness.as_ref().map(|r| json!({
@@ -1110,6 +1111,7 @@ async fn create_task(
                 "scenarioRevisionId": revision_id,
                 "scenarioSnapshotId": snapshot_id,
                 "rerunOfTaskId": body.rerun_of_task_id,
+                "implementation": crate::composition::implementation(),
             }),
         )?;
         tx.audit(
@@ -1189,6 +1191,22 @@ async fn delivery_overview(
     })
         .await.map_err(|e| ApiError::internal(e.to_string()))?
         .map_err(|e| if e.to_string().contains("版本不存在") { ApiError::not_found("交付版本不存在") } else { ApiError::internal(e.to_string()) })?;
+    Ok(Json(value))
+}
+
+async fn execution_history(
+    State(state): State<AppState>, headers: HeaderMap, Path(task_id): Path<String>,
+    Query(query): Query<HashMap<String,String>>,
+) -> ApiResult<Json<Value>> {
+    let user = require_user(&state, &headers)?;
+    require_task_perm(&state, &user, &task_id, "view")?;
+    let version = query.get("version").map(|v|v.parse::<i64>().ok().filter(|v|*v>0)
+        .ok_or_else(||ApiError::bad_request("请选择有效的执行记录"))).transpose()?;
+    let value = tokio::task::spawn_blocking(move || match version {
+        Some(version) => crate::execution_history::graph(&state.db,&task_id,version),
+        None => crate::execution_history::index(&state.db,&task_id),
+    }).await.map_err(|e|ApiError::internal(e.to_string()))?
+        .map_err(|e|if e.to_string().contains("不存在"){ApiError::not_found("执行记录不存在")}else{ApiError::internal(e.to_string())})?;
     Ok(Json(value))
 }
 
@@ -3502,6 +3520,7 @@ pub fn router(state: AppState) -> Router {
             get(task_scenario_revisions),
         )
         .route("/api/tasks/{task_id}", get(get_task))
+        .route("/api/tasks/{task_id}/execution-history", get(execution_history))
         .route("/api/tasks/{task_id}/results/{result_id}/preview", get(result_preview))
         .route("/api/tasks/{task_id}/materials/overview", get(materials_overview))
         .route("/api/tasks/{task_id}/materials/{artifact_id}", get(material_detail))

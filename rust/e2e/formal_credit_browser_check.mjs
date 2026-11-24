@@ -39,7 +39,9 @@ try {
     }
     await page.waitForFunction(()=>!document.querySelector('.composer textarea')?.disabled);
     await page.locator('.composer textarea').fill(requirement);await page.getByRole('button',{name:'发送',exact:true}).click();record.actions.push('send full report request via UI');
-    await page.locator('.card-checkpoint.card-pending').getByRole('button',{name:'按此范围执行',exact:true}).click({timeout:30000});record.actions.push('confirm scope via UI');
+    const started = await (await context.request.get(`${base}/api/tasks/${record.taskId}`)).json();
+    assert.ok(!started.requests.some(r => r.status === 'PENDING' && r.checkpointId === 'scope'), 'report requests also start without a fixed scope confirmation');
+    record.actions.push('requirement starts directly without scope confirmation');
     fs.writeFileSync(file,JSON.stringify(record,null,2));
   } else {
     record=JSON.parse(fs.readFileSync(file));await page.goto(`${base}/?task=${record.taskId}`);await page.locator('.chat-layout').waitFor();

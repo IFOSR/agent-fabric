@@ -413,50 +413,7 @@ pub fn verify_source_excerpt(
 }
 
 pub fn display_number(claim: &Value) -> (f64, String) {
-    let value = claim["value"].as_f64().unwrap_or(0.0);
-    let metric = claim["metric"].as_str().unwrap_or("");
-    let unit = canonical_unit(claim["unit"].as_str().unwrap_or(""));
-    let percent = [
-        "margin",
-        "asset_liability_ratio",
-        "debt_ratio",
-        "equity_ratio",
-        "concentration",
-        "share",
-        "utilization",
-        "roe",
-        "roa",
-        "logistics_cost_ratio",
-        "cash_current_liabilities_ratio",
-        "asset_cash_return",
-        "sensitivity.assumptions",
-    ]
-    .iter()
-    .any(|s| metric.contains(s));
-    match unit {
-        "ratio"
-            if metric == "sensitivity.assumptions.margin_change"
-                || metric == "sensitivity.assumptions.logistics_cost_ratio_change" =>
-        {
-            (value * 100.0, "个百分点".into())
-        }
-        "ratio" if percent => (value * 100.0, "%".into()),
-        "ratio" => (value, "倍（比值）".into()),
-        "percent" | "%" => (value, "%".into()),
-        "times" if metric.contains("_turnover.") => (value, "次/年".into()),
-        "times" | "factor" => (value, "倍".into()),
-        "cny" | "元" => (value / 100_000_000.0, "亿元".into()),
-        "GW" | "gw" => (value, "GW".into()),
-        "days" => (value, "天".into()),
-        "point" if metric.starts_with("score.") => (value, "分".into()),
-        "point" => (value, "点".into()),
-        "celsius" | "°C" | "摄氏度" => (value, "°C".into()),
-        _ if unit.is_empty() => (value, String::new()),
-        _ if unit.chars().all(|c| c.is_ascii_alphabetic() || c == ' ') => {
-            (value, format!(" {}", unit))
-        }
-        _ => (value, unit.to_string()),
-    }
+    crate::domain::adapter::active().display_number(claim)
 }
 pub fn value_text(claim: &Value) -> String {
     let (value, unit) = display_number(claim);
@@ -1236,4 +1193,9 @@ mod tests {
             "隆基绿能年度报告 · 分页 23（东方财富公告镜像）"
         );
     }
+}
+
+pub fn validation_issue(code: &str, section: &Value, message: impl ToString) -> Value {
+    serde_json::json!({"code":code,"section":section["key"],"message":message.to_string(),
+        "blocks":["claim","dependent_decisions"],"repairAction":"仅修复本项所指输入、证据或绑定，保留其他草稿"})
 }

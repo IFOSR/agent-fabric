@@ -23,19 +23,52 @@
     }
   ],
   "files": {
-    "packages/food-cold-chain/knowledge/handbook.md": "f170c0d66c9828317b71b1ec2168410b8c34239c40018895ef0ed07b57ad694e",
-    "packages/food-cold-chain/rules/checks.yaml": "1325bf4f3355f582b78992920614a77f4f3686650b587f08e63c47e5a3ea609c",
-    "packages/food-cold-chain/delivery/report.md": "634e2e252acd51542403f032c0ef9dadc9415d1058cee8079e3da77824b6565b",
+    "packages/food-cold-chain/authority.yaml": "0687ea127e992a3fd4361deda24fe686061262004ba6a4afb45340d2f2290294",
+    "packages/food-cold-chain/build.yaml": "86d0e52050f808b4f6e619e8cb51d1bb48db4bd510ab03e1c1dd590580b850ea",
     "packages/food-cold-chain/delivery/obligations.yaml": "9a26cde0fad287cc91ed179404625444f594223b9c635e9f8929b9603db2eb38",
+    "packages/food-cold-chain/delivery/report.md": "634e2e252acd51542403f032c0ef9dadc9415d1058cee8079e3da77824b6565b",
     "packages/food-cold-chain/fixtures/case-1.json": "dd0af5eb1296e2a59a922f6fb9a65e2543190eef5e90bdb95dc94375d7fc5456",
     "packages/food-cold-chain/fixtures/case-2.json": "aa5726318ef6addfc9a4fd3f6f67cfaae127b0615b568fb55b86109b7e279566",
     "packages/food-cold-chain/fixtures/case-3.json": "d85e65ca55528e2381a6f2ef0813a004669a17a7dc3070cdf280799e10229c25",
-    "packages/food-cold-chain/authority.yaml": "0687ea127e992a3fd4361deda24fe686061262004ba6a4afb45340d2f2290294",
-    "packages/food-cold-chain/package.yaml": "0321a478e68766b44a34373a6d549eafcbb59e21775e8d34b4c1cfe65299ced5",
+    "packages/food-cold-chain/intake.json": "dce50eacabaa4691e5af96a4d607990635486311faa38270ddfb1cb690cdc606",
+    "packages/food-cold-chain/knowledge/handbook.md": "d1e649cd487047bd922dab2ca2cad0be45744b43e874d954a19de9487f420db6",
+    "packages/food-cold-chain/package.yaml": "5d9c74d90bbba32416e4ca7f5eddc391b101828d5631332e658c6c3cdc623e95",
+    "packages/food-cold-chain/rules/checks.yaml": "35fb13e8c3da5b034d6651ccb112a440b9161348785385891f7b47f715577b8a",
+    "scenarios/food-cold-chain/prompts/main.md": "2478755488a3377a13c4dc69fd9a13f1fad7ba657f2f0d8a57adac51ba69c1ee",
     "scenarios/food-cold-chain/prompts/reviewer.md": "d653947b3aae78703f1d8b2f91e52715057dd35044f1cedf6598fd435f378969",
-    "scenarios/food-cold-chain/prompts/main.md": "990e26f87e0d4480667861a1ef3767b605641f1fadcbac37df15395f3fd79c4c",
-    "scenarios/food-cold-chain/templates/report.md": "634e2e252acd51542403f032c0ef9dadc9415d1058cee8079e3da77824b6565b",
-    "scenarios/food-cold-chain/scenario.yaml": "3a4a89b5a6c0764d8114084369bb88ee59a98619a5de710e37dc4d4c7f0641d4",
-    "packages/food-cold-chain/intake.json": "dce50eacabaa4691e5af96a4d607990635486311faa38270ddfb1cb690cdc606"
+    "scenarios/food-cold-chain/scenario.yaml": "c8e2212f9eb8e8850015c1cbac786bddd654500dbc72cb9ab538b75ea03c0bfe",
+    "scenarios/food-cold-chain/templates/report.md": "634e2e252acd51542403f032c0ef9dadc9415d1058cee8079e3da77824b6565b"
+  },
+  "customizations": {
+    "packages/food-cold-chain/build.yaml": {
+      "generatedDigest": null,
+      "sourceRef": "git:37c1f156fe96263570ff7d4c70ad43776eff8959:packages/food-cold-chain/build.yaml",
+      "reason": "在 38e0ce4 引入模块构建契约后补充 sectionKey 和交付小节，保留当前模块、角色、输出类型及提示词。"
+    },
+    "packages/food-cold-chain/knowledge/handbook.md": {
+      "generatedDigest": "f170c0d66c9828317b71b1ec2168410b8c34239c40018895ef0ed07b57ad694e",
+      "sourceRef": "git:38e0ce4461dfe7a10963ebe6c4e351e56828a9a6:packages/food-cold-chain/knowledge/handbook.md",
+      "reason": "历史合成验收样例将知识及构建条目的运行状态设为 confirmed；保留既有状态。原输入仍为 pending，历史提交未登记审核人，此记录不补签审核或代表真实监管批准。内嵌 provenance 已恢复为原始输入记录。"
+    },
+    "packages/food-cold-chain/package.yaml": {
+      "generatedDigest": "0321a478e68766b44a34373a6d549eafcbb59e21775e8d34b4c1cfe65299ced5",
+      "sourceRef": "git:38e0ce4461dfe7a10963ebe6c4e351e56828a9a6:packages/food-cold-chain/package.yaml",
+      "reason": "挂载食品冷链代码定制的 build.yaml，保留既有模块交付方式。"
+    },
+    "packages/food-cold-chain/rules/checks.yaml": {
+      "generatedDigest": "1325bf4f3355f582b78992920614a77f4f3686650b587f08e63c47e5a3ea609c",
+      "sourceRef": "git:38e0ce4461dfe7a10963ebe6c4e351e56828a9a6:packages/food-cold-chain/rules/checks.yaml",
+      "reason": "历史合成验收样例将规则运行状态设为 confirmed；保留既有状态与 8°C 阈值。原输入仍为 pending，历史提交未登记审核人，此记录不补签审核或代表真实监管批准。"
+    },
+    "scenarios/food-cold-chain/prompts/main.md": {
+      "generatedDigest": "990e26f87e0d4480667861a1ef3767b605641f1fadcbac37df15395f3fd79c4c",
+      "sourceRef": "git:37c1f156fe96263570ff7d4c70ad43776eff8959:scenarios/food-cold-chain/prompts/main.md",
+      "reason": "代码定制主 Agent 的专业角色优先分工与验收指令；冷链另含模块化交付和温度记录读取要求，保留现有行为。"
+    },
+    "scenarios/food-cold-chain/scenario.yaml": {
+      "generatedDigest": "3a4a89b5a6c0764d8114084369bb88ee59a98619a5de710e37dc4d4c7f0641d4",
+      "sourceRef": "git:37c1f156fe96263570ff7d4c70ad43776eff8959:scenarios/food-cold-chain/scenario.yaml",
+      "reason": "代码定制角色适用时机和主 Agent 的 af.deliver 权限，保留既有工具授权。"
+    }
   }
 }

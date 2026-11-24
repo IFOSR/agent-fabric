@@ -1,0 +1,66 @@
+{
+  "taskId": "task_9010444ea42a",
+  "baseResultId": "res_4cdc8b2b46a6",
+  "revisedResultId": "res_a7f4a5591e49",
+  "changedContentPaths": [
+    "/body",
+    "/tables/0/rows/7/1",
+    "/tables/0/rows/7/2",
+    "/tables/0/rows/7/3",
+    "/tables/0/rows/7/4"
+  ],
+  "originalBodyPreserved": true,
+  "unreturnedStandardResponsesUnchanged": true,
+  "retainedFrozenFindings": 15,
+  "addedFindings": 1,
+  "retainedFrozenEvidence": 12,
+  "newWebResearchCalls": 0,
+  "revisionTools": [
+    {
+      "tool_name": "af.calculate",
+      "state": "COMPLETED",
+      "n": 1
+    },
+    {
+      "tool_name": "af.context_read",
+      "state": "COMPLETED",
+      "n": 5
+    },
+    {
+      "tool_name": "af.knowledge_read",
+      "state": "COMPLETED",
+      "n": 1
+    },
+    {
+      "tool_name": "af.material_list",
+      "state": "COMPLETED",
+      "n": 1
+    },
+    {
+      "tool_name": "af.submit_result",
+      "state": "COMPLETED",
+      "n": 1
+    }
+  ],
+  "additionalRevision": {
+    "baseResultId": "res_17936b015918",
+    "revisedResultId": "res_96ae9eaf1ec2",
+    "onlyAuthorizedReplacements": true,
+    "unchangedTablesAndOtherContent": true,
+    "unchangedFindingsAndEvidence": true,
+    "unreturnedStandardResponsesUnchanged": true,
+    "newResearchOrCalculationCalls": 0,
+    "revisionTools": [
+      {
+        "tool_name": "af.context_read",
+        "state": "COMPLETED",
+        "n": 3
+      },
+      {
+        "tool_name": "af.submit_result",
+        "state": "COMPLETED",
+        "n": 1
+      }
+    ]
+  }
+}

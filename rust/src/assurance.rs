@@ -344,15 +344,8 @@ pub fn assess(
                     .find(|a| text(a, "obligationId") == o.id)
             })
             .unwrap_or(Value::Null);
-        // A refusal resolves admission, not the report's quantitative coverage.
-        // Coverage below is checked independently, including absent inputs.
-        if declined && !o.metrics.is_empty() && text(&assessment, "status") != "not_applicable" {
-            assessment = json!({"obligationId":o.id,"status":"decision_resolved",
-                "analysis":"按已核验偿债底线作出拒绝决定；本项不用于推导无风险事实或完整评分",
-                "creditImpact":"不得覆盖已触发的偿债否决条件",
-                "nextAction":"本次新增申请拒绝；存量按原合同管理；新的申请另行完整审查",
-                "findingIds":section.map(|s|array(s,"findingIds")).unwrap_or_default(),
-                "resolutionPolicy":decision["policyRef"],"decisionProof":decision["tests"]});
+        if let Some(resolved) = crate::domain::adapter::active().resolve_assessment(&decision, o, &assessment, section) {
+            assessment = resolved;
         }
         let assessment_ids = array(&assessment, "findingIds");
         let bound: Vec<_> = confirmed
@@ -467,10 +460,7 @@ pub fn assess(
                         .iter()
                         .filter(|c| {
                             text(c, "metric") == metric
-                                && (o.section == "industry" || c["entity"] == decision["entity"])
-                                && (!matches!(o.section.as_str(), "financial" | "recommendation")
-                                    || canonical_scope(text(c, "scope"))
-                                        == text(&decision, "scope"))
+                                && crate::domain::adapter::active().matches_decision_scope(o, c, &decision)
                         })
                         .collect();
                     candidates.iter().any(|candidate| {
@@ -723,141 +713,9 @@ pub fn assess(
     json!({"decision":decision,"decisionResolved":counts("decision_resolved"),"schemaVersion":1,"revisionId":effective.revision_id,"configDigest":effective.digest,"packages":effective.domain_packages,"obligationCount":rows.len(),"supported":counts("supported"),"gaps":counts("gap"),"policyPending":counts("policy_pending"),"unaddressed":counts("unaddressed"),"decisionBoundary":if declined{"decision_complete"}else if critical.is_empty(){"human_review_required"}else{"research_only"},"criticalOpenItems":critical,"rows":rows,"errors":errors,"canPublish":errors.is_empty(),"meaning":"履约覆盖表示证据及交付完整性，不等于实质合规、政策授权或业务审批"})
 }
 
-pub fn markdown(assurance: &Value) -> String {
-    if assurance["obligationCount"].as_u64().unwrap_or(0) == 0 {
-        return String::new();
-    }
-    let mut out = String::from("## 业务履约与决策边界\n\n");
-    out.push_str(if assurance["decisionBoundary"]=="research_only" {"**当前仅可作为研究意见。关键取证或政策条件尚未闭环，不形成完整评分、正式准入或审批额度。**\n\n"} else {"**取证与交付清单已完成，仍须人工复核业务判断和审批。**\n\n"});
-    out.push_str("| 必查事项 | 覆盖状态 | 责任方 | 结论影响与下一步 |\n|---|---|---|---|\n");
-    for row in array(assurance, "rows") {
-        let label = match text(&row, "status") {
-            "supported" => "有证据支持，待业务复核",
-            "policy_pending" => "已取证，政策待确认",
-            "gap" => "存在明确缺口",
-            "not_applicable_review" => "申请不适用，待人工确认",
-            "method_not_applicable" => "原值已核实，公式不适用",
-            "decision_resolved" => "已核实并纳入拒绝决策",
-            _ => "尚未完成",
-        };
-        let a = &row["assessment"];
-        let mut detail = if text(a, "reason").is_empty() {
-            format!("{}；{}", text(a, "creditImpact"), text(a, "nextAction"))
-        } else {
-            format!(
-                "{}；{}；{}",
-                text(a, "reason"),
-                text(a, "creditImpact"),
-                text(a, "nextAction")
-            )
-        };
-        if let Some(review) = a["review"].as_object() {
-            for (label, value) in review {
-                if let Some(value) = value.as_str() {
-                    detail.push_str(&format!("；{}：{}", label, value));
-                }
-            }
-        }
-        out.push_str(&format!(
-            "| {} | {} | {} | {} |\n",
-            crate::report::cell(text(&row, "title")),
-            label,
-            crate::report::cell(text(&row, "ownerName")),
-            crate::report::cell(&detail)
-        ));
-    }
-    out.push_str("\n清单按本报告生成时冻结；完整规范出处、知识引用、结论和证据定位见该报告版本的审计记录。覆盖状态不等于业务评级。\n\n");
-    out
-}
-
-pub fn overview(assurance: &Value) -> String {
-    if assurance["obligationCount"].as_u64().unwrap_or(0) == 0 {
-        return String::new();
-    }
-    let mut out=String::from("## 维度概览\n\n| 维度 | 已有证据支持 | 待补证或待确认 | 评分与判断边界 |\n|---|---|---|---|\n");
-    let rows = array(assurance, "rows");
-    for dimension in [
-        "行业风险",
-        "企业经营",
-        "财务健康度",
-        "信用行为",
-        "供应链稳定性",
-    ] {
-        let group: Vec<_> = rows
-            .iter()
-            .filter(|r| r["dimension"] == dimension)
-            .collect();
-        let supported = group
-            .iter()
-            .filter(|r| r["status"] == "supported")
-            .map(|r| text(r, "title"))
-            .collect::<Vec<_>>()
-            .join("、");
-        let open = group
-            .iter()
-            .filter(|r| r["status"] != "supported")
-            .map(|r| text(r, "title"))
-            .collect::<Vec<_>>()
-            .join("、");
-        out.push_str(&format!(
-            "| {dimension} | {} | {} | {} |\n",
-            if supported.is_empty() {
-                "尚无完整覆盖项"
-            } else {
-                &supported
-            },
-            if open.is_empty() {
-                "清单范围内已覆盖"
-            } else {
-                &open
-            },
-            if assurance["decisionBoundary"] == "research_only" {
-                "仅列已核实指标与局部试算，不形成完整维度分数"
-            } else {
-                "已核对交付覆盖，评级与业务审批仍待人工复核"
-            }
-        ));
-    }
-    out.push_str("\n上述为业务取证与交付状态，不是信用评分。各维度结论、趋势、风险成因与管理建议见对应章节。\n\n");
-    out
-}
-
-pub fn policy_markdown(assurance: &Value) -> String {
-    let rows: Vec<_> = array(assurance, "rows")
-        .into_iter()
-        .filter(|r| r["dimension"] == "合规准入")
-        .collect();
-    if rows.is_empty() {
-        return String::new();
-    }
-    let mut out=String::from("### 合规准入逐项核查\n\n| 条款 | 事实核查 | 政策效力 | 依据、影响与下一步 |\n|---|---|---|---|\n");
-    for r in rows {
-        let a = &r["assessment"];
-        let conclusion = match text(a, "conclusion") {
-            "meets" => "证据支持满足",
-            "violates" => "证据支持不满足",
-            "not_applicable" => "申请不适用，待复核",
-            _ => "未核实",
-        };
-        out.push_str(&format!(
-            "| {} | {} | {} | {} |\n",
-            crate::report::cell(text(&r, "title")),
-            conclusion,
-            if r["policyPending"] == true {
-                "待授权确认"
-            } else {
-                "按任务冻结版本"
-            },
-            crate::report::cell(&format!(
-                "{}；{}",
-                text(a, "analysis"),
-                text(a, "nextAction")
-            ))
-        ));
-    }
-    out.push_str("\n事实核查与政策效力分别记录；未知不按通过处理，满足某条正面条件也不覆盖否决项或替代正式准入。\n\n");
-    out
-}
+pub fn markdown(assurance: &Value) -> String { crate::domain::adapter::active().assurance_markdown(assurance) }
+pub fn overview(assurance: &Value) -> String { crate::domain::adapter::active().assurance_overview(assurance) }
+pub fn policy_markdown(assurance: &Value) -> String { crate::domain::adapter::active().policy_markdown(assurance) }
 
 #[cfg(test)]
 mod tests {

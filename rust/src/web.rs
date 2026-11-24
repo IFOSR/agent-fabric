@@ -1074,38 +1074,6 @@ pub fn excerpt(text: &str, query: &str, max_chars: usize) -> String {
         .collect()
 }
 
-pub fn query_from_brief(brief: &str) -> String {
-    let year = Regex::new(r"20\d{2}")
-        .ok()
-        .and_then(|re| re.find(brief).map(|m| m.as_str().to_string()))
-        .unwrap_or_else(|| "2025".to_string());
-    let base = if brief.contains("新能源") || brief.contains("能源") {
-        "新能源行业".to_string()
-    } else if brief.contains("光伏") {
-        "光伏行业".to_string()
-    } else if brief.contains("储能") {
-        "储能行业".to_string()
-    } else if brief.contains("风电") {
-        "风电行业".to_string()
-    } else {
-        let cleaned = brief
-            .replace("银行信贷", " ")
-            .replace("信贷", " ")
-            .replace("视角", " ")
-            .replace("分析", " ")
-            .replace("的情况", " ")
-            .replace("请", " ")
-            .replace("从", " ");
-        let cleaned = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
-        if cleaned.is_empty() {
-            "行业".to_string()
-        } else {
-            cleaned.chars().take(40).collect()
-        }
-    };
-    format!("{} {} 发展 报告 数据 官网", base, year)
-}
-
 #[cfg(test)]
 mod tests {
     use super::decode_html_bytes;

@@ -1,0 +1,77 @@
+[
+  {
+    "body": "2025年营业收入尚未取得。",
+    "presentation": [],
+    "semantic": [
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "code": "CONFIRMED_CLAIM_WRITTEN_AS_UNAVAILABLE",
+        "excerpt": "2025年营业收入尚未取得",
+        "findingId": "f",
+        "line": 1,
+        "message": "已确认指标 financials.income.revenue 已绑定当前章节，但正文仍使用未取得、待测算或待核实措辞；请改为引用当前结论，或明确指向另一个未确认指标。",
+        "metric": "financials.income.revenue",
+        "period": "2025",
+        "repairAction": "删除状态倒退措辞并保留 claim 占位符；若确有缺口，绑定对应 unavailable/pending 指标",
+        "scope": "consolidated",
+        "section": "financial"
+      }
+    ]
+  },
+  {
+    "body": "2025年营业收入已核实；公司登记材料待补证。",
+    "presentation": [],
+    "semantic": []
+  },
+  {
+    "body": "售价下降5个百分点。",
+    "presentation": [
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "code": "PRICE_CHANGE_UNIT_CONFLICT",
+        "excerpt": "售价下降5个百分点。",
+        "findingId": "f",
+        "line": 1,
+        "message": "售价变化是价格比例，应使用“百分之X”或“X%”；“百分点”只用于比例相减。",
+        "metric": "sensitivity.assumptions.price_change",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial"
+      }
+    ],
+    "semantic": []
+  },
+  {
+    "body": "毛利率下降5个百分点。",
+    "presentation": [],
+    "semantic": []
+  },
+  {
+    "body": "同比变化5%[证据1]个百分点。",
+    "presentation": [
+      {
+        "blocks": [
+          "claim",
+          "dependent_decisions"
+        ],
+        "code": "PERCENT_POINT_UNIT_CONFLICT",
+        "excerpt": "同比变化5%[证据1]个百分点。",
+        "line": 1,
+        "message": "已带 % 的比例即使后接证据引用，也不能再追加百分点。",
+        "repairAction": "仅修复本项所指输入、证据或绑定，保留其他草稿",
+        "section": "financial"
+      }
+    ],
+    "semantic": []
+  },
+  {
+    "body": "售价变化已测算，后续补做定量敏感性分析。",
+    "presentation": [],
+    "semantic": []
+  }
+]

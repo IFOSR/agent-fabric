@@ -36,7 +36,7 @@ try {
  assert.equal(await page.getByRole('button',{name:'确认交付无误'}).count(),0);assert.equal(await page.getByRole('button',{name:'提出修改',exact:true}).count(),0);
  assert.equal(await page.locator('.delivery-report').count(),0);
  await page.locator('.delivery-section-toggle').click();await page.locator('.delivery-finding').waitFor();await page.locator('.delivery-finding>summary').click();await page.getByText('第1版证据原文',{exact:true}).waitFor();assert.equal(await page.getByText('第2版证据原文',{exact:true}).count(),0);
- await page.getByRole('button',{name:'返回当前交付',exact:true}).click();await page.getByRole('heading',{name:'测试报告第2版',exact:true}).waitFor();
+ await page.getByRole('button',{name:'返回本成果最新版',exact:true}).click();await page.getByRole('heading',{name:'测试报告第2版',exact:true}).waitFor();
  // A late historical response must never replace the selected current version.
  delayOld=true;await page.getByLabel('交付版本',{exact:true}).selectOption('v1');
  // The historical response can be cached, so advancing the revision forces a read.

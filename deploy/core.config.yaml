@@ -1,0 +1,9 @@
+# Framework-only template. Customer assembly supplies the scenario and credentials.
+projectId: af
+scenario:
+  dir: scenario
+auth:
+  allowDevLogin: false
+http:
+  host: 127.0.0.1
+  port: 8901

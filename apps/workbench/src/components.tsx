@@ -1,3 +1,4 @@
+import { domainAdapter } from '@af/domain-adapter';
 import { ReportDownload } from './ReportDownload';
 import { Markdown } from './Markdown';
 import { NodeResultContent } from './NodeResultContent';
@@ -49,18 +50,7 @@ const STATUS_LABEL: Record<string, string> = {
   RUNNING_TOOL: '执行中',
 };
 
-const ROLE_LABEL: Record<string, string> = {
-  main: '主 Agent',
-  'company-analyst': '公司分析 Agent',
-  'industry-analyst': '行业分析 Agent',
-  'financial-analyst': '财务分析 Agent',
-  'risk-analyst': '风险分析 Agent',
-  'operations-analyst': '经营与供应链 Agent',
-  'credit-generalist': '授信分析 Agent',
-  financial: '财务 Agent',
-  'business-risk': '经营风险 Agent',
-  user: '用户',
-};
+const ROLE_LABEL: Record<string, string> = { main: '主 Agent', user: '用户', ...domainAdapter.roleLabels };
 
 const TOOL_LABEL: Record<string, string> = {
   'af.plan': '提交任务图',
@@ -525,11 +515,11 @@ export function PlanGraph({
       <section className="work-overview" aria-label="任务进展">
         <div><span className="work-overview-label">任务进展</span><h3>{done.length} / {workNodes.length} 个步骤已完成</h3>
           <p>{['STOPPED','STOPPING'].includes(snap.task.status) ? '任务已停止，已有成果保留。'
-            : done.length === workNodes.length ? review ? '分析成果已完成，报告状态见上方。' : '各步骤已完成，等待汇总交付。'
+            : done.length === workNodes.length ? review ? '分析成果已完成，报告状态见上方。' : snap.historicalGraph ? '所选执行记录中的步骤已完成。' : '各步骤已完成，等待汇总交付。'
             : working.length ? `正在进行：${working.map(n => n.title).join('、')}`
             : mainActive ? '正在协调任务、验收成果或汇总报告。' : '查看下方步骤，了解等待原因和下一步。'}</p>
         </div>
-        {pending.length > 0 && <button className="btn primary" onClick={onQuestions}>需要你处理 {pending.length} 项</button>}
+        {pending.length > 0 && (snap.historicalGraph ? <span className="hint">当时有 {pending.length} 项待答复</span> : <button className="btn primary" onClick={onQuestions}>需要你处理 {pending.length} 项</button>)}
       </section>
       {attention.length > 0 && <div className="work-attention" aria-label="需要关注的步骤">
         <strong>需要关注</strong>{attention.map(node => <button className="work-attention-item" key={node.nodeId} onClick={() => setSelected(node.nodeId)}><span>{node.title}</span><span>{clip(workDescription(snap,node),100)}</span><span aria-hidden="true">查看 →</span></button>)}
@@ -840,10 +830,10 @@ function NodeDetail({ snap, node, onClose, onQuestions }: {
     : rework ? '按验收意见修订后，重新提交验收。' : '完成本步骤后提交验收。';
   return <section className="node-detail work-detail" id="selected-work-detail" aria-label={`${node.title}详情`}>
     <header className="panel-head"><div><span className="work-overview-label">{roleLabel(node.assignee)}</span><h3>{node.title}</h3></div><div className="work-detail-actions"><span className={`pill tone-${display.tone}`}>{display.label}</span><button className="link" onClick={onClose}>收起</button></div></header>
-    <section className="work-current"><h4>当前情况</h4><p>{description}</p><p className="hint">下一步：{next}</p>
+    <section className="work-current"><h4>{snap.historicalGraph ? '当时情况' : '当前情况'}</h4><p>{description}</p>{!snap.historicalGraph && <p className="hint">下一步：{next}</p>}
       {execution?.runState === 'RUNNING' && execution.progress?.detail && <details><summary>查看最近进展{execution.progress.at ? ` · ${time(execution.progress.at)}` : ''}</summary><Markdown text={execution.progress.detail} /></details>}
     </section>
-    {requests.length > 0 && <section className="work-questions"><h4>需要你处理</h4>{requests.map(r => <div key={r.id}><strong>{r.title}</strong><Markdown text={r.body} /></div>)}<button className="btn primary" onClick={onQuestions}>前往对话处理</button></section>}
+    {requests.length > 0 && <section className="work-questions"><h4>{snap.historicalGraph?'当时待处理的问题':'需要你处理'}</h4>{requests.map(r => <div key={r.id}><strong>{r.title}</strong><Markdown text={r.body} /></div>)}{!snap.historicalGraph && <button className="btn primary" onClick={onQuestions}>前往对话处理</button>}</section>}
     {rework && <section className="work-revision"><h4>本次修订</h4>{rework.reworkItems?.length ? rework.reworkItems.map((item,index) => <div key={index}><strong>{item.location || titleFor(item.standardId)}</strong><p>问题：{item.issue}</p><p>修改要求：{item.expectedChange}</p>{item.keep && <p className="hint">保留内容：{item.keep}</p>}</div>) : <Markdown text={rework.feedback || '按验收意见修订，原有成果已保留。'} />}</section>}
     {result ? <section className="work-result"><div className="panel-head"><h4>{accepted && !reviewNeeded ? '工作成果' : '已有成果'}</h4><span className="hint">{reviewNeeded || result.currentApplicable === false ? '历史成果 · 待复核' : accepted ? '已验收' : result.reviewState === 'PENDING' ? '已提交 · 待验收' : '待修订'}</span></div>
       <Markdown text={!expandedSummary && summary.length > 420 ? `${summary.slice(0,420)}…` : summary} />
@@ -1061,8 +1051,8 @@ function PendingCard({
         <div className="decision-overview">
           <p className="decision-summary">{request.validationDecision.summary}</p>
           <dl className="decision-scope">
-            <div><dt>影响范围</dt><dd>{request.validationDecision.decisionImpact === 'formal_decision' ? '正式授信结论与发布' : '相关章节'}</dd></div>
-            <div><dt>涉及章节</dt><dd>{request.validationDecision.affectedSections.map(section => ({ subject: '客户概要', industry: '行业分析', operations: '经营分析', financial: '财务分析', risk: '风险评价', recommendation: '授信建议', sensitivity: '敏感性分析', missing: '资料与限制' }[section] ?? section)).join('、') || '报告'}</dd></div>
+            <div><dt>影响范围</dt><dd>{domainAdapter.validationImpactLabel(request.validationDecision.decisionImpact)}</dd></div>
+            <div><dt>涉及章节</dt><dd>{request.validationDecision.affectedSections.map(section => domainAdapter.sectionLabel(section)).join('、') || '报告'}</dd></div>
           </dl>
           <p className="hint">其他独立工作继续推进。答复后保留已验收结果，恢复相关修订；接受限制仅可形成研究结果。</p>
           <section aria-label="具体问题"><strong>具体问题</strong>

@@ -1,3 +1,4 @@
+import { ExecutionWorkspace } from './ExecutionWorkspace';
 import { ReportDownload } from './ReportDownload';
 import { DeliveryWorkspace } from './DeliveryWorkspace';
 import { AuditWorkspace } from './AuditWorkspace';
@@ -30,7 +31,6 @@ import { mergeMessages } from './conversation';
 import { Icon } from './settings/Icon';
 import {
   ThinkingPanel,
-  PlanGraph,
   RequestCard,
   UsageBar,
   dateTime,
@@ -939,7 +939,7 @@ export default function App() {
 
                     {chatItems.length === 0 && pendingRequests.length === 0 && !latestReport && internalAttention.length === 0 && (
                       <div className="empty chat-empty">
-                        {blockingCheckpoint ? '请先完成范围确认。' : '描述你的需求，或上传材料后让主 Agent 开始。'}
+                        {blockingCheckpoint ? '请先处理待确认事项。' : '描述你的需求，或上传材料后让主 Agent 开始。'}
                       </div>
                     )}
                   </div>
@@ -983,7 +983,7 @@ export default function App() {
                         value={composer}
                         rows={2}
                         disabled={Boolean(blockingCheckpoint)}
-                        placeholder={blockingCheckpoint ? '请先确认调查范围…' : '描述需求、补充要求；输入 @ 可指定子 Agent…'}
+                        placeholder={blockingCheckpoint ? '请先处理上方待确认事项…' : '描述需求、补充要求；输入 @ 可指定子 Agent…'}
                         onChange={(e) => {
                           const value = e.target.value;
                           setComposer(value);
@@ -1035,29 +1035,10 @@ export default function App() {
 
             <AuditWorkspace key={`audit:${session.user.id}:${snap.task.id}`} snap={snap} active={tab === 'audit'} onDelivery={(version,section) => { setAuditDeliveryFocus({taskId:snap.task.id,version:version||'',section,token:Date.now()});setTab('evidence'); }} onExecution={() => setTab('run')} onQuestions={() => setTab('chat')} />
             <MaterialsWorkspace key={`materials:${session.user.id}:${snap.task.id}`} snap={snap} active={tab === 'materials'} onDelivery={(version,section)=>{setAuditDeliveryFocus({taskId:snap.task.id,version:version||'',section,token:Date.now()});setTab('evidence');}} onQuestions={()=>setTab('chat')} onRefresh={()=>scheduleRefresh(snap.task.id)} />
-            {tab === 'run' && snap.view === 'chat' && <div className="empty" role="status">
-              {error ? <button className="btn" onClick={() => scheduleRefresh(taskId!)}>重新加载任务详情</button> : '正在加载任务详情…'}
-            </div>}
-            {tab === 'run' && snap.view !== 'chat' && (
-              <div className="tab-scroll">
-                <div className="tab-inner">
-                  {tab === 'run' && (
-                    <>
-                      <div className="tab-section-head">
-                        <div>
-                          <h2>执行图</h2>
-                          <p>查看任务进展，点击步骤了解当前情况和工作成果。</p>
-                        </div>
-                      </div>
-                      <PlanGraph key={snap.task.id} snap={snap} reviewer={reviewer} onQuestions={() => setTab('chat')}
-                        reviewPanel={<ReportReviewPanel snap={snap} reviewer={reviewer} confirming={confirmingReport} busy={busy || sendingMessage} canOperate={canOperate && showReportReview}
-                          onConfirm={doConfirmReport} onRequestChange={requestReportChange} onEvidence={() => setTab('evidence')} />} />
-                    </>
-                  )}
+            <ExecutionWorkspace key={`execution:${session.user.id}:${snap.task.id}`} snap={snap} active={tab === 'run'} reviewer={reviewer} onQuestions={() => setTab('chat')}
+              reviewPanel={snap.view !== 'chat' && <ReportReviewPanel snap={snap} reviewer={reviewer} confirming={confirmingReport} busy={busy || sendingMessage} canOperate={canOperate && showReportReview}
+                onConfirm={doConfirmReport} onRequestChange={requestReportChange} onEvidence={() => setTab('evidence')} />} />
 
-                </div>
-              </div>
-            )}
           </>
         )}
       </main>
@@ -1254,7 +1235,7 @@ function NewTaskDialog({
         <div className="modal-head">
           <div>
             <h2>新建任务</h2>
-            <p className="hint">创建后，在对话中描述需求、上传材料；系统会先确认调查范围。</p>
+            <p className="hint">创建后，在对话中描述需求或上传材料，Agent 会直接处理；仅在缺少关键信息时向你提问。</p>
           </div>
           <button className="link" onClick={onClose}>关闭</button>
         </div>

@@ -12,7 +12,8 @@
     "forceConsistentCasingInFileNames": true,
     "noEmit": true,
     "declaration": false,
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    "paths": { "@af/domain-adapter": ["./src/verticals/credit/index.ts"] }
   },
   "include": ["src", "vite.config.ts"]
 }

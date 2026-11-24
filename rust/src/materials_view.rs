@@ -38,7 +38,7 @@ fn task_context(conn: &Connection, task: &str) -> Result<(Value, Value, Authorit
 fn delivery(conn: &Connection, task: &str) -> Result<Value> {
     Ok(get_json(conn,"SELECT id,title,status,created_at,artifact_version_id,form FROM deliverables WHERE task_id=? ORDER BY CASE WHEN status='SUPERSEDED' THEN 1 ELSE 0 END,created_at DESC,rowid DESC LIMIT 1",params![task])?.unwrap_or(Value::Null))
 }
-// Only frozen candidate evidence adopted by this delivery qualifies as adopted.
+// Only frozen candidate evidence adopted by a task delivery qualifies as adopted.
 // Rejected/stale findings contribute solely to the separate history count.
 const USAGE: &str = r#"WITH
 adopted AS MATERIALIZED (
@@ -48,7 +48,7 @@ adopted AS MATERIALIZED (
  CROSS JOIN json_each(r.frozen,'$.candidate.evidence') ce
  CROSS JOIN evidence e ON e.id=ce.key AND e.task_id=d.task_id
   AND e.digest=json_extract(ce.value,'$.digest') AND e.authority=json_extract(ce.value,'$.authority')
- WHERE d.task_id=?1 AND d.id=?2
+ WHERE d.task_id=?1 AND (?2='' OR d.id=?2)
 ), finding_use AS (
  SELECT e.material_version_id AS vid,COUNT(DISTINCT CASE WHEN f.state='CONFIRMED' THEN f.id END) AS active_count,
  COUNT(DISTINCT CASE WHEN f.state<>'CONFIRMED' THEN f.id END) AS history_count
@@ -181,11 +181,11 @@ pub fn overview(db: &Db, task: &str, filter: &Filter) -> Result<Value> {
         &format!(
             "{USAGE} SELECT source,usage,COUNT(*) AS count FROM catalogue GROUP BY source,usage"
         ),
-        params![task, did],
+        params![task, ""],
     )?;
     let mut clauses = vec!["1=1"];
     let mut values: Vec<rusqlite::types::Value> =
-        vec![task.to_string().into(), did.to_string().into()];
+        vec![task.to_string().into(), String::new().into()];
     if !filter.source.is_empty() {
         clauses.push("source=?");
         values.push(filter.source.clone().into());
@@ -227,7 +227,6 @@ pub fn overview(db: &Db, task: &str, filter: &Filter) -> Result<Value> {
 pub fn detail(db: &Db, task: &str, artifact: &str, version: Option<&str>) -> Result<Value> {
     let conn = db.read_conn();
     let (_, effective, policy) = task_context(&conn, task)?;
-    let selected = delivery(&conn, task)?;
     let a = get_json(
         &conn,
         "SELECT * FROM artifacts WHERE task_id=? AND id=? AND kind<>'report'",
@@ -245,11 +244,11 @@ pub fn detail(db: &Db, task: &str, artifact: &str, version: Option<&str>) -> Res
         .ok_or_else(|| anyhow!("本材料没有该版本"))?;
     let vid = text(&v["id"]);
     let meta = parsed(&v["meta"]);
-    let usage=get_all_json(&conn,&format!("{USAGE} SELECT v.id,v.version,v.adopted,v.active_count,v.history_count FROM version_use v WHERE v.artifact_id=?3 ORDER BY version DESC"),params![task,text(&selected["id"]),artifact])?;
+    let usage=get_all_json(&conn,&format!("{USAGE} SELECT v.id,v.version,v.adopted,v.active_count,v.history_count FROM version_use v WHERE v.artifact_id=?3 ORDER BY version DESC"),params![task,"",artifact])?;
     let read=get_json(&conn,"SELECT state,error,completed_at,created_at FROM tool_calls WHERE task_id=? AND tool_name IN ('af.material_read','af.material_parse_table') AND json_extract(args,'$.materialVersionId')=? ORDER BY rowid DESC LIMIT 1",params![task,vid])?;
     let mut adopted = Vec::new();
     let mut notices = Vec::new();
-    let refs=get_all_json(&conn,"SELECT DISTINCT r.*,d.id AS delivery_id,d.title AS delivery_title,d.created_at AS delivery_at,d.content AS delivery_content FROM deliverables d,json_each(d.snapshot,'$.adopted') a JOIN execution_results r ON r.id=json_extract(a.value,'$.resultId') AND r.task_id=d.task_id WHERE d.task_id=? AND EXISTS(SELECT 1 FROM json_each(r.frozen,'$.candidate.evidence') ce CROSS JOIN evidence e ON e.id=ce.key AND e.task_id=r.task_id WHERE e.material_version_id=?) ORDER BY d.created_at DESC",params![task,vid])?;
+    let refs=get_all_json(&conn,"SELECT DISTINCT r.*,d.id AS delivery_id,d.status AS delivery_status,d.title AS delivery_title,d.created_at AS delivery_at,d.content AS delivery_content FROM deliverables d,json_each(d.snapshot,'$.adopted') a JOIN execution_results r ON r.id=json_extract(a.value,'$.resultId') AND r.task_id=d.task_id WHERE d.task_id=? AND EXISTS(SELECT 1 FROM json_each(r.frozen,'$.candidate.evidence') ce CROSS JOIN evidence e ON e.id=ce.key AND e.task_id=r.task_id WHERE e.material_version_id=?) ORDER BY d.created_at DESC",params![task,vid])?;
     let mut seen = BTreeSet::new();
     let mut checked = BTreeMap::new();
     for r in refs {
@@ -285,7 +284,7 @@ pub fn detail(db: &Db, task: &str, artifact: &str, version: Option<&str>) -> Res
                     text(&finding["id"]).to_string(),
                 ))
             {
-                adopted.push(json!({"deliveryId":r["delivery_id"],"deliveryTitle":r["delivery_title"],"at":r["delivery_at"],"current":r["delivery_id"]==selected["id"],"statement":finding["statement"],"sections":sections,"quotes":quotes}));
+                adopted.push(json!({"deliveryId":r["delivery_id"],"deliveryTitle":r["delivery_title"],"at":r["delivery_at"],"current":r["delivery_status"]!="SUPERSEDED","statement":finding["statement"],"sections":sections,"quotes":quotes}));
             }
         }
     }
@@ -461,6 +460,13 @@ mod tests {
         assert_eq!(current["items"][0]["version"], 2);
         assert_eq!(current["gaps"].as_array().unwrap().len(), 1);
         assert_eq!(current["gaps"][0]["detail"], "请补充签字页");
+        db.write(|tx| {
+            tx.tx.execute("INSERT INTO deliverables(id,task_id,form,status,title,content,result_refs,snapshot,digest,created_by_execution_id,created_at) VALUES ('independent','t','answer','DELIVERED','另一问题的答复','{}','[]','{}','independent','exec','zz-later')",[])?;
+            Ok(())
+        }).unwrap();
+        let all = overview(&db,"t",&Filter { usage:"adopted".into(),..Default::default() }).unwrap();
+        assert_eq!(all["total"],1,"later independent answer cannot hide earlier adopted materials");
+        assert_eq!(all["items"][0]["adoptedVersions"],json!([1]));
         drop(db);
         std::fs::remove_dir_all(dir).unwrap();
     }

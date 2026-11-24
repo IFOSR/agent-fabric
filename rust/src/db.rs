@@ -923,6 +923,8 @@ impl Db {
         conn.execute_batch(MIGRATIONS)
             .context("schema migrations")?;
         for (table, column, decl) in [
+            ("plan_versions", "source_message_id", "ALTER TABLE plan_versions ADD COLUMN source_message_id TEXT"),
+            ("plan_versions", "graph_snapshot", "ALTER TABLE plan_versions ADD COLUMN graph_snapshot TEXT"),
             (
                 "execution_results",
                 "review_record_id",
@@ -1199,6 +1201,10 @@ impl Db {
                     .with_context(|| format!("add {}.{}", table, column))?;
             }
         }
+        conn.execute_batch("CREATE TRIGGER IF NOT EXISTS plan_graph_snapshot_immutable
+            BEFORE UPDATE OF graph_snapshot ON plan_versions
+            WHEN OLD.graph_snapshot IS NOT NULL AND NEW.graph_snapshot IS NOT OLD.graph_snapshot
+            BEGIN SELECT RAISE(ABORT, 'historical execution graph is immutable'); END;")?;
         backfill_contract_flow(&conn)?;
         backfill_candidate_binding(&conn)?;
         ensure_result_guards(&conn)?;

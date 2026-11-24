@@ -23,19 +23,31 @@
     }
   ],
   "files": {
-    "packages/construction-acceptance/knowledge/handbook.md": "1e996e335fd32312508d7349e68b08335fc275ce75ca30eadac5be2bcb91d86a",
-    "packages/construction-acceptance/rules/checks.yaml": "bfe7cafd27d806a58e3c14325012a5bcad77056b08016f2978689355b646abfe",
-    "packages/construction-acceptance/delivery/report.md": "243726c7b3acf4c40127313d9292588163e82ba7f4b212c60451a024cf0e78d6",
+    "packages/construction-acceptance/authority.yaml": "0687ea127e992a3fd4361deda24fe686061262004ba6a4afb45340d2f2290294",
     "packages/construction-acceptance/delivery/obligations.yaml": "9e23215509e4dd56e73e940d4c4fa90024b00f29380f325b5a934e80d946c1c2",
+    "packages/construction-acceptance/delivery/report.md": "243726c7b3acf4c40127313d9292588163e82ba7f4b212c60451a024cf0e78d6",
     "packages/construction-acceptance/fixtures/case-1.json": "be0187e46fa644ecec08aa636612ffe641d35da74daf006d1ed55cfd2dd60114",
     "packages/construction-acceptance/fixtures/case-2.json": "e964d24ff60e13194dfd6008e85ddc0b36ed04f6f844f447eb6805d753d71ead",
     "packages/construction-acceptance/fixtures/case-3.json": "b3570c92a42cc72d55bcf307a213e9f3dd60776d44a8816de284b79ed718fa5e",
-    "packages/construction-acceptance/authority.yaml": "0687ea127e992a3fd4361deda24fe686061262004ba6a4afb45340d2f2290294",
+    "packages/construction-acceptance/intake.json": "f17c47b5c1a9670d7e63f5a6f4170a94444cd743376791da97df55651b9e35df",
+    "packages/construction-acceptance/knowledge/handbook.md": "1e996e335fd32312508d7349e68b08335fc275ce75ca30eadac5be2bcb91d86a",
     "packages/construction-acceptance/package.yaml": "e6a89e583bae83736239a20aac9c419ad87b698c4a51d7e916ed91ab723881e5",
+    "packages/construction-acceptance/rules/checks.yaml": "bfe7cafd27d806a58e3c14325012a5bcad77056b08016f2978689355b646abfe",
+    "scenarios/construction-acceptance/prompts/main.md": "892cde1168e46ba05253b9c752e06843c8d9daac56ae8e9eecca5cd544ca7644",
     "scenarios/construction-acceptance/prompts/reviewer.md": "f1ea3648228c2d88780dd633d2f936623fb8d00c2566c516bddc522e8246f9f0",
-    "scenarios/construction-acceptance/prompts/main.md": "0055d3188bcc2b6d5d49c667bb0c7f2403275576cb26da9e75f6e3fb0e4766b3",
-    "scenarios/construction-acceptance/templates/report.md": "243726c7b3acf4c40127313d9292588163e82ba7f4b212c60451a024cf0e78d6",
-    "scenarios/construction-acceptance/scenario.yaml": "a4197a809948bcd563e671abfebd6cf709997c4c7ce84de1e719cc0fe09c392b",
-    "packages/construction-acceptance/intake.json": "f17c47b5c1a9670d7e63f5a6f4170a94444cd743376791da97df55651b9e35df"
+    "scenarios/construction-acceptance/scenario.yaml": "82bedc6e98433a88e6accb37247fc3d7b50a9484b553cd60425da14fb416ae2c",
+    "scenarios/construction-acceptance/templates/report.md": "243726c7b3acf4c40127313d9292588163e82ba7f4b212c60451a024cf0e78d6"
+  },
+  "customizations": {
+    "scenarios/construction-acceptance/prompts/main.md": {
+      "generatedDigest": "0055d3188bcc2b6d5d49c667bb0c7f2403275576cb26da9e75f6e3fb0e4766b3",
+      "sourceRef": "git:37c1f156fe96263570ff7d4c70ad43776eff8959:scenarios/construction-acceptance/prompts/main.md",
+      "reason": "代码定制主 Agent 的专业角色优先分工与验收指令；冷链另含模块化交付和温度记录读取要求，保留现有行为。"
+    },
+    "scenarios/construction-acceptance/scenario.yaml": {
+      "generatedDigest": "a4197a809948bcd563e671abfebd6cf709997c4c7ce84de1e719cc0fe09c392b",
+      "sourceRef": "git:37c1f156fe96263570ff7d4c70ad43776eff8959:scenarios/construction-acceptance/scenario.yaml",
+      "reason": "代码定制角色适用时机和主 Agent 的 af.deliver 权限，保留既有工具授权。"
+    }
   }
 }

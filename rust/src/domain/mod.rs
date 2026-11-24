@@ -9,6 +9,7 @@
 //!   B  institution-compiled source (file + clause/page, original not in repo)
 //!   C  case / demo / AI draft — never allowed to judge
 
+pub mod adapter;
 pub mod build;
 pub mod checker;
 pub mod contracts;

@@ -2,7 +2,8 @@ import { useEffect, useId, useState } from 'react';
 import { ApiError, applyScenarioDraft, correctDomainReview, openDomainReview, stageDomainBuild } from './api';
 import { Markdown } from './Markdown';
 import { DomainIssueDetails, ValidationDetails } from './DomainIssueDetails';
-import { ScoreGapGuide } from './ScoreGapGuide';
+import { domainAdapter } from '@af/domain-adapter';
+const ScoreGapGuide = domainAdapter.ScoreGapGuide;
 import type { DomainAnswer, DomainDecisionOption, DomainFieldChange, DomainReviewDraft, ScenarioPreview } from './types';
 
 function MarkdownField({ label, value, changed, busy, update }: {
@@ -174,7 +175,7 @@ export function DomainReviewPanel({ canManage, request, onSaved, onDirty, packag
         </select></label>}
       {issue ? <DecisionQuestion key={issue.id} title={issue.message} threshold={!!threshold} options={threshold?.options ?? draft.decisionOptions?.[issue.id] ?? []}
         details={<DomainIssueDetails issue={issue} e={draft.editable} />}
-        scoreEvidence={'assetRefs' in issue && ['PV-TEST-SCORE-BOUNDARIES', 'EXP-SCORE-BOUNDARIES'].includes(issue.id)
+        scoreEvidence={'assetRefs' in issue && domainAdapter.isScoreIssue(issue.id)
           ? draft.editable.knowledge.filter(k => issue.assetRefs.includes(k.id)) : undefined}
         busy={busy} answer={answers[issue.id]} recorded={threshold ? undefined : recordedReview} onAnswer={a => { setAnswers(prev => ({ ...prev, [issue.id]: a })); setMessage(''); setError(''); }} />
         : <section className="domain-review-step"><h4>修改实际内容</h4>
