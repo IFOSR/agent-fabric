@@ -449,7 +449,8 @@ export default function afExtension(pi: PiLike) {
     key: Type.String(), value: Type.String(), sourceRefs: Type.Optional(Type.Array(Type.String())), baseContextVersion: Type.Optional(Type.Number()),
   }));
   define('af_progress_snapshot', '读取当前任务所有执行、计划节点、待验收结果与待答复请求；用于回答进度问题。', Empty);
-  define('af_apply_requirement', '主 Agent 判断用户需求变更后调用。content 必填；局部变更传 affectedNodes（节点 id 或角色名），确认全任务变化必须显式传 scope="global"；仅协调既有执行阻塞时不要调用。服务端会做下游闭包、重置节点、作废旧结果与失效引用。', Type.Object({
+  define('af_apply_requirement', '必须区分 changeKind：requirement=需求/标准改变；revision=原标准下局部内容修订，保留验收标准，不需重新规划；presentation=展示调整，不重置任何成果。仅依赖复核用 af_review_result。content 必填；局部变更传 affectedNodes（节点 id 或角色名），确认全任务变化必须显式传 scope="global"；仅协调既有执行阻塞时不要调用。服务端会做下游闭包、重置节点、作废旧结果与失效引用。', Type.Object({
+    changeKind: Type.Union([Type.Literal('requirement'), Type.Literal('revision'), Type.Literal('presentation')]),
     content: Type.String(), affectedNodes: Type.Optional(Type.Array(Type.String())),
     scope: Type.Optional(Type.Union([Type.Literal('global'), Type.Literal('nodes')])),
   }));

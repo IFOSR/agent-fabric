@@ -8,3 +8,15 @@ var-demo
 backups
 *.log
 .DS_Store
+
+var-rust
+rust/target
+.test-scenarios
+.env
+.env.*
+**/.env
+**/.env.*
+*.pid
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

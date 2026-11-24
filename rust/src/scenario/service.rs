@@ -13,7 +13,7 @@ use crate::scenario::Scenario;
 use crate::store::BlobStore;
 use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -329,11 +329,153 @@ impl ScenarioService {
         let mut editable = self.editable_from_draft(id)?;
         editable.domain_packages = references.to_vec();
         self.merge_missing_scenario_roles(&mut editable);
-        self.apply_domain_packages(&mut editable, &self.config.scenario_dir)?;
+        self.apply_domain_packages_candidate(&mut editable, &self.config.scenario_dir, true)?;
         self.save_draft(id, &editable, seq, "READY_TO_APPLY")?;
         let mut preview = self.preview(id)?;
         preview["build"] = json!(editable.build_report);
         Ok(preview)
+    }
+
+    pub fn domain_review_draft(&self, actor: &str) -> ApiResult<Value> {
+        let draft = self.create_draft(actor, true)?;
+        self.domain_review_view(draft["id"].as_str().unwrap_or(""))
+    }
+
+    pub fn domain_review_view(&self, draft_id: &str) -> ApiResult<Value> {
+        let draft = self.get_draft(draft_id)?;
+        let editable = self.editable_from_draft(draft_id)?;
+        let baseline = self.review_baseline(&draft)?;
+        let revised_issues: Vec<_> = editable.build_report.iter().flat_map(|b| &b.plan.issues)
+            .filter(|item| Self::has_draft_correction(&draft, baseline.as_ref(), &editable, &editable, item))
+            .map(|item| &item.id).collect();
+        let choices: BTreeMap<_,_> = editable.build_report.iter().flat_map(|b| &b.plan.issues)
+            .map(|i| (&i.id, super::decisions::options(&editable, i))).collect();
+        let thresholds: Vec<_> = super::decisions::thresholds(&editable).into_iter().map(|g|
+            json!({"id":g.id,"message":g.title,"ruleIds":g.rule_ids,"options":g.options})).collect();
+        Ok(json!({"draftId": draft_id, "seq": draft["seq"], "editable": editable,
+            "revisedIssueIds": revised_issues, "decisionOptions": choices, "thresholdQuestions": thresholds,
+            "validation": self.validate(&editable), "preview": self.preview(draft_id)?}))
+    }
+
+    fn review_baseline(&self, draft: &Value) -> ApiResult<Option<EditableScenario>> {
+        let Some(id) = draft["base_revision_id"].as_str() else { return Ok(None) };
+        let row = self.db.read(|c| get_json(c, "SELECT editable FROM scenario_revisions WHERE id=?", params![id]))?;
+        Ok(row.and_then(|r| r["editable"].as_str().and_then(|s| serde_json::from_str(s).ok())))
+    }
+
+    fn has_draft_correction(draft: &Value, baseline: Option<&EditableScenario>, original: &EditableScenario,
+        edited: &EditableScenario, item: &crate::domain::build::BuildIssue) -> bool {
+        baseline.is_some_and(|base| crate::scenario::review::assets_digest(base, item) != crate::scenario::review::assets_digest(edited, item))
+            && original.field_sources.iter().any(|(path, source)| source.manual
+                && source.updated_at.as_deref().unwrap_or("") >= draft["created_at"].as_str().unwrap_or("")
+                && ((item.asset_refs.is_empty() && path == "/delivery//instructions")
+                    || item.asset_refs.iter().any(|id| path.starts_with(&format!("/knowledge/{id}/")) || path.starts_with(&format!("/rules/{id}/")))))
+    }
+
+    /// Edits live only in the draft. Review records are written by this trusted
+    /// settings endpoint, never accepted from an arbitrary scenario patch.
+    pub fn correct_domain_draft(&self, draft_id: &str, seq: i64, changes: &[Value], reviews: &[Value], actor: &str) -> ApiResult<Value> {
+        let draft = self.get_draft(draft_id)?;
+        if draft["seq"].as_i64() != Some(seq) || matches!(draft["status"].as_str(), Some("APPLIED" | "DISCARDED")) {
+            return Err(ApiError::conflict("SCENARIO_CONFLICT", "草稿已变化，请重新打开修订页面"));
+        }
+        let original = self.editable_from_draft(draft_id)?;
+        let baseline = self.review_baseline(&draft)?;
+        let mut value = serde_json::to_value(&original)?;
+        for change in changes {
+            let kind = change["kind"].as_str().unwrap_or("");
+            let id = change["id"].as_str().unwrap_or("");
+            let field = change["field"].as_str().unwrap_or("");
+            let allowed = match kind {
+                "knowledge" => matches!(field, "title" | "text" | "sourceRef"),
+                "rules" => matches!(field, "businessMeaning" | "metric" | "op" | "value" | "unit" | "expr" | "sourceRef"),
+                "delivery" => field == "instructions",
+                _ => false,
+            };
+            if !allowed { return Err(ApiError::bad_request("不支持的领域修订字段")); }
+            let target = if kind == "delivery" { &mut value["delivery"] } else {
+                value[kind].as_array_mut().and_then(|items| items.iter_mut().find(|item| item["id"] == id))
+                    .ok_or_else(|| ApiError::bad_request("待修改的知识或规则不存在"))?
+            };
+            target[field] = change["value"].clone();
+        }
+        let mut editable: EditableScenario = serde_json::from_value(value)
+            .map_err(|_| ApiError::bad_request("字段格式错误，请检查数值与文本"))?;
+        let items = editable.build_report.as_ref().map(|b| b.plan.issues.clone()).unwrap_or_default();
+        let groups = super::decisions::thresholds(&editable);
+        for review in reviews {
+            let id = review["id"].as_str().unwrap_or("");
+            let Some(g) = groups.iter().find(|g| g.id == id) else { continue };
+            if review["confirmed"] != true { return Err(ApiError::bad_request("请选择要采用的阈值")); }
+            let key = review["choice"].as_str().unwrap_or("");
+            let (op, value) = super::decisions::threshold_value(&editable, g, key, review["text"].as_str().unwrap_or(""))
+                .ok_or_else(|| ApiError::bad_request("请输入比较条件和数值，例如 ≥ 75；单位沿用原规则"))?;
+            for r in editable.rules.iter_mut().filter(|r| g.rule_ids.contains(&r.id)) {
+                r.op = op.clone(); r.value = value;
+            }
+            for rid in &g.rule_ids {
+                for field in ["op", "value"] { editable.mark_source(&format!("/rules/{rid}/{field}"), "manual", Some(actor), true); }
+            }
+            editable.domain_issue_reviews.insert(id.to_string(), DomainIssueReview {choice:Some(key.into()),note:format!("{}：{} {}",g.title,op,value),
+                by:actor.into(), at:now_iso(), digest:digest_text(&json!([g.rule_ids,op,value]).to_string())});
+        }
+        for review in reviews {
+            let id = review["id"].as_str().unwrap_or("");
+            if groups.iter().any(|g| g.id == id) { continue }
+            let item = items.iter().find(|i| i.id == id).ok_or_else(|| ApiError::bad_request("问题记录不存在"))?;
+            let choice = review.get("choice").and_then(Value::as_str);
+            let note = match choice {
+                Some("custom") => {
+                    let text = review["text"].as_str().unwrap_or("").trim();
+                    if text.is_empty() || text.chars().count() > 4000 { return Err(ApiError::bad_request("请填写正确的业务口径（不超过 4000 字）")); }
+                    text.to_string()
+                }
+                Some(key) => {
+                    let option = super::decisions::options(&editable, item).into_iter().find(|o| o.key == key)
+                        .ok_or_else(|| ApiError::bad_request("该选项已不可用，请重新核对草稿中的来源"))?;
+                    if option.key == "recorded" { option.content } else { format!("采用{}：\n\n{}", option.title, option.content) }
+                }
+                None => review["note"].as_str().unwrap_or("").trim().to_string(),
+            };
+            if review["confirmed"] != true || note.is_empty() {
+                return Err(ApiError::bad_request("请填写修订依据并确认业务口径已统一"));
+            }
+            let changed_now = crate::scenario::review::assets_digest(&original, item) != crate::scenario::review::assets_digest(&editable, item);
+            let changed_in_draft = Self::has_draft_correction(&draft, baseline.as_ref(), &original, &editable, item);
+            if choice.is_none() && !changed_now && !changed_in_draft {
+                return Err(ApiError::bad_request(&format!("「{}」尚无相关正文修改。请在「修改实际内容」选择需统一的条目，修改正文或判定条件，再确认。修订说明只用于留档。", item.message)));
+            }
+            if let Some(report) = &mut editable.build_report {
+                if let Some(updated) = report.plan.issues.iter_mut().find(|i| i.id == id) {
+                    updated.status = "resolved".into();
+                    // Keep the original candidate and source text available for comparison.
+                    if choice.is_none() { updated.resolution = note.clone(); }
+                }
+                report.issues.retain(|i| !(i.pointer == format!("/build/{id}")
+                    && matches!(i.code.as_str(), "BUILD_ISSUE_OPEN" | "BUILD_ISSUE_DISPOSITION")));
+            }
+            let updated = editable.build_report.as_ref().unwrap().plan.issues.iter().find(|i| i.id == id).unwrap();
+            editable.domain_issue_reviews.insert(id.into(), DomainIssueReview {
+                digest: crate::scenario::review::review_digest(&editable, updated), note, choice: choice.map(str::to_owned),
+                by: actor.into(), at: now_iso(),
+            });
+        }
+        for change in changes {
+            editable.mark_source(&format!("/{}/{}/{}", change["kind"].as_str().unwrap_or(""),
+                change["id"].as_str().unwrap_or(""), change["field"].as_str().unwrap_or("")),
+                "manual", Some(actor), true);
+        }
+        if !changes.is_empty() || !reviews.is_empty() {
+            if let Some(report) = &mut editable.build_report {
+                // Old replay results certify old assets, not the user's corrections.
+                report.replay_passed.clear();
+            }
+            let digest = crate::domain::build::effective_digest(&editable);
+            if let Some(report) = &mut editable.build_report { report.effective_digest = digest; }
+        }
+        let valid = self.validate(&editable)["ok"] == true;
+        self.save_draft(draft_id, &editable, seq, if valid { "READY_TO_APPLY" } else { "EDITING" })?;
+        self.domain_review_view(draft_id)
     }
 
     fn merge_missing_scenario_roles(&self, editable: &mut EditableScenario) {
@@ -373,6 +515,12 @@ impl ScenarioService {
         editable: &mut EditableScenario,
         scenario_root: &std::path::Path,
     ) -> ApiResult<()> {
+        self.apply_domain_packages_candidate(editable, scenario_root, false)
+    }
+
+    fn apply_domain_packages_candidate(
+        &self, editable: &mut EditableScenario, scenario_root: &std::path::Path, allow_invalid: bool,
+    ) -> ApiResult<()> {
         editable
             .knowledge
             .retain(|entry| entry.package_id.is_empty() && !entry.id.starts_with("legacy-"));
@@ -409,7 +557,7 @@ impl ScenarioService {
             .filter(|issue| issue.is_error())
             .map(|issue| format!("[{}] {} {}", issue.code, issue.pointer, issue.message))
             .collect();
-        if !errors.is_empty() {
+        if !errors.is_empty() && !allow_invalid {
             return Err(
                 ApiError::bad_request(&format!("领域包校验未通过：{}", errors.join("；")))
                     .with_details(json!({"issues":issues,"build":composed.build_report})),
@@ -634,6 +782,9 @@ impl ScenarioService {
         let Some(effective) = self.current_effective()? else {
             return Err(ApiError::bad_request("当前工作空间还没有生效的场景配置"));
         };
+        let revision = self.db.read(|c| get_json(c, "SELECT editable FROM scenario_revisions WHERE id=?", params![effective.revision_id]))?;
+        let editable = revision.as_ref().and_then(|r| r["editable"].as_str())
+            .map(serde_json::from_str::<EditableScenario>).transpose()?;
         let knowledge: Vec<Value> = effective
             .knowledge
             .iter()
@@ -649,7 +800,7 @@ impl ScenarioService {
                     "sourceRef": entry.source_ref,
                     "packageId": entry.package_id,
                     "chars": entry.text.chars().count(),
-                    "text": truncate_chars(&entry.text, 4000),
+                    "text": entry.text,
                 })
             })
             .collect();
@@ -670,6 +821,8 @@ impl ScenarioService {
                     "op": rule.op,
                     "value": rule.value,
                     "expr": rule.expr,
+                    "inputs": rule.inputs,
+                    "constraints": rule.constraints,
                     "assert": rule.assert,
                     "unit": rule.unit,
                     "businessMeaning": rule.business_meaning,
@@ -733,6 +886,10 @@ impl ScenarioService {
                 .count();
         Ok(json!({
             "build": effective.build_report,
+            "metrics": editable.as_ref().map(|e| &e.domain_metrics),
+            "standards": effective.delivery.obligations,
+            "roles": effective.roles.iter().map(|(id, role)| json!({"id":id,"name":role.name})).collect::<Vec<_>>(),
+            "validation": editable.as_ref().map(|e| self.validate(e)),
             "revisionId": effective.revision_id,
             "scenarioId": effective.scenario_id,
             "packages": effective.domain_packages,
@@ -1169,6 +1326,19 @@ impl ScenarioService {
         draft_id: Option<&str>,
         activate: bool,
     ) -> ApiResult<EffectiveScenario> {
+        // The one-time legacy import preserves history; task creation validates
+        // that imported revision before allowing it to run.
+        if actor_id != "system-import" {
+            let validation = self.validate(editable);
+            if !validation["ok"].as_bool().unwrap_or(false) {
+                return Err(ApiError::new(
+                    axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+                    "INVALID_SCENARIO",
+                    "业务场景校验未通过，未保存新版本",
+                )
+                .with_details(validation));
+            }
+        }
         let domain_issues = self.validate_domain_build(editable);
         if domain_issues.iter().any(|i| i.is_error()) {
             return Err(
@@ -1683,6 +1853,7 @@ impl ScenarioService {
                 detail,
             });
         }
+        super::decisions::apply_to_effective(editable, &mut effective);
         effective.role_catalog = effective.role_catalog_text();
         Ok(effective)
     }
@@ -1983,6 +2154,9 @@ impl ScenarioService {
         for issue in self.validate_domain_build(editable) {
             push(&issue.pointer, &issue.code, &issue.message, &issue.severity);
         }
+        for issue in crate::scenario::review::validate(editable) {
+            push(&issue.pointer, &issue.code, &issue.message, &issue.severity);
+        }
 
         for (idx, knowledge) in editable.knowledge.iter().enumerate() {
             if knowledge.text.trim().is_empty() {
@@ -2085,7 +2259,7 @@ impl ScenarioService {
         let now = now_iso();
         let rows = self.db.write_api(|tx| {
             let changed = tx.tx.execute(
-                "UPDATE scenario_drafts SET editable=?, seq=?, status=?, validation=?, updated_at=? WHERE id=? AND seq=?",
+                "UPDATE scenario_drafts SET editable=?, seq=?, status=?, validation=?, updated_at=? WHERE id=? AND seq=? AND status NOT IN ('APPLIED','DISCARDED')",
                 params![
                     editable_text,
                     seq + 1,
@@ -2351,7 +2525,7 @@ impl ScenarioService {
             return Err(ApiError::new(
                 axum::http::StatusCode::UNPROCESSABLE_ENTITY,
                 "INVALID_SCENARIO",
-                "配置尚未达到可应用条件",
+                "业务场景校验未通过，请修正列出的问题并重新提交，未保存新版本",
             )
             .with_details(validation));
         }
@@ -2360,6 +2534,9 @@ impl ScenarioService {
             .as_str()
             .filter(|s| !s.is_empty())
             .map(ToString::to_string);
+        if self.workspace()?.and_then(|w| w.active_revision_id) != base_revision {
+            return Err(ApiError::conflict("SCENARIO_CONFLICT", "生效版本已经更新，请基于最新版本重新修订并校验"));
+        }
         // Resolve outside the write transaction (reads settings/tables).
         let effective = self.resolve(&scenario_id, "", &editable)?;
         let applied = self.insert_revision(
@@ -2466,8 +2643,112 @@ impl ScenarioService {
             })).collect::<Vec<_>>(),
             "knowledgeCount": editable.knowledge.len(),
             "deliverySections": editable.delivery.sections,
+            "deliveryInstructions": editable.delivery.instructions,
+            "deliverySummary": editable.delivery.summary,
+            "evidenceRequired": editable.delivery.evidence_required,
             "gaps": editable.gaps,
         }))
+    }
+
+    pub fn revision_history(&self) -> ApiResult<Vec<Value>> {
+        let revisions = self.db.read(|c| {
+            get_all_json(
+                c,
+                "SELECT id FROM scenario_revisions WHERE scenario_id=(SELECT scenario_id FROM scenario_workspace WHERE singleton_key=1) ORDER BY created_at DESC, rowid DESC",
+                [],
+            )
+        })?;
+        revisions
+            .iter()
+            .filter_map(|row| row["id"].as_str())
+            .map(|id| self.revision_summary(id))
+            .collect()
+    }
+
+    pub fn revision_diff(&self, revision_id: &str) -> ApiResult<Value> {
+        let revision = self.db.read(|c| {
+            get_json(
+                c,
+                "SELECT id,parent_revision_id,editable FROM scenario_revisions
+                 WHERE id=? AND scenario_id=(SELECT scenario_id FROM scenario_workspace WHERE singleton_key=1)",
+                params![revision_id],
+            )
+        })?;
+        let revision = revision.ok_or_else(|| ApiError::not_found("scenario revision not found"))?;
+        let Some(parent_id) = revision["parent_revision_id"].as_str() else {
+            return Ok(json!({ "revisionId": revision_id, "parentRevisionId": null, "changes": [] }));
+        };
+        let parent = self.db.read(|c| {
+            get_json(
+                c,
+                "SELECT editable FROM scenario_revisions WHERE id=?",
+                params![parent_id],
+            )
+        })?;
+        let parent = parent.ok_or_else(|| ApiError::not_found("parent scenario revision not found"))?;
+        let current: Value = serde_json::from_str(revision["editable"].as_str().unwrap_or("{}"))?;
+        let previous: Value = serde_json::from_str(parent["editable"].as_str().unwrap_or("{}"))?;
+        let mut before = BTreeMap::new();
+        let mut after = BTreeMap::new();
+        flatten_revision_value(&previous, "", &mut before);
+        flatten_revision_value(&current, "", &mut after);
+        let paths: BTreeSet<String> = before.keys().chain(after.keys()).cloned().collect();
+        let changes = paths
+            .into_iter()
+            .filter_map(|path| {
+                let old = before.get(&path);
+                let new = after.get(&path);
+                if old == new {
+                    return None;
+                }
+                let status = match (old, new) {
+                    (None, Some(_)) => "added",
+                    (Some(_), None) => "removed",
+                    _ => "changed",
+                };
+                Some(json!({
+                    "path": path,
+                    "label": revision_diff_label(&path, &current),
+                    "status": status,
+                    "before": old.map(revision_diff_value),
+                    "after": new.map(revision_diff_value),
+                }))
+            })
+            .collect::<Vec<_>>();
+        Ok(json!({
+            "revisionId": revision_id,
+            "parentRevisionId": parent_id,
+            "changes": changes,
+        }))
+    }
+
+    pub fn validated_revision_for_task(
+        &self,
+        revision_id: &str,
+    ) -> ApiResult<Arc<EffectiveScenario>> {
+        let row = self.db.read(|c| {
+            get_json(
+                c,
+                "SELECT editable,effective FROM scenario_revisions
+                 WHERE id=? AND scenario_id=(SELECT scenario_id FROM scenario_workspace WHERE singleton_key=1)",
+                params![revision_id],
+            )
+        })?;
+        let row = row.ok_or_else(|| ApiError::not_found("business scenario version not found"))?;
+        let editable: EditableScenario =
+            serde_json::from_str(row["editable"].as_str().unwrap_or("{}"))?;
+        let validation = self.validate(&editable);
+        if !validation["ok"].as_bool().unwrap_or(false) {
+            return Err(ApiError::new(
+                axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+                "INVALID_SCENARIO_VERSION",
+                "该业务场景版本当前无法通过校验，不能用于新任务",
+            )
+            .with_details(validation));
+        }
+        let effective: EffectiveScenario =
+            serde_json::from_str(row["effective"].as_str().unwrap_or("{}"))?;
+        Ok(Arc::new(effective))
     }
 
     /* ---------------------------------------------------------------- *
@@ -2943,6 +3224,8 @@ impl ScenarioService {
 
     pub fn readiness(&self) -> ApiResult<WorkspaceReadiness> {
         let current = self.current_effective()?;
+        let validation = self.current_editable()?.map(|(_, editable)| self.validate(&editable));
+        let scenario_valid = validation.as_ref().is_some_and(|v| v["ok"] == true);
         let model = self.model_state();
         let mut reasons = Vec::new();
         let can_call_model = model["canCallModel"].as_bool().unwrap_or(false);
@@ -2952,13 +3235,16 @@ impl ScenarioService {
         );
         let state = if !model_usable {
             "MODEL_REQUIRED"
-        } else if current.is_none() {
+        } else if current.is_none() || !scenario_valid {
             "BUILDING"
         } else {
             "READY"
         };
         if current.is_none() {
             reasons.push("尚未建立可生效的业务场景配置".into());
+        } else if !scenario_valid {
+            reasons.push(format!("业务场景仍有 {} 项校验问题，请在设置中修订知识与规则后重新校验",
+                validation.as_ref().and_then(|v| v["errorCount"].as_u64()).unwrap_or(0)));
         }
         if !can_call_model {
             reasons.push(
@@ -2983,7 +3269,7 @@ impl ScenarioService {
             state: state.into(),
             model,
             reasons,
-            can_create_business_task: current.is_some() && model_usable,
+            can_create_business_task: current.is_some() && scenario_valid && model_usable,
         })
     }
 
@@ -3700,12 +3986,139 @@ const BUILDER_PROMPT: &str = r#"你是 AF 内置的场景理解与维护能力�
 - 不要求用户上传文件。材料只是可选补充。
 - 区分“用户描述、资料中明确、用户已确认、AI 建议、仍待确认”，不要把建议写成行业事实，也不要编造资料出处。
 - 用 af.scenario_read 读取当前配置与草稿；用 af.scenario_propose 提交带 baseRevision/draftSeq/来源的结构化 patch；用 af.scenario_validate 检查；用 af.scenario_diff 展示差异。
-- 已有 buildReport 的领域定义由来源包统一维护。规则冲突登记在构建问题清单，修订或按明确授权排除后重新构建；不要编辑其运行副本、替换公式或降低标准。问题原始出处、影响模块与处置原因必须保留。
+- 构建中每个待裁定问题都要说明涉及的条目或字段、当前值或原文、缺失或冲突的具体条件、来源位置，以及用户需决定什么。多项缺口逐项列出；构建问题的 findings 分别记录 subject、observation、question、source。没有原文时说明需要哪份资料，不编造数值或出处。先展示问题，再让用户选择口径或填写正确内容，不要求另写修订说明。引导到设置 → 领域资产 → 构建与校验，采用并校验后才能保存新版本。
+- 修订只进入草稿；再次校验通过后才能保存正式版本。既有任务使用的运行快照不可编辑，问题出处、修改内容、确认人及依据必须随新版本保留。
 - 预览（af.scenario_read 或回复中的说明）不等于生效。只有服务端校验通过、且存在用户对当前预览的明确授权时，才可以调用 af.scenario_apply；绝不能凭自己声称用户已同意。
 - 用户要求修改某段 Prompt、职责或新增角色时，按明确范围修改，不要整份重写；人工维护字段不能被重新生成静默覆盖。
 - 上传资料、安装 Skill、绑定扩展都先形成建议；未安装或缺少连接的扩展不能描述为已可用。
 - 用中文、简洁、结构化地回复，并始终说明：当前是草稿还是已生效配置、还缺什么、下一步可以做什么。
 "#;
+
+fn flatten_revision_value(value: &Value, path: &str, out: &mut BTreeMap<String, Value>) {
+    match value {
+        Value::Object(fields) => {
+            for (key, value) in fields {
+                if path.is_empty() && matches!(key.as_str(), "schemaVersion" | "fieldSources" | "buildReport") {
+                    continue;
+                }
+                let child = if path.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{path}/{key}")
+                };
+                flatten_revision_value(value, &child, out);
+            }
+        }
+        Value::Array(items) if items.iter().all(Value::is_object) => {
+            for (index, item) in items.iter().enumerate() {
+                let stable_id = ["id", "key", "extensionId", "pluginId"]
+                    .iter()
+                    .find_map(|key| item.get(*key).and_then(Value::as_str));
+                let segment = stable_id
+                    .map(|id| format!("[{id}]"))
+                    .unwrap_or_else(|| format!("[{index}]"));
+                let child = if path.is_empty() {
+                    segment
+                } else {
+                    format!("{path}/{segment}")
+                };
+                flatten_revision_value(item, &child, out);
+            }
+        }
+        _ if !path.is_empty() => {
+            out.insert(path.to_string(), value.clone());
+        }
+        _ => {}
+    }
+}
+
+fn revision_diff_label(path: &str, current: &Value) -> String {
+    let field_labels = [
+        ("business", "业务定义"),
+        ("name", "名称"),
+        ("id", "标识"),
+        ("key", "标识"),
+        ("goal", "业务目标"),
+        ("scope", "业务范围"),
+        ("outOfScope", "范围外事项"),
+        ("deliverables", "交付物"),
+        ("roles", "角色"),
+        ("description", "职责说明"),
+        ("whenToUse", "调用条件"),
+        ("enabled", "启用状态"),
+        ("prompt", "Agent 指令"),
+        ("tools", "工具权限"),
+        ("skills", "Skill"),
+        ("modelProfile", "模型"),
+        ("knowledge", "知识条目"),
+        ("title", "标题"),
+        ("text", "内容"),
+        ("status", "状态"),
+        ("sourceVersionIds", "来源版本"),
+        ("delivery", "交付规范"),
+        ("instructions", "交付指引"),
+        ("summary", "交付摘要"),
+        ("sections", "交付章节"),
+        ("requirement", "章节要求"),
+        ("evidenceRequired", "要求证据引用"),
+        ("checkpoints", "确认节点"),
+        ("question", "确认问题"),
+        ("options", "选项"),
+        ("pluginBindings", "插件绑定"),
+        ("domainPackages", "领域包"),
+        ("domainPackageRefs", "领域包版本"),
+        ("rules", "领域规则"),
+        ("packageSkills", "领域 Skill"),
+        ("authority", "来源分级"),
+        ("authorityOverride", "来源分级覆盖"),
+        ("domainConfirmations", "领域确认"),
+        ("gaps", "已登记缺口"),
+        ("sourceIds", "来源资料"),
+        ("domainMetrics", "领域指标"),
+        ("primaryHosts", "主要来源域名"),
+        ("nonEvidenceHosts", "非证据域名"),
+        ("materialDefault", "材料默认等级"),
+        ("completionTarget", "完成目标"),
+        ("autoCompose", "自动合并"),
+        ("obligations", "履约要求"),
+    ];
+    let segments: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    let mut labels = Vec::new();
+    for (index, segment) in segments.iter().enumerate() {
+        if segment.starts_with('[') && segment.ends_with(']') {
+            let id = &segment[1..segment.len() - 1];
+            if segments.first() == Some(&"roles") {
+                let role_name = current["roles"][id]["name"].as_str().unwrap_or(id);
+                labels.push(format!("角色「{role_name}」"));
+            } else {
+                labels.push(id.to_string());
+            }
+            continue;
+        }
+        if index == 1 && segments.first() == Some(&"roles") {
+            let role_name = current["roles"][*segment]["name"]
+                .as_str()
+                .unwrap_or(segment);
+            labels.push(format!("角色「{role_name}」"));
+            continue;
+        }
+        labels.push(
+            field_labels
+                .iter()
+                .find_map(|(key, label)| (*key == *segment).then_some(*label))
+                .unwrap_or(segment)
+                .to_string(),
+        );
+    }
+    labels.join(" · ")
+}
+
+fn revision_diff_value(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        _ => serde_json::to_string_pretty(value).unwrap_or_else(|_| value.to_string()),
+    }
+}
 
 pub fn compute_gaps(editable: &EditableScenario, validation: &Value) -> Vec<String> {
     let mut gaps: Vec<String> = Vec::new();
@@ -4208,6 +4621,90 @@ mod phase_one_tests {
         (crate::runtime::AppState::new(config).unwrap(), dir)
     }
     #[test]
+    fn conflict_choices_preserve_sources_and_freeze_accepted_answer() {
+        let (state, _) = setup();
+        let service = &state.scenarios;
+        let opened = service.domain_review_draft("tester").unwrap();
+        let id = opened["draftId"].as_str().unwrap();
+        let mut e = service.editable_from_draft(id).unwrap();
+        let issue = crate::domain::build::BuildIssue {id:"review-test".into(),message:"采用哪套分段？".into(),
+            asset_refs:vec!["K-ADM-02".into(),"K-PV-REF-ADMISSION".into()],status:"open".into(),..Default::default()};
+        for (key, text) in [("K-ADM-02","| 综合得分 | 分级 |\n|---|---|\n| ≥ 90 | 优先 |"),
+            ("K-PV-REF-ADMISSION","| 等级 | 区间 |\n|---|---|\n| 优先 | ≥86分 |")] {
+            e.knowledge.retain(|k| k.id != key);
+            e.knowledge.push(KnowledgeDef { id:key.into(), text:text.into(), ..Default::default() });
+        }
+        let rule = crate::domain::RuleDef { id:"one".into(),check:"threshold".into(),metric:"test".into(),
+            business_meaning:"同一事项".into(),op:">=".into(),value:75.,..Default::default() };
+        e.rules.extend([rule.clone(),crate::domain::RuleDef{id:"two".into(),value:90.,..rule}]);
+        e.build_report.get_or_insert_with(Default::default).plan.issues.push(issue);
+        let seq = service.save_draft(id,&e,opened["seq"].as_i64().unwrap(),"EDITING").unwrap()["seq"].as_i64().unwrap();
+        let view = service.domain_review_view(id).unwrap();
+        let opts = &view["decisionOptions"]["review-test"];
+        assert_eq!(opts[0]["content"],"- ≥86分：优先");
+        assert_eq!(opts[1]["content"],"- ≥ 90：优先");
+        let choose = |key: &str,text:&str| json!({"id":"review-test","confirmed":true,"choice":key,"text":text});
+        for bad in [choose("missing",""),choose("custom","  ")] {
+            assert!(service.correct_domain_draft(id,seq,&[],&[bad],"tester").is_err());
+        }
+        let threshold = json!({"id":view["thresholdQuestions"][0]["id"],"confirmed":true,"choice":"one"});
+        let res = service.correct_domain_draft(id,seq,&[],&[choose("excel",""),threshold],"tester").unwrap();
+        assert!(res["thresholdQuestions"].as_array().unwrap().is_empty());
+        let updated = service.editable_from_draft(id).unwrap();
+        assert!(updated.rules.iter().filter(|r| ["one","two"].contains(&r.id.as_str())).all(|r| r.value == 75.));
+        assert_eq!(updated.knowledge.last().unwrap().text,e.knowledge.last().unwrap().text);
+        let frozen = service.resolve("test","test",&updated).unwrap();
+        assert!(frozen.delivery.instructions.contains("采用Excel 原件"));
+        assert!(frozen.knowledge.last().unwrap().text.starts_with("## 本场景采用的口径"));
+        assert_eq!(updated.domain_issue_reviews["review-test"].by,"tester");
+        service.correct_domain_draft(id,res["seq"].as_i64().unwrap(),&[],&[choose("custom","仅作内部复核")],"tester").unwrap();
+        let custom = service.resolve("test","test",&service.editable_from_draft(id).unwrap()).unwrap();
+        assert!(custom.delivery.instructions.contains("仅作内部复核"));
+        assert!(!custom.delivery.instructions.contains("采用Excel 原件"));
+    }
+    #[test]
+    fn domain_correction_requires_edits_revalidates_and_preserves_versions() {
+        let (state, _) = setup();
+        let service = &state.scenarios;
+        let original_revision = service.current_effective().unwrap().unwrap().revision_id.clone();
+        let count = service.revision_history().unwrap().len();
+        let preview = service.stage_package_build(&["credit-build-validation".into()], "tester").unwrap();
+        let id = preview["draftId"].as_str().unwrap();
+        let mut editable = service.editable_from_draft(id).unwrap();
+        let item = crate::domain::build::BuildIssue { id: "liquidity-conflict".into(), message: "流动比率口径不一致".into(),
+            status: "resolved".into(), resolution: "旧测试暂不计算".into(), asset_refs: vec!["K-VALIDATION-LIQUIDITY".into()], ..Default::default() };
+        editable.build_report.as_mut().unwrap().plan.issues.push(item.clone());
+        let digest = crate::domain::build::effective_digest(&editable);
+        editable.build_report.as_mut().unwrap().effective_digest = digest;
+        let row = service.save_draft(id, &editable, preview["draftSeq"].as_i64().unwrap(), "EDITING").unwrap();
+        let seq = row["seq"].as_i64().unwrap();
+        assert_eq!(service.preview(id).unwrap()["applicable"], false);
+        let effective = service.resolve("test", "", &editable).unwrap();
+        assert!(service.insert_revision("test", None, &editable, &effective, "tester", None, None, false).is_err());
+        let reviews = [json!({"id": item.id, "note": "统一采用流动资产除以流动负债，以倍数表示", "confirmed": true})];
+        assert!(service.correct_domain_draft(id, seq, &[], &reviews, "tester").is_err());
+        let original = editable.knowledge.iter().find(|k| k.id == "K-VALIDATION-LIQUIDITY").unwrap().text.clone();
+        let changes = [json!({"kind": "knowledge", "id": "K-VALIDATION-LIQUIDITY", "field": "text",
+            "value": format!("{original}\n统一口径：流动资产 / 流动负债，单位为倍。")})];
+        // Users may first edit, then confirm in a separate submission.
+        let pending = service.correct_domain_draft(id, seq, &changes, &[], "tester").unwrap();
+        assert_eq!(pending["validation"]["ok"], false);
+        assert!(pending["revisedIssueIds"].as_array().unwrap().contains(&json!(item.id)));
+        let corrected = service.correct_domain_draft(id, pending["seq"].as_i64().unwrap(), &[], &reviews, "tester").unwrap();
+        assert_eq!(corrected["validation"]["ok"], true, "{}", corrected["validation"]);
+        assert!(service.correct_domain_draft(id, seq, &changes, &reviews, "tester").is_err());
+        assert_eq!(service.current_effective().unwrap().unwrap().revision_id, original_revision);
+        assert_eq!(service.revision_history().unwrap().len(), count);
+        let seq = corrected["seq"].as_i64().unwrap();
+        let hash = corrected["preview"]["previewDigest"].as_str().unwrap();
+        service.authorize_apply(id, seq, hash, "tester", "test", None).unwrap();
+        service.apply(ApplyCommand { draft_id: id.into(), expected_seq: seq, preview_digest: Some(hash.into()),
+            actor_id: "tester".into(), source: "test".into(), source_ref: None, idempotency_key: None }).unwrap();
+        assert_eq!(service.revision_history().unwrap().len(), count + 1);
+        assert!(service.effective_for_revision(&original_revision).unwrap().is_some());
+        assert!(service.correct_domain_draft(id, seq, &changes, &reviews, "tester").is_err());
+    }
+    #[test]
     fn successful_package_build_recomputes_obsolete_validation_gaps() {
         let (state, _) = setup();
         let service = &state.scenarios;
@@ -4267,6 +4764,15 @@ mod phase_one_tests {
                 .len(),
             previous.rules.len()
         );
+        let history = service.revision_history().unwrap();
+        assert!(history.iter().any(|revision| revision["revisionId"] == previous.revision_id));
+        assert!(history.iter().any(|revision| revision["revisionId"] == good.revision_id));
+        let diff = service.revision_diff(&good.revision_id).unwrap();
+        assert_eq!(diff["parentRevisionId"], previous.revision_id);
+        assert!(!diff["changes"].as_array().unwrap().is_empty());
+        // Frozen history stays readable, but its unresolved business issues now
+        // prevent using it to create a new task.
+        assert!(service.validated_revision_for_task(&previous.revision_id).is_err());
         let (_, editable) = service.current_editable().unwrap().unwrap();
         let mut generated = editable.clone();
         crate::scenario::builder::derive_definition(
@@ -4322,8 +4828,9 @@ mod phase_one_tests {
         std::fs::write(&path, text).unwrap();
         let failure = service
             .stage_package_build(&[candidate.to_string_lossy().into_owned()], "tester")
-            .unwrap_err();
-        assert!(failure.details.as_ref().unwrap()["issues"]
+            .unwrap();
+        assert_eq!(failure["applicable"], false);
+        assert!(failure["validation"]["issues"]
             .as_array()
             .unwrap()
             .iter()
@@ -4356,7 +4863,7 @@ mod phase_one_tests {
             good.revision_id
         );
         let evidence = json!({"previousRevision":previous.revision_id,"effectiveRevision":good.revision_id,
-            "preview":preview,"failedBuild":failure.details,"effective":good.as_ref(),"nonDocumentPreview":non_document});
+            "preview":preview,"failedBuild":failure,"effective":good.as_ref(),"nonDocumentPreview":non_document});
         if let Ok(out) = std::env::var("AF_PHASE1_EVIDENCE") {
             std::fs::write(out, serde_json::to_vec_pretty(&evidence).unwrap()).unwrap();
         }
@@ -4375,9 +4882,12 @@ mod phase_one_tests {
         service.save_draft(id, &editable, seq, "EDITING").unwrap();
 
         let preview = service.stage_package_build(&["credit-report".into()], "tester").unwrap();
-        assert_eq!(preview["applicable"], true, "{preview}");
+        assert_eq!(preview["applicable"], false);
         assert_eq!(preview["build"]["plan"]["fallbackRole"], "credit-generalist");
-        assert!(preview["validation"]["ok"] != false, "{preview}");
+        let errors: Vec<_> = preview["validation"]["issues"].as_array().unwrap().iter()
+            .filter(|i| i["severity"] == "error").collect();
+        assert!(!errors.is_empty());
+        assert!(errors.iter().all(|i| i["code"] == "BUSINESS_ISSUE_REQUIRES_CORRECTION"), "{errors:?}");
         drop(state);
         std::fs::remove_dir_all(dir).unwrap();
     }

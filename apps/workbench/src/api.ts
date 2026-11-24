@@ -100,9 +100,17 @@ export const login = (input: LoginInput | string) =>
 export const register = (input: { username: string; password: string; name?: string }) =>
   api('/api/session/register', { method: 'POST', json: input });
 export const logout = () => api('/api/session/logout', { method: 'POST' });
-export const createTask = (title: string, goal: string) =>
-  api('/api/tasks', { method: 'POST', json: { title, goal }, headers: { 'idempotency-key': clientId('task') } });
-export const getTask = (taskId: string) => api(`/api/tasks/${taskId}`);
+export const createTask = (title: string, goal: string, scenarioRevisionId?: string, rerunOfTaskId?: string) =>
+  api('/api/tasks', { method: 'POST', json: {
+    title,
+    goal,
+    ...(scenarioRevisionId ? { scenarioRevisionId } : {}),
+    ...(rerunOfTaskId ? { rerunOfTaskId } : {}),
+  }, headers: { 'idempotency-key': clientId('task') } });
+export const getTask = (taskId: string, view: boolean | 'detail' | 'run' | 'summary' = false, signal?: AbortSignal) =>
+  api<import('./types').TaskView>(`/api/tasks/${taskId}${typeof view === 'string' ? `?view=${view}` : view ? '?view=chat' : ''}`, { signal });
+export const getTaskScenarioRevisions = (taskId: string) =>
+  api<{ revisions: import('./types').ScenarioRevision[] }>(`/api/tasks/${encodeURIComponent(taskId)}/scenario-revisions`);
 export const sendMessage = (taskId: string, content: string, targetRole = 'main') =>
   api(`/api/tasks/${taskId}/messages`, {
     method: 'POST',
@@ -120,16 +128,24 @@ export const recoverExecution = (taskId: string, executionId: string, mode: 'rev
 export const deleteTask = (taskId: string) => api(`/api/tasks/${taskId}`, { method: 'DELETE' });
 export const hideTask = (taskId: string) => api(`/api/tasks/${taskId}/hide`, { method: 'POST' });
 export const unhideTask = (taskId: string) => api(`/api/tasks/${taskId}/unhide`, { method: 'POST' });
+export type ConfirmationReceipt = {
+  task: { id: string; status: string; updatedAt: string };
+  cursor: number;
+  reportReview: { versionId: string; state: 'pending' | 'confirmed' | 'superseded' } | null;
+};
 export const confirmReport = (taskId: string, reportVersionId: string) =>
-  api(`/api/tasks/${taskId}/report/confirm`, { method: 'POST', json: { reportVersionId } });
+  api<ConfirmationReceipt>(`/api/tasks/${taskId}/report/confirm`, { method: 'POST', json: { reportVersionId } });
 export const exportAudit = (taskId: string) => api(`/api/tasks/${taskId}/audit-exports`, { method: 'POST' });
 export const getLineage = (taskId: string, findingId: string) => api(`/api/tasks/${taskId}/findings/${findingId}/lineage`);
 export const getArchives = (taskId: string) => api(`/api/tasks/${taskId}/archives`);
 
-export async function uploadMaterial(taskId: string, file: File) {
+export async function uploadMaterial(taskId: string, file: File, options?: { targetArtifactId?:string; originUrl?:string; docType?:string; clientMaterialId?:string }) {
   const form = new FormData();
   form.append('file', file);
-  form.append('clientMaterialId', `${file.name}:${file.size}:${file.lastModified}`);
+  form.append('clientMaterialId', options?.clientMaterialId || `${file.name}:${file.size}:${file.lastModified}`);
+  if(options?.targetArtifactId)form.append('targetArtifactId',options.targetArtifactId);
+  if(options?.originUrl)form.append('originUrl',options.originUrl);
+  if(options?.docType)form.append('docType',options.docType);
   const res = await fetch(`/api/tasks/${taskId}/materials`, { method: 'POST', body: form });
   const data = await parse(res);
   if (!res.ok) throw new ApiError(res.status, data?.message ?? 'upload failed', data?.code);
@@ -139,6 +155,8 @@ export async function uploadMaterial(taskId: string, file: File) {
 
 /* ------------------------------ scenario ------------------------------ */
 export const getScenario = () => api<import('./types').ScenarioWorkspaceState>('/api/scenario');
+export const getScenarioRevisionDiff = (revisionId: string) =>
+  api<import('./types').ScenarioRevisionDiff>(`/api/scenario/revisions/${encodeURIComponent(revisionId)}/diff`);
 export const createScenarioSession = () => api('/api/scenario/session', { method: 'POST' });
 export const answerScenarioRequest = (
   requestId: string,
@@ -208,6 +226,9 @@ export const revokeScenarioConnection = (id: string) =>
 
 
 export const getDomain = () => api<import('./types').DomainView>('/api/domain');
+export const openDomainReview = () => api<import('./types').DomainReviewDraft>('/api/domain/review', { method: 'POST' });
+export const correctDomainReview = (draftId: string, baseSeq: number, changes: import('./types').DomainFieldChange[], reviews: Array<{ id: string; choice: string; text?: string; confirmed: boolean }>) =>
+  api<import('./types').DomainReviewDraft>(`/api/domain/review/${encodeURIComponent(draftId)}`, { method: 'PATCH', json: { baseSeq, changes, reviews } });
 export const stageDomainBuild = (packages: string[]) =>
   api<import('./types').ScenarioPreview>('/api/domain/build', { method: 'POST', json: { packages } });
 export const confirmDomainItems = (

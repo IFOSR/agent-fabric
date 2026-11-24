@@ -89,12 +89,14 @@ export function SettingsWorkspace({
   canManage,
   onClose,
   onChanged,
+  onUseRevision,
   piInstalled,
   piCommand,
 }: {
   canManage: boolean;
   onClose: () => void;
   onChanged: () => void;
+  onUseRevision: (revisionId: string, scenarioName: string, version: string) => void;
   piInstalled?: boolean;
   piCommand?: string;
 }) {
@@ -282,7 +284,7 @@ export function SettingsWorkspace({
                 <p>
                   {editor
                     ? '清晰定义配置，保存后用于新任务。已有任务保留原场景快照。'
-                    : sectionInfo.subtitle + '。所有配置集中管理，按需分配给 Agent。'}
+                    : section === 'scenario' ? '查看章节依据，修订知识与规则，校验并保存可追溯的业务场景版本。' : sectionInfo.subtitle + '。所有配置集中管理，按需分配给 Agent。'}
                 </p>
               </div>
               {!editor && data && canManage && section !== 'scenario' && (
@@ -349,6 +351,8 @@ export function SettingsWorkspace({
                 canManage={canManage}
                 onOpenProviders={() => navigate('providers')}
                 onChanged={onChanged}
+                onUseRevision={onUseRevision}
+                onDirty={setDirty}
               />
             )}
             {data && editor?.kind === 'provider' && (

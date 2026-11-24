@@ -382,6 +382,8 @@ CREATE TABLE IF NOT EXISTS audit_events (
   UNIQUE(task_id, seq)
 );
 CREATE INDEX IF NOT EXISTS audit_events_task ON audit_events(task_id, seq);
+-- Confirmation and audit projections locate business events by task and type.
+CREATE INDEX IF NOT EXISTS audit_events_task_type ON audit_events(task_id, type, seq);
 -- Execution snapshots and recovery inspect individual histories. Without these
 -- indexes, opening a task with many rebuilds scans the entire audit per row.
 CREATE INDEX IF NOT EXISTS audit_events_execution_type ON audit_events(execution_id, type, seq);

@@ -64,6 +64,22 @@ pub fn upload_by_actor(
     origin_url: Option<&str>,
     doc_type: Option<&str>,
 ) -> Result<Value> {
+    upload_target(db,blobs,task_id,actor,filename,mime,bytes,client_material_id,origin_url,doc_type,None)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn upload_target(
+    db:&Db,blobs:&BlobStore,task_id:&str,actor:Actor,filename:&str,mime:Option<&str>,bytes:&[u8],
+    client_material_id:Option<&str>,origin_url:Option<&str>,doc_type:Option<&str>,target:Option<&str>,
+)->Result<Value>{
+    let target_row=if let Some(target)=target {
+        let row=get_json(&db.read_conn(),"SELECT a.name,v.meta FROM artifacts a JOIN artifact_versions v ON v.artifact_id=a.id AND v.task_id=a.task_id AND v.version=a.current_version WHERE a.task_id=? AND a.id=? AND a.kind='material'",params![task_id,target])?.ok_or_else(||anyhow::anyhow!("本任务没有可更新的用户材料"))?;
+        let meta:Value=serde_json::from_str(row["meta"].as_str().unwrap_or("{}"))?;
+        anyhow::ensure!(meta["uploadedByActor"]["type"]=="user" || (meta["uploadedByActor"]["type"].is_null()&&meta["uploadedBy"].is_string()),"仅用户提供的材料可以上传新版本；Agent 假设与公开原件请另行补充材料");
+        Some(row)
+    }else{None};
+    let incoming_name=filename;
+    let filename=target_row.as_ref().and_then(|r|r["name"].as_str()).unwrap_or(filename);
     let safe_name = if filename.trim().is_empty() {
         "material.bin".to_string()
     } else {
@@ -75,8 +91,8 @@ pub fn upload_by_actor(
             "SELECT av.id, av.name, av.size, av.blob_digest, av.meta
                FROM artifact_versions av JOIN artifacts a ON a.id=av.artifact_id
               WHERE av.task_id=? AND a.kind='material'
-                AND json_extract(av.meta,'$.clientMaterialId')=? LIMIT 1",
-            params![task_id, client_id],
+                AND json_extract(av.meta,'$.clientMaterialId')=? AND (? IS NULL OR a.id=?) LIMIT 1",
+            params![task_id, client_id,target,target],
         )? {
             return Ok(json!({
                 "materialVersionId": existing["id"],
@@ -92,15 +108,16 @@ pub fn upload_by_actor(
     let mime = mime.unwrap_or_else(|| guess_mime(&safe_name)).to_string();
     let now = now_iso();
     let result = db.write(|tx| {
-        let id = new_id("artv");
-        let artifact: Option<(String, i64)> = tx
-            .tx
-            .query_row(
-                "SELECT id, current_version FROM artifacts WHERE task_id=? AND kind='material' AND name=? LIMIT 1",
-                params![task_id, safe_name],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-            .ok();
+        // Re-check deduplication under the write lock for concurrent retries.
+        if let Some(key)=client_material_id {
+            if let Some(existing)=get_json(&tx.tx,"SELECT id,name,size,blob_digest FROM artifact_versions WHERE task_id=? AND kind='material' AND json_extract(meta,'$.clientMaterialId')=? AND (? IS NULL OR artifact_id=?) LIMIT 1",params![task_id,key,target,target])? {
+                return Ok(json!({"materialVersionId":existing["id"],"name":existing["name"],"size":existing["size"],"digest":existing["blob_digest"]}));
+            }
+        }
+        let id=new_id("artv");
+        // Keep independent user and Agent originals even if their filenames coincide.
+        let artifact=get_json(&tx.tx,"SELECT a.id,a.current_version FROM artifacts a JOIN artifact_versions v ON v.artifact_id=a.id AND v.task_id=a.task_id AND v.version=a.current_version WHERE a.task_id=? AND a.kind='material' AND ((? IS NOT NULL AND a.id=?) OR (? IS NULL AND a.name=?)) AND COALESCE(json_extract(v.meta,'$.uploadedByActor.type'),CASE WHEN json_extract(v.meta,'$.uploadedBy') IS NOT NULL THEN 'user' END)=? ORDER BY a.rowid DESC LIMIT 1",params![task_id,target,target,target,safe_name,actor.actor_type])?.map(|r|(r["id"].as_str().unwrap().to_string(),r["current_version"].as_i64().unwrap()));
+        anyhow::ensure!(target.is_none()||artifact.is_some(),"本任务没有可更新的用户材料");
         let (artifact_id, version) = match artifact {
             Some((artifact_id, current)) => {
                 let version = current + 1;
@@ -126,6 +143,7 @@ pub fn upload_by_actor(
             "uploadedBy": actor.id,
             "uploadedByActor": actor,
             "mime": mime,
+            "filename":incoming_name,
             "originUrl": origin_url,
             "docType": doc_type,
         });
@@ -180,6 +198,8 @@ pub fn upload_by_actor(
             params![artifact_id, id],
             |row| row.get(0),
         ).ok();
+        let mut affected_results=0usize;
+        let mut affected_findings=0usize;
         if previous_digest.as_deref() != Some(digest.as_str()) {
             let evidence = get_all_json(
                 &tx.tx,
@@ -187,13 +207,11 @@ pub fn upload_by_actor(
                   WHERE e.task_id=? AND av.artifact_id=? AND e.material_version_id<>?",
                 params![task_id, artifact_id, id],
             )?;
-            let mut affected_results = 0usize;
-            let mut affected_findings = 0usize;
             for item in &evidence {
                 let evidence_id = item["id"].as_str().unwrap_or("");
                 let result_nodes = get_all_json(
                     &tx.tx,
-                    "SELECT DISTINCT plan_node_id FROM execution_results
+                    "SELECT DISTINCT plan_node_id, execution_id FROM execution_results
                       WHERE task_id=? AND plan_node_id IS NOT NULL AND review_state IN ('PENDING','ACCEPTED','VERIFIED')
                         AND (EXISTS (SELECT 1 FROM json_each(evidence_refs) WHERE value=?) OR frozen LIKE ?)",
                     params![task_id, evidence_id, format!("%{}%", evidence_id)],
@@ -201,14 +219,18 @@ pub fn upload_by_actor(
                 for node in result_nodes {
                     affected_results += tx.tx.execute(
                         "UPDATE execution_results SET review_state='REWORK'
-                          WHERE task_id=? AND plan_node_id=? AND review_state IN ('PENDING','ACCEPTED','VERIFIED')
+                          WHERE task_id=? AND plan_node_id=? AND execution_id=? AND review_state IN ('PENDING','ACCEPTED','VERIFIED')
                             AND (EXISTS (SELECT 1 FROM json_each(evidence_refs) WHERE value=?) OR frozen LIKE ?)",
-                        params![task_id, node["plan_node_id"].as_str().unwrap_or(""), evidence_id, format!("%{}%", evidence_id)],
+                        params![task_id, node["plan_node_id"].as_str().unwrap_or(""), node["execution_id"].as_str().unwrap_or(""), evidence_id, format!("%{}%", evidence_id)],
                     )?;
+                    // Invalidate only the dispatch that produced the affected
+                    // result. A newly delegated revision may already own this
+                    // node and must retain its right to submit.
                     tx.tx.execute(
                         "UPDATE plan_nodes SET status='PENDING', execution_id=NULL, updated_at=?
-                          WHERE task_id=? AND node_id=? AND plan_version=(SELECT plan_version FROM tasks WHERE id=?)",
-                        params![now, task_id, node["plan_node_id"].as_str().unwrap_or(""), task_id],
+                          WHERE task_id=? AND node_id=? AND execution_id=?
+                            AND plan_version=(SELECT plan_version FROM tasks WHERE id=?)",
+                        params![now, task_id, node["plan_node_id"].as_str().unwrap_or(""), node["execution_id"].as_str().unwrap_or(""), task_id],
                     )?;
                 }
                 affected_findings += tx.tx.execute(
@@ -246,6 +268,9 @@ pub fn upload_by_actor(
         Ok(json!({
             "materialVersionId": id,
             "name": safe_name,
+            "version":version,
+            "affectedResults":affected_results,
+            "affectedFindings":affected_findings,
             "size": size,
             "digest": digest,
         }))

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { confirmDomainItems, getDomain, setDomainPolicy } from './api';
 import { Markdown } from './Markdown';
+import { DomainBasis, domainNames, domainRole, readableText } from './domain-presentation';
 import type { DomainView } from './types';
-import { roleLabel } from './components';
 import { DomainBuildPanel } from './DomainBuildPanel';
+import { DomainReviewPanel } from './DomainReviewPanel';
+import { DomainSourceGuide } from './DomainSourceGuide';
 
 const KIND_LABEL: Record<string, string> = {
   metric: '指标口径',
@@ -16,21 +18,7 @@ const KIND_LABEL: Record<string, string> = {
   未分类: '未分类',
 };
 
-const AUTHORITY_HINT: Record<string, string> = {
-  A: '一手可复核：交易所/监管/政府统计/年报披露平台，或声明了一手来源链接的上传件',
-  B: '机构整理/媒体/协会/公司官网：可溯源到文件与条款，需人工确认后才可阻断',
-  C: '线索：搜索页、社区、客户上传件（无来源声明）；永不参与阻断',
-};
-
-function AuthorityBadge({ level }: { level: string }) {
-  return (
-    <span className={`authority-badge level-${level.toLowerCase()}`} title={AUTHORITY_HINT[level] ?? ''}>
-      {level} 级
-    </span>
-  );
-}
-
-export function DomainKnowledge({ canManage }: { canManage: boolean }) {
+export function DomainKnowledge({ canManage, onDirty }: { canManage: boolean; onDirty?: (dirty: boolean) => void }) {
   const [data, setData] = useState<DomainView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'knowledge' | 'rule' | 'policy'>('knowledge');
@@ -38,6 +26,12 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [view, setView] = useState<'chapters' | 'catalog' | 'sources'>('chapters');
+  const [reviewNote, setReviewNote] = useState('');
+  const [sourceChecked, setSourceChecked] = useState(false);
+  const [maintenanceId, setMaintenanceId] = useState('');
+  const [maintenanceAuthority, setMaintenanceAuthority] = useState<'A' | 'B' | 'C'>('B');
+  const [maintenanceNote, setMaintenanceNote] = useState('');
   const [policyOpen, setPolicyOpen] = useState(false);
   const [policyDraft, setPolicyDraft] = useState<{
     primaryHosts: string;
@@ -63,13 +57,13 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
     if (!data) return [];
     const items = data.knowledge.filter((k) => k.kind !== 'policy');
     return items.filter((k) => {
-      if (filter === 'rule') return false;
+      if (filter === 'rule' || filter === 'policy') return false;
       if (!query.trim()) return true;
       const q = query.trim().toLowerCase();
       return (
         k.id.toLowerCase().includes(q) ||
         k.title.toLowerCase().includes(q) ||
-        (k.sourceRef ?? '').toLowerCase().includes(q)
+        (k.sourceRef ?? '').toLowerCase().includes(q) || k.text.toLowerCase().includes(q)
       );
     });
   }, [data, filter, query]);
@@ -81,7 +75,7 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
       if (filter === 'knowledge' || filter === 'rule') return false;
       if (!query.trim()) return true;
       const q = query.trim().toLowerCase();
-      return k.id.toLowerCase().includes(q) || k.title.toLowerCase().includes(q);
+      return k.id.toLowerCase().includes(q) || k.title.toLowerCase().includes(q) || k.text.toLowerCase().includes(q);
     });
   }, [data, filter, query]);
 
@@ -108,7 +102,6 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
     return [...groups.entries()];
   }, [knowledge]);
 
-  const selectedIds = Object.keys(selected).filter((id) => selected[id]);
 
   const openPolicy = () => {
     if (!data) return;
@@ -144,32 +137,18 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
     }
   };
 
-  const setAuthority = async (ids: string[], authority: 'A' | 'B' | 'C') => {
-    if (!ids.length) return;
-    setBusy(true);
-    setNotice(null);
-    try {
-      const result = await confirmDomainItems(ids, { authority });
-      setNotice(`已将 ${result.updated} 条改为 ${authority} 级，新版本 ${result.revisionId}`);
-      setSelected({});
-      await load();
-    } catch (err: any) {
-      setError(err.message ?? '更新等级失败');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const confirm = async (status: 'confirmed' | 'pending') => {
     if (!selectedIds.length) return;
     setBusy(true);
     setNotice(null);
     try {
-      const result = await confirmDomainItems(selectedIds, { status });
+      const result = await confirmDomainItems(selectedIds, { status, note: reviewNote.trim() });
       setNotice(
         `已${status === 'confirmed' ? '确认' : '退回'} ${result.updated} 条，新版本 ${result.revisionId}（旧任务不受影响）`,
       );
       setSelected({});
+      setSourceChecked(false);
+      setReviewNote('');
       await load();
     } catch (err: any) {
       setError(err.message ?? '更新失败');
@@ -178,169 +157,88 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
     }
   };
 
-  const ruleSummary = (rule: DomainView['rules'][number]) => {
-    if (rule.check === 'threshold') {
-      return `${rule.metric} ${rule.op} ${rule.value}${rule.unit ? ` ${rule.unit}` : ''}`;
-    }
-    if (rule.check === 'formula') return rule.expr || '公式复算';
-    return rule.assert === 'evidence_locator' ? '证据必须带原文定位' : '证据等级不得低于要求';
+  const maintainSource = async (patch: { authority?: 'A' | 'B' | 'C'; status?: 'pending' }) => {
+    if (!maintenanceId || !maintenanceNote.trim()) return;
+    setBusy(true); setNotice(null);
+    try {
+      await confirmDomainItems([maintenanceId], { ...patch, note: maintenanceNote.trim() });
+      setNotice('来源状态已更新并保存为新版本。');
+      setMaintenanceNote(''); await load();
+    } catch (err) { setError(err instanceof Error ? err.message : '来源更新失败'); }
+    finally { setBusy(false); }
   };
 
-  if (error) return <div className="empty">{error}</div>;
-  if (!data) return <div className="empty">正在加载领域知识…</div>;
-
-  return (
-    <div className="domain-page">
-      <header className="domain-overview">
-        <div className="domain-overview-main">
-          <span className="domain-overview-eyebrow">当前业务场景</span>
-          <h2>领域资产</h2>
-          <p>查看当前任务会使用的知识、规则与政策。调整后只影响新建任务。</p>
-          <div className="domain-overview-version">
-            <span>生效版本</span>
-            <code>{data.revisionId.slice(0, 12)}</code>
-            <span className="domain-overview-packages">{data.packages.map((p) => `${p.id} ${p.version}`).join(' · ') || '未安装领域包'}</span>
-          </div>
-        </div>
-        <div className="domain-stats">
-        <div className="domain-stat">
-          <span>知识</span>
-          <strong>{data.counts.knowledge}</strong>
-          <em>可检索与追溯</em>
-        </div>
-        <div className="domain-stat">
-          <span>规则</span>
-          <strong>{data.counts.rules}</strong>
-          <em>其中可阻断 {data.counts.blockingRules} 条</em>
-        </div>
-        <div className="domain-stat">
-          <span>技能</span>
-          <strong>{data.counts.skills}</strong>
-          <em>按角色绑定，构建期确定</em>
-        </div>
-        <div className="domain-stat">
-          <span>待确认</span>
-          <strong>{data.counts.pendingConfirmations}</strong>
-          <em>需要管理员复核</em>
-        </div>
-        </div>
-      </header>
-
-      <DomainBuildPanel build={data.build} packages={data.packages.map(p => p.id)} canManage={canManage} onApplied={load} />
-
-      <details className="domain-explainer">
-        <summary>A / B / C 来源等级说明与管理员权限</summary>
-        <p className="domain-explainer-lead">
-          等级描述的是「这条信息能不能被独立复核」，不是「文件重不重要」。判定由服务端按来源自动完成，
-          并随任务快照冻结；升级领域包不会改变已创建任务的等级。
-        </p>
-        <table className="domain-table">
-          <thead>
-            <tr>
-              <th>等级</th>
-              <th>含义</th>
-              <th>判定方式</th>
-              <th>能否作为结论依据</th>
-              <th>能否阻断授信动作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><AuthorityBadge level="A" /></td>
-              <td>一手、可复核</td>
-              <td>交易所/监管/政府统计/年报披露平台域名；或上传件声明了这些域名下的来源链接</td>
-              <td>可以</td>
-              <td>可以（仍需状态为「已确认」）</td>
-            </tr>
-            <tr>
-              <td><AuthorityBadge level="B" /></td>
-              <td>机构整理/转述</td>
-              <td>媒体转载、行业协会、券商研究、公司官网、未知站点</td>
-              <td>可以，但必须标注来源与日期</td>
-              <td>仅在管理员确认后可以</td>
-            </tr>
-            <tr>
-              <td><AuthorityBadge level="C" /></td>
-              <td>线索</td>
-              <td>搜索结果页、社区/百科、客户上传且未声明来源的文件</td>
-              <td>不可以，只能作为线索</td>
-              <td>永不阻断</td>
-            </tr>
-          </tbody>
-        </table>
-        <div className="domain-policy-grid">
-          <div>
-            <h4>A 级来源域名（{data.authority.primaryHosts.length}）</h4>
-            <div className="domain-chips">
-              {data.authority.primaryHosts.map((host) => (
-                <code key={host}>{host}</code>
-              ))}
-            </div>
-            <p className="hint">
-              只有下列域名默认按 A 级采信；其余来源一律按 B 级整理稿或 C 级线索处理。
-            </p>
-          </div>
-          <div>
-            <h4>一手文件类型</h4>
-            <div className="domain-chips">
-              {data.authority.primaryDocTypes.map((type) => (
-                <code key={type}>{type}</code>
-              ))}
-            </div>
-            <p className="hint">
-              上传这类文件时，只有同时提供原始来源链接才会升为 A；否则仍按
-              「{data.authority.materialDefault} 级线索」处理，避免无法验证的复印件被当成一手证据。
-            </p>
-          </div>
-          <div>
-            <h4>权限</h4>
-            <p className="hint">
-              {canManage
-                ? '你是管理员：可以确认/退回知识、规则与政策条款；确认后会生成新的场景版本，只影响之后创建的任务。'
-                : '普通成员：可以查看与使用全部知识、规则和政策，但不能修改领域包。需要调整请联系场景管理员。'}
-            </p>
-          </div>
-        </div>
-      </details>
-
-      {canManage && (
-        <details className="domain-admin">
-          <summary><strong>管理员复核</strong><span className="hint">已选 {selectedIds.length} 条 · 确认后 B 级规则才会阻断</span></summary>
-          <div className="domain-admin-body">
-          <div className="domain-admin-actions">
-            <button className="btn" disabled={busy || !selectedIds.length} onClick={() => void confirm('confirmed')}>
-              标记为已确认
-            </button>
-            <button className="btn" disabled={busy || !selectedIds.length} onClick={() => void confirm('pending')}>
-              退回待确认
-            </button>
-            <select
-              className="domain-select"
-              disabled={busy || !selectedIds.length}
-              defaultValue=""
-              onChange={(event) => {
-                const value = event.target.value as 'A' | 'B' | 'C';
-                if (value) void setAuthority(selectedIds, value);
-                event.target.value = '';
-              }}
-            >
-              <option value="">调整等级…</option>
-              <option value="A">设为 A 级</option>
-              <option value="B">设为 B 级</option>
-              <option value="C">设为 C 级</option>
-            </select>
-            <button className="btn ghost" disabled={busy} onClick={openPolicy}>
-              编辑判定规则
-            </button>
-            <button className="btn ghost" disabled={busy} onClick={() => void load()}>
-              刷新
-            </button>
-          </div>
-          </div>
-        </details>
-      )}
-      {notice && <div className="banner info">{notice}</div>}
-
+  if (!data) return <div className="empty">{error || '正在加载领域知识…'}</div>;
+  const names = domainNames(data);
+  const pendingItems = [
+    ...data.knowledge.filter(k => k.status === 'pending').map(k => ({ id: k.id, title: k.title, category: k.kind === 'policy' ? '政策条款' : '知识依据', source: k.sourceRef })),
+    ...data.rules.filter(r => r.status === 'pending').map(r => ({ id: r.id, title: r.businessMeaning || '未命名规则', category: '检查规则', source: r.sourceRef })),
+  ];
+  const selectedIds = pendingItems.filter(item => selected[item.id]).map(item => item.id);
+  const allSelected = pendingItems.length > 0 && selectedIds.length === pendingItems.length;
+  return <div className="domain-page domain-readable">
+    <header className="domain-intro">
+      <h2>领域资产</h2>
+      <p>这里保存业务场景使用的知识、规则和交付要求。可以按章节查看依据，修改并校验内容，或核对尚未确认的来源。</p>
+      <div className="domain-intro-facts"><span>{data.counts.knowledge} 条知识</span><span>{data.counts.rules} 条规则</span><span>{pendingItems.length} 项来源待确认</span><span>更新只用于新任务，已有任务保留原版本</span></div>
+      <DomainSourceGuide authority={data.authority} canManage={canManage} />
+    </header>
+    {error && <div className="banner error" role="alert">{error}<p>请在「构建与校验」中查看问题、修订并重新提交。</p></div>}
+    {notice && <div className="banner info" role="status">{notice}</div>}
+    <DomainReviewPanel canManage={canManage} request={0} onSaved={load} onDirty={onDirty}
+      packages={data.packages.map(p => p.id)} initialValidation={data.validation} />
+    <nav className="domain-content-nav" aria-label="领域资产内容">
+      {([['chapters', '章节与规则'], ['catalog', '知识与规则目录'], ['sources', `待确认来源 · ${pendingItems.length}`]] as const).map(([id, name]) =>
+        <button type="button" key={id} className={view === id ? 'is-active' : ''} aria-pressed={view === id} onClick={() => { setView(id); setSelected({}); setSourceChecked(false); }}>{name}</button>)}
+    </nav>
+    {view === 'chapters' && <DomainBuildPanel data={data} />}
+    {view === 'catalog' && <section className="domain-section" aria-label="知识与规则目录">
+      <h3>知识与规则目录</h3><p className="hint">这是全部可查阅内容，不表示每项都需要管理员复核。需要核对来源的条目集中在「待确认来源」。</p>
+      <div className="domain-toolbar">
+        {(['knowledge', 'rule', 'policy', 'all'] as const).map(item => <button key={item} className={`domain-filter ${filter === item ? 'active' : ''}`} onClick={() => setFilter(item)}>{item === 'knowledge' ? '知识与口径' : item === 'rule' ? '检查规则' : item === 'policy' ? '政策条款' : '全部内容'}</button>)}
+        <input aria-label="搜索领域资产" className="domain-search" placeholder="搜索名称、业务内容或来源" value={query} onChange={e => setQuery(e.target.value)} />
+      </div>
+      {knowledgeGroups.map(([kind, items]) => <section className="domain-catalog-group" key={kind}><h4>{KIND_LABEL[kind] || kind}<span>{items.length} 条</span></h4>{items.map(k => <DomainBasis key={k.id} id={k.id} data={data} category="知识" />)}</section>)}
+      {policies.length > 0 && <section className="domain-catalog-group"><h4>政策条款<span>{policies.length} 条</span></h4>{policies.map(k => <DomainBasis key={k.id} id={k.id} data={data} category="政策" />)}</section>}
+      {rules.length > 0 && <section className="domain-catalog-group"><h4>检查规则<span>{rules.length} 条</span></h4>{rules.map(r => <DomainBasis key={r.id} id={r.id} data={data} category="规则" />)}</section>}
+      {!knowledge.length && !policies.length && !rules.length && <p className="empty">没有找到匹配内容，请尝试其他关键词。</p>}
+      {data.skills.length > 0 && <details className="domain-explainer"><summary>执行技能 · {data.skills.length} 项</summary><p className="hint">供执行角色使用的工作方法，通常无需逐项进行来源确认。</p>{data.skills.map(skill => <details className="domain-basis" key={skill.id}><summary>{skill.name}</summary><div className="domain-basis-body"><p>{skill.description}</p><p>使用角色：{skill.roles.map(r => domainRole(data, r)).join('、') || '全部角色'}</p><Markdown text={readableText(skill.text, names)} /></div></details>)}</details>}
+    </section>}
+    {view === 'sources' && <section className="domain-section" aria-label="待确认来源">
+      <h3>待确认来源</h3>
+      <p>请核对下列条目的原始文件是否真实、引用版本是否有效、条款是否适用于当前业务。展开名称可查看内容和出处，再勾选已核对的条目。</p>
+      <p className="hint">若发现阈值或业务口径冲突，先到「构建与校验」修订内容。不能通过来源确认绕过校验。</p>
+      {pendingItems.length === 0 && <p className="empty">当前没有待确认的来源。</p>}
+      {canManage && pendingItems.length > 0 && <div className="domain-source-bulk">
+        <label className="domain-source-select"><input type="checkbox" checked={allSelected} disabled={busy}
+          ref={el => { if (el) el.indeterminate = selectedIds.length > 0 && !allSelected; }}
+          onChange={e => {
+            setSelected(e.target.checked ? Object.fromEntries(pendingItems.map(item => [item.id, true])) : {});
+            setSourceChecked(false);
+          }} />全选待确认来源</label>
+        <span role="status">已选 {selectedIds.length} / {pendingItems.length} 项</span>
+      </div>}
+      {pendingItems.map(item => <article className="domain-source-item" key={item.id}>
+        {canManage && <label className="domain-source-select"><input type="checkbox" disabled={busy} aria-label={`选择${item.title}`} checked={!!selected[item.id]} onChange={e => { const checked = e.target.checked; setSelected(v => ({ ...v, [item.id]: checked })); setSourceChecked(false); }} />核对后选择</label>}
+        <DomainBasis id={item.id} data={data} category={item.category} />
+        <p className="hint">来源：{readableText(item.source || '未登记来源，需补充后再确认', names)}</p>
+      </article>)}
+      {canManage && pendingItems.length > 0 && <div className="domain-source-confirm">
+        <h4>记录来源确认 · 已选 {selectedIds.length} 项</h4>
+        <label className="domain-review-field">确认依据<textarea aria-label="确认依据" rows={3} value={reviewNote} placeholder="填写核对过的文件、有效版本、条款位置及适用范围。" onChange={e => { setReviewNote(e.target.value); setSourceChecked(false); }} /></label>
+        <label className="domain-review-confirm"><input type="checkbox" checked={sourceChecked} disabled={!selectedIds.length || !reviewNote.trim()} onChange={e => setSourceChecked(e.target.checked)} />已核对所选条目的来源、版本及适用范围</label>
+        <div className="domain-admin-actions"><button className="btn primary" disabled={busy || !sourceChecked || !selectedIds.length || !reviewNote.trim()} onClick={() => void confirm('confirmed')}>确认来源并校验保存</button></div>
+        <p className="hint">服务端仍会检查业务一致性；通过后生成新版本，已有任务保留原来的来源状态。</p>
+      </div>}
+      {canManage && <details className="domain-explainer"><summary>来源等级判定设置</summary><p>调整一手来源域名、文件类型与上传材料默认等级。修改需要通过同一版本校验。</p><button className="btn" onClick={openPolicy}>编辑来源判定规则</button></details>}
+      {canManage && <details className="domain-explainer"><summary>更正条目来源等级或退回待确认</summary>
+        <p>发现已登记的来源等级或确认状态有误时，在这里记录更正依据。修改仍需通过业务场景校验。</p>
+        <label className="domain-review-field">选择条目<select value={maintenanceId} onChange={e => setMaintenanceId(e.target.value)}><option value="">请选择知识或规则</option>{[...data.knowledge.map(k => ({ id: k.id, title: k.title })), ...data.rules.map(r => ({ id: r.id, title: r.businessMeaning || '未命名规则' }))].map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+        {maintenanceId && <DomainBasis id={maintenanceId} data={data} category="条目" />}
+        <label className="domain-review-field">更正依据<textarea aria-label="更正依据" value={maintenanceNote} onChange={e => setMaintenanceNote(e.target.value)} rows={3} /></label>
+        <label className="domain-review-field">新的来源等级<select value={maintenanceAuthority} onChange={e => setMaintenanceAuthority(e.target.value as 'A' | 'B' | 'C')}><option value="A">A 级 · 一手来源</option><option value="B">B 级 · 整理来源</option><option value="C">C 级 · 线索</option></select></label>
+        <div className="domain-admin-actions"><button className="btn" disabled={busy || !maintenanceId || !maintenanceNote.trim()} onClick={() => void maintainSource({ authority: maintenanceAuthority })}>更正等级并校验保存</button><button className="btn" disabled={busy || !maintenanceId || !maintenanceNote.trim()} onClick={() => void maintainSource({ status: 'pending' })}>退回待确认并校验保存</button></div>
+      </details>}
       {canManage && policyOpen && policyDraft && (
         <section className="domain-section domain-policy-editor">
           <h3>
@@ -402,240 +300,17 @@ export function DomainKnowledge({ canManage }: { canManage: boolean }) {
         </section>
       )}
 
-      <div className="domain-toolbar">
-        {(['knowledge', 'rule', 'policy', 'all'] as const).map((item) => (
-          <button
-            key={item}
-            className={`domain-filter ${filter === item ? 'active' : ''}`}
-            onClick={() => setFilter(item)}
-          >
-            {item === 'knowledge' ? '知识与口径' : item === 'rule' ? '规则' : item === 'policy' ? '政策条款' : '全部资产'}
-          </button>
-        ))}
-        <input
-          aria-label="搜索领域资产"
-          className="domain-search"
-          placeholder="搜索 ID / 标题 / 指标 / 来源"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
-
-      {knowledgeGroups.map(([kind, items]) => (
-        <details className="domain-group" key={kind}>
-          <summary>
-            <span>{KIND_LABEL[kind] ?? kind}</span>
-            <span className="domain-group-count">{items.length} 条</span>
-            <span className="domain-group-hint">展开查看内容</span>
-          </summary>
-          <div className="domain-cards">
-            {items.map((item) => (
-              <details className="domain-card" key={item.id}>
-                <summary>
-                  <span className="domain-card-title">{item.title || item.id}</span>
-                  <AuthorityBadge level={item.authority} />
-                  <span className={`status-chip ${item.status === 'confirmed' ? 'ok' : 'warn'}`}>
-                    {item.status === 'confirmed' ? '已确认' : '待确认'}
-                  </span>
-                  <code className="domain-id">{item.id}</code>
-                  {item.roles.length > 0 && (
-                    <span className="hint">{item.roles.map((role) => roleLabel(role)).join('、')}</span>
-                  )}
-                </summary>
-                <div className="domain-card-text">
-                  <Markdown text={item.text} />
-                </div>
-                <div className="domain-card-meta">
-                  <span>来源：{item.sourceRef || '未标注'}</span>
-                  {item.asOf && <span>时效：{item.asOf}</span>}
-                  {item.packageId && <span>包：{item.packageId}</span>}
-                  <span>{item.chars} 字</span>
-                </div>
-                {canManage && <div className="domain-card-admin">
-                  <label><input type="checkbox" checked={Boolean(selected[item.id])} onChange={(event) => setSelected((prev) => ({ ...prev, [item.id]: event.target.checked }))} /> 加入批量复核</label>
-                  <label>来源等级<select className="domain-select" value={item.authority} disabled={busy} onChange={(event) => void setAuthority([item.id], event.target.value as 'A' | 'B' | 'C')}><option value="A">A 级</option><option value="B">B 级</option><option value="C">C 级</option></select></label>
-                </div>}
-              </details>
-            ))}
-          </div>
+    </section>}
+    <details className="domain-trace">
+      <summary>版本与来源追溯</summary>
+      <p>业务场景保存版本：<code>{data.revisionId}</code>。每次校验通过并保存后生成；完整历史在「版本历史」中查看。</p>
+      {data.build && <>
+        <p>构建方案版本：{data.build.plan.version}。标识来源包的构建方案，不是领域知识的保存版本。</p>
+        <details><summary>来源方案说明与历史处置记录</summary><p>{data.build.plan.scope}</p><p>{data.build.plan.authorization}</p><p className="hint">以下是来源包的历史处理说明，是否允许保存以当前校验结果为准。</p>
+          {data.build.plan.issues.map(item => <details className="domain-basis" key={item.id}><summary>{item.message}</summary><div className="domain-basis-body"><p>历史说明：{readableText(item.resolution || '尚无处理记录', names)}</p><p>出处：{item.sources.join('；')}</p><code>{item.id}</code></div></details>)}
         </details>
-      ))}
-
-      {policies.length > 0 && (
-        <details className="domain-group">
-          <summary><span>政策条款</span><span className="domain-group-count">{policies.length} 条</span><span className="domain-group-hint">展开查看内容</span></summary>
-          <div className="domain-cards">
-            {policies.map((item) => (
-              <details className="domain-card" key={item.id}>
-                <summary>
-                  <span className="domain-card-title">{item.title}</span>
-                  <AuthorityBadge level={item.authority} />
-                  <span className={`status-chip ${item.status === 'confirmed' ? 'ok' : 'warn'}`}>
-                    {item.status === 'confirmed' ? '已确认' : '待确认'}
-                  </span>
-                  <code className="domain-id">{item.id}</code>
-                </summary>
-                <div className="domain-card-text">
-                  <Markdown text={item.text} />
-                </div>
-                <div className="domain-card-meta">
-                  <span>来源：{item.sourceRef || '未标注'}</span>
-                  {item.packageId && <span>包：{item.packageId}</span>}
-                </div>
-                {canManage && <div className="domain-card-admin">
-                  <label><input type="checkbox" checked={Boolean(selected[item.id])} onChange={(event) => setSelected((prev) => ({ ...prev, [item.id]: event.target.checked }))} /> 加入批量复核</label>
-                  <label>来源等级<select className="domain-select" value={item.authority} disabled={busy} onChange={(event) => void setAuthority([item.id], event.target.value as 'A' | 'B' | 'C')}><option value="A">A 级</option><option value="B">B 级</option><option value="C">C 级</option></select></label>
-                </div>}
-              </details>
-            ))}
-          </div>
-        </details>
-      )}
-
-      {data.skills.length > 0 && <details className="domain-technical">
-        <summary>技能 <span>{data.skills.length} 项 · 按角色绑定</span></summary>
-      {
-        <section className="domain-section">
-          <h3>
-            技能 <span className="hint">{data.skills.length} 个 · 与角色绑定，构建期确定，此处只读</span>
-          </h3>
-          <div className="domain-cards">
-            {data.skills.map((skill) => (
-              <details className="domain-card" key={skill.id}>
-                <summary>
-                  <span className="domain-card-title">{skill.name}</span>
-                  <code className="domain-id">{skill.id}</code>
-                  {skill.roles.length === 0 ? (
-                    <span className="status-chip">全部角色</span>
-                  ) : (
-                    skill.roles.map((role) => (
-                      <span className="domain-role" key={role}>
-                        {roleLabel(role)}
-                      </span>
-                    ))
-                  )}
-                </summary>
-                {skill.description && <p className="domain-card-desc">{skill.description}</p>}
-                <div className="domain-card-text">
-                  <Markdown text={skill.text} />
-                </div>
-                <div className="domain-card-meta">
-                  <span className="domain-digest">{skill.digest}</span>
-                  <span>{skill.chars} 字</span>
-                </div>
-              </details>
-            ))}
-          </div>
-        </section>
-      }
-      </details>}
-
-      {rules.length > 0 && (
-        <details className="domain-group">
-          <summary><span>规则清单</span><span className="domain-group-count">{rules.length} 条 · {rules.filter((r) => r.effectiveSeverity === 'error').length} 条可阻断</span><span className="domain-group-hint">展开查看检查条件</span></summary>
-          <div className="domain-table-wrap">
-            <table className="domain-table">
-              <thead>
-                <tr>
-                  <th />
-                  <th>规则</th>
-                  <th>检查内容</th>
-                  <th>类型</th>
-                  <th>等级 / 状态</th>
-                  <th>实际强度</th>
-                  <th>影响章节</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rules.map((rule) => (
-                  <tr key={rule.id}>
-                    <td>
-                      {canManage && (
-                        <input
-                          type="checkbox"
-                          checked={Boolean(selected[rule.id])}
-                          onChange={(event) =>
-                            setSelected((prev) => ({ ...prev, [rule.id]: event.target.checked }))
-                          }
-                        />
-                      )}
-                    </td>
-                    <td>
-                      <strong>{rule.id}</strong>
-                      <div className="hint">{rule.businessMeaning}</div>
-                    </td>
-                    <td className="domain-rule-check">{ruleSummary(rule)}</td>
-                    <td>
-                      {rule.category === 'policy' ? '准入政策' : '计算/口径'}
-                      {rule.required ? ' · 必需' : ''}
-                    </td>
-                    <td>
-                      <AuthorityBadge level={rule.authority} />
-                      <span className={`status-chip ${rule.status === 'confirmed' ? 'ok' : 'warn'}`}>
-                        {rule.status === 'confirmed' ? '已确认' : '待确认'}
-                      </span>
-                      {canManage && (
-                        <select
-                          className="domain-select inline"
-                          value={rule.authority}
-                          disabled={busy}
-                          onChange={(event) =>
-                            void setAuthority([rule.id], event.target.value as 'A' | 'B' | 'C')
-                          }
-                        >
-                          <option value="A">A</option>
-                          <option value="B">B</option>
-                          <option value="C">C</option>
-                        </select>
-                      )}
-                    </td>
-                    <td>
-                      <span className={`status-chip ${rule.effectiveSeverity === 'error' ? 'danger' : 'warn'}`}>
-                        {rule.effectiveSeverity === 'error' ? '可阻断' : '仅提示'}
-                      </span>
-                    </td>
-                    <td className="hint">{rule.affects?.join('、') || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
-      )}
-
-      {(data.sections.length > 0 || data.packages.length > 0) && <details className="domain-technical">
-      <summary>交付与版本 <span>报告章节与已安装领域包</span></summary>
-      <section className="domain-section">
-        <h3>
-          交付契约 <span className="hint">报告章节由这里决定，服务端强制必答项</span>
-        </h3>
-        <div className="domain-sections">
-          {data.sections.map((section) => (
-            <div className="domain-section-chip" key={section.key}>
-              <strong>{section.title || section.key}</strong>
-              <span className={`status-chip ${section.required ? 'danger' : 'warn'}`}>
-                {section.required ? '必答' : '选答'}
-              </span>
-              {section.gapSection && <span className="status-chip ok">缺口章节</span>}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="domain-section">
-        <h3>已安装领域包</h3>
-        <div className="domain-packages">
-          {data.packages.map((pack) => (
-            <div className="domain-package" key={pack.id}>
-              <strong>{pack.id}</strong>
-              <span>v{pack.version}</span>
-              <code>{pack.digest.slice(0, 12)}</code>
-              <span className="hint">{pack.layers.join(' → ')}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-      </details>}
-    </div>
-  );
+      </>}
+      <h4>来源领域包</h4><ul>{data.packages.map(p => <li key={p.id}><code>{p.id}</code> · {p.version}<details><summary>来源摘要</summary><code>{p.digest}</code></details></li>)}</ul>
+    </details>
+  </div>;
 }

@@ -2,7 +2,7 @@ import type { Snapshot } from './types';
 
 export const REPORT_REVIEW_NODE = 'af:report-review';
 
-export function currentReport(snap: Snapshot) {
+export function currentReport(snap: Pick<Snapshot, 'task' | 'messages' | 'artifacts' | 'reportReview'>) {
   const versions = snap.artifacts.filter((a) => a.kind === 'report')
     .flatMap((report) => report.versions.map((version) => ({ report, version })));
   const latest = versions.find(({ version }) => version.id === snap.reportReview?.versionId)

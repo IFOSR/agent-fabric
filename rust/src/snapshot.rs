@@ -149,6 +149,49 @@ pub fn build_snapshot(
     subject_id: &str,
     permissions: Vec<String>,
 ) -> Result<Value> {
+    build_task_view(db, task_id, subject_id, permissions, false)
+}
+
+// Chat shares the same ordering, execution states, permissions and report review
+// as the full snapshot, but never constructs the evidence or audit histories.
+pub fn build_task_view(
+    db: &Db,
+    task_id: &str,
+    subject_id: &str,
+    permissions: Vec<String>,
+    chat: bool,
+) -> Result<Value> {
+    build_task_view_scoped(db, task_id, subject_id, permissions, chat, true)
+}
+
+/// Execution, evidence and material views do not consume the audit history.
+/// Skip its SQL and JSON construction, rather than discarding it after loading.
+pub fn build_task_view_scoped(
+    db: &Db,
+    task_id: &str,
+    subject_id: &str,
+    permissions: Vec<String>,
+    chat: bool,
+    include_audit: bool,
+) -> Result<Value> {
+    build_task_view_for_scope(db, task_id, subject_id, permissions, if chat { TaskViewScope::Chat } else if include_audit { TaskViewScope::Full } else { TaskViewScope::Detail })
+}
+
+#[derive(Clone, Copy)]
+pub enum TaskViewScope { Chat, Summary, Graph, Detail, Full }
+
+/// The graph shares all status/acceptance logic, but omits unrelated history.
+pub fn build_task_view_for_scope(
+    db: &Db,
+    task_id: &str,
+    subject_id: &str,
+    permissions: Vec<String>,
+    scope: TaskViewScope,
+) -> Result<Value> {
+    let chat = matches!(scope, TaskViewScope::Chat | TaskViewScope::Summary);
+    let graph = matches!(scope, TaskViewScope::Graph);
+    let include_audit = matches!(scope, TaskViewScope::Full) && permissions.iter().any(|p| p == "audit");
+    let include_messages = !matches!(scope, TaskViewScope::Graph | TaskViewScope::Summary);
     let conn = db.read_conn();
     let task = get_json(
         &conn,
@@ -169,6 +212,55 @@ pub fn build_snapshot(
         rusqlite::params![task["scenario_snapshot_id"].as_str().unwrap_or("")],
     )?
     .unwrap_or_else(|| json!({}));
+    let scenario_revision = get_json(
+        &conn,
+        "SELECT id,actor_id,created_at,digest,effective_digest,parent_revision_id,editable
+           FROM scenario_revisions WHERE id=?",
+        rusqlite::params![task["scenario_revision_id"].as_str().unwrap_or("")],
+    )?;
+    let scenario_definition = scenario_revision.as_ref().map(|revision| {
+        let editable: Value = revision["editable"]
+            .as_str()
+            .and_then(|text| serde_json::from_str(text).ok())
+            .unwrap_or_else(|| json!({}));
+        let role_details = editable["roles"]
+            .as_object()
+            .map(|roles| {
+                roles
+                    .iter()
+                    .map(|(id, role)| json!({
+                        "id": id,
+                        "name": role["name"],
+                        "description": role["description"],
+                        "whenToUse": role["whenToUse"],
+                        "enabled": role["enabled"],
+                        "isMain": role["isMain"],
+                        "tools": role["tools"],
+                        "skills": role["skills"],
+                        "modelProfile": role["modelProfile"],
+                    }))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        json!({
+            "revisionId": revision["id"],
+            "actorId": revision["actor_id"],
+            "createdAt": revision["created_at"],
+            "digest": revision["digest"],
+            "effectiveDigest": revision["effective_digest"],
+            "parentRevisionId": revision["parent_revision_id"],
+            "business": editable["business"],
+            "roles": role_details,
+            "delivery": {
+                "instructions": editable["delivery"]["instructions"],
+                "summary": editable["delivery"]["summary"],
+                "evidenceRequired": editable["delivery"]["evidenceRequired"],
+                "sections": editable["delivery"]["sections"],
+            },
+            "knowledgeCount": editable["knowledge"].as_array().map(Vec::len).unwrap_or(0),
+            "gaps": editable["gaps"],
+        })
+    });
     let manifest: Value = scenario_row
         .get("manifest")
         .and_then(Value::as_str)
@@ -193,11 +285,15 @@ pub fn build_snapshot(
             "SELECT * FROM plan_nodes WHERE task_id=? AND plan_version=? ORDER BY rowid",
             rusqlite::params![task_id, version],
         )?;
-        let spec_rows = get_all_json(
-            &conn,
-            "SELECT * FROM task_specs WHERE task_id=? AND plan_version=? ORDER BY rowid",
-            rusqlite::params![task_id, version],
-        )?;
+        let spec_rows = if chat {
+            Vec::new()
+        } else {
+            get_all_json(
+                &conn,
+                "SELECT * FROM task_specs WHERE task_id=? AND plan_version=? ORDER BY rowid",
+                rusqlite::params![task_id, version],
+            )?
+        };
         let specs: std::collections::HashMap<String, Value> = spec_rows
             .iter()
             .map(|s| {
@@ -277,6 +373,10 @@ pub fn build_snapshot(
         .and_then(|e| e["id"].as_str())
         .map(ToString::to_string);
 
+    let unbound = crate::dispatch::unbound_executions(&conn, task_id)?;
+    let dispatch_error = |title: &str| format!(
+        "「{title}」的执行与任务步骤失去关联，结果暂时无法提交。已有成果已保留；点击“从中断处继续”校验并恢复派发后重试。"
+    );
     let mut executions = Vec::new();
     for e in &execution_rows {
         let id = e["id"].as_str().unwrap_or("");
@@ -329,31 +429,35 @@ pub fn build_snapshot(
             rusqlite::params![id],
         )?
         .and_then(|row| row["id"].as_str().map(ToString::to_string));
-        let activity = get_all_json(
-            &conn,
-            "SELECT tool_name, state, created_at, error, result FROM tool_calls WHERE execution_id=? ORDER BY created_at DESC LIMIT 30",
-            rusqlite::params![id],
-        )?
-        .into_iter()
-        .map(|t| {
-            let preview = t
-                .get("result")
-                .and_then(Value::as_str)
-                .and_then(|s| serde_json::from_str::<Value>(s).ok())
-                .and_then(|v| {
-                    v.get("preview")
-                        .and_then(Value::as_str)
-                        .map(ToString::to_string)
-                });
-            json!({
-                "toolId": t["tool_name"],
-                "state": t["state"],
-                "at": t["created_at"],
-                "error": t["error"],
-                "preview": preview,
+        let activity = if chat || graph {
+            Vec::new()
+        } else {
+            get_all_json(
+                &conn,
+                "SELECT tool_name, state, created_at, error, result FROM tool_calls WHERE execution_id=? ORDER BY created_at DESC LIMIT 30",
+                rusqlite::params![id],
+            )?
+            .into_iter()
+            .map(|t| {
+                let preview = t
+                    .get("result")
+                    .and_then(Value::as_str)
+                    .and_then(|s| serde_json::from_str::<Value>(s).ok())
+                    .and_then(|v| {
+                        v.get("preview")
+                            .and_then(Value::as_str)
+                            .map(ToString::to_string)
+                    });
+                json!({
+                    "toolId": t["tool_name"],
+                    "state": t["state"],
+                    "at": t["created_at"],
+                    "error": t["error"],
+                    "preview": preview,
+                })
             })
-        })
-        .collect::<Vec<_>>();
+            .collect::<Vec<_>>()
+        };
         let is_current = if role == "main" {
             latest_main.as_deref() == Some(id)
         } else {
@@ -432,6 +536,12 @@ pub fn build_snapshot(
                 json!({"type": row["type"], "at": row["occurred_at"], "reason": payload["reason"], "attempts": payload["attempts"], "strategy": payload["strategy"], "checkpointVersion": payload["version"], "preserved": payload["preserved"]})
             }),
         }));
+        if let Some(orphan) = unbound.iter().find(|row| row["id"].as_str() == Some(id)) {
+            let row = executions.last_mut().unwrap();
+            row["stage"] = json!("DISPATCH_BLOCKED");
+            row["owner"] = json!("user");
+            row["error"] = json!(dispatch_error(orphan["title"].as_str().unwrap_or("未完成步骤")));
+        }
     }
 
     let task_status = task["status"].as_str().unwrap_or("");
@@ -519,6 +629,13 @@ pub fn build_snapshot(
             rusqlite::params![task_id, execution_key, supervision_boundary])?;
         let (stage, owner, since) = if !is_current_main(&execution["id"], &latest_main) {
             ("SUPERSEDED", "none", updated_at.clone())
+        } else if !unbound.is_empty() && task_active {
+            execution["error"] = json!("专业 Agent 的结果提交受阻；从中断处继续后，主 Agent 将接收结果并继续验收。");
+            ("MAIN_WAITING_SUBMISSION", "user", updated_at.clone())
+        } else if run_state == "DELIVERY_BLOCKED" && status == "BLOCKED" {
+            let error = get_json(&conn, "SELECT payload FROM audit_events WHERE task_id=? AND execution_id=? AND type='delivery.blocked' ORDER BY seq DESC LIMIT 1", rusqlite::params![task_id,execution_key])?;
+            execution["error"] = error.and_then(|row| serde_json::from_str::<Value>(row["payload"].as_str().unwrap_or("{}")).ok()).map(|payload| payload["reason"].clone()).unwrap_or(json!("报告生成受阻，成果已保留"));
+            ("DELIVERY_BLOCKED", "none", updated_at.clone())
         } else if status == "BLOCKED" {
             ("BLOCKED", "none", updated_at.clone())
         } else if pending_request_map.contains_key(execution["id"].as_str().unwrap_or("")) {
@@ -645,11 +762,11 @@ pub fn build_snapshot(
         execution["stageSince"] = json!(since);
     }
 
-    let messages = get_all_json(
+    let messages = if !include_messages { Vec::new() } else { get_all_json(
         &conn,
         "SELECT rowid AS ordinal, * FROM messages WHERE task_id=? ORDER BY created_at, rowid",
         rusqlite::params![task_id],
-    )?
+    )? }
     .into_iter()
     .map(|m| {
         json!({
@@ -770,9 +887,53 @@ pub fn build_snapshot(
         }));
     }
 
+    let mut snapshot = json!({
+        "reportReview": report_review_state(&conn, task_id)?,
+        "task": {
+            "id": task["id"],
+            "title": task["title"],
+            "goal": task["goal"],
+            "ownerId": task["owner_id"],
+            "scenarioRevisionId": task["scenario_revision_id"],
+            "status": task["status"],
+            "scenarioId": task["scenario_id"],
+            "requirementVersion": task["requirement_version"],
+            "contextVersion": task["context_version"],
+            "planVersion": task["plan_version"],
+            "stopEpoch": task["stop_epoch"],
+            // Persisted compatibility boundary: legacy tasks keep the old
+            // acceptance path; contract tasks require itemized standards.
+            "contractFlow": task["contract_flow"],
+            "deliveryFlow": task["delivery_flow"],
+            "deliveryFlowSource": task["delivery_flow_source"],
+            "createdAt": task["created_at"],
+            "updatedAt": task["updated_at"],
+        },
+        "scenario": {
+            "id": scenario_row.get("scenario_id").cloned().unwrap_or(json!("")),
+            "version": scenario_row.get("version").cloned().unwrap_or(json!("")),
+            "digest": scenario_row.get("digest").cloned().unwrap_or(json!("")),
+            "roles": roles,
+            "definition": scenario_definition,
+        },
+        "plan": plan,
+        "executions": executions,
+        "messages": messages,
+        "requests": requests,
+        "artifacts": artifacts,
+        "cursor": task["event_seq"],
+        "access": { "subjectId": subject_id, "permissions": permissions },
+    });
+    if chat {
+        snapshot["view"] = json!("chat");
+        return Ok(snapshot);
+    }
+
     let finding_rows = get_all_json(
         &conn,
-        "SELECT * FROM findings WHERE task_id=? ORDER BY created_at, rowid",
+        if graph {
+            "SELECT id,task_id,execution_id,result_id,key,title,statement,state,evidence_refs,evaluation_id,created_at FROM findings WHERE task_id=? ORDER BY created_at,rowid"
+        } else { "SELECT * FROM findings WHERE task_id=? ORDER BY created_at, rowid" },
         rusqlite::params![task_id],
     )?;
     let mut findings = Vec::new();
@@ -832,141 +993,153 @@ pub fn build_snapshot(
         }));
     }
 
-    let frozen_rules: Vec<crate::domain::RuleDef> = frozen
-        .get("rules")
-        .cloned()
-        .and_then(|v| serde_json::from_value(v).ok())
-        .unwrap_or_default();
-    let mut verdict_counts: std::collections::BTreeMap<String, (usize, usize, usize, usize)> =
-        std::collections::BTreeMap::new();
-    for finding in &findings {
-        if let Some(list) = finding["verdicts"].as_array() {
-            for verdict in list {
-                let id = verdict["ruleId"].as_str().unwrap_or("").to_string();
-                if id.is_empty() {
-                    continue;
-                }
-                let entry = verdict_counts.entry(id).or_default();
-                match verdict["verdict"].as_str().unwrap_or("") {
-                    "pass" => entry.0 += 1,
-                    "fail" => entry.1 += 1,
-                    "not_evaluable" => entry.2 += 1,
-                    "not_applicable" => entry.3 += 1,
-                    _ => {}
+    let domain = if graph { Value::Null } else {
+        let frozen_rules: Vec<crate::domain::RuleDef> = frozen
+            .get("rules")
+            .cloned()
+            .and_then(|v| serde_json::from_value(v).ok())
+            .unwrap_or_default();
+        let mut verdict_counts: std::collections::BTreeMap<String, (usize, usize, usize, usize)> =
+            std::collections::BTreeMap::new();
+        for finding in &findings {
+            if let Some(list) = finding["verdicts"].as_array() {
+                for verdict in list {
+                    let id = verdict["ruleId"].as_str().unwrap_or("").to_string();
+                    if id.is_empty() {
+                        continue;
+                    }
+                    let entry = verdict_counts.entry(id).or_default();
+                    match verdict["verdict"].as_str().unwrap_or("") {
+                        "pass" => entry.0 += 1,
+                        "fail" => entry.1 += 1,
+                        "not_evaluable" => entry.2 += 1,
+                        "not_applicable" => entry.3 += 1,
+                        _ => {}
+                    }
                 }
             }
         }
-    }
-    let domain_rules: Vec<Value> = frozen_rules
-        .iter()
-        .map(|rule| {
-            let (pass, fail, unknown, not_applicable) = verdict_counts.get(&rule.id).copied().unwrap_or((0, 0, 0, 0));
-            json!({
-                "id": rule.id,
-                "category": if rule.category.is_empty() { "calculation" } else { rule.category.as_str() },
-                "severity": rule.severity,
-                "effectiveSeverity": rule.effective_severity(),
-                "check": rule.check,
-                "metric": rule.metric,
-                "affects": rule.affects,
-                "authority": rule.authority,
-                "status": rule.status,
-                "required": rule.required,
-                "businessMeaning": rule.business_meaning,
-                "sourceRef": rule.source_ref,
-                "packageId": rule.package_id,
-                "pass": pass,
-                "fail": fail,
-                "notEvaluable": unknown,
-                "notApplicable": not_applicable,
+        let domain_rules: Vec<Value> = frozen_rules
+            .iter()
+            .map(|rule| {
+                let (pass, fail, unknown, not_applicable) = verdict_counts.get(&rule.id).copied().unwrap_or((0, 0, 0, 0));
+                json!({
+                    "id": rule.id,
+                    "category": if rule.category.is_empty() { "calculation" } else { rule.category.as_str() },
+                    "severity": rule.severity,
+                    "effectiveSeverity": rule.effective_severity(),
+                    "check": rule.check,
+                    "metric": rule.metric,
+                    "affects": rule.affects,
+                    "authority": rule.authority,
+                    "status": rule.status,
+                    "required": rule.required,
+                    "businessMeaning": rule.business_meaning,
+                    "sourceRef": rule.source_ref,
+                    "packageId": rule.package_id,
+                    "pass": pass,
+                    "fail": fail,
+                    "notEvaluable": unknown,
+                    "notApplicable": not_applicable,
+                })
             })
-        })
-        .collect();
-    let untouched: Vec<String> = domain_rules
-        .iter()
-        .filter(|r| {
-            r["pass"].as_u64().unwrap_or(0) == 0
-                && r["fail"].as_u64().unwrap_or(0) == 0
-                && r["notEvaluable"].as_u64().unwrap_or(0) == 0
-        })
-        .filter_map(|r| r["id"].as_str().map(|s| s.to_string()))
-        .collect();
-    let mut skill_ids = std::collections::BTreeSet::new();
-    if let Some(roles) = frozen["roles"].as_object() {
-        for (_, role) in roles {
-            if let Some(list) = role["skills"].as_array() {
-                for skill in list {
-                    if let Some(id) = skill["extensionId"].as_str() {
-                        if !skill["content"].as_str().unwrap_or("").trim().is_empty() {
-                            skill_ids.insert(id.to_string());
+            .collect();
+        let untouched: Vec<String> = domain_rules
+            .iter()
+            .filter(|r| {
+                r["pass"].as_u64().unwrap_or(0) == 0
+                    && r["fail"].as_u64().unwrap_or(0) == 0
+                    && r["notEvaluable"].as_u64().unwrap_or(0) == 0
+            })
+            .filter_map(|r| r["id"].as_str().map(|s| s.to_string()))
+            .collect();
+        let mut skill_ids = std::collections::BTreeSet::new();
+        if let Some(roles) = frozen["roles"].as_object() {
+            for (_, role) in roles {
+                if let Some(list) = role["skills"].as_array() {
+                    for skill in list {
+                        if let Some(id) = skill["extensionId"].as_str() {
+                            if !skill["content"].as_str().unwrap_or("").trim().is_empty() {
+                                skill_ids.insert(id.to_string());
+                            }
                         }
                     }
                 }
             }
         }
-    }
-    let mut role_bindings = serde_json::Map::new();
-    if let Some(roles) = frozen["roles"].as_object() {
-        for (role_id, role) in roles {
-            let knowledge: Vec<String> = frozen["knowledge"]
-                .as_array()
-                .map(|list| {
-                    list.iter()
-                        .filter(|entry| match entry["roles"].as_array() {
-                            Some(roles) => {
-                                roles.is_empty()
-                                    || roles.iter().any(|r| {
-                                        r.as_str() == Some("all")
-                                            || r.as_str() == Some(role_id.as_str())
-                                    })
-                            }
-                            None => true,
-                        })
-                        .filter_map(|entry| entry["id"].as_str().map(|s| s.to_string()))
-                        .collect()
-                })
-                .unwrap_or_default();
-            let skills: Vec<String> = role["skills"]
-                .as_array()
-                .map(|list| {
-                    list.iter()
-                        .filter_map(|skill| skill["extensionId"].as_str().map(|s| s.to_string()))
-                        .collect()
-                })
-                .unwrap_or_default();
-            role_bindings.insert(
-                role_id.clone(),
-                json!({ "knowledge": knowledge, "skills": skills, "name": role["name"], "description": role["description"], "prompt": role["prompt"], "promptDigest": role["promptDigest"], "tools": role["tools"], "skillDetails": role["skills"] }),
-            );
+        let mut role_bindings = serde_json::Map::new();
+        if let Some(roles) = frozen["roles"].as_object() {
+            for (role_id, role) in roles {
+                let knowledge: Vec<String> = frozen["knowledge"]
+                    .as_array()
+                    .map(|list| {
+                        list.iter()
+                            .filter(|entry| match entry["roles"].as_array() {
+                                Some(roles) => {
+                                    roles.is_empty()
+                                        || roles.iter().any(|r| {
+                                            r.as_str() == Some("all")
+                                                || r.as_str() == Some(role_id.as_str())
+                                        })
+                                }
+                                None => true,
+                            })
+                            .filter_map(|entry| entry["id"].as_str().map(|s| s.to_string()))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let skills: Vec<String> = role["skills"]
+                    .as_array()
+                    .map(|list| {
+                        list.iter()
+                            .filter_map(|skill| skill["extensionId"].as_str().map(|s| s.to_string()))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                role_bindings.insert(
+                    role_id.clone(),
+                    json!({ "knowledge": knowledge, "skills": skills, "name": role["name"], "description": role["description"], "prompt": role["prompt"], "promptDigest": role["promptDigest"], "tools": role["tools"], "skillDetails": role["skills"] }),
+                );
+            }
         }
-    }
-    let reads = get_all_json(&conn,
-        "SELECT * FROM tool_calls WHERE task_id=? AND tool_name IN ('af.knowledge_read','af.skill_read') ORDER BY created_at, rowid",
-        rusqlite::params![task_id])?.into_iter().map(|row| json!({
-            "id": row["id"], "executionId": row["execution_id"], "toolId": row["tool_name"],
-            "state": row["state"], "args": parse_json(row["args"].as_str().unwrap_or("{}"), json!({})), "at": row["created_at"],
-        })).collect::<Vec<_>>();
-    let domain = json!({
-        "reads": reads,
-        "roleBindings": Value::Object(role_bindings),
-        "knowledge": frozen["knowledge"],
-        "delivery": frozen["delivery"],
-        "revisionId": frozen["revisionId"],
-        "digest": frozen["digest"],
-        "packages": frozen["domainPackages"].clone(),
-        "knowledgeCount": frozen["knowledge"].as_array().map(|v| v.len()).unwrap_or(0),
-        "skillCount": skill_ids.len(),
-        "rules": domain_rules,
-        "authority": frozen["authority"].clone(),
-        "untouched": untouched,
-    });
+        let reads = get_all_json(&conn,
+            "SELECT * FROM tool_calls WHERE task_id=? AND tool_name IN ('af.knowledge_read','af.skill_read') ORDER BY created_at, rowid",
+            rusqlite::params![task_id])?.into_iter().map(|row| json!({
+                "id": row["id"], "executionId": row["execution_id"], "toolId": row["tool_name"],
+                "state": row["state"], "args": parse_json(row["args"].as_str().unwrap_or("{}"), json!({})), "at": row["created_at"],
+            })).collect::<Vec<_>>();
+        json!({
+            "reads": reads,
+            "roleBindings": Value::Object(role_bindings),
+            "knowledge": frozen["knowledge"],
+            "delivery": frozen["delivery"],
+            "revisionId": frozen["revisionId"],
+            "digest": frozen["digest"],
+            "packages": frozen["domainPackages"].clone(),
+            "knowledgeCount": frozen["knowledge"].as_array().map(|v| v.len()).unwrap_or(0),
+            "skillCount": skill_ids.len(),
+            "rules": domain_rules,
+            "authority": frozen["authority"].clone(),
+            "untouched": untouched,
+        })
+    };
 
-    let results = get_all_json(
+    // Keep the result shown for each node and its latest rework instructions.
+    // History stays in the detail/audit views; each retained result still goes
+    // through the exact same integrity and dependency checks as a full view.
+    let graph_ids = if graph { graph_result_ids(&conn, task_id, plan.as_ref(), &execution_rows)? } else { Vec::new() };
+    let result_rows = if graph { get_all_json(
+        &conn,
+        "SELECT * FROM execution_results WHERE task_id=? AND id IN (SELECT value FROM json_each(?)) ORDER BY created_at,rowid",
+        rusqlite::params![task_id, serde_json::to_string(&graph_ids)?],
+    )? } else { get_all_json(
         &conn,
         "SELECT * FROM execution_results WHERE task_id=? ORDER BY created_at, rowid",
         rusqlite::params![task_id],
-    )?
-    .into_iter()
+    )? };
+    let applicability = crate::real::result_applicabilities(&conn, task_id,
+        &result_rows.iter().filter_map(|r| r["id"].as_str()).collect::<Vec<_>>());
+    let results = result_rows.into_iter()
     .map(|r| {
         let review = get_json(
             &conn,
@@ -994,7 +1167,7 @@ pub fn build_snapshot(
             "previousReviewId": v["previous_review_id"],
         }));
         let (current_applicable, not_applicable_reason) =
-            crate::real::result_applicability(&conn, task_id, r["id"].as_str().unwrap_or(""))
+            applicability.get(r["id"].as_str().unwrap_or("")).cloned()
                 .unwrap_or((false, Some("无法判定当前适用性".into())));
         let module_id: Option<String> = r["plan_node_id"]
             .as_str()
@@ -1047,11 +1220,12 @@ pub fn build_snapshot(
     })
     .collect::<Vec<_>>();
 
-    let audit = get_all_json(
+    let audit_rows = if include_audit { get_all_json(
         &conn,
         "SELECT * FROM audit_events WHERE task_id=? ORDER BY seq",
         rusqlite::params![task_id],
-    )?
+    )? } else { Vec::new() };
+    let audit = audit_rows
     .into_iter()
     .map(|e| {
         json!({
@@ -1240,45 +1414,12 @@ pub fn build_snapshot(
         "SELECT id,status,exit_reason,requirement_version,plan_version,adopted_refs,created_at,updated_at FROM task_assembly_stages WHERE task_id=? ORDER BY updated_at DESC, rowid DESC LIMIT 1",
         rusqlite::params![task_id],
     )?;
-    let report_review = report_review_state(&conn, task_id)?;
     drop(conn);
 
-    Ok(json!({
-        "reportReview": report_review,
+    let detail = json!({
         "deliverables": deliverables,
         "completion": completion,
         "assembly": assembly,
-        "task": {
-            "id": task["id"],
-            "title": task["title"],
-            "goal": task["goal"],
-            "ownerId": task["owner_id"],
-            "scenarioRevisionId": task["scenario_revision_id"],
-            "status": task["status"],
-            "scenarioId": task["scenario_id"],
-            "requirementVersion": task["requirement_version"],
-            "contextVersion": task["context_version"],
-            "planVersion": task["plan_version"],
-            "stopEpoch": task["stop_epoch"],
-            // Persisted compatibility boundary: legacy tasks keep the old
-            // acceptance path; contract tasks require itemized standards.
-            "contractFlow": task["contract_flow"],
-            "deliveryFlow": task["delivery_flow"],
-            "deliveryFlowSource": task["delivery_flow_source"],
-            "createdAt": task["created_at"],
-            "updatedAt": task["updated_at"],
-        },
-        "scenario": {
-            "id": scenario_row.get("scenario_id").cloned().unwrap_or(json!("")),
-            "version": scenario_row.get("version").cloned().unwrap_or(json!("")),
-            "digest": scenario_row.get("digest").cloned().unwrap_or(json!("")),
-            "roles": roles,
-        },
-        "plan": plan,
-        "executions": executions,
-        "messages": messages,
-        "requests": requests,
-        "artifacts": artifacts,
         "findings": findings,
         "results": results,
         "usage": {
@@ -1296,9 +1437,55 @@ pub fn build_snapshot(
         },
         "domain": domain,
         "audit": audit,
-        "cursor": task["event_seq"],
-        "access": { "subjectId": subject_id, "permissions": permissions },
-    }))
+    });
+    if let Value::Object(fields) = detail {
+        snapshot.as_object_mut().unwrap().extend(fields);
+    }
+    if graph {
+        snapshot["view"] = json!("run");
+    } else if !include_audit {
+        snapshot["view"] = json!("detail");
+    }
+    Ok(snapshot)
+}
+
+fn graph_result_ids(
+    conn: &rusqlite::Connection,
+    task_id: &str,
+    plan: Option<&Value>,
+    executions: &[Value],
+) -> Result<Vec<String>> {
+    let rows = get_all_json(conn,
+        "SELECT r.id,r.plan_node_id,r.execution_id,
+          (SELECT decision FROM result_reviews WHERE result_id=r.id ORDER BY created_at DESC,rowid DESC LIMIT 1) AS decision
+         FROM execution_results r WHERE task_id=? ORDER BY created_at,rowid",
+        rusqlite::params![task_id])?;
+    Ok(select_graph_results(&rows, plan, executions))
+}
+
+fn select_graph_results(rows: &[Value], plan: Option<&Value>, executions: &[Value]) -> Vec<String> {
+    let mut selected = std::collections::BTreeSet::new();
+    if let Some(nodes) = plan.and_then(|p| p["nodes"].as_array()) {
+        for node in nodes {
+            let bound = node["executionId"].as_str();
+            let execution = executions.iter().find(|e| bound.is_some() && e["id"].as_str() == bound)
+                .or_else(|| executions.iter().rev().find(|e| e["plan_node_id"] == node["nodeId"]))
+                .or_else(|| {
+                    (node["assignee"] == "main" && matches!(node["status"].as_str(), Some("PENDING" | "READY" | "RUNNING" | "WAITING" | "FAILED")))
+                        .then(|| executions.iter().rev().find(|e| e["role"] == "main")).flatten()
+                });
+            let history: Vec<_> = rows.iter().filter(|r| r["plan_node_id"] == node["nodeId"]
+                || (r["plan_node_id"].is_null() && bound.is_some() && r["execution_id"].as_str() == bound)).collect();
+            let current = history.iter().rev().find(|r| execution.is_some_and(|e| e["id"] == r["execution_id"]));
+            let rework = history.iter().rev().find(|r| r["decision"] == "rework");
+            // Keep latest as well as current-execution result: dependency checks
+            // and in-flight rework use these different identities.
+            for row in [history.last(), current, rework].into_iter().flatten() {
+                if let Some(id) = row["id"].as_str() { selected.insert(id.to_string()); }
+            }
+        }
+    }
+    selected.into_iter().collect()
 }
 
 fn is_current_main(id: &Value, latest_main: &Option<String>) -> bool {
@@ -1307,4 +1494,34 @@ fn is_current_main(id: &Value, latest_main: &Option<String>) -> bool {
 
 fn parse_json(text: &str, fallback: Value) -> Value {
     serde_json::from_str(text).unwrap_or(fallback)
+}
+
+#[cfg(test)]
+mod graph_view_tests {
+    use super::*;
+
+    #[test]
+    fn graph_keeps_current_fallback_and_rework_without_cross_node_results() {
+        let rows = json!([
+            {"id":"obsolete","plan_node_id":"a","execution_id":"a1","decision":"accept"},
+            {"id":"rework","plan_node_id":"a","execution_id":"a1","decision":"rework"},
+            {"id":"current","plan_node_id":"a","execution_id":"a2","decision":"accept"},
+            {"id":"historical","plan_node_id":"b","execution_id":"b1","decision":"accept"},
+            {"id":"legacy","plan_node_id":null,"execution_id":"legacy-exec"},
+            {"id":"unrelated","plan_node_id":"removed","execution_id":"removed-exec"}
+        ]);
+        let plan = json!({"nodes":[
+            {"nodeId":"a","executionId":"a2"},
+            {"nodeId":"b","executionId":"b2"},
+            {"nodeId":"legacy-node","executionId":"legacy-exec"}
+        ]});
+        let executions = json!([
+            {"id":"a2","plan_node_id":"a"},
+            {"id":"b2","plan_node_id":"b"},
+            {"id":"legacy-exec","plan_node_id":null}
+        ]);
+        let selected = select_graph_results(rows.as_array().unwrap(), Some(&plan), executions.as_array().unwrap());
+        assert_eq!(selected, vec!["current", "historical", "legacy", "rework"]);
+        assert!(select_graph_results(rows.as_array().unwrap(), None, &[]).is_empty());
+    }
 }

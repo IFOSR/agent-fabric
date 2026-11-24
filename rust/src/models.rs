@@ -61,6 +61,10 @@ pub struct CreateTaskInput {
     pub title: String,
     #[serde(default)]
     pub goal: String,
+    #[serde(default)]
+    pub scenario_revision_id: Option<String>,
+    #[serde(default)]
+    pub rerun_of_task_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]

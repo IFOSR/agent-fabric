@@ -908,8 +908,18 @@ async fn create_task(
             "missing project permission: task:create",
         ));
     }
+    if let Some(source_task_id) = body.rerun_of_task_id.as_deref() {
+        require_task_perm(&state, &user, source_task_id, "view")?;
+    }
     let readiness = state.scenarios.readiness()?;
-    if !readiness.can_create_business_task {
+    let historical_revision = body.scenario_revision_id.is_some();
+    let can_run_selected_revision = matches!(
+        readiness.model["state"].as_str(),
+        Some("VERIFIED") | Some("DEPLOYMENT")
+    );
+    if (historical_revision && !can_run_selected_revision)
+        || (!historical_revision && !readiness.can_create_business_task)
+    {
         let (code, message) = match readiness.model["state"].as_str() {
             Some("UNVERIFIED") => (
                 "MODEL_NOT_VERIFIED",
@@ -921,7 +931,7 @@ async fn create_task(
             ),
             _ => (
                 "SCENARIO_NOT_READY",
-                "尚未完成业务场景配置；请先在设置 → 业务场景中与 AF 完成建设并应用",
+                "业务场景尚未通过校验；请在设置 → 业务场景中修订知识与规则、重新校验并保存",
             ),
         };
         return Err(ApiError::conflict(code, message).with_details(json!({
@@ -930,22 +940,28 @@ async fn create_task(
             "reasons": readiness.reasons,
         })));
     }
-    let mut effective = (*state
-        .scenarios
-        .current_effective()?
-        .ok_or_else(|| ApiError::conflict("SCENARIO_NOT_READY", "尚未有生效的业务场景配置"))?)
-    .clone();
+    let mut effective = if let Some(revision_id) = body.scenario_revision_id.as_deref() {
+        (*state.scenarios.validated_revision_for_task(revision_id)?).clone()
+    } else {
+        (*state
+            .scenarios
+            .current_effective()?
+            .ok_or_else(|| ApiError::conflict("SCENARIO_NOT_READY", "尚未有生效的业务场景版本"))?)
+        .clone()
+    };
     // Project-default models are resolved at task creation; role-specific
     // models stay frozen. Existing tasks never read a newer global default.
-    if let Some(project_model) = state.scenarios.resolve_project_model() {
-        for role in effective.roles.values_mut() {
-            if role
-                .model
-                .as_ref()
-                .map(|m| m.source == "project")
-                .unwrap_or(true)
-            {
-                role.model = Some(project_model.clone());
+    if !historical_revision {
+        if let Some(project_model) = state.scenarios.resolve_project_model() {
+            for role in effective.roles.values_mut() {
+                if role
+                    .model
+                    .as_ref()
+                    .map(|m| m.source == "project")
+                    .unwrap_or(true)
+                {
+                    role.model = Some(project_model.clone());
+                }
             }
         }
     }
@@ -967,7 +983,13 @@ async fn create_task(
     } else {
         body.goal
     };
-    let request_hash = digest_text(&format!("{}:{}", title, goal));
+    let request_hash = digest_text(&format!(
+        "{}:{}:{}:{}",
+        title,
+        goal,
+        body.scenario_revision_id.as_deref().unwrap_or("current"),
+        body.rerun_of_task_id.as_deref().unwrap_or("")
+    ));
     let idempotency_key = headers
         .get("idempotency-key")
         .and_then(|v| v.to_str().ok())
@@ -1087,6 +1109,7 @@ async fn create_task(
                 "scenarioDigest": scenario_digest,
                 "scenarioRevisionId": revision_id,
                 "scenarioSnapshotId": snapshot_id,
+                "rerunOfTaskId": body.rerun_of_task_id,
             }),
         )?;
         tx.audit(
@@ -1133,9 +1156,67 @@ async fn get_task(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(task_id): Path<String>,
+    Query(query): Query<HashMap<String, String>>,
 ) -> ApiResult<Json<Value>> {
     let user = require_user(&state, &headers)?;
-    Ok(Json(snapshot_for(&state, &user, &task_id)?))
+    let perms = require_task_perm(&state, &user, &task_id, "view")?;
+    use crate::snapshot::TaskViewScope;
+    let scope = match query.get("view").map(String::as_str) {
+        Some("chat") => TaskViewScope::Chat,
+        Some("summary") => TaskViewScope::Summary,
+        Some("run") => TaskViewScope::Graph,
+        Some("detail") => TaskViewScope::Detail,
+        _ => TaskViewScope::Full,
+    };
+    let snapshot = tokio::task::spawn_blocking(move || {
+        crate::snapshot::build_task_view_for_scope(&state.db, &task_id, &user.id, perms, scope)
+    }).await.map_err(|error| ApiError::internal(format!("读取任务失败：{error}")))??;
+    Ok(Json(snapshot))
+}
+
+async fn delivery_overview(
+    State(state): State<AppState>, headers: HeaderMap, Path(task_id): Path<String>,
+    Query(query): Query<HashMap<String,String>>,
+) -> ApiResult<Json<Value>> {
+    let user = require_user(&state, &headers)?;
+    require_task_perm(&state, &user, &task_id, "view")?;
+    let value = tokio::task::spawn_blocking(move || {
+        let mut value = crate::delivery_view::overview(&state.db, &task_id, query.get("version").map(String::as_str))?;
+        if let Some(actor) = value["selected"]["confirmedBy"]["actorId"].as_str().map(str::to_string) {
+            value["selected"]["confirmedBy"]["name"] = json!(state.config.users.iter().find(|u|u.id==actor).map(|u|u.name.as_str()).unwrap_or("任务复核人"));
+        }
+        Ok::<_,anyhow::Error>(value)
+    })
+        .await.map_err(|e| ApiError::internal(e.to_string()))?
+        .map_err(|e| if e.to_string().contains("版本不存在") { ApiError::not_found("交付版本不存在") } else { ApiError::internal(e.to_string()) })?;
+    Ok(Json(value))
+}
+
+async fn delivery_basis(
+    State(state): State<AppState>, headers: HeaderMap, Path(task_id): Path<String>,
+    Query(query): Query<HashMap<String,String>>,
+) -> ApiResult<Json<Value>> {
+    let user = require_user(&state, &headers)?;
+    require_task_perm(&state, &user, &task_id, "view")?;
+    let version = query.get("version").cloned().ok_or_else(|| ApiError::not_found("请选择交付版本"))?;
+    let section = query.get("section").and_then(|s|s.parse::<usize>().ok()).ok_or_else(|| ApiError::not_found("请选择本版章节"))?;
+    let value = tokio::task::spawn_blocking(move || crate::delivery_view::basis(&state.db, &task_id, &version, section))
+        .await.map_err(|e| ApiError::internal(e.to_string()))?
+        .map_err(|e| if e.to_string().contains("版本不存在") || e.to_string().contains("本版没有") { ApiError::not_found("本版没有该交付或章节") } else { ApiError::internal(e.to_string()) })?;
+    Ok(Json(value))
+}
+
+async fn result_preview(
+    State(state): State<AppState>, headers: HeaderMap,
+    Path((task_id, result_id)): Path<(String,String)>,
+) -> ApiResult<Json<Value>> {
+    let user = require_user(&state,&headers)?;
+    require_task_perm(&state,&user,&task_id,"view")?;
+    let exists: bool = state.db.read(|conn| conn.query_row("SELECT EXISTS(SELECT 1 FROM execution_results WHERE task_id=? AND id=?)",params![task_id,result_id],|row|row.get(0)))?;
+    if !exists { return Err(ApiError::new(StatusCode::NOT_FOUND,"RESULT_NOT_FOUND","本任务没有该成果")); }
+    let value = tokio::task::spawn_blocking(move || crate::real::preview_result(&state,&task_id,&result_id))
+        .await.map_err(|error| ApiError::internal(format!("读取成果失败：{error}")))??;
+    Ok(Json(value))
 }
 
 fn resolve_mention(state: &AppState, task_id: &str, content: &str) -> Option<String> {
@@ -1296,6 +1377,17 @@ async fn rework_task(
     Ok(Json(result))
 }
 
+async fn materials_overview(State(state):State<AppState>,headers:HeaderMap,Path(task):Path<String>,Query(q):Query<HashMap<String,String>>) -> ApiResult<Json<Value>> {
+    let user=require_user(&state,&headers)?;require_task_perm(&state,&user,&task,"view")?;
+    let offset=q.get("offset").map(|v|v.parse::<i64>().ok().filter(|v|*v>=0).ok_or_else(||ApiError::bad_request("分页位置无效"))).transpose()?.unwrap_or(0);
+    let filter=crate::materials_view::Filter{search:q.get("search").cloned().unwrap_or_default().chars().take(200).collect(),source:q.get("source").cloned().unwrap_or_default(),usage:q.get("usage").cloned().unwrap_or_default(),offset};
+    let value=tokio::task::spawn_blocking(move ||crate::materials_view::overview(&state.db,&task,&filter)).await.map_err(|e|ApiError::internal(e.to_string()))??;Ok(Json(value))
+}
+async fn material_detail(State(state):State<AppState>,headers:HeaderMap,Path((task,artifact)):Path<(String,String)>,Query(q):Query<HashMap<String,String>>) -> ApiResult<Json<Value>> {
+    let user=require_user(&state,&headers)?;require_task_perm(&state,&user,&task,"view")?;
+    let value=tokio::task::spawn_blocking(move ||crate::materials_view::detail(&state.db,&task,&artifact,q.get("version").map(String::as_str))).await.map_err(|e|ApiError::internal(e.to_string()))?.map_err(|e|if e.to_string().contains("没有该"){ApiError::not_found(e.to_string())}else{ApiError::internal(e.to_string())})?;Ok(Json(value))
+}
+
 async fn upload_material(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -1311,6 +1403,7 @@ async fn upload_material(
     let mut client_material_id: Option<String> = None;
     let mut origin_url: Option<String> = None;
     let mut doc_type: Option<String> = None;
+    let mut target_artifact:Option<String>=None;
     while let Some(field) = multipart
         .next_field()
         .await
@@ -1341,6 +1434,8 @@ async fn upload_material(
                     .await
                     .map_err(|e| ApiError::bad_request(e.to_string()))?,
             );
+        } else if name == "targetArtifactId" {
+            target_artifact=Some(field.text().await.map_err(|e|ApiError::bad_request(e.to_string()))?);
         } else if name == "docType" {
             doc_type = Some(
                 field
@@ -1354,18 +1449,10 @@ async fn upload_material(
     if bytes.len() > state.config.materials.max_file_bytes {
         return Err(ApiError::bad_request("file is too large"));
     }
-    let uploaded = materials::upload(
-        &state.db,
-        &state.blobs,
-        &task_id,
-        &user.id,
-        &filename,
-        mime.as_deref(),
-        &bytes,
-        client_material_id.as_deref(),
-        origin_url.as_deref(),
-        doc_type.as_deref(),
-    )?;
+    let uploaded=tokio::task::spawn_blocking(move || {
+        require_task_perm(&state,&user,&task_id,"operate")?;
+        materials::upload_target(&state.db,&state.blobs,&task_id,Actor::user(&user.id),&filename,mime.as_deref(),&bytes,client_material_id.as_deref(),origin_url.as_deref(),doc_type.as_deref(),target_artifact.as_deref()).map_err(|e|if e.to_string().contains("用户材料")||e.to_string().contains("仅用户提供"){ApiError::bad_request(e.to_string())}else{ApiError::from(e)})
+    }).await.map_err(|e|ApiError::internal(e.to_string()))??;
     Ok(Json(uploaded))
 }
 
@@ -1641,18 +1728,21 @@ async fn confirm_report(
             "请指定要确认的报告版本，并刷新页面后重试",
         ));
     }
-    if let Err(err) = runtime::confirm_report(&state, &task_id, &user.id, &body.report_version_id) {
-        let message = err.to_string();
-        let code = if message.contains("版本") {
-            "VERSION_CONFLICT"
-        } else if message.contains("stopped") {
-            "STOPPED"
-        } else {
-            "STATE_CONFLICT"
-        };
-        return Err(ApiError::conflict(code, message));
-    }
-    Ok(Json(snapshot_for(&state, &user, &task_id)?))
+    let receipt = tokio::task::spawn_blocking(move || -> ApiResult<Value> {
+        if let Err(err) = runtime::confirm_report(&state, &task_id, &user.id, &body.report_version_id) {
+            let message = err.to_string();
+            let code = if message.contains("版本") {
+                "VERSION_CONFLICT"
+            } else if message.contains("stopped") {
+                "STOPPED"
+            } else {
+                "STATE_CONFLICT"
+            };
+            return Err(ApiError::conflict(code, message));
+        }
+        Ok(runtime::report_confirmation_receipt(&state, &task_id)?)
+    }).await.map_err(|error| ApiError::internal(format!("确认报告失败：{error}")))??;
+    Ok(Json(receipt))
 }
 
 async fn grant_access(
@@ -1718,17 +1808,23 @@ async fn events(
     Query(q): Query<HashMap<String, String>>,
 ) -> ApiResult<Sse<impl Stream<Item = Result<Event, Infallible>>>> {
     let user = require_user(&state, &headers)?;
-    require_task_perm(&state, &user, &task_id, "view")?;
+    let perms = require_task_perm(&state, &user, &task_id, "view")?;
+    let can_audit = perms.iter().any(|p|p=="audit");
+    let cursor_only = q.get("mode").map(String::as_str) == Some("live");
     let after: i64 = q.get("after").and_then(|v| v.parse().ok()).unwrap_or(0);
-    let history = state.db.read(|c| {
-        get_all_json(
+    let mut rx = state.hub.subscribe();
+    let mut delta_rx = state.delta_hub.subscribe();
+    // Snapshot consumers subscribe first and fetch authoritative state on ready.
+    // Other consumers retain the replay contract.
+    let history = if !can_audit || cursor_only {
+        Vec::new()
+    } else {
+        state.db.read(|c| get_all_json(
             c,
             "SELECT * FROM audit_events WHERE task_id=? AND seq>? ORDER BY seq LIMIT 2000",
             params![task_id, after],
-        )
-    })?;
-    let mut rx = state.hub.subscribe();
-    let mut delta_rx = state.delta_hub.subscribe();
+        ))?
+    };
     let task = task_id.clone();
     let mut last_sent = history
         .iter()
@@ -1748,7 +1844,8 @@ async fn events(
                     Ok(ev) if ev.task_id == task => {
                         if ev.seq > last_sent {
                             last_sent = ev.seq;
-                            if let Ok(text) = serde_json::to_string(&ev) {
+                            let public_event = if can_audit && !cursor_only { serde_json::to_value(&ev).unwrap_or(Value::Null) } else { json!({"taskId":ev.task_id,"seq":ev.seq}) };
+                            if let Ok(text) = serde_json::to_string(&public_event) {
                                 yield Ok(Event::default().event("af.event").id(ev.seq.to_string()).data(text));
                             }
                         }
@@ -1904,6 +2001,45 @@ async fn lineage(
     )?))
 }
 
+fn audit_read_error(error: anyhow::Error) -> ApiError {
+    let message=error.to_string();
+    if message.contains("版本不存在") || message.contains("没有该记录") {ApiError::not_found(message)} else {ApiError::internal(message)}
+}
+
+fn audit_filter(q: &HashMap<String,String>) -> ApiResult<crate::audit_view::Filter> {
+    let number = |key: &str| -> ApiResult<Option<i64>> {
+        q.get(key).map(|s|s.parse::<i64>().ok().filter(|v|*v>=0).ok_or_else(||ApiError::bad_request(format!("{key} 必须是非负整数")))).transpose()
+    };
+    let date = |key: &str| -> ApiResult<String> {
+        let value=q.get(key).cloned().unwrap_or_default();
+        if value.is_empty() { return Ok(value); }
+        let parsed=chrono::DateTime::parse_from_rfc3339(&value).map_err(|_|ApiError::bad_request("时间格式无效"))?;
+        Ok(parsed.with_timezone(&chrono::Utc).to_rfc3339_opts(chrono::SecondsFormat::Millis,true))
+    };
+    Ok(crate::audit_view::Filter { version:q.get("version").filter(|s|!s.is_empty()).cloned(), upper:number("through")?, offset:number("offset")?.unwrap_or(0), category:q.get("category").cloned().unwrap_or_default(), search:q.get("search").cloned().unwrap_or_default().chars().take(200).collect(), actor:q.get("actor").cloned().unwrap_or_default(), from:date("from")?,to:date("to")? })
+}
+async fn audit_overview(State(state):State<AppState>,headers:HeaderMap,Path(task):Path<String>,Query(q):Query<HashMap<String,String>>) -> ApiResult<Json<Value>> {
+    let user=require_user(&state,&headers)?;
+    require_task_perm(&state,&user,&task,"audit")?;
+    let filter=audit_filter(&q)?;
+    let value=tokio::task::spawn_blocking(move || crate::audit_view::overview(&state.db,&task,filter.version.as_deref(),&state.config.users)).await.map_err(|e|ApiError::internal(e.to_string()))?.map_err(audit_read_error)?;
+    Ok(Json(value))
+}
+async fn audit_records(State(state):State<AppState>,headers:HeaderMap,Path(task):Path<String>,Query(q):Query<HashMap<String,String>>) -> ApiResult<Json<Value>> {
+    let user=require_user(&state,&headers)?;
+    require_task_perm(&state,&user,&task,"audit")?;
+    let filter=audit_filter(&q)?;
+    let value=tokio::task::spawn_blocking(move || crate::audit_view::events(&state.db,&task,&filter,&state.config.users)).await.map_err(|e|ApiError::internal(e.to_string()))?.map_err(audit_read_error)?;
+    Ok(Json(value))
+}
+async fn audit_record(State(state):State<AppState>,headers:HeaderMap,Path((task,id)):Path<(String,String)>,Query(q):Query<HashMap<String,String>>) -> ApiResult<Json<Value>> {
+    let user=require_user(&state,&headers)?;
+    require_task_perm(&state,&user,&task,"audit")?;
+    let filter=audit_filter(&q)?;
+    let value=tokio::task::spawn_blocking(move || crate::audit_view::detail(&state.db,&task,&id,filter.version.as_deref(),filter.upper,&state.config.users)).await.map_err(|e|ApiError::internal(e.to_string()))?.map_err(audit_read_error)?;
+    Ok(Json(value))
+}
+
 async fn audit_query(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -1932,9 +2068,12 @@ async fn audit_export(
 ) -> ApiResult<Json<Value>> {
     ensure_origin(&headers)?;
     let user = require_user(&state, &headers)?;
-    let _lifecycle = state.real.lifecycle.lock().unwrap_or_else(|e| e.into_inner());
     require_task_perm(&state, &user, &task_id, "export")?;
-    let result = crate::audit::export(&state.db, &state.blobs, &state.task_fs, &task_id, &user.id)?;
+    let result = tokio::task::spawn_blocking(move || {
+        let _lifecycle = state.real.lifecycle.lock().unwrap_or_else(|e| e.into_inner());
+        require_task_perm(&state, &user, &task_id, "export")?;
+        crate::audit::export(&state.db, &state.blobs, &state.task_fs, &task_id, &user.id)
+    }).await.map_err(|e|ApiError::internal(e.to_string()))??;
     Ok(Json(result))
 }
 
@@ -2052,6 +2191,27 @@ async fn get_domain(State(state): State<AppState>, headers: HeaderMap) -> ApiRes
 #[derive(Deserialize)]
 struct DomainBuildInput {
     packages: Vec<String>,
+}
+
+async fn open_domain_review(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
+    let user = require_settings_user(&state, &headers)?;
+    Ok(Json(state.scenarios.domain_review_draft(&user.id)?))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct DomainCorrectionInput {
+    base_seq: i64,
+    changes: Vec<Value>,
+    reviews: Vec<Value>,
+}
+
+async fn correct_domain_review(
+    State(state): State<AppState>, headers: HeaderMap, Path(draft_id): Path<String>,
+    Json(body): Json<DomainCorrectionInput>,
+) -> ApiResult<Json<Value>> {
+    let user = require_settings_user(&state, &headers)?;
+    Ok(Json(state.scenarios.correct_domain_draft(&draft_id, body.base_seq, &body.changes, &body.reviews, &user.id)?))
 }
 
 async fn stage_domain_build(
@@ -2306,6 +2466,7 @@ fn scenario_state(state: &AppState) -> ApiResult<Value> {
             "canCreateBusinessTask": readiness.can_create_business_task,
         },
         "current": current,
+        "revisions": state.scenarios.revision_history()?,
         "draft": draft,
         "preview": preview,
         "messages": messages,
@@ -2362,6 +2523,25 @@ async fn scenario_events(
 async fn get_scenario(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
     let _user = require_settings_user(&state, &headers)?;
     Ok(Json(scenario_state(&state)?))
+}
+
+async fn get_scenario_revision_diff(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(revision_id): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let _user = require_settings_user(&state, &headers)?;
+    Ok(Json(state.scenarios.revision_diff(&revision_id)?))
+}
+
+async fn task_scenario_revisions(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(task_id): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let user = require_user(&state, &headers)?;
+    require_task_perm(&state, &user, &task_id, "view")?;
+    Ok(Json(json!({ "revisions": state.scenarios.revision_history()? })))
 }
 
 async fn create_scenario_session(
@@ -3244,8 +3424,14 @@ pub fn router(state: AppState) -> Router {
         .route("/api/domain", get(get_domain))
         .route("/api/domain/build", post(stage_domain_build))
         .route("/api/domain/confirm", post(confirm_domain))
+        .route("/api/domain/review", post(open_domain_review))
+        .route("/api/domain/review/{draft_id}", axum::routing::patch(correct_domain_review))
         .route("/api/domain/policy", post(set_domain_policy))
         .route("/api/scenario", get(get_scenario))
+        .route(
+            "/api/scenario/revisions/{revision_id}/diff",
+            get(get_scenario_revision_diff),
+        )
         .route("/api/scenario/events", get(scenario_events))
         .route("/api/scenario/session", post(create_scenario_session))
         .route("/api/scenario/messages", post(post_scenario_message))
@@ -3311,7 +3497,16 @@ pub fn router(state: AppState) -> Router {
             post(verify_model_profile),
         )
         .route("/api/tasks", post(create_task))
+        .route(
+            "/api/tasks/{task_id}/scenario-revisions",
+            get(task_scenario_revisions),
+        )
         .route("/api/tasks/{task_id}", get(get_task))
+        .route("/api/tasks/{task_id}/results/{result_id}/preview", get(result_preview))
+        .route("/api/tasks/{task_id}/materials/overview", get(materials_overview))
+        .route("/api/tasks/{task_id}/materials/{artifact_id}", get(material_detail))
+        .route("/api/tasks/{task_id}/deliveries/overview", get(delivery_overview))
+        .route("/api/tasks/{task_id}/deliveries/basis", get(delivery_basis))
         .route(
             "/api/tasks/{task_id}/materials",
             post(upload_material).layer(axum::extract::DefaultBodyLimit::max(32 * 1024 * 1024)),
@@ -3343,6 +3538,9 @@ pub fn router(state: AppState) -> Router {
             get(lineage),
         )
         .route("/api/tasks/{task_id}/audit", get(audit_query))
+        .route("/api/tasks/{task_id}/audit/overview", get(audit_overview))
+        .route("/api/tasks/{task_id}/audit/records", get(audit_records))
+        .route("/api/tasks/{task_id}/audit/records/{record_id}", get(audit_record))
         .route("/api/tasks/{task_id}/audit-exports", post(audit_export))
         .route(
             "/api/tasks/{task_id}/exports/{export_id}",
@@ -3439,6 +3637,80 @@ mod task_deletion_api_tests {
             headers.insert(header::COOKIE,format!("af_session={}",create_session_token(&state.config,user)).parse().unwrap());
             headers
         };
+        let read_chat = |user| get_task(
+            State(state.clone()), headers_for(user), Path("task_api_delete".into()),
+            Query(HashMap::from([("view".into(), "chat".into())])),
+        );
+        assert_eq!(read_chat("user_outsider").await.unwrap_err().status, StatusCode::FORBIDDEN);
+        let chat = read_chat("user_manager").await.unwrap().0;
+        assert_eq!(chat["view"], "chat");
+        let full = get_task(
+            State(state.clone()), headers_for("user_manager"), Path("task_api_delete".into()),
+            Query(HashMap::new()),
+        ).await.unwrap().0;
+        for key in ["messages", "requests", "task", "cursor", "access", "reportReview"] {
+            assert_eq!(chat[key], full[key]);
+        }
+        for key in ["audit", "domain", "results", "findings", "deliverables"] {
+            assert!(chat.get(key).is_none() && full.get(key).is_some());
+        }
+        let detail = get_task(
+            State(state.clone()), headers_for("user_manager"), Path("task_api_delete".into()),
+            Query(HashMap::from([("view".into(), "detail".into())])),
+        ).await.unwrap().0;
+        assert_eq!(detail["view"], "detail");
+        assert!(detail["audit"].as_array().unwrap().is_empty());
+        for (key, value) in full.as_object().unwrap() {
+            if key != "view" && key != "audit" { assert_eq!(&detail[key], value, "{key}"); }
+        }
+        let denied_detail = get_task(
+            State(state.clone()), headers_for("user_outsider"), Path("task_api_delete".into()),
+            Query(HashMap::from([("view".into(), "detail".into())])),
+        ).await.unwrap_err();
+        assert_eq!(denied_detail.status, StatusCode::FORBIDDEN);
+        let read_graph = |user| get_task(
+            State(state.clone()), headers_for(user), Path("task_api_delete".into()),
+            Query(HashMap::from([("view".into(), "run".into())])),
+        );
+        assert_eq!(read_graph("user_outsider").await.unwrap_err().status, StatusCode::FORBIDDEN);
+        let graph = read_graph("user_manager").await.unwrap().0;
+        assert_eq!(graph["view"], "run");
+        assert!(graph["messages"].as_array().unwrap().is_empty());
+        assert!(graph["domain"].is_null());
+        for key in ["task", "plan", "requests", "cursor", "access", "reportReview", "completion"] {
+            assert_eq!(graph[key], full[key], "{key}");
+        }
+        assert_eq!(delivery_overview(State(state.clone()),headers_for("user_outsider"),Path("task_api_delete".into()),Query(HashMap::new())).await.unwrap_err().status,StatusCode::FORBIDDEN);
+        assert_eq!(delivery_basis(State(state.clone()),headers_for("user_outsider"),Path("task_api_delete".into()),Query(HashMap::new())).await.unwrap_err().status,StatusCode::FORBIDDEN);
+        let overview=delivery_overview(State(state.clone()),headers_for("user_manager"),Path("task_api_delete".into()),Query(HashMap::new())).await.unwrap().0;
+        assert!(overview["selected"].is_null());
+        let missing=delivery_basis(State(state.clone()),headers_for("user_manager"),Path("task_api_delete".into()),Query(HashMap::from([("version".into(),"foreign".into()),("section".into(),"0".into())]))).await.unwrap_err();
+        assert_eq!(missing.status,StatusCode::NOT_FOUND);
+        let summary=get_task(State(state.clone()),headers_for("user_manager"),Path("task_api_delete".into()),Query(HashMap::from([("view".into(),"summary".into())]))).await.unwrap().0;
+        assert_eq!(summary["view"],"chat");
+        for key in ["task","reportReview","requests","artifacts","cursor"] { assert_eq!(summary[key],chat[key]); }
+        assert!(full["audit"].as_array().unwrap().is_empty(),"view-only users cannot fetch raw audit history");
+        assert_eq!(audit_overview(State(state.clone()),headers_for("user_manager"),Path("task_api_delete".into()),Query(HashMap::new())).await.unwrap_err().status,StatusCode::FORBIDDEN);
+        assert_eq!(audit_records(State(state.clone()),headers_for("user_manager"),Path("task_api_delete".into()),Query(HashMap::new())).await.unwrap_err().status,StatusCode::FORBIDDEN);
+        assert_eq!(audit_record(State(state.clone()),headers_for("user_manager"),Path(("task_api_delete".into(),"record".into())),Query(HashMap::new())).await.unwrap_err().status,StatusCode::FORBIDDEN);
+        // Live notifications keep the task cursor usable without exposing payloads.
+        use futures_util::StreamExt;
+        let sse=events(State(state.clone()),headers_for("user_manager"),Path("task_api_delete".into()),Query(HashMap::new())).await.unwrap();
+        let mut stream=sse.into_response().into_body().into_data_stream();
+        assert!(String::from_utf8_lossy(&stream.next().await.unwrap().unwrap()).contains("ready"));
+        state.db.write(|tx|{tx.audit("task_api_delete",None,Actor::user("user_manager"),"permission.granted",json!({"private":"audit-only-payload"}))?;Ok(())}).unwrap();
+        let frame=tokio::time::timeout(std::time::Duration::from_secs(2),stream.next()).await.unwrap().unwrap().unwrap();
+        let frame=String::from_utf8_lossy(&frame);assert!(frame.contains("af.event"));assert!(!frame.contains("audit-only-payload"));assert!(!frame.contains("permission.granted"));drop(stream);
+        let view_only=get_task(State(state.clone()),headers_for("user_manager"),Path("task_api_delete".into()),Query(HashMap::new())).await.unwrap().0;
+        assert!(view_only["audit"].as_array().unwrap().is_empty());
+        let mutation_view=snapshot_for(&state,&require_user(&state,&headers_for("user_manager")).unwrap(),"task_api_delete").unwrap();assert!(mutation_view["audit"].as_array().unwrap().is_empty());
+        state.db.write(|tx|{tx.tx.execute("INSERT INTO task_access VALUES ('task_api_delete','user_manager','audit')",[])?;Ok(())}).unwrap();
+        let projected=audit_overview(State(state.clone()),headers_for("user_manager"),Path("task_api_delete".into()),Query(HashMap::new())).await.unwrap().0;assert_eq!(projected["eventCount"],1);
+        assert_eq!(audit_record(State(state.clone()),headers_for("user_manager"),Path(("task_api_delete".into(),"foreign".into())),Query(HashMap::new())).await.unwrap_err().status,StatusCode::NOT_FOUND);
+        let denied_preview = result_preview(State(state.clone()),headers_for("user_outsider"),Path(("task_api_delete".into(),"missing_result".into()))).await.unwrap_err();
+        assert_eq!(denied_preview.status,StatusCode::FORBIDDEN);
+        let missing_preview = result_preview(State(state.clone()),headers_for("user_manager"),Path(("task_api_delete".into(),"missing_result".into()))).await.unwrap_err();
+        assert_eq!(missing_preview.status,StatusCode::NOT_FOUND);
         let denied = delete_task(State(state.clone()),headers_for("user_outsider"),Path("task_api_delete".into())).await.unwrap_err();
         assert_eq!(denied.status,StatusCode::FORBIDDEN);
         assert!(state.db.get_task("task_api_delete").unwrap().is_some());
@@ -3446,7 +3718,7 @@ mod task_deletion_api_tests {
             let response = delete_task(State(state.clone()),headers_for("user_manager"),Path("task_api_delete".into())).await.unwrap();
             assert_eq!(response.0["ok"],true);
         }
-        let missing = get_task(State(state.clone()),headers_for("user_manager"),Path("task_api_delete".into())).await.unwrap_err();
+        let missing = get_task(State(state.clone()),headers_for("user_manager"),Path("task_api_delete".into()),Query(HashMap::new())).await.unwrap_err();
         assert_eq!(missing.status,StatusCode::NOT_FOUND);
         let denied_retry = delete_task(State(state.clone()),headers_for("user_outsider"),Path("task_api_delete".into())).await.unwrap_err();
         assert_eq!(denied_retry.status,StatusCode::NOT_FOUND);

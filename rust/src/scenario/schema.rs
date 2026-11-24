@@ -240,6 +240,9 @@ pub struct FieldSource {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditableScenario {
+    /// Human corrections bound to the exact reviewed business assets.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub domain_issue_reviews: BTreeMap<String, DomainIssueReview>,
     #[serde(default)]
     pub domain_metrics: BTreeMap<String, crate::domain::manifest::MetricDef>,
     #[serde(default)]
@@ -294,6 +297,7 @@ fn schema_version() -> u32 {
 impl Default for EditableScenario {
     fn default() -> Self {
         Self {
+            domain_issue_reviews: BTreeMap::new(),
             build_report: None,
             schema_version: SCHEMA_VERSION,
             domain_metrics: BTreeMap::new(),
@@ -315,6 +319,17 @@ impl Default for EditableScenario {
             authority_override: None,
         }
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DomainIssueReview {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub choice: Option<String>,
+    pub digest: String,
+    pub note: String,
+    pub by: String,
+    pub at: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

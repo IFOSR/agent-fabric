@@ -196,6 +196,15 @@ async fn module_confirmation_and_archive_bind_the_current_delivery_version() {
     let artifact_id = doc["artifactVersionId"].as_str().unwrap().to_string();
     crate::runtime::confirm_report(&state, &id.task_id, "user_test", &artifact_id).unwrap();
     assert_eq!(task_row(&state.db, &id.task_id).unwrap()["status"], "DELIVERED");
+    let receipt = crate::runtime::report_confirmation_receipt(&state, &id.task_id).unwrap();
+    assert_eq!(receipt["task"]["status"], "DELIVERED");
+    assert_eq!(receipt["reportReview"]["versionId"], artifact_id);
+    assert_eq!(receipt["reportReview"]["state"], "confirmed");
+    assert!(receipt["cursor"].as_i64().unwrap() > 0);
+    assert!(receipt.to_string().len() < 1024);
+    assert!(receipt.get("audit").is_none());
+    assert!(receipt.get("messages").is_none());
+
     let deliverable_id = doc["deliverableId"].as_str().unwrap();
     let archived = crate::runtime::archive_deliverable(
         &state,
@@ -2252,14 +2261,14 @@ fn apply_requirement_requires_an_explicit_scope() {
     let global = tool_apply_requirement(
         &state,
         &id,
-        &json!({"content":"真实全任务需求变化","scope":"global"}),
+        &json!({"changeKind":"requirement","content":"真实全任务需求变化","scope":"global"}),
     )
     .unwrap();
     assert!(global["affectedNodes"].is_array());
     let nodes = tool_apply_requirement(
         &state,
         &id,
-        &json!({"content":"局部口径变化","scope":"nodes","affectedNodes":["liq"]}),
+        &json!({"changeKind":"requirement","content":"局部口径变化","scope":"nodes","affectedNodes":["liq"]}),
     )
     .unwrap();
     assert!(nodes["affectedNodes"]

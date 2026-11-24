@@ -1,4 +1,6 @@
 pub mod builder;
+pub mod decisions;
+pub mod review;
 pub mod schema;
 pub mod service;
 pub mod sources;

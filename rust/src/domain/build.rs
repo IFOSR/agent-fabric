@@ -79,6 +79,19 @@ pub struct BuildIssue {
     pub status: String,
     #[serde(default)]
     pub resolution: String,
+    /// Concrete findings for reviewers, independent of the proposed disposition.
+    /// Omit for legacy catalogs to keep frozen build and review digests stable.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub findings: Vec<BuildFinding>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BuildFinding {
+    pub subject: String,
+    pub observation: String,
+    pub question: String,
+    pub source: String,
 }
 
 fn is_zero(value: &u32) -> bool { *value == 0 }
@@ -330,6 +343,14 @@ pub fn compile(package: &mut ComposedPackage) {
     let mut excluded = BTreeMap::new();
     let mut issue_ids = BTreeSet::new();
     for item in &plan.issues {
+        for (n, finding) in item.findings.iter().enumerate() {
+            let missing: Vec<_> = [("涉及条目", &finding.subject), ("具体差异或缺失条件", &finding.observation),
+                ("需要用户决定的问题", &finding.question), ("来源位置", &finding.source)].into_iter()
+                .filter_map(|(label, v)| v.trim().is_empty().then_some(label)).collect();
+            if !missing.is_empty() {
+                fail("BUILD_FINDING_INCOMPLETE", &item.id, format!("「{}」的第 {} 项问题详情缺少：{}", item.message, n+1, missing.join("、")));
+            }
+        }
         if item.id.is_empty()
             || !issue_ids.insert(&item.id)
             || item.message.trim().is_empty()

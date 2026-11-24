@@ -268,13 +268,12 @@ pub fn export(
     task_id: &str,
     user_id: &str,
 ) -> ApiResult<Value> {
-    let task = db
-        .get_task(task_id)?
+    let conn = db.read_conn();
+    let task = get_json(&conn,"SELECT * FROM tasks WHERE id=?",params![task_id])?
         .ok_or_else(|| ApiError::not_found("task not found"))?;
     let export_id = new_id("exp");
     let dir = task_fs.exports_dir(task_id).join(&export_id);
     fs::create_dir_all(&dir)?;
-    let conn = db.read_conn();
     let audit_events = get_all_json(
         &conn,
         "SELECT * FROM audit_events WHERE task_id=? ORDER BY seq",
@@ -312,6 +311,13 @@ pub fn export(
         ("tool-calls.json", "tool_calls"),
         ("executions.json", "executions"),
         ("requests.json", "human_requests"),
+        ("results.json", "execution_results"),
+        ("result-reviews.json", "result_reviews"),
+        ("deliverables.json", "deliverables"),
+        ("plan-versions.json", "plan_versions"),
+        ("plan-nodes.json", "plan_nodes"),
+        ("task-specifications.json", "task_specs"),
+        ("task-permissions.json", "task_access"),
     ] {
         let rows = get_all_json(
             &conn,
@@ -328,8 +334,18 @@ pub fn export(
             .as_bytes()
             .to_vec(),
     ));
+    trace_files.push(("task.json", serde_json::to_vec_pretty(&task)?));
+    trace_files.push(("scenario-snapshot.json", serde_json::to_vec_pretty(&scenario)?));
+    let revisions=get_all_json(&conn,"SELECT * FROM scenario_revisions WHERE id IN (
+        SELECT scenario_revision_id FROM tasks WHERE id=?
+        UNION SELECT domain_revision_id FROM task_specs WHERE task_id=?
+        UNION SELECT json_extract(snapshot,'$.scenario.revisionId') FROM deliverables WHERE task_id=?
+        UNION SELECT json_extract(meta,'$.assurance.revisionId') FROM artifact_versions WHERE task_id=?
+    ) ORDER BY created_at", params![task_id,task_id,task_id,task_id])?;
+    trace_files.push(("scenario-revisions.json",serde_json::to_vec_pretty(&revisions)?));
     drop(conn);
 
+    let mut omissions=Vec::new();
     let audit_json = audit_events
         .iter()
         .map(|e| serde_json::to_string(&event_from_row(e)).unwrap_or_default())
@@ -373,9 +389,9 @@ pub fn export(
         if version["kind"] == "report" {
             let meta: Value =
                 serde_json::from_str(version["meta"].as_str().unwrap_or("{}")).unwrap_or_default();
-            if meta["assurance"]["obligationCount"].as_u64().unwrap_or(0) > 0 {
+            if meta["assurance"].is_object() {
                 let actual = digest_text(&meta["assurance"].to_string());
-                if meta["assuranceDigest"].as_str() != Some(actual.as_str()) {
+                if meta["assuranceDigest"].as_str().is_some_and(|d|d != actual) {
                     return Err(ApiError::conflict(
                         "ASSURANCE_DIGEST_MISMATCH",
                         "报告履约快照摘要不一致，不能作为完整审计包导出",
@@ -397,7 +413,12 @@ pub fn export(
             }
         }
         let digest = version["blob_digest"].as_str().unwrap_or("");
-        if let Ok(bytes) = blobs.read(digest) {
+        let blob=if digest.len()==64 && digest.bytes().all(|b|b.is_ascii_hexdigit()) {blobs.read(digest)} else {Err(anyhow::anyhow!("invalid digest"))};
+        match blob {
+          Ok(bytes) => {
+            use sha2::{Digest,Sha256};
+            let actual=hex::encode(Sha256::digest(&bytes));
+            if actual != digest { omissions.push(json!({"artifactVersionId":version["id"],"name":version["name"],"reason":"文件内容与留存摘要不一致","expected":digest,"actual":actual})); }
             let rel = if version["kind"].as_str() == Some("report") {
                 format!(
                     "reports/v{}-{}.md",
@@ -408,10 +429,16 @@ pub fn export(
                 format!("sources/{}.bin", version["id"].as_str().unwrap_or(""))
             };
             write_file_bytes(&mut files, &dir, &rel, &bytes)?;
+          },
+          Err(_) => omissions.push(json!({"artifactVersionId":version["id"],"name":version["name"],"reason":"留存文件无法读取","expected":digest})),
         }
     }
+    let completeness=json!({"filesComplete":omissions.is_empty(),"issues":omissions,"note":"已检查登记材料和交付文件的可读取性与内容摘要；不代表业务合规或所有依据完整。"});
     let manifest = json!({
         "exportId": export_id,
+        "scope":"whole_task_all_versions",
+        "throughSequence":task["event_seq"],
+        "completeness":completeness,
         "taskId": task_id,
         "exportedBy": user_id,
         "exportedAt": now_iso(),
@@ -446,6 +473,8 @@ pub fn export(
     Ok(json!({
         "exportId": export_id,
         "manifestDigest": manifest_digest,
+        "manifestUrl":format!("/api/tasks/{}/exports/{}",task_id,export_id),
+        "completeness":completeness,
         "files": files.iter().map(|file| {
             let mut file = file.clone();
             file["url"] = json!(format!("/api/tasks/{}/exports/{}/files/{}", task_id, export_id, file["path"].as_str().unwrap_or("")));

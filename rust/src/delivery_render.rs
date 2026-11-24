@@ -43,31 +43,27 @@ fn cell(text: &str) -> String {
 }
 
 fn claim_for<'a>(selector: &str, claims: &'a [Value]) -> Result<&'a Value> {
-    let (metric, period) = selector
-        .rsplit_once('@')
-        .map(|(m, p)| (m, Some(p)))
-        .unwrap_or((selector, None));
-    let matches: Vec<_> = claims
-        .iter()
-        .filter(|c| {
-            c["metric"].as_str() == Some(metric)
-                && period
-                    .map(|p| c["period"].as_str() == Some(p))
-                    .unwrap_or(true)
-        })
-        .collect();
-    let first = matches
-        .first()
-        .copied()
-        .ok_or_else(|| anyhow!("图表指标 {selector} 未绑定本模块已验收 claim"))?;
-    if matches.iter().any(|c| {
-        ["value", "unit", "entity", "scope", "period"]
-            .iter()
-            .any(|key| c[*key] != first[*key])
-    }) {
-        bail!("图表指标 {selector} 存在多个不同口径或数值，请明确引用");
-    }
-    Ok(first)
+    crate::report::resolve_claim(selector, claims)
+}
+
+// Conversion is display-only; the accepted claim and its audit value stay intact.
+fn display_value(claim: &Value, target: &str) -> Result<Option<f64>> {
+    let source = canonical_unit(claim["unit"].as_str().unwrap_or(""));
+    let target = canonical_unit(target);
+    let scale = if source == target {
+        1.0
+    } else {
+        match (source, target) {
+            ("ratio", "percent") => 100.0,
+            ("percent", "ratio") => 0.01,
+            ("cny", "万元") => 0.0001,
+            ("cny", "亿元") => 0.00000001,
+            ("万元", "cny") => 10000.0,
+            ("亿元", "cny") => 100000000.0,
+            _ => bail!("显示单位 {target} 不能由已核验单位 {source} 换算"),
+        }
+    };
+    Ok(claim["value"].as_f64().map(|v| v * scale))
 }
 
 /// Keep labels and missing points from the accepted definition. Metric-based
@@ -99,6 +95,7 @@ fn chart_markdown(chart: &Value, claims: &[Value]) -> Result<String> {
         normalized["caption"] = json!(if caption.is_empty() { title } else { &caption });
         return crate::report::charts_markdown(&json!([normalized]), &[], &Default::default());
     }
+    let kind = if kind == "column" { "bar" } else { kind };
     if !matches!(kind, "bar" | "line") {
         bail!("图表 {title} 的类型 {kind} 尚不支持渲染");
     }
@@ -137,9 +134,11 @@ fn chart_markdown(chart: &Value, claims: &[Value]) -> Result<String> {
             } else {
                 first = Some(claim);
             }
-            unit = claim["unit"].as_str().unwrap_or("").to_string();
+            if unit.is_empty() {
+                unit = claim["unit"].as_str().unwrap_or("").to_string();
+            }
             labels.push(claim["period"].as_str().unwrap_or(selector).to_string());
-            points.push(claim["value"].as_f64());
+            points.push(display_value(claim, &unit)?);
         }
         series.push((title.to_string(), points));
     } else {
@@ -149,23 +148,26 @@ fn chart_markdown(chart: &Value, claims: &[Value]) -> Result<String> {
                 .or_else(|| item["label"].as_str())
                 .unwrap_or(title)
                 .to_string();
-            if let Some(metric) = item["metric"].as_str() {
-                let selector = item["period"]
-                    .as_str()
-                    .map(|p| format!("{metric}@{p}"))
-                    .unwrap_or_else(|| metric.to_string());
+            if item["metric"].is_string() {
+                let selector = chart_selector(item)?;
                 let claim = claim_for(&selector, claims)?;
                 let claim_unit = claim["unit"].as_str().unwrap_or("");
-                if !unit.is_empty() && canonical_unit(&unit) != canonical_unit(claim_unit) {
-                    bail!("图表 {title} 单位与 claim 不一致");
+                if unit.is_empty() {
+                    unit = claim_unit.to_string();
                 }
-                unit = claim_unit.to_string();
+                let value = display_value(claim, &unit)?;
                 labels.push(name);
                 if series.is_empty() {
                     series.push((title.to_string(), Vec::new()));
                 }
-                series[0].1.push(claim["value"].as_f64());
+                series[0].1.push(value);
             } else if let Some(data) = item["data"].as_array() {
+                if let Some(item_unit) = item["unit"].as_str() {
+                    if !unit.is_empty() && canonical_unit(&unit) != canonical_unit(item_unit) {
+                        bail!("图表 {title} 的数据系列使用不同单位，改用逐项单位的数据表");
+                    }
+                    unit = item_unit.to_string();
+                }
                 series.push((
                     name,
                     data.iter()
@@ -291,19 +293,279 @@ fn chart_markdown(chart: &Value, claims: &[Value]) -> Result<String> {
     ))
 }
 
-pub fn rendered_module_markdown(content: &Value, claims: &[Value]) -> Result<String> {
+/// Extend only missing selector components; never append a second period.
+fn chart_selector(item: &Value) -> Result<String> {
+    let metric = item["metric"]
+        .as_str()
+        .ok_or_else(|| anyhow!("图表缺少指标引用"))?;
+    let (head, finding) = metric
+        .rsplit_once('!')
+        .map(|(a, b)| (a, Some(b)))
+        .unwrap_or((metric, None));
+    let (head, scope) = head
+        .rsplit_once('#')
+        .map(|(a, b)| (a, Some(b)))
+        .unwrap_or((head, None));
+    let (metric, period) = head
+        .rsplit_once('@')
+        .map(|(a, b)| (a, Some(b)))
+        .unwrap_or((head, None));
+    let mut out = metric.to_string();
+    for (separator, embedded, field) in [
+        ('@', period, "period"),
+        ('#', scope, "scope"),
+        ('!', finding, "findingId"),
+    ] {
+        let explicit = item[field].as_str().filter(|s| !s.is_empty());
+        if embedded.zip(explicit).is_some_and(|(a, b)| a != b) {
+            bail!(
+                "图表引用的 {field} 与完整指标引用不一致：{}",
+                item["metric"]
+            );
+        }
+        if let Some(value) = embedded.or(explicit) {
+            out.push(separator);
+            out.push_str(value);
+        }
+    }
+    Ok(out)
+}
+
+/// A chart is optional presentation, its data is not. Preserve every selected
+/// claim with its own scope and unit rather than guessing a scenario or value.
+fn chart_data_table(chart: &Value, claims: &[Value]) -> Result<String> {
+    let title = chart["title"].as_str().unwrap_or("图表数据");
+    if let Some(steps) = chart["steps"].as_array() {
+        let steps: Vec<_> = steps
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect();
+        if steps.is_empty() {
+            bail!("图示 {title} 缺少有效步骤");
+        }
+        let caption = ["caption", "interpretation", "description", "note", "source"]
+            .iter()
+            .filter_map(|key| chart[*key].as_str())
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        return Ok(format!(
+            "\n\n### {}\n\n{}\n\n{}\n",
+            cell(title),
+            caption,
+            steps
+                .iter()
+                .enumerate()
+                .map(|(i, s)| format!("{}. {}", i + 1, s))
+                .collect::<Vec<_>>()
+                .join("\n")
+        ));
+    }
+    let mut rows = Vec::new();
+    let mut selectors = Vec::new();
+    for metric in chart["metrics"].as_array().into_iter().flatten() {
+        selectors.push((
+            title.to_string(),
+            metric
+                .as_str()
+                .ok_or_else(|| anyhow!("图表指标引用应为字符串"))?
+                .to_string(),
+        ));
+    }
+    for series in chart["series"].as_array().into_iter().flatten() {
+        let label = series["label"]
+            .as_str()
+            .or_else(|| series["name"].as_str())
+            .unwrap_or(title);
+        if series["metric"].is_string() {
+            selectors.push((label.to_string(), chart_selector(series)?));
+        } else {
+            let labels = chart["xAxis"]
+                .as_array()
+                .or_else(|| chart["labels"].as_array())
+                .or_else(|| chart["categories"].as_array());
+            for (index, value) in series["data"].as_array().into_iter().flatten().enumerate() {
+                let number = value.as_f64().or_else(|| value["value"].as_f64());
+                if !value.is_null() && !number.is_some_and(f64::is_finite) {
+                    bail!("图表 {title} 第 {} 项不是有效数值", index + 1);
+                }
+                let point = labels
+                    .and_then(|ls| ls.get(index))
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .unwrap_or_else(|| format!("第 {} 项", index + 1));
+                rows.push(format!(
+                    "| {} | {} | — | — | {} | {} |",
+                    cell(label),
+                    cell(&point),
+                    number.map(|n| n.to_string()).unwrap_or_else(|| "—".into()),
+                    cell(
+                        series["unit"]
+                            .as_str()
+                            .or_else(|| chart["unit"].as_str())
+                            .unwrap_or("—")
+                    )
+                ));
+            }
+        }
+    }
+    for (label, selector) in selectors {
+        let selected: Vec<_> = claims
+            .iter()
+            .filter(|c| crate::report::claim_matches(&selector, c))
+            .collect();
+        if selected.is_empty() {
+            bail!("图表 {title} 的指标 {selector} 未绑定本模块已核验数据");
+        }
+        // Different scenarios can be listed separately. Conflicting values for
+        // the exact same scenario remain a business error, not a styling issue.
+        for claim in &selected {
+            let same: Vec<Value> = selected
+                .iter()
+                .filter(|c| {
+                    c["entity"] == claim["entity"]
+                        && c["scope"] == claim["scope"]
+                        && c["period"] == claim["period"]
+                })
+                .map(|c| (*c).clone())
+                .collect();
+            crate::report::resolve_claim(&selector, &same)?;
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for claim in selected {
+            let value = claim["value"]
+                .as_f64()
+                .filter(|v| v.is_finite())
+                .ok_or_else(|| anyhow!("图表 {title} 的指标 {selector} 缺少有效数值"))?;
+            let row = format!(
+                "| {} | {} | {} | {} | {} | {} |",
+                cell(&label),
+                cell(claim["period"].as_str().unwrap_or("—")),
+                cell(claim["entity"].as_str().unwrap_or("—")),
+                cell(claim["scope"].as_str().unwrap_or("—")),
+                value,
+                cell(claim["unit"].as_str().unwrap_or("—"))
+            );
+            if seen.insert(row.clone()) {
+                rows.push(row);
+            }
+        }
+    }
+    if rows.is_empty() {
+        bail!("图表 {title} 缺少可交付的数据");
+    }
+    let caption = [
+        "caption",
+        "interpretation",
+        "description",
+        "note",
+        "unitNote",
+        "source",
+    ]
+    .iter()
+    .filter_map(|key| chart[*key].as_str())
+    .collect::<Vec<_>>()
+    .join("\n\n");
+    Ok(format!("\n\n### {}\n\n{}\n\n图示以数据表呈现，各项单位和适用口径见表。\n\n| 项目 | 期间／分类 | 主体 | 口径／情景 | 数值 | 单位 |\n| --- | --- | --- | --- | ---: | --- |\n{}\n",cell(title),caption,rows.join("\n")))
+}
+
+pub fn render_module(content: &Value, claims: &[Value]) -> Result<(String, Vec<Value>)> {
     let mut without_charts = content.clone();
     without_charts["charts"] = json!([]);
     let mut out = super::module_markdown(&without_charts);
-    for chart in content["charts"].as_array().into_iter().flatten() {
-        out.push_str(&chart_markdown(chart, claims)?);
+    let mut notices = Vec::new();
+    let mut errors = Vec::new();
+    for (index, chart) in content["charts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        match chart_markdown(chart, claims) {
+            Ok(markdown) => out.push_str(&markdown),
+            Err(error) => match chart_data_table(chart, claims) {
+                Ok(table) => {
+                    out.push_str(&table);
+                    notices.push(json!({"chartIndex":index,"title":chart["title"],"action":"data_table","reason":error.to_string(),"blocking":false}));
+                }
+                Err(data_error) => errors.push(format!(
+                    "图表 {}（{}）：{}",
+                    index + 1,
+                    chart["title"].as_str().unwrap_or("未命名"),
+                    data_error
+                )),
+            },
+        }
     }
-    Ok(out)
+    if !errors.is_empty() {
+        bail!("REPORT_DATA_INVALID：{}", errors.join("；"));
+    }
+    Ok((out, notices))
+}
+
+pub fn rendered_module_markdown(content: &Value, claims: &[Value]) -> Result<String> {
+    Ok(render_module(content, claims)?.0)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn presentation_repairs_preserve_scenarios_and_do_not_mask_conflicts() {
+        let a = json!({"metric":"impact","period":"2025","scope":"售价-5%","entity":"企业","unit":"cny","value":-5,"_reportFindingId":"f1"});
+        let b = json!({"metric":"impact","period":"2025","scope":"售价-10%","entity":"企业","unit":"cny","value":-10,"_reportFindingId":"f2"});
+        let claims = vec![a.clone(), b.clone()];
+        let chart = json!({"type":"column","title":"情景","series":[
+            {"metric":"impact@2025#售价-5%!f1","period":"2025","label":"小幅下降"},
+            {"metric":"impact","period":"2025","scope":"售价-10%","findingId":"f2","label":"大幅下降"}]});
+        let (md, notices) = render_module(&json!({"charts":[chart]}), &claims).unwrap();
+        assert!(md.contains("data:image/svg+xml,"));
+        assert!(notices.is_empty());
+        // A generic selector may refer to several independent scenarios. The
+        // fallback explicitly lists each scope, never silently picks one.
+        let content = json!({"body":"完整正文保留", "charts":[{"type":"pie","title":"情景","unit":"亿元","caption":"单变量独立情景，不相加","series":[{"metric":"impact","period":"2025"}]}]});
+        let (md, notices) = render_module(&content, &claims).unwrap();
+        for text in [
+            "完整正文保留",
+            "单变量独立情景，不相加",
+            "售价-5%",
+            "售价-10%",
+            "-5",
+            "-10",
+            "cny",
+        ] {
+            assert!(md.contains(text), "{text}");
+        }
+        assert_eq!(notices.len(), 1);
+        let mut conflicting = a.clone();
+        conflicting["value"] = json!(-6);
+        assert!(render_module(&content, &[a.clone(), conflicting]).is_err());
+        assert!(render_module(&content, &[]).is_err());
+        let content = json!({"charts":[{"title":"第一处缺口","series":[{"metric":"absent"}]},{"title":"第二处缺口","series":[{"metric":"also_absent"}]}]});
+        let error = render_module(&content, &claims).unwrap_err().to_string();
+        assert!(error.contains("第一处缺口") && error.contains("第二处缺口"));
+    }
+
+    #[test]
+    fn display_unit_conversion_scales_numbers_and_preserves_frozen_claims() {
+        let claims = vec![json!({"metric":"margin","unit":"ratio","value":0.027})];
+        let content = json!({"charts":[{"type":"column","title":"毛利率（%）","unit":"percent","series":[{"label":"毛利率","metric":"margin"}]}]});
+        let (md, notices) = render_module(&content, &claims).unwrap();
+        assert!(md.contains("2.700000 | percent"));
+        assert_eq!(claims[0]["value"], 0.027);
+        assert!(notices.is_empty());
+    }
+
+    #[test]
+    fn oversized_and_misaligned_charts_fall_back_without_losing_points() {
+        let data: Vec<_> = (0..40).collect();
+        let content = json!({"charts":[{"type":"bar","title":"趋势","labels":["起始"],"series":[{"name":"观测","data":data}]}]});
+        let (md, notices) = render_module(&content, &[]).unwrap();
+        assert_eq!(notices.len(), 1);
+        assert!(md.contains("第 40 项") && md.contains("39"));
+    }
+
     #[test]
     fn structured_body_and_table_notes_survive_review_and_assembly() {
         let c = json!({"body":[{"heading":"行业定位","paragraphs":["正文不能丢失","比率为999倍"]}],"tables":[{"columns":["值"],"rows":[[1]],"note":"仅为代理口径"}]});

@@ -672,6 +672,19 @@ pub fn confirm_report(
     Ok(())
 }
 
+/// Return only committed confirmation state, never rebuild the task's entire
+/// history. Read the cursor and review state in one database snapshot.
+pub fn report_confirmation_receipt(state: &AppState, task_id: &str) -> Result<Value> {
+    let conn = state.db.read_conn();
+    let tx = conn.unchecked_transaction()?;
+    let task = get_json(&tx,
+        "SELECT id,status,updated_at AS updatedAt,event_seq AS cursor FROM tasks WHERE id=?",
+        params![task_id])?.ok_or_else(|| anyhow!("task not found"))?;
+    let review = crate::snapshot::report_review_state(&tx, task_id)?;
+    Ok(json!({"task":{"id":task["id"],"status":task["status"],"updatedAt":task["updatedAt"]},
+        "cursor":task["cursor"],"reportReview":review}))
+}
+
 /// Archive a confirmed module delivery by deliverableId. All checks run in
 /// the final write transaction; an artifact change invalidates the request.
 pub fn archive_deliverable(
@@ -927,6 +940,16 @@ pub fn recover_main(state: &AppState, task_id: &str, user_id: &str) -> Result<()
         return Err(anyhow!("stopped tasks cannot be recovered"));
     }
     state.db.write(|tx| {
+        // Repair only unambiguous owners under the frozen contract. Transaction
+        // rollback keeps both the task and its dispatches unchanged on failure.
+        for execution in crate::dispatch::unbound_executions(&tx.tx, task_id)? {
+            let execution_id = execution["id"].as_str().unwrap_or("");
+            if crate::dispatch::restore_binding(&tx.tx, task_id, execution_id, &now_iso())? {
+                tx.audit(task_id, Some(execution_id), Actor::user(user_id),
+                    "execution.dispatch_restored",
+                    json!({"nodeId":execution["plan_node_id"],"executionId":execution_id,"source":"task_recovery"}))?;
+            }
+        }
         tx.tx.execute(
             "UPDATE tasks SET status='ACTIVE', updated_at=? WHERE id=?",
             params![now_iso(), task_id],
@@ -941,6 +964,6 @@ pub fn recover_main(state: &AppState, task_id: &str, user_id: &str) -> Result<()
         Ok(())
     })?;
     crate::real::start_main(state, task_id, Some(
-        "【AF 人工恢复】用户要求继续完成未完成的工作。复用已验收的子结果，保留领域规则和证据门禁。先完成下一项必要工具调用，不重新规划已完成部分。若仅剩报告渲染，按冻结交付契约逐章调用 af_report_render(draft=true) 保存完整分析、比较表及图示，最后 useDraft=true、sections=[] 合成。每章充分解释事实、趋势、业务影响与适用边界；复用已有 findings 和已核实 claims，不重做已验收研究，也不能为避免输出上限牺牲报告深度。正文用双花括号 {{claim:<metric>}}，不足以支撑的定量分析先取证和计算；确实无法取得的业务输入在生成过程中集中询问用户，不把未闭环占位留入正式报告，不编造，不略过必答章节。调用失败则仅按具体错误修正。只有报告工具实际成功才说明已交付。",
+        "【AF 人工恢复】用户要求继续完成未完成的工作。复用已验收的子结果，保留领域规则和证据门禁。模块化交付任务使用 af_deliver(resultIds) 组装，禁止调用旧报告入口；样式由渲染器自动修复或改为数据表，不能为展示问题改指标名、重算业务数据或重新规划。仅依赖复核按原标准局部退回，不调用需求变更。先完成下一项必要工具调用，不重新规划已完成部分。若仅剩报告渲染，按冻结交付契约逐章调用 af_report_render(draft=true) 保存完整分析、比较表及图示，最后 useDraft=true、sections=[] 合成。每章充分解释事实、趋势、业务影响与适用边界；复用已有 findings 和已核实 claims，不重做已验收研究，也不能为避免输出上限牺牲报告深度。正文用双花括号 {{claim:<metric>}}，不足以支撑的定量分析先取证和计算；确实无法取得的业务输入在生成过程中集中询问用户，不把未闭环占位留入正式报告，不编造，不略过必答章节。调用失败则仅按具体错误修正。只有报告工具实际成功才说明已交付。",
     ))
 }

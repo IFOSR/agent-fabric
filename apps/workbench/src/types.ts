@@ -103,7 +103,11 @@ export interface Deliverable {
   deliveredAt: string | null;
 }
 
+export type ChatSnapshot = Pick<Snapshot, 'reportReview' | 'task' | 'scenario' | 'plan' | 'executions' | 'messages' | 'requests' | 'artifacts' | 'cursor' | 'access'> & { view: 'chat' };
+export type TaskView = ChatSnapshot | Snapshot;
+
 export interface Snapshot {
+  view?: 'full' | 'detail' | 'run';
   reportReview?: { versionId: string; state: 'pending' | 'superseded' | 'confirmed' } | null;
   task: {
     id: string;
@@ -119,7 +123,23 @@ export interface Snapshot {
     createdAt: string;
     updatedAt: string;
   };
-  scenario: { id: string; version: string; digest: string; roles: string[] };
+  scenario: {
+    id: string;
+    version: string;
+    digest: string;
+    roles: string[];
+    definition?: null | {
+      revisionId: string;
+      actorId: string;
+      createdAt: string;
+      digest: string;
+      business: { name: string; goal: string; scope: string; outOfScope: string; deliverables: string };
+      roles: Array<{ id: string; name: string; description: string; whenToUse: string; enabled: boolean; isMain: boolean; tools: string[]; skills: Array<{ name?: string; extensionId: string; digest: string }>; modelProfile: string | null }>;
+      delivery: { instructions: string; summary: string; evidenceRequired: boolean; sections: Array<{ key: string; title: string; requirement: string }> };
+      knowledgeCount: number;
+      gaps: string[];
+    };
+  };
   plan: null | {
     version: number;
     nodes: Array<{
@@ -193,7 +213,7 @@ export interface Snapshot {
       affectedSections: string[];
       decisionImpact: 'none' | 'local' | 'formal_decision';
       recommendedAction: string;
-      issues: Array<{ code: string; message: string; section?: string }>;
+      issues: Array<{ code: string; message: string; section?: string; repairAction?: string; line?: number; excerpt?: string; value?: number | string; unit?: string; period?: string; requiredPeriods?: string[] }>;
     };
     expiresAt: string;
     createdAt: string;
@@ -306,6 +326,7 @@ export interface Snapshot {
     previousReviewId?: string | null;
     currentApplicable?: boolean;
     notApplicableReason?: string | null;
+    findingRefs?: string[];
     standardResponses?: StandardResponse[];
     dependencyRefs?: Array<{ nodeId: string; resultId: string; version: number; reviewState: string }>;
     deliveryMode?: 'DELEGATED' | 'SELF';
@@ -433,6 +454,7 @@ export interface ScenarioWorkspaceState {
     knowledgeCount: number;
     gaps: string[];
   };
+  revisions: ScenarioRevision[];
   draft: null | {
     id: string;
     seq: number;
@@ -486,6 +508,57 @@ export interface ScenarioWorkspaceState {
     revokedAt?: string | null;
     config: any;
   }>;
+}
+
+export interface ScenarioRevision {
+  revisionId: string;
+  scenarioId: string;
+  digest: string;
+  effectiveDigest: string;
+  parentRevisionId: string | null;
+  actorId: string;
+  createdAt: string;
+  business: { name: string; goal: string; scope: string; outOfScope: string; deliverables: string };
+  roles: Array<{ id: string; name: string; description: string; whenToUse: string; enabled: boolean; isMain: boolean; tools: string[]; skills: Array<{ name?: string; extensionId: string } | string>; modelProfile: string | null }>;
+  deliverySections: Array<{ key: string; title: string; requirement: string }>;
+  deliveryInstructions: string;
+  deliverySummary: string;
+  evidenceRequired: boolean;
+  knowledgeCount: number;
+  gaps: string[];
+}
+
+export interface ScenarioRevisionDiff {
+  revisionId: string;
+  parentRevisionId: string | null;
+  changes: Array<{
+    path: string;
+    label: string;
+    status: 'added' | 'removed' | 'changed';
+    before: string | null;
+    after: string | null;
+  }>;
+}
+
+export interface DomainFieldChange { kind: 'knowledge' | 'rules' | 'delivery'; id: string; field: string; value: string | number }
+export interface DomainDecisionOption { key: string; title: string; content: string; source: string }
+export interface DomainAnswer { choice: string; text: string }
+export interface DomainReviewDraft {
+  decisionOptions: Record<string, DomainDecisionOption[]>;
+  thresholdQuestions?: Array<{id: string; message: string; ruleIds: string[]; options: DomainDecisionOption[]}>;
+  draftId: string;
+  revisedIssueIds: string[];
+  seq: number;
+  validation: ScenarioPreview['validation'];
+  preview: ScenarioPreview;
+  editable: {
+    buildReport?: DomainBuild | null;
+    domainIssueReviews?: Record<string, { choice?: string; note: string; by: string; at: string; digest: string }>;
+    knowledge: Array<{ id: string; title: string; text: string; sourceRef: string; status?: string; authority?: string }>;
+    rules: Array<{ id: string; check: string; businessMeaning: string; metric: string; op: string; value: number; unit: string; expr: string; sourceRef: string; status?: string; authority?: string; constraints?: string[]; inputs?: Record<string, {metric: string}> }>;
+    domainMetrics?: Record<string, {description?: string; unit?: string}>;
+    delivery: { instructions: string; obligations?: Array<{id: string; title: string; instruction: string; sourceRef: string}> };
+  };
 }
 
 export interface ScenarioPreview {
@@ -557,6 +630,8 @@ export interface DomainRule {
   op?: string;
   value?: number;
   expr?: string;
+  inputs?: Record<string, { metric: string; required: boolean }>;
+  constraints?: string[];
   assert?: string;
   unit?: string;
   businessMeaning?: string;
@@ -572,7 +647,7 @@ export interface DomainBuild {
     authorization: string;
     packageId: string;
     sourceFile: string;
-    issues: Array<{ id: string; message: string; sources: string[]; assetRefs: string[]; modules: string[]; status: string; resolution: string }>;
+    issues: Array<{ id: string; message: string; sources: string[]; assetRefs: string[]; modules: string[]; status: string; resolution: string; findings?: Array<{subject: string; observation: string; question: string; source: string}> }>;
   };
   retainedModules: Array<{ id: string; title: string; roles: string[]; requiresIndependentReview?: boolean; outputs: string[]; ruleRefs: string[]; knowledgeRefs: string[]; standardRefs: string[]; dependsOn: string[] }>;
   excludedModules: Record<string, string>;
@@ -582,6 +657,10 @@ export interface DomainBuild {
 }
 
 export interface DomainView {
+  metrics?: Record<string, { id: string; description: string; unit: string }>;
+  roles?: Array<{ id: string; name: string }>;
+  standards?: Array<{ id: string; title: string; instruction: string; sourceRef: string; minPeriods: number; rejectIf: string[]; notApplicable: string[] }>;
+  validation?: ScenarioPreview['validation'] | null;
   build?: DomainBuild | null;
   revisionId: string;
   scenarioId: string;

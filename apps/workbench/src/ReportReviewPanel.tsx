@@ -3,8 +3,8 @@ import { currentReport, reviewSections } from './report-review';
 import { roleLabel } from './components';
 import type { Snapshot } from './types';
 
-export function ReportReviewPanel({ snap, reviewer, busy, canOperate, onConfirm, onRequestChange, onEvidence }: {
-  snap: Snapshot; reviewer: string; busy: boolean; canOperate: boolean;
+export function ReportReviewPanel({ snap, reviewer, busy, confirming, canOperate, onConfirm, onRequestChange, onEvidence }: {
+  snap: Snapshot; reviewer: string; busy: boolean; confirming?: boolean; canOperate: boolean;
   onConfirm: () => void; onRequestChange: () => void; onEvidence: () => void;
 }) {
   const current = currentReport(snap);
@@ -55,7 +55,7 @@ export function ReportReviewPanel({ snap, reviewer, busy, canOperate, onConfirm,
     </>}
     <div className="option-row">
       <button className="btn" onClick={onEvidence}>查看完整依据与交付</button>
-      {pending && <><button className="btn primary" disabled={busy || !canOperate} onClick={onConfirm}>{moduleAssembly ? '确认交付无误' : '确认报告无误'}</button>
+      {pending && <><button className="btn primary" disabled={busy || !canOperate} onClick={onConfirm}>{confirming ? '正在保存确认…' : moduleAssembly ? '确认交付无误' : '确认报告无误'}</button>
         <button className="btn" disabled={busy || !canOperate} onClick={onRequestChange}>要求修改</button></>}
     </div>
     {pending && <p className="hint">确认后将{noun}标记为已复核交付；要求修改后进入新一轮处理。{!canOperate && ' 当前身份只读，请由有任务操作权限的复核人处理。'}</p>}

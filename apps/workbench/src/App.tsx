@@ -1,13 +1,15 @@
 import { ReportDownload } from './ReportDownload';
+import { DeliveryWorkspace } from './DeliveryWorkspace';
+import { AuditWorkspace } from './AuditWorkspace';
+import { MaterialsWorkspace } from './MaterialsWorkspace';
 import { AgentConversations } from './AgentConversations';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   createTask,
-  exportAudit,
-  getArchives,
   getMeta,
   getSession,
   getTask,
+  getTaskScenarioRevisions,
   login,
   logout,
   register,
@@ -15,25 +17,19 @@ import {
   confirmReport,
   sendMessage,
   stopTask,
+  recoverTask,
   uploadMaterial,
 } from './api';
-import type { Meta, Session, Snapshot } from './types';
+import type { Meta, ScenarioRevision, Session, Snapshot, TaskView } from './types';
 import { SettingsWorkspace } from './settings/SettingsWorkspace';
 import { currentReport } from './report-review';
 import { ReportReviewPanel } from './ReportReviewPanel';
-import { AuthorityTag, ClaimContractCard, DomainBand } from './DomainBand';
 import { Markdown } from './Markdown';
+import { buildChatItems, type ChatItem } from './thinking';
 import { mergeMessages } from './conversation';
-import { DomainPackageOverview, GovernanceAudit, SourceRelations, materialTitle, sourceHost } from './Governance';
-import { Pager, usePaged } from './paging';
 import { Icon } from './settings/Icon';
 import {
-  ArtifactList,
-  DeliverablesPanel,
   ThinkingPanel,
-  AuditTimeline,
-  ExecutionList,
-  FindingsPanel,
   PlanGraph,
   RequestCard,
   UsageBar,
@@ -56,7 +52,7 @@ const RUNNING_STAGES = new Set(['RUNNING', 'STARTING', 'DELEGATED']);
 const TABS: Array<{ id: Tab; name: string }> = [
   { id: 'chat', name: '对话' },
   { id: 'run', name: '执行图' },
-  { id: 'evidence', name: '依据与交付' },
+  { id: 'evidence', name: '交付与依据' },
   { id: 'audit', name: '审计' },
   { id: 'materials', name: '材料' },
 ];
@@ -68,7 +64,9 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [booting, setBooting] = useState(true);
   const [taskId, setTaskId] = useState<string | null>(() => new URLSearchParams(location.search).get('task'));
-  const [snap, setSnap] = useState<Snapshot | null>(null);
+  const [loaded, setSnap] = useState<TaskView | null>(null);
+  const snap = loaded?.task.id === taskId ? loaded : null;
+  const [auditDeliveryFocus,setAuditDeliveryFocus] = useState<{taskId:string;version:string;section?:number;token:number}>();
   const [tab, setTab] = useState<Tab>('chat');
   const [showAllTasks, setShowAllTasks] = useState(false);
   const [chatView, setChatView] = useState<'timeline' | 'agents'>('timeline');
@@ -78,14 +76,17 @@ export default function App() {
   const [targetRole, setTargetRole] = useState('main');
   const [mention, setMention] = useState<{ start: number; query: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmingReport, setConfirmingReport] = useState(false);
+  const confirmInFlight = useRef(false);
   const [sendingMessage, setSendingMessage] = useState(false);
   const [supersededReport, setSupersededReport] = useState<{ taskId: string; versionId: string } | null>(null);
-  const [exportFiles, setExportFiles] = useState<Array<{ path: string; url: string; sha256: string; size: number }> | null>(null);
-  const [archives, setArchives] = useState<any[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [newTaskRevision, setNewTaskRevision] = useState<{ id: string; name: string; version: string } | null>(null);
   const [rerunningWithCurrentConfig, setRerunningWithCurrentConfig] = useState(false);
+  const [scenarioRevisions, setScenarioRevisions] = useState<ScenarioRevision[]>([]);
+  const [rerunRevisionId, setRerunRevisionId] = useState('');
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(COLLAPSED_KEY) === '1';
@@ -96,7 +97,7 @@ export default function App() {
   const [mobileNav, setMobileNav] = useState(false);
   const [showChatJump, setShowChatJump] = useState(false);
   const [newWhileAway, setNewWhileAway] = useState(false);
-  const refreshTimer = useRef<number | null>(null);
+  const refreshActive = useRef<(id: string) => void>(() => {});
   const chatRef = useRef<HTMLDivElement | null>(null);
   const chatStickRef = useRef(true);
   const chatSignalRef = useRef(0);
@@ -107,32 +108,13 @@ export default function App() {
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const activeTaskRef = useRef(taskId);
   activeTaskRef.current = taskId;
-  const refresh = useCallback(async (id: string) => {
-    try {
-      const next = await getTask(id);
-      if (activeTaskRef.current !== id) return;
-      setSnap(prev => ({ ...next, messages: mergeMessages(prev?.task.id === id ? prev.messages : [], next.messages) }));
-      setSession(prev => prev ? {
-        ...prev,
-        tasks: prev.tasks.map(task => task.id === id ? {
-          ...task, title: next.task.title, status: next.task.status, updatedAt: next.task.updatedAt,
-        } : task),
-      } : prev);
-      setError(null);
-      getArchives(id).then((res) => setArchives(res.archives ?? [])).catch(() => undefined);
-    } catch (err: any) {
-      console.error('[af] refresh failed', err);
-      setError(err.message ?? '加载失败');
-    }
-  }, []);
-
-  const scheduleRefresh = useCallback(
-    (id: string) => {
-      if (refreshTimer.current) window.clearTimeout(refreshTimer.current);
-      refreshTimer.current = window.setTimeout(() => void refresh(id), 220);
-    },
-    [refresh],
-  );
+  const scheduleRefresh = useCallback((id: string) => refreshActive.current(id), []);
+  const chatScope = loaded?.task.id !== taskId || tab === 'chat';
+  const taskViewScope = chatScope ? true : tab === 'evidence' ? 'summary' : tab === 'run' ? 'run' : tab === 'audit' || tab === 'materials' ? 'summary' : 'detail';
+  const detailCache = useRef<Snapshot | null>(null);
+  const streamReady = useRef<string | null>(null);
+  const pendingMessageDeltas = useRef(new Map<string, Snapshot['messages'][number]>());
+  const refreshOnReady = useRef<() => void>(() => {});
 
   useEffect(() => {
     (async () => {
@@ -152,28 +134,110 @@ export default function App() {
     if (taskId) url.searchParams.set('task', taskId); else url.searchParams.delete('task');
     history.replaceState(null, '', url);
     if (!taskId || !session) return;
-    setSnap(null);
+    setError(null);
     chatStickRef.current = true;
     setShowChatJump(false);
     setNewWhileAway(false);
-    setExportFiles(null);
     setTab('chat');
     setTargetRole('main');
     setMention(null);
-    void refresh(taskId);
-    const source = new EventSource(`/api/tasks/${taskId}/events`);
-    source.addEventListener('af.event', () => scheduleRefresh(taskId));
-    source.addEventListener('message.delta', (event) => {
+  }, [taskId, session?.user.id]);
+
+  // One live subscription per task. Switching tabs changes the HTTP projection,
+  // not the event stream; reconnects still trigger a fresh read.
+  useEffect(() => {
+    if (!taskId || !session) return;
+    let active = true;
+    streamReady.current = null;
+    pendingMessageDeltas.current.clear();
+    const source = new EventSource(`/api/tasks/${taskId}/events?mode=live`);
+    source.addEventListener('ready', () => {
+      if (!active) return;
+      streamReady.current = taskId;
+      refreshOnReady.current();
+    });
+    source.addEventListener('af.event', () => { if (active) scheduleRefresh(taskId); });
+    source.addEventListener('message.delta', event => {
+      if (!active || activeTaskRef.current !== taskId) return;
       try {
-        const delta = JSON.parse((event as MessageEvent).data);
-        if (!delta.message || activeTaskRef.current !== taskId) return;
-        setSnap(prev => prev?.task.id === taskId ? { ...prev, messages: mergeMessages(prev.messages, [delta.message]) } : prev);
+        const { message } = JSON.parse((event as MessageEvent).data);
+        if (message) {
+          const prior = pendingMessageDeltas.current.get(message.id);
+          if (!prior || (message.revision ?? 0) >= (prior.revision ?? 0)) pendingMessageDeltas.current.set(message.id, message);
+          setSnap(prev => prev?.task.id === taskId
+            ? { ...prev, messages: mergeMessages(prev.messages, [message]) } : prev);
+        }
       } catch { /* reconnect refresh recovers persisted tokens */ }
     });
-    source.addEventListener('ready', () => void refresh(taskId));
-    source.onerror = () => scheduleRefresh(taskId);
-    return () => source.close();
-  }, [taskId, session?.user.id, refresh, scheduleRefresh]);
+    return () => { active = false; source.close(); streamReady.current = null; };
+  }, [taskId, session?.user.id, scheduleRefresh]);
+
+  useEffect(() => {
+    if (!taskId || !session) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const current = () => !signal.aborted && activeTaskRef.current === taskId;
+    let timer = 0;
+    let inFlight = false;
+    let dirty = false;
+    let fallback = 0;
+    const refresh = async () => {
+      window.clearTimeout(fallback);
+      if (!current()) return;
+      if (inFlight) { dirty = true; return; }
+      inFlight = true;
+      try {
+        const next = await getTask(taskId, taskViewScope, signal);
+        if (!current()) return;
+        // Only reuse data from the identical task revision. A graph projection
+        // must never be mistaken for the complete evidence or audit projection.
+        const cached = detailCache.current;
+        const sameRevision = cached?.task.id === taskId && cached.cursor === next.cursor;
+        if (next.view !== 'chat' && !(sameRevision && next.view === 'run' && cached.view !== 'run')) {
+          detailCache.current = next;
+        }
+        const view = next.view === 'chat' && sameRevision
+          ? { ...cached, ...next, plan: cached.plan, view: cached.view } : next;
+        const deltas = [...pendingMessageDeltas.current.values()];
+        pendingMessageDeltas.current.clear();
+        setSnap(prev => prev?.task.id === taskId && prev.cursor > next.cursor ? prev : ({ ...view, messages: mergeMessages(
+          prev?.task.id === taskId ? prev.messages : [], [...next.messages, ...deltas],
+        ) }));
+        setSession(prev => prev ? {
+          ...prev, tasks: prev.tasks.map(task => task.id === taskId && task.updatedAt <= next.task.updatedAt ? {
+            ...task, title: next.task.title, status: next.task.status, updatedAt: next.task.updatedAt,
+          } : task),
+        } : prev);
+        setError(null);
+      } catch (err: any) {
+        if (current()) setError(err.message ?? '加载失败');
+      } finally {
+        inFlight = false;
+        if (dirty && current()) { dirty = false; schedule(); }
+      }
+    };
+    const schedule = () => {
+      if (!current() || timer) return;
+      timer = window.setTimeout(() => { timer = 0; void refresh(); }, 220);
+    };
+    refreshActive.current = id => { if (id === taskId) schedule(); };
+    refreshOnReady.current = () => { void refresh(); };
+    if (streamReady.current === taskId) void refresh();
+    else fallback = window.setTimeout(() => { void refresh(); }, 350);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      window.clearTimeout(fallback);
+      refreshActive.current = () => {};
+      refreshOnReady.current = () => {};
+    };
+  }, [taskId, session?.user.id, taskViewScope]);
+
+
+  useEffect(() => {
+    setScenarioRevisions([]);
+    setRerunRevisionId('');
+  }, [taskId]);
 
   const chatSignal =
     (snap?.messages.length ?? 0) +
@@ -329,14 +393,15 @@ export default function App() {
     setBusy(true);
     try {
       const title = newTaskTitle.trim() || `新任务 ${new Date().toLocaleDateString('zh-CN')}`;
-      const created = await createTask(title, '用户将在对话中说明任务需求。');
+      const created = await createTask(title, '用户将在对话中说明任务需求。', newTaskRevision?.id);
       setTaskId(created.task.id);
       setSnap(created);
       setNewTaskOpen(false);
       setNewTaskTitle('');
+      setNewTaskRevision(null);
       setTab('chat');
       await reloadSession();
-      setNotice('任务已创建。请先完成范围确认，然后在对话框描述需求或上传材料。');
+      setNotice(`任务已创建，业务场景版本 ${created.scenario?.version ?? newTaskRevision?.version ?? meta?.scenario?.version ?? ''} 已固定。请先完成范围确认，然后描述需求或上传材料。`);
     } catch (err: any) {
       setError(`创建任务失败：${err.message}`);
     } finally {
@@ -354,7 +419,7 @@ export default function App() {
     return () => { window.removeEventListener('focus', update); window.clearInterval(timer); };
   }, [session?.user?.id, newTaskOpen]);
 
-  const doRerunWithCurrentConfig = async () => {
+  const doRerunWithRevision = async (revisionId?: string) => {
     if (!snap || !meta?.scenario) return;
     const originalRequest = snap.messages.find((message) => message.sender === 'user')?.content?.trim()
       || snap.task.goal;
@@ -362,20 +427,29 @@ export default function App() {
     const uploadedMaterials = snap.artifacts.filter((artifact) => artifact.kind === 'material').length;
     setRerunningWithCurrentConfig(true);
     try {
-      const created = await createTask(`${snap.task.title}（当前配置）`, originalRequest);
+      const selectedRevision = scenarioRevisions.find((revision) => revision.revisionId === revisionId);
+      const versionLabel = selectedRevision
+        ? `业务场景 ${selectedRevision.revisionId}`
+        : '当前业务场景';
+      const created = await createTask(
+        `${snap.task.title}（${selectedRevision ? '指定业务场景版本' : '当前业务场景'}）`,
+        originalRequest,
+        revisionId,
+        snap.task.id,
+      );
       setTaskId(created.task.id);
       setSnap(created);
       setTab('chat');
       await reloadSession();
       if (uploadedMaterials > 0) {
         setComposer(originalRequest);
-        setNotice(`已按当前配置创建新案例。请重新上传原案例的 ${uploadedMaterials} 份材料后发送需求，避免缺少材料时自动执行。原任务保留。`);
+        setNotice(`已按${versionLabel}创建新案例。请重新上传原案例的 ${uploadedMaterials} 份材料后发送需求，避免缺少材料时自动执行。原任务保留。`);
       } else {
         await sendMessage(created.task.id, originalRequest);
-        setNotice(`已按当前配置 ${created.scenario?.version || meta.scenario.version} 启动新案例。原任务及其冻结版本仍保留。`);
+        setNotice(`已按${versionLabel} ${created.scenario?.version || meta.scenario.version}启动新案例。原任务及其冻结版本仍保留。`);
       }
     } catch (err: any) {
-      setError(`按最新配置重跑失败：${err.message}`);
+      setError(`按所选业务场景版本重跑失败：${err.message}`);
     } finally {
       setRerunningWithCurrentConfig(false);
     }
@@ -422,13 +496,16 @@ export default function App() {
     }
   };
 
-  const doUpload = async (files: FileList | null) => {
-    if (!snap || !files) return;
+  const doResumeTask = async () => {
+    if (!snap || busy || !snap.access.permissions.includes('operate')) return;
+    const resumingTaskId = snap.task.id;
     setBusy(true);
+    setError(null);
     try {
-      for (const file of Array.from(files)) await uploadMaterial(snap.task.id, file);
-      setNotice(`已上传 ${files.length} 份材料，可在「材料」Tab 中查看`);
-      scheduleRefresh(snap.task.id);
+      await recoverTask(resumingTaskId);
+      scheduleRefresh(resumingTaskId);
+      await reloadSession();
+      setNotice('已恢复派发，正在从中断处继续；已完成的分析会保留并复用。');
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -436,13 +513,13 @@ export default function App() {
     }
   };
 
-  const doExport = async () => {
-    if (!snap) return;
+  const doUpload = async (files: FileList | null) => {
+    if (!snap || !files) return;
     setBusy(true);
     try {
-      const result = await exportAudit(snap.task.id);
-      setExportFiles(result.files);
-      setNotice(`审计导出完成：${result.files.length} 个文件`);
+      for (const file of Array.from(files)) await uploadMaterial(snap.task.id, file);
+      setNotice(`已上传 ${files.length} 份材料，可在「材料」Tab 中查看`);
+      scheduleRefresh(snap.task.id);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -465,31 +542,46 @@ export default function App() {
   };
 
   const doConfirmReport = async () => {
-    if (!snap || !latestReportVersion || !showReportReview || busy) return;
+    if (!snap || !latestReportVersion || !showReportReview || busy || confirmInFlight.current) return;
     if (!window.confirm('确认你已复核这份报告？确认后任务标记为已交付。')) return;
+    const confirmingTaskId = snap.task.id;
+    const versionId = latestReportVersion.id;
+    confirmInFlight.current = true;
+    setConfirmingReport(true);
     setBusy(true);
+    setError(null);
     try {
-      const next = await confirmReport(snap.task.id, latestReportVersion.id);
-      setSnap(next);
-      setNotice('报告已确认复核，任务标记为已交付。后续仍可继续追问或要求修改。');
-      await reloadSession();
+      const receipt = await confirmReport(confirmingTaskId, versionId);
+      // An in-flight refresh or task switch must not replace newer data with
+      // this receipt, nor turn a lightweight confirmation into a full reload.
+      detailCache.current = null;
+      setSnap(prev => !prev || prev.task.id !== confirmingTaskId || prev.cursor > receipt.cursor ? prev : {
+        ...prev, cursor: receipt.cursor, task: { ...prev.task, ...receipt.task },
+        reportReview: receipt.reportReview,
+      });
+      setSession(prev => prev ? { ...prev, tasks: prev.tasks.map(task =>
+        task.id === confirmingTaskId && task.updatedAt <= receipt.task.updatedAt ? { ...task, ...receipt.task } : task,
+      ) } : prev);
+      if (activeTaskRef.current === confirmingTaskId) {
+        setNotice(receipt.reportReview?.state === 'confirmed' && receipt.reportReview.versionId === versionId
+          ? '报告已确认复核，任务标记为已交付。后续仍可继续追问或要求修改。'
+          : '确认已保存，但任务已有后续更新，请以最新报告状态为准。');
+        scheduleRefresh(confirmingTaskId);
+      }
     } catch (err: any) {
-      setError(err.message);
-      scheduleRefresh(snap.task.id);
+      if (activeTaskRef.current === confirmingTaskId) {
+        setError(err.message);
+        scheduleRefresh(confirmingTaskId);
+      }
     } finally {
+      confirmInFlight.current = false;
+      setConfirmingReport(false);
       setBusy(false);
     }
   };
 
-  const chatItems = useMemo(() => {
-    if (!snap) return [] as Array<{ type: 'message' | 'request'; at: string; id: string; data: any }>;
-    const historyRequests = snap.requests.filter((r) => r.status !== 'PENDING');
-    const messages = snap.messages;
-    return [
-      ...messages.map((m) => ({ type: 'message' as const, at: m.createdAt, id: m.id, data: m })),
-      ...historyRequests.map((r) => ({ type: 'request' as const, at: r.createdAt, id: r.id, data: r })),
-    ].sort((a, b) => a.at.localeCompare(b.at) || ((('ordinal' in a.data ? a.data.ordinal : 0) ?? 0) - (('ordinal' in b.data ? b.data.ordinal : 0) ?? 0)));
-  }, [snap]);
+  const chatItems = useMemo(() => snap ? buildChatItems(snap.messages, snap.requests) : [],
+    [snap?.messages, snap?.requests]);
 
   if (booting) return <div className="boot">正在连接 AF…</div>;
   if (!session) return <Login meta={meta} onLogin={doLogin} onRegister={doRegister} busy={busy} error={error} />;
@@ -500,7 +592,12 @@ export default function App() {
   const tasks = visibleTasks;
   const canCreate = session.user.permissions.includes('task:create');
   const canOperate = snap?.access.permissions.includes('operate') ?? false;
+  const deliveryBlocker = snap?.executions.find((execution) => execution.stage === 'DELIVERY_BLOCKED');
+  const dispatchBlocker = snap?.executions.find((execution) => execution.stage === 'DISPATCH_BLOCKED');
   const canAnswer = snap?.access.permissions.includes('answer') ?? false;
+  const renderChatItem = (item: ChatItem) => item.type === 'request'
+    ? <RequestCard key={item.data.id} request={item.data} taskId={snap!.task.id} onChanged={() => scheduleRefresh(snap!.task.id)} canAnswer={canAnswer} />
+    : <MessageItem key={`${item.type}:${item.data.id}`} item={item} />;
   const pendingRequests = snap?.requests.filter((r) => r.status === 'PENDING') ?? [];
   const internalAttention = (snap?.executions ?? []).filter(
     (e) => e.role !== 'main' && ['AWAITING_REVIEW', 'FAILED', 'STALLED'].includes(e.stage),
@@ -537,7 +634,8 @@ export default function App() {
   const latestReportVersion = currentReview?.version;
   const reportSuperseded = currentReview?.state === 'superseded';
   const reviewer = meta?.users.find((user) => user.id === snap?.task.ownerId)?.name ?? (snap?.task.ownerId === session.user.id ? session.user.name : snap?.task.ownerId ?? '任务负责人');
-  const requestReportChange = () => {
+  const requestReportChange = (context?: string) => {
+    if (context) setComposer(`请修改${context}：\n`);
     setTab('chat');
     setNotice('在下方说明要修改的章节与意见；主 Agent 会按你的要求修订并生成新版本。');
     window.setTimeout(() => composerRef.current?.focus(), 0);
@@ -605,7 +703,7 @@ export default function App() {
                   >
                     <span className="task-title">{task.title}</span>
                     <span className="task-meta">
-                      <span className={`pill tone-${statusTone(task.status)}`}>{label(task.status)}</span>
+                      <span className={`pill tone-${task.id === snap?.task.id && dispatchBlocker ? 'bad' : statusTone(task.status)}`}>{task.id === snap?.task.id && dispatchBlocker ? '提交受阻' : label(task.status)}</span>
                       <span
                         className="task-time"
                         title={`创建于 ${new Date(task.createdAt).toLocaleString('zh-CN', { hour12: false })}`}
@@ -654,7 +752,12 @@ export default function App() {
           </div>
         )}
 
-        {!snap ? (
+        {!snap && taskId ? (
+          <div className="welcome" role="status">
+            <h1>{tasks.find(task => task.id === taskId)?.title ?? '任务对话'}</h1>
+            {error ? <button className="btn" onClick={() => scheduleRefresh(taskId)}>重新加载</button> : <p>正在加载对话…</p>}
+          </div>
+        ) : !snap ? (
           <div className="welcome">
             <button className="btn mobile-welcome-nav" onClick={() => { setSidebarCollapsed(false); setMobileNav(true); }}>打开任务列表与设置</button>
             <div className="welcome-mark">AF</div>
@@ -664,7 +767,7 @@ export default function App() {
               className="btn primary"
               onClick={() => setNewTaskOpen(true)}
               disabled={!canCreate}
-              title={meta?.readiness && !meta.readiness.canCreateBusinessTask ? '请先在设置 → 业务场景中完成配置并应用' : undefined}
+              title={meta?.readiness && !meta.readiness.canCreateBusinessTask ? '请先在设置 → 业务场景中完成建设并应用' : undefined}
             >
               ＋ 新建任务
             </button>
@@ -674,14 +777,14 @@ export default function App() {
             {meta?.scenario?.revisionId && snap.task.scenarioRevisionId && meta.scenario.revisionId !== snap.task.scenarioRevisionId && (
               <div className="config-revision-notice" role="status">
                 <div>
-                  <strong>当前任务使用旧配置</strong>
-                  <span>任务版本 {snap.scenario.version} · 当前生效 {meta.scenario.version}。任务配置在创建时固定；重跑会自动使用当前版本。</span>
+                  <strong>当前任务使用历史业务场景版本</strong>
+                  <span>任务版本 {snap.scenario.version} · 当前生效 {meta.scenario.version}。任务创建时绑定的版本和设置可在业务场景的版本历史中追溯。</span>
                   {snap.artifacts.some((artifact) => artifact.kind === 'material') && (
                     <small>重跑会复制原始需求，上传材料需重新添加。</small>
                   )}
                 </div>
-                <button className="btn compact" onClick={() => void doRerunWithCurrentConfig()} disabled={rerunningWithCurrentConfig}>
-                  {rerunningWithCurrentConfig ? '正在启动…' : '按最新配置重跑此案例'}
+                <button className="btn compact" onClick={() => void doRerunWithRevision()} disabled={rerunningWithCurrentConfig}>
+                  {rerunningWithCurrentConfig ? '正在启动…' : '按当前业务场景重跑此案例'}
                 </button>
               </div>
             )}
@@ -691,7 +794,7 @@ export default function App() {
                 <div>
                   <div className="task-title-row">
                     <h1>{snap.task.title}</h1>
-                    <span className={`pill tone-${statusTone(snap.task.status)}`}>{label(snap.task.status)}</span>
+                    <span className={`pill tone-${dispatchBlocker ? 'bad' : statusTone(snap.task.status)}`}>{dispatchBlocker ? '提交受阻' : label(snap.task.status)}</span>
                   </div>
                   <div className="task-subline">
                     {pendingRequests.length > 0 && <span className="pill tone-warn">{pendingRequests.length} 个待确认</span>}
@@ -707,6 +810,70 @@ export default function App() {
                 ))}
               </nav>
             </header>
+
+            {deliveryBlocker && (
+              <div className="config-revision-notice" role="alert">
+                <div><strong>报告生成受阻，已停止重复尝试</strong><span>{deliveryBlocker.error}</span></div>
+                <button className="btn primary" onClick={() => void doResumeTask()} disabled={busy || !canOperate}>
+                  {busy ? '正在恢复…' : '修复后继续'}
+                </button>
+              </div>
+            )}
+            {dispatchBlocker && (
+              <div className="config-revision-notice" role="alert">
+                <div>
+                  <strong>任务停在结果提交阶段</strong>
+                  <span>{dispatchBlocker.error}</span>
+                </div>
+                <button className="btn primary" onClick={() => void doResumeTask()} disabled={busy || !canOperate}>
+                  {busy ? '正在恢复…' : '从中断处继续'}
+                </button>
+              </div>
+            )}
+
+            {snap.scenario.definition && (
+              <details className="task-scenario-audit" onToggle={(event) => {
+                if (event.currentTarget.open && scenarioRevisions.length === 0) {
+                  void getTaskScenarioRevisions(snap.task.id).then(({ revisions }) => {
+                    setScenarioRevisions(revisions);
+                    setRerunRevisionId(snap.task.scenarioRevisionId ?? '');
+                  }).catch((err: any) => setError(`读取业务场景版本列表失败：${err.message}`));
+                }
+              }}>
+                <summary>查看任务绑定的业务场景版本 {snap.scenario.version}</summary>
+                <div className="task-scenario-audit-body">
+                  <p><strong>{snap.scenario.definition.business.name}</strong> · 保存于 {new Date(snap.scenario.definition.createdAt).toLocaleString()} · 保存人 {snap.scenario.definition.actorId}</p>
+                  <dl>
+                    <div><dt>业务目标</dt><dd>{snap.scenario.definition.business.goal || '未填写'}</dd></div>
+                    <div><dt>业务范围</dt><dd>{snap.scenario.definition.business.scope || '未填写'}</dd></div>
+                    <div><dt>范围外事项</dt><dd>{snap.scenario.definition.business.outOfScope || '未填写'}</dd></div>
+                    <div><dt>交付物</dt><dd>{snap.scenario.definition.business.deliverables || '未填写'}</dd></div>
+                    <div><dt>角色、职责与工具</dt><dd>{snap.scenario.definition.roles.map((role) => `${role.name || role.id}：${role.description || role.whenToUse || '未填写'}；工具 ${role.tools.join('、') || '无'}；模型 ${role.modelProfile || '项目默认'}`).join('；')}</dd></div>
+                    <div><dt>交付章节与要求</dt><dd>{snap.scenario.definition.delivery.sections.map((section) => `${section.title}：${section.requirement}`).join('；') || '未定义'}</dd></div>
+                    <div><dt>交付指引</dt><dd>{snap.scenario.definition.delivery.instructions || snap.scenario.definition.delivery.summary || '未填写'}{snap.scenario.definition.delivery.evidenceRequired ? '；要求证据引用' : ''}</dd></div>
+                    <div><dt>知识条目</dt><dd>{snap.scenario.definition.knowledgeCount}</dd></div>
+                    <div><dt>版本摘要</dt><dd><code>{snap.scenario.definition.digest}</code></dd></div>
+                  </dl>
+                  {snap.scenario.definition.gaps.length > 0 && <p className="task-scenario-audit-gaps">登记缺口：{snap.scenario.definition.gaps.join('；')}</p>}
+                  <div className="task-scenario-rerun">
+                    <label>
+                      重跑版本
+                      <select value={rerunRevisionId} onChange={(event) => setRerunRevisionId(event.target.value)}>
+                        {scenarioRevisions.map((revision) => (
+                          <option key={revision.revisionId} value={revision.revisionId}>
+                            {revision.revisionId === meta?.scenario?.revisionId ? '当前生效 · ' : ''}{revision.business.name || revision.scenarioId} · {revision.revisionId}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button className="btn" disabled={!canCreate || !rerunRevisionId || rerunningWithCurrentConfig} onClick={() => void doRerunWithRevision(rerunRevisionId)}>
+                      {rerunningWithCurrentConfig ? '正在启动…' : '按此版本重跑此案例'}
+                    </button>
+                    {snap.artifacts.some((artifact) => artifact.kind === 'material') && <small>重跑会保留原任务；原任务材料需重新上传。</small>}
+                  </div>
+                </div>
+              </details>
+            )}
 
             {tab === 'chat' && (
               <div className="chat-layout">
@@ -738,13 +905,8 @@ export default function App() {
                   }}
                 >
                   <div className={`chat-stream${chatView === 'agents' ? ' chat-stream-agents' : ''}`}>
-                    {chatView === 'timeline' ? chatItems.map((item) =>
-                      item.type === 'message' ? <MessageItem key={item.id} message={item.data} /> :
-                        <RequestCard key={item.id} request={item.data} taskId={snap.task.id} onChanged={() => scheduleRefresh(snap.task.id)} canAnswer={canAnswer} />,
-                    ) : (
-                      <AgentConversations key={snap.task.id} snap={snap} canAnswer={canAnswer}
-                        onChanged={() => scheduleRefresh(snap.task.id)}
-                        renderMessage={message => <MessageItem key={message.id} message={message} />} />
+                    {chatView === 'timeline' ? chatItems.map(renderChatItem) : (
+                      <AgentConversations key={snap.task.id} snap={snap} items={chatItems} renderItem={renderChatItem} />
                     )}
 
                     {showReportReview && latestReport && latestReportVersion && (
@@ -754,6 +916,7 @@ export default function App() {
                         report={latestReport}
                         version={latestReportVersion}
                         busy={busy}
+                        confirming={confirmingReport}
                         canOperate={canOperate}
                         onEvidence={() => setTab('evidence')}
                         onReview={() => setTab('run')}
@@ -867,7 +1030,15 @@ export default function App() {
               </div>
             )}
 
-            {tab !== 'chat' && (
+            <DeliveryWorkspace key={`delivery:${session.user.id}:${snap.task.id}:${auditDeliveryFocus?.taskId===snap.task.id?auditDeliveryFocus.token:0}`} focus={auditDeliveryFocus?.taskId===snap.task.id?auditDeliveryFocus:undefined} snap={snap} active={tab === 'evidence'} canOperate={canOperate} busy={busy || sendingMessage} confirming={confirmingReport} canConfirm={showReportReview}
+              onConfirm={doConfirmReport} onRevise={requestReportChange} onQuestions={() => setTab('chat')} onAudit={() => setTab('audit')} onMaterials={() => setTab('materials')} onExecution={() => setTab('run')} />
+
+            <AuditWorkspace key={`audit:${session.user.id}:${snap.task.id}`} snap={snap} active={tab === 'audit'} onDelivery={(version,section) => { setAuditDeliveryFocus({taskId:snap.task.id,version:version||'',section,token:Date.now()});setTab('evidence'); }} onExecution={() => setTab('run')} onQuestions={() => setTab('chat')} />
+            <MaterialsWorkspace key={`materials:${session.user.id}:${snap.task.id}`} snap={snap} active={tab === 'materials'} onDelivery={(version,section)=>{setAuditDeliveryFocus({taskId:snap.task.id,version:version||'',section,token:Date.now()});setTab('evidence');}} onQuestions={()=>setTab('chat')} onRefresh={()=>scheduleRefresh(snap.task.id)} />
+            {tab === 'run' && snap.view === 'chat' && <div className="empty" role="status">
+              {error ? <button className="btn" onClick={() => scheduleRefresh(taskId!)}>重新加载任务详情</button> : '正在加载任务详情…'}
+            </div>}
+            {tab === 'run' && snap.view !== 'chat' && (
               <div className="tab-scroll">
                 <div className="tab-inner">
                   {tab === 'run' && (
@@ -875,91 +1046,15 @@ export default function App() {
                       <div className="tab-section-head">
                         <div>
                           <h2>执行图</h2>
-                          <p>步骤、执行者、依赖和当前状态。</p>
+                          <p>查看任务进展，点击步骤了解当前情况和工作成果。</p>
                         </div>
-                        <UsageBar snap={snap} />
                       </div>
-                      <DomainBand snap={snap} variant="run" />
-                      <PlanGraph key={snap.task.id} snap={snap} reviewer={reviewer}
-                        reviewPanel={<ReportReviewPanel snap={snap} reviewer={reviewer} busy={busy || sendingMessage} canOperate={canOperate && showReportReview}
+                      <PlanGraph key={snap.task.id} snap={snap} reviewer={reviewer} onQuestions={() => setTab('chat')}
+                        reviewPanel={<ReportReviewPanel snap={snap} reviewer={reviewer} confirming={confirmingReport} busy={busy || sendingMessage} canOperate={canOperate && showReportReview}
                           onConfirm={doConfirmReport} onRequestChange={requestReportChange} onEvidence={() => setTab('evidence')} />} />
-                      <div className="tab-section-head">
-                        <div>
-                          <h2>执行实例</h2>
-                          <p>进程释放后历史仍可查看；失败/待验收可在这里处理。</p>
-                        </div>
-                      </div>
-                      <ExecutionList snap={snap} />
-                      <div className="tab-section-head">
-                        <div>
-                          <h2>资源与限额</h2>
-                        </div>
-                      </div>
-                      <div className="limits">
-                        <div>工具 / 执行：{snap.usage.limits.maxToolCallsPerExecution ?? '不限'}</div>
-                        <div>模型调用：{snap.usage.modelCalls}/{snap.usage.limits.maxModelCalls ?? '不限'}</div>
-                        <div>tokens：{snap.usage.inputTokens + snap.usage.outputTokens}/{snap.usage.limits.maxModelTokens ?? '不限'}</div>
-                        <div>工具调用总数：{snap.usage.toolCalls}</div>
-                      </div>
                     </>
                   )}
-                  {tab === 'evidence' && (
-                    <>
-                      <div className="tab-section-head">
-                        <div>
-                          <h2>依据与交付</h2>
-                          <p>先看本任务使用的领域知识，再追踪它如何作用于材料、结论和报告。</p>
-                        </div>
-                      </div>
-                      <DeliverablesPanel snap={snap} />
-                      <DomainPackageOverview snap={snap} />
-                      <SourceRelations snap={snap} />
-                      <details className="secondary-detail"><summary>文件与归档记录</summary><ArtifactList snap={snap} />
-                      {archives.length > 0 && (
-                        <div className="archive-box">
-                          <div className="panel-head"><h3>归档记录</h3></div>
-                          {archives.map((archive) => (
-                            <div className="mono hint" key={archive.id}>
-                              {archive.id} · 报告版本 {short(archive.report_version_id, 14)} · 批准 {short(archive.approval_id, 14)}
-                            </div>
-                          ))}
-                          {exportFiles && (
-                            <div className="export-list">
-                              {exportFiles.map((file) => (
-                                <a className="link" key={file.path} href={file.url} target="_blank" rel="noreferrer">{file.path}</a>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                      </details>
-                      <details className="secondary-detail"><summary>数字核对与结论明细 · {snap.findings.length} 条</summary><ClaimContractCard snap={snap} /><FindingsPanel snap={snap} /></details>
-                    </>
-                  )}
-                  {tab === 'audit' && (
-                    <>
-                      <div className="tab-section-head">
-                        <div>
-                          <h2>审计</h2>
-                          <p>核验适用版本、执行边界、规则判定、例外处理与交付责任。</p>
-                        </div>
-                      </div>
-                      <GovernanceAudit snap={snap} />
-                      <details className="secondary-detail"><summary>完整操作事件时间线</summary><AuditTimeline snap={snap} onExport={doExport} /></details>
-                      {exportFiles && <div className="export-list">{exportFiles.map(file => <a className="link" key={file.path} href={file.url} download>{file.path}</a>)}</div>}
-                    </>
-                  )}
-                  {tab === 'materials' && (
-                    <>
-                      <div className="tab-section-head">
-                        <div>
-                          <h2>材料</h2>
-                          <p>查看材料被哪些结论采用、触发哪些领域规则，以及进入哪些交付章节。</p>
-                        </div>
-                      </div>
-                      <MaterialsPanel snap={snap} />
-                    </>
-                  )}
+
                 </div>
               </div>
             )}
@@ -972,10 +1067,11 @@ export default function App() {
           title={newTaskTitle}
           setTitle={setNewTaskTitle}
           busy={busy}
-          onClose={() => setNewTaskOpen(false)}
+          onClose={() => { setNewTaskOpen(false); setNewTaskRevision(null); }}
           onCreate={doCreateTask}
           canCreate={canCreate}
           scenario={meta?.scenario ?? null}
+          selectedRevision={newTaskRevision}
         />
       )}
       {settingsOpen && (
@@ -985,36 +1081,35 @@ export default function App() {
           onClose={() => setSettingsOpen(false)}
           piInstalled={meta?.piInstalled}
           piCommand={meta?.piCommand}
+          onUseRevision={(revisionId, name, version) => {
+            setNewTaskRevision({ id: revisionId, name, version });
+            setNewTaskTitle(`${name}任务`);
+            setSettingsOpen(false);
+            setNewTaskOpen(true);
+          }}
         />
       )}
     </div>
   );
 }
 
-function MessageItem({
-  message,
-}: {
-  message: Snapshot['messages'][number];
-}) {
+function MessageItem({ item }: { item: Exclude<ChatItem, { type: 'request' }> }) {
+  const message = item.data;
   const sender = message.sender === 'user' ? '您' : message.sender === 'system' ? 'AF' : message.role === 'main' ? '主 Agent' : roleLabel(message.role);
+  const interrupted = item.type === 'thinking' ? item.interrupted : message.streamState === 'interrupted';
   return (
-    <div data-message-id={message.id} data-execution-id={message.executionId ?? ''} className={`msg ${message.sender} agent-${message.role ?? 'unknown'}`}>
+    <div data-message-id={item.type === 'message' ? message.id : undefined} data-execution-id={message.executionId ?? ''} className={`msg ${message.sender} agent-${message.role ?? 'unknown'}`}>
       <div className="msg-head">
         <span className="msg-role">{sender}</span>
         <span className="hint">{time(message.createdAt)}</span>
-        {message.streamState === 'streaming' && <span className="hint">正在输出</span>}
-        {message.streamState === 'interrupted' && <span className="pill tone-warn">输出中断 · 已保存</span>}
+        {item.type === 'message' && message.streamState === 'streaming' && <span className="hint">正在输出</span>}
+        {interrupted && <span className="pill tone-warn">输出中断 · 已保存</span>}
       </div>
-      <div className="msg-body">
-        {message.sender !== 'user' && (
-          <ThinkingPanel
-            text={message.thinking}
-            label="思考过程"
-            defaultOpen={false}
-          />
-        )}
-        {message.sender === 'user' ? message.content : <Markdown text={message.content} />}
-      </div>
+      {item.type === 'thinking' ? <ThinkingPanel segments={item.segments} live={item.live} /> : (
+        message.content.trim() && <div className="msg-body">
+          {message.sender === 'user' ? message.content : <Markdown text={message.content} />}
+        </div>
+      )}
     </div>
   );
 }
@@ -1025,17 +1120,19 @@ function ReportReviewCard({
   report,
   version,
   busy,
+  confirming,
   canOperate,
   onEvidence,
   onReview,
   onConfirm,
   onRequestChange,
 }: {
-  snap: Snapshot;
+  snap: Pick<Snapshot, 'task'>;
   reviewer: string;
   report: any;
   version: any;
   busy: boolean;
+  confirming: boolean;
   canOperate: boolean;
   onEvidence: () => void;
   onReview: () => void;
@@ -1061,7 +1158,7 @@ function ReportReviewCard({
         <button className="btn" onClick={onReview}>逐项复核</button>
         <button className="btn" onClick={onEvidence}>查看依据</button>
         {snap.task.status !== 'DELIVERED' && (
-          <button className="btn primary" onClick={onConfirm} disabled={busy || !canOperate}>确认报告无误</button>
+          <button className="btn primary" onClick={onConfirm} disabled={busy || !canOperate}>{confirming ? '正在保存确认…' : '确认报告无误'}</button>
         )}
         <button className="btn" onClick={onRequestChange} disabled={busy || !canOperate}>要求修改</button>
       </div>
@@ -1073,7 +1170,7 @@ function InternalAttentionStrip({
   snap,
   onOpenRun,
 }: {
-  snap: Snapshot;
+  snap: Pick<Snapshot, 'executions' | 'plan'>;
   onOpenRun: () => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
@@ -1140,6 +1237,7 @@ function NewTaskDialog({
   onCreate,
   canCreate,
   scenario,
+  selectedRevision,
 }: {
   title: string;
   setTitle: (value: string) => void;
@@ -1148,6 +1246,7 @@ function NewTaskDialog({
   onCreate: () => void;
   canCreate: boolean;
   scenario: Meta['scenario'];
+  selectedRevision: { id: string; name: string; version: string } | null;
 }) {
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -1159,10 +1258,10 @@ function NewTaskDialog({
           </div>
           <button className="link" onClick={onClose}>关闭</button>
         </div>
-        {scenario && (
+        {(selectedRevision || scenario) && (
           <div className="new-task-config" role="status">
-            <strong>当前配置 · {scenario.version}</strong>
-            <span>新任务会自动使用此版本，无需手动选择。开始后版本固定；后续配置更新用于新任务。</span>
+            <strong>{selectedRevision ? `指定业务场景 · ${selectedRevision.version}` : `当前业务场景 · ${scenario?.version}`}</strong>
+            <span>{selectedRevision ? `${selectedRevision.name}，任务将固定使用这个历史版本。` : '新任务使用当前生效版本；创建后版本固定，后续更新不会改写此任务。'}</span>
           </div>
         )}
         <label className="field-label">
@@ -1187,214 +1286,6 @@ function NewTaskDialog({
   );
 }
 
-function MaterialsPanel({ snap }: { snap: Snapshot }) {
-  const [preview, setPreview] = useState<{ artifact: Snapshot['artifacts'][number]; version: Snapshot['artifacts'][number]['versions'][number] } | null>(null);
-  const groups = [
-    {
-      id: 'user' as const,
-      title: '用户上传',
-      description: '你提供给 Agent 的原始材料，按版本保存。',
-      items: snap.artifacts.filter((a) => a.kind === 'material'),
-    },
-    {
-      id: 'intermediate' as const,
-      title: 'Agent 中间产物',
-      description: '研究过程中抓取的公开资料和工作文件，可能仍在更新。',
-      items: snap.artifacts.filter((a) => a.kind !== 'material' && a.kind !== 'report'),
-    },
-    {
-      id: 'final' as const,
-      title: '最终交付',
-      description: '通过验收后生成的报告与可交付文件。',
-      items: snap.artifacts.filter((a) => a.kind === 'report'),
-    },
-  ];
-  return (
-    <div className="materials-view">
-      <div className="materials-overview">
-        <div><span className="eyebrow">材料在本任务中的作用</span><h3>从来源材料到业务结论与报告</h3>
-          <p>每份材料卡片会标出实际引用它的分析结论、应用的领域规则，以及关联的交付章节。版本和摘要用于追溯原件。</p></div>
-        <div className="materials-package-context"><strong>任务采用的领域 package</strong><span>{snap.domain?.packages.map(pkg => `${pkg.id} v${pkg.version}`).join(' · ') || '未记录冻结 package'}</span><small>冻结版本 {snap.domain?.revisionId?.slice(0, 12) || '未记录'}</small></div>
-      </div>
-      {snap.artifacts.length === 0 && <div className="empty">尚未上传材料，Agent 也还没有生成中间文件。</div>}
-      {groups.map((group) => (
-        <MaterialGroup
-          key={group.id}
-          kind={group.id}
-          title={group.title}
-          description={group.description}
-          items={group.items}
-          snap={snap}
-          onPreview={setPreview}
-        />
-      ))}
-      {preview && <MaterialPreview snap={snap} artifact={preview.artifact} version={preview.version} onClose={() => setPreview(null)} />}
-    </div>
-  );
-}
-
-function formatBytes(size: number) {
-  if (!Number.isFinite(size)) return '—';
-  if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
-  return `${(size / 1024 / 1024).toFixed(1)} MB`;
-}
-
-function MaterialGroup({
-  kind,
-  title,
-  description,
-  items,
-  snap,
-  onPreview,
-}: {
-  kind: 'user' | 'intermediate' | 'final';
-  title: string;
-  description: string;
-  items: Snapshot['artifacts'];
-  snap: Snapshot;
-  onPreview: (value: { artifact: Snapshot['artifacts'][number]; version: Snapshot['artifacts'][number]['versions'][number] }) => void;
-}) {
-  const anchor = useRef<HTMLDivElement>(null);
-  const pages = usePaged(items, 12);
-  return (
-    <section className={`material-group material-group-${kind}`}>
-      <div className="material-group-head" ref={anchor}>
-        <div>
-          <h3>{title}<span className="material-group-count">{items.length}</span></h3>
-          <p className="hint">{description}</p>
-        </div>
-      </div>
-      {items.length === 0 ? (
-        <div className="empty small">{kind === 'user' ? '还没有上传材料' : kind === 'intermediate' ? '还没有生成中间产物' : '还没有生成最终报告'}</div>
-      ) : (
-        <>
-          <div className="material-grid">
-            {pages.slice.map((artifact) => {
-              const version = artifact.versions[artifact.versions.length - 1];
-              if (!version) return null;
-              const linkedFindings = snap.findings.filter(f => f.evidence.some(e => e.materialVersionId === version.id));
-              const linkedRules = [...new Map(linkedFindings.flatMap(f => f.verdicts.filter(v => v.verdict !== 'not_applicable').map(v => {
-                const rule = snap.domain?.rules.find(r => r.id === v.ruleId);
-                return rule ? [rule.id, rule] as const : null;
-              }).filter((item): item is readonly [string, NonNullable<typeof snap.domain>['rules'][number]] => item !== null))).values()];
-              const linkedKnowledge = [...new Map(linkedFindings.flatMap(f => f.citations).map(id => {
-                const item = snap.domain?.knowledge.find(k => k.id === id);
-                return item ? [item.id, item] as const : null;
-              }).filter((item): item is readonly [string, NonNullable<typeof snap.domain>['knowledge'][number]] => item !== null)).values()];
-              const linkedSections = [...new Map(linkedFindings.flatMap(f => (snap.domain?.delivery?.sections ?? []).filter(section =>
-                section.bindFindings?.some(prefix => f.key.startsWith(prefix)) &&
-                (!section.bindRoles?.length || section.bindRoles.includes('all') || section.bindRoles.includes(f.role || ''))).map(section => [section.key, section] as const))).values()];
-              return (
-                <div className="material clickable" key={artifact.id} role="button" tabIndex={0}
-                  onClick={() => onPreview({ artifact, version })}
-                  onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onPreview({ artifact, version }); } }}>
-                  <div className="material-topline">
-                    <span className={`pill tone-${kind === 'final' ? 'ok' : kind === 'user' ? 'neutral' : 'info'}`}>{title}</span>
-                    <AuthorityTag level={artifact.authority} />
-                    <span className="hint">v{version.version}</span>
-                  </div>
-                  <div className="material-name" title={materialTitle(artifact)}>{materialTitle(artifact)}</div>
-                  {artifact.sourceUrl && <div className="material-origin">{sourceHost(artifact.sourceUrl)}</div>}
-                  <div className="material-business-link"><strong>领域关联</strong>{linkedFindings.length === 0 ? <span>尚无记录表明此版本支撑了分析结论</span> : <>
-                    <span>用于 {linkedFindings.length} 条结论：{linkedFindings.slice(0, 2).map(f => f.title).join('、')}{linkedFindings.length > 2 ? ` 等 ${linkedFindings.length} 条` : ''}</span>
-                    {linkedRules.length > 0 && <span>适用规则：{linkedRules.slice(0, 3).map(rule => `${rule.packageId} · ${rule.businessMeaning || rule.id}`).join('；')}</span>}
-                    {linkedKnowledge.length > 0 && <span>专家知识：{linkedKnowledge.slice(0, 2).map(item => `${item.packageId} · ${item.title || item.id}`).join('；')}</span>}
-                    {linkedSections.length > 0 && <span>报告章节：{linkedSections.map(section => section.title).join('、')}</span>}
-                  </>}</div>
-                  <div className="hint material-meta">
-                    {formatBytes(version.size)} · {new Date(version.createdAt).toLocaleString('zh-CN')}
-                    {version.createdByRole ? ` · ${version.createdByRole === 'main' ? '主 Agent' : roleLabel(version.createdByRole)}` : ''}
-                  </div>
-                  <div className="material-actions">
-                    <span className="hint mono">{version.digest.slice(0, 12)}…</span>
-                    {artifact.kind === 'report' ? <ReportDownload taskId={snap.task.id} versionId={version.id} label="下载" /> : <a className="link" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`} onClick={(event) => event.stopPropagation()}>下载</a>}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <Pager page={pages.page} pages={pages.pages} total={pages.total} pageSize={pages.pageSize} onPage={pages.setPage} anchor={anchor} unit="个文件" />
-        </>
-      )}
-    </section>
-  );
-}
-
-function MaterialPreview({ snap, artifact, version, onClose }: {
-  snap: Snapshot;
-  artifact: Snapshot['artifacts'][number];
-  version: Snapshot['artifacts'][number]['versions'][number];
-  onClose: () => void;
-}) {
-  const [text, setText] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    const focusable = () => Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('a[href],button,[tabindex="0"]') ?? []).filter(element => element.getClientRects().length > 0);
-    focusable().at(-1)?.focus();
-    const handleKey = (event: KeyboardEvent) => {
-      if (dialogRef.current?.querySelector('dialog[open]')) return;
-      if (event.key === 'Escape') { event.preventDefault(); closeRef.current(); }
-      if (event.key !== 'Tab') return;
-      const items = focusable();
-      const first = items[0], last = items.at(-1);
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-    };
-    document.addEventListener('keydown', handleKey);
-    return () => { document.removeEventListener('keydown', handleKey); if (previous?.isConnected) previous.focus(); };
-  }, []);
-  const url = `/api/tasks/${snap.task.id}/artifacts/${version.id}?inline=1`;
-  const mime = version.mime || '';
-  const isText = mime.startsWith('text/') || /json|xml|javascript|csv|markdown/.test(mime) || /\.(md|txt|csv|json|html?|xml|log)$/i.test(artifact.name);
-  const isPdf = mime === 'application/pdf' || /\.pdf$/i.test(artifact.name);
-  const isImage = mime.startsWith('image/') || /\.(png|jpe?g|gif|webp)$/i.test(artifact.name);
-  useEffect(() => {
-    if (!isText) return;
-    let cancelled = false;
-    fetch(url)
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.text();
-      })
-      .then((value) => { if (!cancelled) setText(value); })
-      .catch((err) => { if (!cancelled) setError(err.message); });
-    return () => { cancelled = true; };
-  }, [url, isText]);
-  return (
-    <div ref={dialogRef} className="preview-backdrop" role="dialog" aria-modal="true" aria-label={`预览 ${materialTitle(artifact)}`} onClick={onClose}>
-      <div className="preview-modal" onClick={(event) => event.stopPropagation()}>
-        <div className="preview-head">
-          <div>
-            <div className="preview-title">{materialTitle({ ...artifact, versions: [version] })}</div>
-            <div className="hint">v{version.version} · {formatBytes(version.size)} · {version.digest.slice(0, 16)}…</div>
-          </div>
-          <div className="preview-actions">
-            {artifact.kind === 'report' ? <ReportDownload taskId={snap.task.id} versionId={version.id} /> : <a className="btn" href={`/api/tasks/${snap.task.id}/artifacts/${version.id}`}>下载原文件</a>}
-            <button className="btn" onClick={onClose}>关闭</button>
-          </div>
-        </div>
-        <div className="preview-body">
-          {isPdf ? (
-            <iframe className="preview-frame" src={url} title={artifact.name} />
-          ) : isImage ? (
-            <img className="preview-image" src={url} alt={artifact.name} />
-          ) : isText ? (
-            error ? <div className="empty">无法预览：{error}</div> :
-            text === null ? <div className="empty">正在加载…</div> :
-            /\.md$/i.test(artifact.name) || mime.includes('markdown') ? <Markdown text={text} /> : <pre className="preview-text">{text}</pre>
-          ) : (
-            <div className="empty">此文件类型暂不支持内嵌预览，请下载后查看。</div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
 function Login({
   meta,
   onLogin,

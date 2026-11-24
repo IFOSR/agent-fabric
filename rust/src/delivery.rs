@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 #[path = "delivery_render.rs"]
 mod render;
-pub use render::{body_markdown, rendered_module_markdown};
+pub use render::{body_markdown, render_module, rendered_module_markdown};
 
 /// Supported delivery forms. `report` and `document` share the module-only
 /// assembly path; the others do not create a report.

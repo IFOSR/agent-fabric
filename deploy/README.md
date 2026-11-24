@@ -1,193 +1,177 @@
-# AF 部署说明（首版）
+# 部署与运维
 
-首版是**单 AF 进程 + 单 SQLite 写连接 + 持久化文件卷 + 隔离 Pi 容器**。
-不引入 Redis、消息队列或独立调度服务。本文给出一台专用 Linux 主机的落地方式。
+AF 当前采用**单 Rust 服务 + SQLite WAL + 本地文件存储 + Pi 子进程**。工作台、REST、SSE、下载和内部工具接口共用 8901 端口。Pi 直接访问模型服务，通过 AF 工具获取材料、检索来源和提交成果，不单独监听端口。
 
-## 1. 组成与端口
+## 1. 源码安装
 
-| 组件 | 端口 | 说明 |
-|---|---|---|
-| AF 公共入口 | 8901 | 工作页、REST、SSE；只暴露给办公网/入口代理 |
-| AF 内部工具 API | 同 8901（`/internal/*`） | Rust 服务进程内，仅本机 Pi 子进程可达；执行凭据鉴权 |
-| Pi worker | 无 | 每个执行一个容器，stdin/stdout JSONL RPC |
+准备 Node.js 22（最低 20）、pnpm 10.9.0、稳定版 Rust / Cargo 和 C/C++ 编译工具。Debian / Ubuntu 编译 Rust 服务还需 `build-essential pkg-config libssl-dev`。Pi CLI 使用已验证的固定版本。
 
-`deploy/af.config.yaml` 是项目配置：身份、任务访问默认授权、角色工具白名单、限流/额度、
-场景目录、模型 profile、Pi 版本与运行时后端。生产必须改：
-
-- `auth.sessionSecret`：通过环境变量 `AF_SESSION_SECRET` 注入，不使用默认值。
-- `auth.allowDevLogin`：接入真实办公入口后关闭；身份由入口签名或票据交换后签发会话。
-- `users` / `policies.defaultTaskAccess`：按项目角色配置。
-- 只有一个执行路径：`pi --mode rpc` + 真实模型；确定性模拟引擎已移除。
-- `runtime.backend`：目前只有 `local`（Rust 服务内启动 Pi 子进程）。
-
-SQLite 位于 `$AF_DATA_DIR/db/af.sqlite`，同一目录下是 `blobs/`、`tasks/`、`sessions/`、`runs/`。
-数据卷必须是本地文件系统或单机块存储，**不要放在 NFS 等共享网络文件系统**，也不允许多个
-AF 实例共同写入。
-
-## 2. 本地运行
-
-### 2.1 真实模型（业务验收默认方式）
+在仓库根目录执行：
 
 ```bash
-pnpm install                              # 工作台 + Pi 扩展的构建依赖
-pnpm build                                # Pi 扩展 bundle + 工作台 dist
-cargo build --manifest-path rust/Cargo.toml
-./rust/target/debug/af-server --config deploy/af.config.yaml --data-dir var-rust
-pnpm dev:workbench                        # 可选：Vite 5173，代理 /api → 8901
-```
+corepack enable
+corepack prepare pnpm@10.9.0 --activate
+npm install -g @earendil-works/pi-coding-agent@1.5.0
+pnpm install --frozen-lockfile
+pnpm build
+cargo build --manifest-path rust/Cargo.toml --release --locked
 
-`deploy/af.config.yaml` 当前为 `pi.mode: real`，主场景为
-`scenarios/bank-credit-research`（单人信贷研究），`model.profiles.bank-default` 指向
-`code-cli/gpt-6-astra`。该 provider/model 必须已在运行 AF 的 Pi 安装中配置凭据；
-换模型只改 profile，不修改场景目录。
-
-真实模式还需要：
-
-- AF 服务主机能访问公网（`af.web_search` / `af.web_fetch` 由 AF 代理，Pi worker 不需要公网）；
-- 建议注入 `DEEPSEEK_API_KEY`，让 `af.web_search` 走 DeepSeek Search API（无 key 时回退
-  Sogou → 360 → Bing 的 HTML 抓取；`web.searchProvider` 可强制 `deepseek` / `scrape`）；
-- `web.*` 检索/抓取预算符合项目要求（默认每执行 15 次检索/10 次抓取）；
-- 如需内网 API，后续以受控工具代理接入，当前版本未实现。
-
-### 2.2 确定性回放（仅测试/离线演示）
-
-```bash
-cd rust/e2e && ./run_all.sh        # 浏览器 + API/SSE + 联网检索 + 治理链路 + 重启持久化
-```
-
-历史版本中的确定性引擎已删除。当前所有业务结论都来自真实模型与真实证据；
-审批与审计，但**不产生真实模型决策**；它只用于回归链路与治理，不能作为
-“Agent 逻辑真实可用”的验收证据。
-
-`var-rust/` 是 Rust 版的默认数据目录（`var/` 是历史 TypeScript 版的遗留目录，可删除）。
-
-## 2.3 切换垂类场景
-
-```bash
-./rust/target/debug/af-server --new-scenario=bank-guarantee --name="银行保函审查"
-./rust/target/debug/af-server --validate --config deploy/af.config.yaml
-# 编辑 deploy/af.config.yaml 的 scenario.dir、policies.roleTools
-# 重启 AF
-```
-
-完整步骤、模板字段、角色工具交集和常见错误见
-[场景接入指南](../docs/scenario-onboarding.md)；投标示例见
-[scenarios/tender-bid](../scenarios/tender-bid/README.md)。
-已有任务使用创建时的场景快照，切换只影响新任务。
-
-## 3. 真实 Pi 模式
-
-1. 确认服务端安装固定版本的 Pi（首版契约以 `@earendil-works/pi-coding-agent@1.5.0` 验证）：
-
-   ```bash
-   npm i -g @earendil-works/pi-coding-agent@1.5.0
-   pi --version
-   ```
-
-2. 构建 AF 扩展：
-
-   ```bash
-   pnpm --filter @af/pi-extension build   # rust/pi-extension/af-extension.cjs，已内联 typebox
-   ```
-
-3. 配置模型 profile（`model.profiles.<scenario.modelProfile>`）并让 Pi 能取到凭据。
-   本机模式继承 AF 进程环境；容器模式只转发 `pi.passthroughEnv` 中列出的变量名，
-   凭据仍由部署环境注入，不写入场景目录或镜像。
-
-4. 设置 `pi.mode: real`，重启 AF。每个执行会以如下受控参数启动：
-
-   ```text
-   pi --mode rpc --no-extensions -e <AF extension>
-      --no-skills --skill <scenario skill> ... --no-context-files
-      --no-prompt-templates --no-mcp --no-builtin-tools --no-approve
-      --tools af_plan,af_delegate,... --session-dir <session dir>
-      --append-system-prompt <snapshot system prompt>
-      --provider <provider> --model <model>
-   ```
-
-   扩展只注册 AF 工具；`tool_call` 钩子会阻断任何非 `af_*` 工具。模型侧看到的工具列表
-   同时受服务端角色许可、场景声明和本次委派范围三重约束。
-
-5. 模型用量：AF 从 Pi 的 message usage 事件计量 token/调用次数并执行上限；
-   当前版本**没有**内置供应商流式代理，因此金额硬上限取决于供应商是否返回 usage。
-   如果项目要求严格费用封顶，应在 AF 前增加模型出口代理（设计见技术方案第 11.3 节），
-   这部分尚未实现，属于首版已知边界。
-
-## 4. Docker 运行时
-
-Rust 版 AF 镜像自带 Pi CLI，服务进程内以本地子进程方式启动 `pi --mode rpc`，
-不再需要独立的 Pi worker 镜像，也不再挂载 Docker socket。
-
-```bash
-export AF_DATA_DIR=/opt/af/var
 export AF_SESSION_SECRET="$(openssl rand -base64 48)"
-mkdir -p "$AF_DATA_DIR" && chown -R 10001:10001 "$AF_DATA_DIR"
-docker compose -f deploy/docker-compose.yaml up -d --build
+./rust/target/release/af-server --config deploy/af.config.yaml
 ```
 
-注意事项：
+访问 http://127.0.0.1:8901。无需运行独立 Vite 开发服务器。首次启动会从 `scenario.dir` 指定的目录导入示例场景，后续业务版本保存在数据目录内，通过工作台管理。
 
-- 镜像由 `deploy/Dockerfile.af` 构建：Node 阶段构建工作台与 Pi 扩展，Rust 阶段编译服务，
-  运行阶段是 node:22-slim + `af-server` + Pi CLI。
-- 容器内不需要 Docker socket，隔离边界比旧版简单。
-- 数据目录必须以**相同绝对路径** bind mount 进 AF 容器。
-- 历史 TypeScript 版的“Docker worker 后端”尚未移植到 Rust；`runtime.backend` 目前只有
-  `local`（进程内启动 Pi）可用。K8s 不是交付项。
+`AF_SESSION_SECRET` 应写入受控服务环境或密钥管理系统，后续重启复用。重新生成密钥会使现有登录会话失效。
 
-## 5. 反向代理与 SSE
+### 模型与业务初始化
 
-- 只代理 8901；内部工具 API（`/internal/*`）只允许本机访问，不放进公网入口。
-- SSE 必须关闭响应缓冲：Nginx 使用 `proxy_buffering off; proxy_cache off;`，
-  并设置 `proxy_read_timeout` ≥ 300s。
-- 文件下载同样走 8901，权限由 AF 校验，不要直接暴露数据目录。
-- 建议在入口层启用 TLS、请求体上限、基础 WAF 与访问日志；AF 自己记录业务审计。
+1. 注册本地账号并登录。
+2. 在「设置 → 服务与模型」登记 Provider、Base URL、API 类型、凭据和可用模型，检查模型连接。
+3. 在「设置 → 业务场景」选择模型，核对角色职责、工具权限、领域知识与交付要求。
+4. 修改校验发现的口径冲突或缺项，再次检测，通过后保存业务场景版本。
+5. 创建任务并提供实际需求与材料，用小规模案例验证专业成果、证据、验收和报告复核。
 
-## 6. 备份与恢复演练
+AF 使用自己的 `<data-dir>/pi-agent/` 存放生成的模型配置；不要求先修改用户原生 Pi 配置。配置文件中的 `code-cli/gpt-6-astra` 只是示例，不代表凭据或该模型自动可用。
+
+公开检索需要 AF 能访问来源网站；模型调用需要 Pi 能访问 Provider。搜索可复用已登记的 DeepSeek 凭据，也可通过 `DEEPSEEK_API_KEY` 单独提供；网络失败或来源不足应保留缺口，不能当作已取到原文。
+
+## 2. Docker Compose
+
+镜像内包括 Node.js、固定版本 Pi、Rust 服务、工作台、场景与领域包。Pi 与 AF 在同一容器中，以 UID 10001 的本地进程运行，**不是每个 Agent 一个隔离容器**，也不需要 Docker socket。
+
+在仓库根目录执行：
+
+```bash
+cp deploy/.env.example deploy/.env
+# 编辑 deploy/.env：设置数据目录，并将 AF_SESSION_SECRET 替换为
+# openssl rand -base64 48 生成的随机值；后续升级保留此文件。
+
+# Linux 示例：持久化目录需允许容器用户写入
+sudo mkdir -p /opt/af/var
+sudo chown 10001:10001 /opt/af/var
+
+docker compose --env-file deploy/.env -f deploy/docker-compose.yaml config --quiet
+docker compose --env-file deploy/.env -f deploy/docker-compose.yaml up -d --build
+curl --fail http://127.0.0.1:8901/api/health
+```
+
+如果修改 `AF_DATA_DIR`，需同步创建该目录并设置写权限。Compose 把该主机目录挂载到容器内相同的绝对路径；数据必须保留在挂载卷中。
+
+常用维护命令：
+
+```bash
+docker compose --env-file deploy/.env -f deploy/docker-compose.yaml logs --tail=100 af
+docker compose --env-file deploy/.env -f deploy/docker-compose.yaml ps
+# 完成备份、拉取代码后，在原端口重建并替换原容器
+docker compose --env-file deploy/.env -f deploy/docker-compose.yaml up -d --build
+```
+
+需要自定义服务参数时，可在 Compose 的 `volumes` 增加配置文件只读挂载：
+
+```yaml
+- ./af.config.yaml:/app/deploy/af.config.yaml:ro
+```
+
+该相对路径以 `deploy/docker-compose.yaml` 所在目录为基准。配置中保持 `runtime.backend: local`；容器监听地址由镜像的 `AF_HTTP_HOST=0.0.0.0` 设置，主机默认只映射 `127.0.0.1:8901`。
+
+**构建验证范围：**镜像定义提供了部署路径；是否能完成镜像构建、模型连通与真实案例验收，应在目标 Docker 主机验证。安装命令不等于生产环境已验收。
+
+## 3. 配置与持久化
+
+| 参数 | 用途 |
+| --- | --- |
+| `AF_CONFIG` | 配置文件路径 |
+| `AF_DATA_DIR` | SQLite、材料、快照、会话和成果的持久化根目录 |
+| `AF_HTTP_HOST` / `AF_HTTP_PORT` | 服务监听地址与端口 |
+| `AF_SESSION_SECRET` | 会话签名密钥 |
+| `AF_SCENARIO_DIR` | 初始导入的业务场景目录 |
+| `pi.command` / `pi.extensionPath`（YAML） | Pi CLI 和 AF 工具扩展路径 |
+| `AF_CHROME` | PDF 导出使用的浏览器可执行文件 |
+
+```text
+<data-dir>/
+  db/af.sqlite           任务、权限、版本关系、业务决定与审计
+  blobs/sha256/          按内容摘要保存的材料和文件
+  tasks/                 任务快照、执行会话与审计导出
+  scenario/              工作区业务场景资产（按实际保存情况生成）
+  pi-agent/              AF 生成的 Pi 模型与上下文压缩设置
+```
+
+数据目录可能包含业务原件、个人信息和模型凭据，应按企业数据要求控制访问并保护备份。SQLite 不应放在 NFS 等共享网络文件系统上；一个数据目录只允许一个 AF 服务写入。当前架构不支持把多个实例直接挂到同一数据目录实现高可用。
+
+### PDF 导出
+
+Markdown 下载不需要浏览器。PDF 导出需要安装 Chrome / Chromium，并在服务环境设置 `AF_CHROME`。例如 Linux 安装 Chromium 后使用 `/usr/bin/chromium`。
+
+默认容器镜像不包含浏览器；需要 PDF 时应扩展镜像安装浏览器、相应系统依赖与中文字体，并设置 `AF_CHROME`。为报告预览和导出准备中文字体，避免中文缺字。
+
+## 4. 企业入口与网络
+
+- 替换默认会话密钥。在服务配置中设置 `auth.allowDevLogin: false`，关闭通过演示身份直接登录；本地账号注册/密码登录是独立入口，该开关不会关闭它们。
+- 当前内置本地账号和任务级授权。SSO、组织目录、注册管控等应由企业入口或集成改造提供，不能把演示配置当作企业身份体系。
+- 入口只转发业务 UI / API；阻止外部访问 `/internal/`。工具调用另有执行令牌和本地访问校验。
+- TLS、访问日志、网络出口和备份权限由部署环境管理。模型凭据不写入镜像或业务场景包。
+- SSE 需关闭缓冲和缓存，并保留长连接；上传体积应与 `materials.maxFileBytes` 保持一致。
+
+Nginx 的最小转发示意（放入已配置 TLS 与身份访问控制的 `server` 中）：
+
+```nginx
+location ^~ /internal/ {
+    return 403;
+}
+
+location / {
+    proxy_pass http://127.0.0.1:8901;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_read_timeout 600s;
+    client_max_body_size 128m;
+}
+```
+
+Pi 本地进程不构成独立安全沙箱。若业务需要强隔离或多租户执行环境，应另行设计进程/容器隔离与权限体系。
+
+## 5. 备份、恢复与升级
+
+### 创建备份
 
 ```bash
 cargo run --manifest-path rust/Cargo.toml --bin af-backup -- backup \
-  --data-dir var-rust --out backups/af-$(date +%Y%m%d-%H%M)
+  --data-dir var-rust --out backups/af-before-upgrade
 cargo run --manifest-path rust/Cargo.toml --bin af-backup -- verify \
-  --backup backups/af-20260101-1200
+  --backup backups/af-before-upgrade
 ```
 
-`af-backup backup` 使用 SQLite Online Backup API 生成一致性快照，并复制不可变 blob、
-任务快照/归档、Pi 会话与运行目录；输出 manifest（含数据库 SHA-256、文件统计、blob 数量）。
-`af-backup verify` 在独立目录执行 `integrity_check`、`foreign_key_check`、逐 blob 摘要校验和
-报告/归档可读性检查，用于恢复演练。
+工具通过 SQLite Online Backup API 获取数据库快照，复制 blob、任务和相关会话目录，生成 `manifest.json`；`verify` 检查数据库完整性、外键和引用文件。为确保数据库与所有业务文件处于同一维护窗口，完整恢复点应在停止业务写入后制作。
 
-恢复步骤：
+Compose 镜像也包含 `af-backup`。可以在停止 `af` 服务后，用同一挂载卷启动一次性维护容器执行备份，无需启动新监听端口。备份输出需位于持久化挂载目录，复制到独立备份存储前再核验。
 
-1. 停止 AF（避免继续写入）。
-2. 将备份目录内容还原到新的数据目录（保留 `af.sqlite`、`blobs/`、`tasks/`、`sessions/`、`runs/`）。
-3. 以 `AF_DATA_DIR=<新目录>` 启动 AF。
-4. 打开历史任务，确认报告版本、finding → evidence → 材料版本、审批与归档记录可读。
-5. 执行 `af-backup verify --backup=<还原目录>` 对还原目录再核一次。
+此外应安全保存 `deploy/.env`、自定义服务配置、业务场景源目录及其他外部依赖。`af-backup` 不复制整个工作目录，也不将 `pi-agent/` 作为完整目录备份；模型配置可由数据库中的服务设置重新生成。未托管到数据库的外部凭据需要单独备份。
 
-首版**不做**跨 AF 重启的透明执行续接：启动扫描会把未受当前进程控制的执行标为 `UNKNOWN`，
-相关任务标记 `NEEDS_ATTENTION`，由授权用户恢复（新 Execution 关联旧执行），不会复用旧 Pi 对话 id。
+### 恢复
 
-## 7. 保留、审计与运维
+1. 停止原服务，保留原数据目录副本。
+2. 将备份根目录中的 `af.sqlite` 放回目标数据目录的 **`db/af.sqlite`**，不要放在数据根目录。
+3. 将备份里的 `blobs/`、`tasks/`、`sessions/`、`runs/` 按原层级恢复；对数据目录中未纳入该工具的资产另行恢复。
+4. 恢复原服务配置、密钥与目录权限，在原端口启动一个 AF 实例。
+5. 核对历史报告、材料版本、场景版本与审计记录，再开放业务写入。
 
-- 审计事件只追加：`audit_events` 上装有拒绝 UPDATE/DELETE 的触发器，业务 API 只暴露追加接口。
-  主机管理员仍可修改数据库文件，因此信任边界是应用控制 + 主机权限。
-- 保留期由 `policies.retentionDays` 配置，清理必须走离线维护流程（停止服务、备份、核对
-  关联保留策略、临时解除触发器、记录清理清单、恢复触发器）。首版未提供在线清理接口。
-- 观测：`GET /api/health` 返回任务/执行数量与写队列积压；日志为 JSON 到 stderr，含
-  taskId/executionId/recordId，默认不写敏感正文。建议采集：执行/容器数、等待/过期卡片、
-  授权拒绝、审计写失败、容器回收失败、RPC 解析错误、工具与模型耗时。
-- 写事务串行执行。SQLITE_BUSY 会以有限退避重试完整幂等命令；耗尽后返回可重试错误，
-  不静默丢事件。若未来需要多 AF 实例写入，再单独迁移到 Postgres。
+### 升级
 
-## 8. 首版部署检查清单
+先在维护窗口备份，拉取代码并构建新服务与前端。停止旧进程后，以原目录、原密钥和 8901 端口启动。不要同时让两个服务写同一目录。
 
-- [ ] 修改 `AF_SESSION_SECRET`，关闭 dev login，接入真实身份来源
-- [ ] 固定 Pi 版本与 `af-pi` 镜像 digest，记录到发布清单
-- [ ] 校验场景目录 `/scenarios/bank-credit-research` 快照 digest、角色与工具白名单
-- [ ] 确认 AF 主机公网出口可用，检索/抓取预算与 SSRF 策略符合项目要求
-- [ ] 确认内部 API 只对 worker 网段可达
-- [ ] 设置模型 profile、凭据与额度；明确是否具备金额硬上限
-- [ ] 配置 TLS、SSE 关闭缓冲、下载权限
-- [ ] 跑一次 `rust/e2e/run_all.sh` 与真实模型小样本任务作为回归
-- [ ] 执行一次备份 + `af-backup verify` 恢复演练
-- [ ] 记录审计保留期与清理责任人
+执行恢复依赖已持久化的会话和检查点。服务重启后旧 Pi 进程不会被当作仍在运行；系统会按状态恢复或显示需要处理的问题。不要把重启视为正在执行的模型调用无中断续跑。
+
+## 6. 验证与运维
+
+- `GET /api/health`：基础存活检查；不能代替模型连通、场景可执行和业务结果验收。
+- `pnpm typecheck`、`pnpm build`、`cargo test --manifest-path rust/Cargo.toml --locked`：静态与自动化回归。
+- 浏览器脚本见 `rust/e2e/`。部分脚本启动临时服务；在已有服务上回归时优先使用请求被拦截的浏览器用例，避免修改真实任务。
+- `rust/e2e/run_all.sh` 使用受控 Pi / 模型替身验证真实执行路径，会启动独立测试端口；它不是已移除的模拟引擎，也不能代替真实模型验收。
+- 应用审计事件只追加。主机管理员仍能直接修改文件，摘要与数据库触发器不构成外部防篡改存证。永久删除任务会删除相关业务数据和审计，应由授权人员谨慎执行，按企业要求提前导出、备份或约束该入口。
+
+当前部署范围是单实例业务工作台。多机调度、外部不可变审计存储、灾备切换与严格费用控制需要按企业运行环境继续集成。
