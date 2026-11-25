@@ -119,12 +119,21 @@ impl SettingsService {
     /// Output budget AF expects to be usable after a compaction. This mirrors
     /// the runtime's own clamp rule (`max(4096, 15% of input)` held back from
     /// the window) so the reserve below is derived, not guessed.
+    ///
+    /// Cap the routine compaction reserve target at 16,384 tokens even when a
+    /// model advertises a 32k/64k maxTokens ceiling: typical tool turns emit
+    /// 300-2,000 tokens and even full chapter submissions stay below 16k, while
+    /// reserving 32k+ plus safety margin shrinks a 128k window to ~81k and
+    /// causes continuous compaction thrashing. The turn_end budget_guard still
+    /// protects rare oversized outputs.
     pub fn target_output_tokens(&self, profile: Option<&Value>) -> u32 {
         let configured = profile
             .and_then(|p| p["maxTokens"].as_u64())
             .map(|v| v as u32)
             .unwrap_or(self.config.recovery.target_output_tokens);
+        let ceiling = self.config.recovery.target_output_tokens.max(16_384);
         configured
+            .min(ceiling)
             .max(self.config.recovery.min_output_tokens)
             .max(1)
     }

@@ -705,3 +705,296 @@ fn revision_stop_option_does_not_match_negated_free_text_or_notes() {
     crate::runtime::answer_request_side_effects(&state,&id.task_id,&request,&json!({"selected":["先停止，检查修改要求"]})).unwrap();
     assert_eq!(task_row(&state.db,&id.task_id).unwrap()["status"],"STOPPED");
 }
+
+#[test]
+fn revision_requirement_change_stales_rework_result_so_fresh_submission_succeeds() {
+    let (state, id, child) = focused_case("revision_stales_rework");
+    let first = focused_submission(&state, &child);
+    tool_review_result(
+        &state,
+        &id,
+        &json!({
+            "resultId": first["resultId"],
+            "decision": "rework",
+            "reworkItems": [{
+                "standardId": "QUESTION-B",
+                "location": "末段",
+                "issue": "说明需明确",
+                "expectedChange": "重写末段",
+                "editTargets": [{"path": "/body", "quote": "结论只适用于本次问题。"}]
+            }]
+        }),
+    )
+    .unwrap();
+    assert_eq!(
+        w4_row(&state, first["resultId"].as_str().unwrap())["review_state"],
+        "REWORK"
+    );
+    // Main resets the node with changeKind=revision: the prior REWORK candidate
+    // must become STALE so the new execution is not forced into a broken patch.
+    tool_apply_requirement(
+        &state,
+        &id,
+        &json!({
+            "changeKind": "revision",
+            "scope": "nodes",
+            "affectedNodes": ["compare"],
+            "content": "重置 compare 节点以便完整重交"
+        }),
+    )
+    .unwrap();
+    assert_eq!(
+        w4_row(&state, first["resultId"].as_str().unwrap())["review_state"],
+        "STALE"
+    );
+    let digest = node_standard(&state, &id.task_id, "compare");
+    child_execution(
+        &state,
+        &id.task_id,
+        "exec_focused_fresh",
+        "financial-analyst",
+        "compare",
+        &digest,
+    );
+    let fresh_child = ExecIdentity {
+        execution_id: "exec_focused_fresh".into(),
+        role: "financial-analyst".into(),
+        ..id.clone()
+    };
+    let fresh_finding = confirmed_metric(
+        &state,
+        &fresh_child.task_id,
+        &fresh_child.execution_id,
+        "scoped_fact_fresh",
+        "scoped_evidence_fresh",
+        "financials.metrics.current_ratio.latest",
+    );
+    let second = tool_submit_result(
+        &state,
+        &fresh_child,
+        &json!({
+            "summary": "重置后整篇重交，口径一致。",
+            "content": {
+                "body": "双方采用一致比较口径。\n结论仅用于本次问题，已完成重写。",
+                "tables": [{"title": "保留表格", "columns": ["事项", "说明"], "rows": [["原件", "已核对"]]}]
+            },
+            "standardResponses": [
+                {"standardId": "QUESTION-A", "status": "met", "quote": "双方采用一致比较口径", "location": "正文首段", "findingRefs": [fresh_finding]},
+                {"standardId": "QUESTION-B", "status": "met", "quote": "结论仅用于本次问题，已完成重写", "location": "正文末段"}
+            ]
+        }),
+    )
+    .unwrap();
+    assert_ne!(second["resultId"], first["resultId"]);
+    goal_accept(&state, &id, &second);
+    assert_eq!(
+        w4_row(&state, second["resultId"].as_str().unwrap())["review_state"],
+        "ACCEPTED"
+    );
+}
+
+#[test]
+fn partial_requirement_change_allows_replanning_affected_nodes_while_locking_unaffected() {
+    let (state, id) = setup("credit-build-validation", "partial_req_replan");
+    goal_question(&state, &id, "msg_partial_req");
+    let node_a = json!({
+        "nodeId": "node-a",
+        "title": "已完成节点 A",
+        "assignee": "company-analyst",
+        "ownerBasis": "specialist",
+        "decisionReason": "主体核实",
+        "deps": [],
+        "standards": [{"id": "STD-A", "requirement": "核实主体"}]
+    });
+    let node_b = json!({
+        "nodeId": "node-b",
+        "title": "受影响节点 B",
+        "assignee": "financial-analyst",
+        "ownerBasis": "specialist",
+        "decisionReason": "财务核实",
+        "deps": ["node-a"],
+        "standards": [{"id": "STD-B", "requirement": "核实财务"}]
+    });
+    tool_plan(
+        &state,
+        &id,
+        &json!({
+            "workProtocol": "scoped-v1",
+            "deliveryScope": "focused",
+            "scopeReason": "测试局部需求变更后的重规划",
+            "nodes": [node_a, node_b]
+        }),
+    )
+    .unwrap();
+    // Complete and accept node-a.
+    let digest_a = node_standard(&state, &id.task_id, "node-a");
+    child_execution(
+        &state,
+        &id.task_id,
+        "exec_node_a",
+        "company-analyst",
+        "node-a",
+        &digest_a,
+    );
+    let child_a = ExecIdentity {
+        execution_id: "exec_node_a".into(),
+        role: "company-analyst".into(),
+        ..id.clone()
+    };
+    let res_a = tool_submit_result(
+        &state,
+        &child_a,
+        &json!({
+            "summary": "主体核实完成",
+            "content": {"body": "主体明确。"},
+            "standardResponses": [{"standardId": "STD-A", "status": "met", "quote": "主体明确", "location": "正文"}]
+        }),
+    )
+    .unwrap();
+    tool_review_result(
+        &state,
+        &id,
+        &json!({
+            "resultId": res_a["resultId"],
+            "decision": "accept",
+            "standardReviews": [{"standardId": "STD-A", "verdict": "pass", "basis": "已核实"}]
+        }),
+    )
+    .unwrap();
+    let contract_a_before = current_spec(&state.db.read_conn(), &id.task_id, "node-a")
+        .unwrap()
+        .unwrap()
+        .contract_id;
+
+    // Partial requirement change affects only node-b.
+    tool_apply_requirement(
+        &state,
+        &id,
+        &json!({
+            "changeKind": "requirement",
+            "scope": "nodes",
+            "affectedNodes": ["node-b"],
+            "content": "调整财务节点要求，不改主体节点"
+        }),
+    )
+    .unwrap();
+    assert!(current_spec(&state.db.read_conn(), &id.task_id, "node-a").unwrap().is_some());
+    assert!(current_spec(&state.db.read_conn(), &id.task_id, "node-b").unwrap().is_none());
+
+    // Tampering with locked node-a or adding an extra node-c must still fail with TASK_SCOPE_LOCKED.
+    let tampered = tool_plan(
+        &state,
+        &id,
+        &json!({
+            "workProtocol": "scoped-v1",
+            "deliveryScope": "focused",
+            "scopeReason": "测试局部需求变更后的重规划",
+            "nodes": [
+                {
+                    "nodeId": "node-a",
+                    "title": "被篡改的 A",
+                    "assignee": "company-analyst",
+                    "ownerBasis": "specialist",
+                    "decisionReason": "企图改标准",
+                    "deps": [],
+                    "standards": [{"id": "STD-A", "requirement": "改掉原标准"}]
+                },
+                {
+                    "nodeId": "node-b",
+                    "title": "新 B",
+                    "assignee": "financial-analyst",
+                    "ownerBasis": "specialist",
+                    "decisionReason": "财务核实",
+                    "deps": ["node-a"],
+                    "standards": [{"id": "STD-B2", "requirement": "新财务标准"}]
+                }
+            ]
+        }),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(tampered.contains("TASK_SCOPE_LOCKED"), "{tampered}");
+    assert!(tampered.contains("node-a"), "{tampered}");
+
+    let extra = tool_plan(
+        &state,
+        &id,
+        &json!({
+            "workProtocol": "scoped-v1",
+            "deliveryScope": "focused",
+            "scopeReason": "测试局部需求变更后的重规划",
+            "nodes": [
+                {
+                    "nodeId": "node-b",
+                    "title": "新 B",
+                    "assignee": "financial-analyst",
+                    "ownerBasis": "specialist",
+                    "decisionReason": "财务核实",
+                    "deps": ["node-a"],
+                    "standards": [{"id": "STD-B2", "requirement": "新财务标准"}]
+                },
+                {
+                    "nodeId": "node-c",
+                    "title": "多余节点 C",
+                    "assignee": "industry-analyst",
+                    "ownerBasis": "specialist",
+                    "decisionReason": "多余",
+                    "deps": [],
+                    "standards": [{"id": "STD-C", "requirement": "多余标准"}]
+                }
+            ]
+        }),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(extra.contains("TASK_SCOPE_LOCKED"), "{extra}");
+    assert!(extra.contains("node-c"), "{extra}");
+
+    // Submitting ONLY the affected node-b succeeds: node-a is inherited verbatim
+    // with its original contract_id and DONE status preserved.
+    tool_plan(
+        &state,
+        &id,
+        &json!({
+            "workProtocol": "scoped-v1",
+            "deliveryScope": "focused",
+            "scopeReason": "测试局部需求变更后的重规划",
+            "nodes": [{
+                "nodeId": "node-b",
+                "title": "重声明节点 B",
+                "assignee": "financial-analyst",
+                "ownerBasis": "specialist",
+                "decisionReason": "财务核实",
+                "deps": ["node-a"],
+                "standards": [{"id": "STD-B2", "requirement": "新财务标准"}]
+            }]
+        }),
+    )
+    .unwrap();
+    let spec_a_after = current_spec(&state.db.read_conn(), &id.task_id, "node-a")
+        .unwrap()
+        .unwrap();
+    let spec_b_after = current_spec(&state.db.read_conn(), &id.task_id, "node-b")
+        .unwrap()
+        .unwrap();
+    assert_eq!(spec_a_after.contract_id, contract_a_before);
+    assert_eq!(spec_b_after.standards[0].id, "STD-B2");
+    let status_a: String = state
+        .db
+        .read_conn()
+        .query_row(
+            "SELECT status FROM plan_nodes WHERE task_id=? AND node_id='node-a' AND plan_version=(SELECT plan_version FROM tasks WHERE id=?)",
+            params![id.task_id, id.task_id],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(status_a, "DONE");
+
+    // Verify context_read(section=results) distinguishes current-goal vs historical results.
+    let ctx = tool_context_read(&state, &id, &json!({"section": "results"})).unwrap();
+    let results = ctx["results"].as_array().unwrap();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0]["id"], res_a["resultId"]);
+    assert_eq!(results[0]["isCurrentGoal"], true);
+    assert_eq!(results[0]["currentGoalMessageId"], "msg_partial_req");
+}

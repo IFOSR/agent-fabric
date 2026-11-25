@@ -49,25 +49,79 @@ pub(super) fn preserve_question_scope(
     task: &str,
     specs: &[crate::task_contract::TaskSpec],
 ) -> Result<()> {
-    let same_context:bool=conn.query_row("SELECT EXISTS(SELECT 1 FROM plan_versions p JOIN tasks t ON t.id=p.task_id AND t.plan_version=p.version WHERE p.task_id=? AND p.source_message_id IS NOT NULL AND p.source_message_id=(SELECT id FROM messages WHERE task_id=? AND sender='user' ORDER BY created_at DESC,rowid DESC LIMIT 1))",params![task,task],|r|r.get(0))?;
+    let same_context: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM plan_versions p JOIN tasks t ON t.id=p.task_id AND t.plan_version=p.version WHERE p.task_id=? AND p.source_message_id IS NOT NULL AND p.source_message_id=(SELECT id FROM messages WHERE task_id=? AND sender='user' ORDER BY created_at DESC,rowid DESC LIMIT 1))",
+        params![task, task],
+        |r| r.get(0),
+    )?;
     if !same_context {
         return Ok(());
     }
-    let prior=get_all_json(conn,"SELECT s.* FROM task_specs s JOIN tasks t ON t.id=s.task_id AND t.plan_version=s.plan_version WHERE s.task_id=?",params![task])?;
+    let prior = get_all_json(
+        conn,
+        "SELECT s.* FROM task_specs s JOIN tasks t ON t.id=s.task_id AND t.plan_version=s.plan_version WHERE s.task_id=?",
+        params![task],
+    )?;
+    let mut locked_ids = std::collections::BTreeSet::new();
     for row in prior {
         let old = crate::task_contract::spec_from_row_public(&row)?;
         if old.basis["revisionPolicy"] != "targeted-patch-v1" {
             continue;
         }
+        locked_ids.insert(old.node_id.clone());
         let new = specs.iter().find(|s| s.node_id == old.node_id);
-        if new.is_none_or(|s| s.contract_id != old.contract_id) {
-            bail!("TASK_SCOPE_LOCKED：本次提问的工作契约已确定；不能为提交失败或局部修订替换范围、扩大标准或重做已通过节点。请复用结果并按退回位置修订；用户提出新要求后再调整范围");
+        match new {
+            None => bail!(
+                "TASK_SCOPE_LOCKED：本次提问的工作契约已锁定，未受影响节点 {} 被移除。局部需求变更后请只重新声明受影响节点（可省略已锁定节点由服务端自动保留），或原样保留已通过节点；用户提出新要求后再调整范围",
+                old.node_id
+            ),
+            Some(s) if s.contract_id != old.contract_id => bail!(
+                "TASK_SCOPE_LOCKED：本次提问的工作契约已确定，未受影响节点 {} 的契约摘要已变化（不能为提交失败或局部修订替换范围、扩大标准或重做已通过节点）。局部需求变更后请只提交受影响节点的定义（未受影响节点可省略或传 keepExisting=true 自动沿用），或按退回位置修订",
+                old.node_id
+            ),
+            _ => {}
         }
     }
-    // Additional work also changes the frozen question scope.
-    let count:i64=conn.query_row("SELECT COUNT(*) FROM task_specs s JOIN tasks t ON t.id=s.task_id AND t.plan_version=s.plan_version WHERE s.task_id=? AND json_extract(s.basis,'$.revisionPolicy')='targeted-patch-v1'",params![task],|r|r.get(0))?;
-    if count > 0 && specs.len() != count as usize {
-        bail!("TASK_SCOPE_LOCKED：没有新的用户要求，不能增加整套模块或额外研究节点");
+    if locked_ids.is_empty() {
+        return Ok(());
+    }
+    // Check node-set boundary against current plan_nodes (not only task_specs):
+    // a partial requirement change intentionally clears task_specs on affected
+    // nodes while keeping them in plan_nodes, so af_plan must be allowed to
+    // re-bind those pending nodes without permitting brand-new extra nodes.
+    let current_node_ids: std::collections::BTreeSet<String> = get_all_json(
+        conn,
+        "SELECT n.node_id FROM plan_nodes n JOIN tasks t ON t.id=n.task_id AND t.plan_version=n.plan_version WHERE n.task_id=?",
+        params![task],
+    )?
+    .into_iter()
+    .filter_map(|r| r["node_id"].as_str().map(str::to_string))
+    .collect();
+    let new_node_ids: std::collections::BTreeSet<String> =
+        specs.iter().map(|s| s.node_id.clone()).collect();
+    if current_node_ids.is_empty() {
+        if specs.len() != locked_ids.len() {
+            bail!("TASK_SCOPE_LOCKED：没有新的用户要求，不能增加整套模块或额外研究节点");
+        }
+    } else {
+        let extra: Vec<&String> = new_node_ids.difference(&current_node_ids).collect();
+        if !extra.is_empty() {
+            let names: Vec<&str> = extra.iter().map(|s| s.as_str()).collect();
+            bail!(
+                "TASK_SCOPE_LOCKED：没有新的用户要求，不能增加整套模块或额外研究节点（新增：{}）",
+                names.join("、")
+            );
+        }
+        if new_node_ids.len() != current_node_ids.len() {
+            let missing: Vec<&str> = current_node_ids
+                .difference(&new_node_ids)
+                .map(String::as_str)
+                .collect();
+            bail!(
+                "TASK_SCOPE_LOCKED：本次提问的计划节点范围已锁定，缺少节点：{}",
+                missing.join("、")
+            );
+        }
     }
     Ok(())
 }
@@ -199,6 +253,9 @@ pub(super) fn validate_targets(content: &Value, items: &[Value]) -> Result<()> {
                 .pointer(path)
                 .ok_or_else(|| anyhow!("修订位置 {path} 不存在，请读取原稿后定位"))?;
             let parts: Vec<_> = path.split('/').collect();
+            if parts.len()==6 && parts[1]=="tables" && parts[3]=="rows" && target["remove"] == true {
+                bail!("不能删除表格中的单个单元格；删除完整行或修订单元格值");
+            }
             if parts.len()==6 && parts[1]=="tables" && parts[3]=="rows" && target.get("rowLabel").is_some() {
                 let table=parts[2].parse::<usize>()?;
                 let row=parts[4].parse::<usize>()?;
@@ -207,7 +264,6 @@ pub(super) fn validate_targets(content: &Value, items: &[Value]) -> Result<()> {
                 if target.get("rowLabelColumn").is_some_and(|v|v.as_u64().is_none()) || content["tables"][table]["rows"][row].get(label_column).is_none() || target["rowLabel"].is_null() || target["columnLabel"].is_null() {
                     bail!("行列锚点须指向实际非空标签，不能使用越界列或 null");
                 }
-                if target["remove"] == true { bail!("不能删除表格中的单个单元格；删除完整行或修订单元格值"); }
                 if target["rowLabel"] != content["tables"][table]["rows"][row][target["rowLabelColumn"].as_u64().unwrap_or(0) as usize] || target["columnLabel"] != content["tables"][table]["columns"][col] {
                     bail!("REVISION_ANCHOR_MISMATCH：{path} 实际行列与审核指定不符，请按指标名与列名重新定位");
                 }
@@ -217,6 +273,9 @@ pub(super) fn validate_targets(content: &Value, items: &[Value]) -> Result<()> {
                     bail!("删除须提供完整 before，不能同时追加或局部引用");
                 }
             } else if target["append"] == true {
+                if let Some((rows_path, Some(_), _)) = table_rows_location(content, path) {
+                    bail!("追加表格行请定位 {rows_path}，不能向已有行追加单元格");
+                }
                 if !old.is_string() && !old.is_array() {
                     bail!("append 只支持正文字符串或列表");
                 }
@@ -242,8 +301,9 @@ fn patch_content(content: &Value, items: &[Value], changes: &Value) -> Result<Va
         .ok_or_else(|| anyhow!("revision.changes 必须是数组；无需改正文时可传空数组"))?;
     let mut out = content.clone();
     let mut seen = std::collections::BTreeSet::new();
-    let mut row_replacements = Vec::new();
+    let mut row_splices: Vec<(String, usize, Value, Vec<Value>)> = Vec::new();
     let mut removals: Vec<String> = Vec::new();
+    let mut seen_table_rows = std::collections::BTreeSet::new();
     for change in changes {
         let item = change["item"]
             .as_u64()
@@ -262,17 +322,40 @@ fn patch_content(content: &Value, items: &[Value], changes: &Value) -> Result<Va
             .and_then(|ts| ts.get(target))
             .ok_or_else(|| anyhow!("修改超出本次退回指定范围：item={item}、target={target}。请使用最新退回记录中的从零开始的下标"))?;
         let path = target["path"].as_str().unwrap();
+        let table = table_rows_location(content, path);
         if target["remove"] == true {
-            removals.push(path.to_string());
+            // Table row deletion shares the same descending splice queue as row
+            // replacements so removing row R and replacing a different row R' in
+            // the same table never shift each other's indices.
+            if let Some((rows_path, Some(index), _)) = &table {
+                if !seen_table_rows.insert((rows_path.clone(), *index)) {
+                    bail!("同一表格行不能同时删除和修改：{path}");
+                }
+                row_splices.push((
+                    rows_path.clone(),
+                    *index,
+                    target["before"].clone(),
+                    Vec::new(),
+                ));
+            } else {
+                removals.push(path.to_string());
+            }
             continue;
         }
         let value = change
             .get("value")
             .ok_or_else(|| anyhow!("修订缺少 value"))?;
-        let table = table_rows_location(content, path);
         if let Some((rows_path, Some(index), columns)) = &table {
             if target.get("before").is_some_and(Value::is_array) {
-                row_replacements.push((rows_path.clone(), *index, target["before"].clone(), replacement_rows(value, *columns)?));
+                if !seen_table_rows.insert((rows_path.clone(), *index)) {
+                    bail!("同一表格行不能同时删除和修改：{path}");
+                }
+                row_splices.push((
+                    rows_path.clone(),
+                    *index,
+                    target["before"].clone(),
+                    replacement_rows(value, *columns)?,
+                ));
                 continue;
             }
             if target["append"] == true { bail!("追加表格行请定位 {rows_path}，不能向已有行追加单元格"); }
@@ -318,15 +401,16 @@ fn patch_content(content: &Value, items: &[Value], changes: &Value) -> Result<Va
             *slot = value.clone();
         }
     }
-    // Apply structural changes last and in reverse row order so all review
-    // locations still refer to the exact frozen candidate, never shifted rows.
-    row_replacements.sort_by(|a, b| (&b.0, b.1).cmp(&(&a.0, a.1)));
-    for (path, index, before, rows) in row_replacements {
+    // Apply table-row structural changes (replacements and deletions) last and
+    // in strict descending row-index order so every location still refers to
+    // the frozen candidate, never shifted indices.
+    row_splices.sort_by(|a, b| (&b.0, b.1).cmp(&(&a.0, a.1)));
+    for (path, index, before, rows) in row_splices {
         let array = out.pointer_mut(&path).and_then(Value::as_array_mut).ok_or_else(|| anyhow!("表格结构已变化"))?;
-        if array.get(index) != Some(&before) { bail!("表格行修订目标重叠或原值已变化；不能同时替换整行和该行单元格"); }
+        if array.get(index) != Some(&before) { bail!("表格行修订目标重叠或原值已变化；不能同时修改/删除整行和该行单元格"); }
         array.splice(index..=index, rows);
     }
-    // Reject structural overlap, then delete descending array indices.
+    // Reject non-table-row structural overlap, then delete descending array indices.
     for path in &removals {
         for (i,j) in &seen {
             let other=items[*i]["editTargets"][*j]["path"].as_str().unwrap_or("");
@@ -334,7 +418,6 @@ fn patch_content(content: &Value, items: &[Value], changes: &Value) -> Result<Va
                 bail!("删除位置与其他修订重叠");
             }
         }
-        if row_replacement_overlap(content, path, items, &seen) { bail!("删除与表格行结构修改不可混用"); }
     }
     removals.sort_by(|a,b| {
         let (ap,ak)=a.rsplit_once('/').unwrap(); let (bp,bk)=b.rsplit_once('/').unwrap();
@@ -379,13 +462,6 @@ fn patch_content(content: &Value, items: &[Value], changes: &Value) -> Result<Va
         }
     }
     Ok(out)
-}
-
-fn row_replacement_overlap(content: &Value, path: &str, items: &[Value], seen: &std::collections::BTreeSet<(usize,usize)>) -> bool {
-    seen.iter().any(|(i,j)| {
-        let t=&items[*i]["editTargets"][*j]; let p=t["path"].as_str().unwrap_or("");
-        t["remove"] != true && table_rows_location(content,p).is_some_and(|(rows,row,_)| row.is_some() && t["before"].is_array() && path.starts_with(&format!("{rows}/")))
-    })
 }
 
 pub(super) fn submission(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
@@ -703,5 +779,67 @@ mod tests {
             &[json!({"editTargets":[{"path":"/body","quote":"不存在"}]})]
         )
         .is_err());
+    }
+
+    #[test]
+    fn table_row_deletion_and_different_row_replacement_coexist_in_same_patch() {
+        let content = json!({
+            "body": "旧正文。",
+            "tables": [{
+                "columns": ["指标", "值", "说明"],
+                "rows": [
+                    ["保留行", "1", "原样"],
+                    ["待扩行", "2", "拆成两行"],
+                    ["待改单元格", "3", "旧说明"],
+                    ["待删末行", "4", "合并缺口"]
+                ]
+            }]
+        });
+        let items = vec![
+            json!({
+                "editTargets": [
+                    {"path": "/body", "quote": "旧正文。"},
+                    {"path": "/tables/0/rows/1", "before": ["待扩行", "2", "拆成两行"]},
+                    {"path": "/tables/0/rows/2/2", "before": "旧说明", "rowLabel": "待改单元格", "columnLabel": "说明"},
+                    {"path": "/tables/0/rows/3", "before": ["待删末行", "4", "合并缺口"], "remove": true}
+                ]
+            })
+        ];
+        validate_new_targets(&content, &items).unwrap();
+        let patched = patch_content(
+            &content,
+            &items,
+            &json!([
+                {"item": 0, "target": 0, "value": "新正文。"},
+                {"item": 0, "target": 1, "value": [["拆分甲", "2a", "新甲"], ["拆分乙", "2b", "新乙"]]},
+                {"item": 0, "target": 2, "value": "新说明"},
+                {"item": 0, "target": 3}
+            ]),
+        )
+        .unwrap();
+        assert_eq!(patched["body"], "新正文。");
+        assert_eq!(
+            patched["tables"][0]["rows"],
+            json!([
+                ["保留行", "1", "原样"],
+                ["拆分甲", "2a", "新甲"],
+                ["拆分乙", "2b", "新乙"],
+                ["待改单元格", "3", "新说明"]
+            ])
+        );
+        // Same-row conflict (delete + cell edit, or delete + row replace) is rejected at review time.
+        let same_row_cell = vec![json!({
+            "editTargets": [
+                {"path": "/tables/0/rows/3", "before": ["待删末行", "4", "合并缺口"], "remove": true},
+                {"path": "/tables/0/rows/3/2", "before": "合并缺口", "rowLabel": "待删末行", "columnLabel": "说明"}
+            ]
+        })];
+        assert!(validate_new_targets(&content, &same_row_cell).is_err());
+        let cell_remove = vec![json!({
+            "editTargets": [
+                {"path": "/tables/0/rows/2/2", "before": "旧说明", "remove": true}
+            ]
+        })];
+        assert!(validate_targets(&content, &cell_remove).is_err());
     }
 }

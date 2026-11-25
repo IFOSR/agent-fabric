@@ -70,15 +70,22 @@ function postJson(path: string, body: unknown, timeoutMs = 2 * 60 * 60 * 1000): 
 }
 
 function result(value: unknown) {
-  const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
   return { content: [{ type: 'text' as const, text }], details: { value } };
 }
 
 function estimateTokens(value: unknown): number {
   try {
     const text = typeof value === 'string' ? value : JSON.stringify(value ?? '');
-    // 3.5 chars/token matches the runtime's conservative estimator.
-    return Math.ceil(text.length / 3.5);
+    // CJK text tokenizes much denser (~1.6 chars/token) than ASCII (~3.5 chars/token).
+    // Counting non-ASCII separately prevents Chinese conversations from silently
+    // overshooting keepRecentTokens / safety margins by 2x.
+    let nonAscii = 0;
+    for (let i = 0; i < text.length; i += 1) {
+      if (text.charCodeAt(i) > 0x7f) nonAscii += 1;
+    }
+    const ascii = text.length - nonAscii;
+    return Math.ceil(nonAscii / 1.6 + ascii / 3.5);
   } catch {
     return 0;
   }
@@ -394,11 +401,13 @@ export default function afExtension(pi: PiLike) {
     });
   };
 
-  define('af_plan', '主 Agent 按用户问题拆解工作，不按完整领域模板扩展范围。局部问答用 focused 与问题专属 standards，通常不填 moduleId；仍使用相关领域知识、公式和证据校验。仅用户要求完整模块评价时才用 moduleId 引入整套标准。不能为交付形式错误扩展任务，也不能为局部修订重规划已验收节点。每个节点委派专业或兜底角色，主 Agent 验收。', Type.Object({
+  define('af_plan', '主 Agent 按用户问题拆解工作，不按完整领域模板扩展范围。局部问答用 focused 与问题专属 standards，通常不填 moduleId；仍使用相关领域知识、公式和证据校验。仅用户要求完整模块评价时才用 moduleId 引入整套标准。不能为交付形式错误扩展任务，也不能为局部修订重规划已验收节点。局部需求变更后可只提交受影响节点的定义（或对未受影响节点设 keepExisting=true），服务端自动保留未受影响节点的契约与完成状态。每个节点委派专业或兜底角色，主 Agent 验收。', Type.Object({
     deliveryScope: Type.Optional(Type.Union([Type.Literal('full'), Type.Literal('focused')], { description: '默认 full：完整构建的模块全部落实；局部问答/计算选择 focused，不能据此缩减已承诺报告' })),
     scopeReason: Type.Optional(Type.String({ description: 'focused 必填：本次用户目标及限定范围，写入任务契约' })),
     nodes: Type.Array(Type.Object({
-      nodeId: Type.String(), title: Type.String(), assignee: Type.String(),
+      nodeId: Type.String(),
+      keepExisting: Type.Optional(Type.Boolean({ description: '局部需求变更后保留该未受影响节点的现有契约与完成状态；设为 true 时无需重复填写其他字段' })),
+      title: Type.Optional(Type.String()), assignee: Type.Optional(Type.String()),
       deps: Type.Optional(Type.Array(Type.String())),
       moduleId: Type.Optional(Type.String({ description: '当前有效构建中的模块；自动绑定该模块的冻结标准并校验允许角色' })),
       mode: Type.Optional(Type.Literal('delegate')),

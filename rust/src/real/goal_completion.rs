@@ -90,7 +90,23 @@ pub(super) fn context(conn: &rusqlite::Connection, task: &str) -> Result<Value> 
     let deliveries = relevant_deliveries(conn, task)?;
     Ok(json!({
         "sourceMessageId":request["id"], "userRequest":request["content"],
-        "successCriteria":specs.iter().map(|r| json!({"nodeId":r["node_id"],"scope":parse(r,"scope"),"scopeReason":parse(r,"basis")["scopeReason"],"standards":parse(r,"standards"),"expectedOutput":parse(r,"expected_output")})).collect::<Vec<_>>(),
+        "successCriteria":specs.iter().map(|r| {
+            let standards = parse(r, "standards");
+            let std_ids: Vec<String> = standards
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|s| s["id"].as_str().map(str::to_string))
+                .collect();
+            json!({
+                "nodeId": r["node_id"],
+                "scope": clip_text(parse(r, "scope").as_str().unwrap_or(""), 160),
+                "scopeReason": clip_text(parse(r, "basis")["scopeReason"].as_str().unwrap_or(""), 160),
+                "standardCount": std_ids.len(),
+                "standardIds": std_ids,
+                "expectedOutput": clip_text(parse(r, "expected_output").as_str().unwrap_or(""), 160),
+            })
+        }).collect::<Vec<_>>(),
         "deliveries":deliveries.iter().map(|r|json!({"id":r["id"],"form":r["form"],"status":r["status"],"reviewReason":r["review_reason"]})).collect::<Vec<_>>(),
         "completionRule":"按当前用户要求与冻结验收标准交付。没有文件不代表未完成；答案、计算、核对、操作回执均是有效交付形式。只处理剩余义务，不重复提交已交付成果。"
     }))

@@ -4367,13 +4367,18 @@ function postJson(path, body, timeoutMs = 2 * 60 * 60 * 1e3) {
   });
 }
 function result(value) {
-  const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+  const text = typeof value === "string" ? value : JSON.stringify(value);
   return { content: [{ type: "text", text }], details: { value } };
 }
 function estimateTokens(value) {
   try {
     const text = typeof value === "string" ? value : JSON.stringify(value ?? "");
-    return Math.ceil(text.length / 3.5);
+    let nonAscii = 0;
+    for (let i = 0; i < text.length; i += 1) {
+      if (text.charCodeAt(i) > 127) nonAscii += 1;
+    }
+    const ascii = text.length - nonAscii;
+    return Math.ceil(nonAscii / 1.6 + ascii / 3.5);
   } catch {
     return 0;
   }
@@ -4642,13 +4647,14 @@ function afExtension(pi) {
       }
     });
   };
-  define("af_plan", "\u4E3B Agent \u6309\u7528\u6237\u95EE\u9898\u62C6\u89E3\u5DE5\u4F5C\uFF0C\u4E0D\u6309\u5B8C\u6574\u9886\u57DF\u6A21\u677F\u6269\u5C55\u8303\u56F4\u3002\u5C40\u90E8\u95EE\u7B54\u7528 focused \u4E0E\u95EE\u9898\u4E13\u5C5E standards\uFF0C\u901A\u5E38\u4E0D\u586B moduleId\uFF1B\u4ECD\u4F7F\u7528\u76F8\u5173\u9886\u57DF\u77E5\u8BC6\u3001\u516C\u5F0F\u548C\u8BC1\u636E\u6821\u9A8C\u3002\u4EC5\u7528\u6237\u8981\u6C42\u5B8C\u6574\u6A21\u5757\u8BC4\u4EF7\u65F6\u624D\u7528 moduleId \u5F15\u5165\u6574\u5957\u6807\u51C6\u3002\u4E0D\u80FD\u4E3A\u4EA4\u4ED8\u5F62\u5F0F\u9519\u8BEF\u6269\u5C55\u4EFB\u52A1\uFF0C\u4E5F\u4E0D\u80FD\u4E3A\u5C40\u90E8\u4FEE\u8BA2\u91CD\u89C4\u5212\u5DF2\u9A8C\u6536\u8282\u70B9\u3002\u6BCF\u4E2A\u8282\u70B9\u59D4\u6D3E\u4E13\u4E1A\u6216\u515C\u5E95\u89D2\u8272\uFF0C\u4E3B Agent \u9A8C\u6536\u3002", typebox_exports.Object({
+  define("af_plan", "\u4E3B Agent \u6309\u7528\u6237\u95EE\u9898\u62C6\u89E3\u5DE5\u4F5C\uFF0C\u4E0D\u6309\u5B8C\u6574\u9886\u57DF\u6A21\u677F\u6269\u5C55\u8303\u56F4\u3002\u5C40\u90E8\u95EE\u7B54\u7528 focused \u4E0E\u95EE\u9898\u4E13\u5C5E standards\uFF0C\u901A\u5E38\u4E0D\u586B moduleId\uFF1B\u4ECD\u4F7F\u7528\u76F8\u5173\u9886\u57DF\u77E5\u8BC6\u3001\u516C\u5F0F\u548C\u8BC1\u636E\u6821\u9A8C\u3002\u4EC5\u7528\u6237\u8981\u6C42\u5B8C\u6574\u6A21\u5757\u8BC4\u4EF7\u65F6\u624D\u7528 moduleId \u5F15\u5165\u6574\u5957\u6807\u51C6\u3002\u4E0D\u80FD\u4E3A\u4EA4\u4ED8\u5F62\u5F0F\u9519\u8BEF\u6269\u5C55\u4EFB\u52A1\uFF0C\u4E5F\u4E0D\u80FD\u4E3A\u5C40\u90E8\u4FEE\u8BA2\u91CD\u89C4\u5212\u5DF2\u9A8C\u6536\u8282\u70B9\u3002\u5C40\u90E8\u9700\u6C42\u53D8\u66F4\u540E\u53EF\u53EA\u63D0\u4EA4\u53D7\u5F71\u54CD\u8282\u70B9\u7684\u5B9A\u4E49\uFF08\u6216\u5BF9\u672A\u53D7\u5F71\u54CD\u8282\u70B9\u8BBE keepExisting=true\uFF09\uFF0C\u670D\u52A1\u7AEF\u81EA\u52A8\u4FDD\u7559\u672A\u53D7\u5F71\u54CD\u8282\u70B9\u7684\u5951\u7EA6\u4E0E\u5B8C\u6210\u72B6\u6001\u3002\u6BCF\u4E2A\u8282\u70B9\u59D4\u6D3E\u4E13\u4E1A\u6216\u515C\u5E95\u89D2\u8272\uFF0C\u4E3B Agent \u9A8C\u6536\u3002", typebox_exports.Object({
     deliveryScope: typebox_exports.Optional(typebox_exports.Union([typebox_exports.Literal("full"), typebox_exports.Literal("focused")], { description: "\u9ED8\u8BA4 full\uFF1A\u5B8C\u6574\u6784\u5EFA\u7684\u6A21\u5757\u5168\u90E8\u843D\u5B9E\uFF1B\u5C40\u90E8\u95EE\u7B54/\u8BA1\u7B97\u9009\u62E9 focused\uFF0C\u4E0D\u80FD\u636E\u6B64\u7F29\u51CF\u5DF2\u627F\u8BFA\u62A5\u544A" })),
     scopeReason: typebox_exports.Optional(typebox_exports.String({ description: "focused \u5FC5\u586B\uFF1A\u672C\u6B21\u7528\u6237\u76EE\u6807\u53CA\u9650\u5B9A\u8303\u56F4\uFF0C\u5199\u5165\u4EFB\u52A1\u5951\u7EA6" })),
     nodes: typebox_exports.Array(typebox_exports.Object({
       nodeId: typebox_exports.String(),
-      title: typebox_exports.String(),
-      assignee: typebox_exports.String(),
+      keepExisting: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u5C40\u90E8\u9700\u6C42\u53D8\u66F4\u540E\u4FDD\u7559\u8BE5\u672A\u53D7\u5F71\u54CD\u8282\u70B9\u7684\u73B0\u6709\u5951\u7EA6\u4E0E\u5B8C\u6210\u72B6\u6001\uFF1B\u8BBE\u4E3A true \u65F6\u65E0\u9700\u91CD\u590D\u586B\u5199\u5176\u4ED6\u5B57\u6BB5" })),
+      title: typebox_exports.Optional(typebox_exports.String()),
+      assignee: typebox_exports.Optional(typebox_exports.String()),
       deps: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
       moduleId: typebox_exports.Optional(typebox_exports.String({ description: "\u5F53\u524D\u6709\u6548\u6784\u5EFA\u4E2D\u7684\u6A21\u5757\uFF1B\u81EA\u52A8\u7ED1\u5B9A\u8BE5\u6A21\u5757\u7684\u51BB\u7ED3\u6807\u51C6\u5E76\u6821\u9A8C\u5141\u8BB8\u89D2\u8272" })),
       mode: typebox_exports.Optional(typebox_exports.Literal("delegate")),

@@ -1089,7 +1089,9 @@ pub fn spawn_execution(
     // sent: target output, hard minimum, effective window and safety margin.
     {
         let (window, max_tokens) = profile_limits(state, task_id, &role);
+        let ceiling = state.config.recovery.target_output_tokens.max(16_384);
         let target = max_tokens
+            .min(ceiling)
             .max(state.config.recovery.min_output_tokens)
             .min(window);
         command
@@ -1833,10 +1835,11 @@ fn checkpoint_snapshot(state: &AppState, task_id: &str, execution_id: &str) -> R
     project_current_node_states(&state.db.read_conn(), task_id, &mut nodes)?;
     let results = get_all_json(
         &state.db.read_conn(),
-        "SELECT id, role, review_state, summary, unresolved FROM (
-            SELECT r.id, e.role, r.review_state, r.summary, r.unresolved, r.created_at
+        "SELECT id, role, plan_node_id, review_state, summary, unresolved FROM (
+            SELECT r.id, e.role, r.plan_node_id, r.review_state, r.summary, r.unresolved, r.created_at
               FROM execution_results r JOIN executions e ON e.id=r.execution_id
-             WHERE r.task_id=? ORDER BY r.created_at DESC, r.rowid DESC LIMIT 12)",
+             WHERE r.task_id=? AND r.review_state NOT IN ('STALE','SUPERSEDED')
+             ORDER BY r.created_at DESC, r.rowid DESC LIMIT 12)",
         params![task_id],
     )?;
     // Rebuilds replace the model session. Result summaries alone do not carry
@@ -1885,10 +1888,86 @@ fn checkpoint_snapshot(state: &AppState, task_id: &str, execution_id: &str) -> R
     )?;
     let findings = get_all_json(
         &state.db.read_conn(),
-        "SELECT id,key,title,statement,state,claims FROM findings
-          WHERE task_id=? AND state='CONFIRMED' ORDER BY created_at DESC, rowid DESC LIMIT 80",
-        params![task_id],
+        "SELECT id,key,title,statement,state,claims,execution_id FROM findings
+          WHERE task_id=? AND state='CONFIRMED'
+          ORDER BY CASE WHEN execution_id=? THEN 0 ELSE 1 END, created_at DESC, rowid DESC LIMIT 80",
+        params![task_id, execution_id],
     )?;
+    // Collect recent A/B-grade evidence fetched by THIS execution only, so
+    // routine compaction never wipes freshly fetched facts before the agent
+    // commits them as findings. Strictly execution-scoped: never mixes across
+    // agents or earlier user goals.
+    let recent_evidence: Vec<Value> = {
+        let conn = state.db.read_conn();
+        let calls = get_all_json(
+            &conn,
+            "SELECT result FROM tool_calls
+              WHERE task_id=? AND execution_id=? AND state='COMPLETED'
+                AND tool_name IN ('af.web_fetch','af.material_read')
+              ORDER BY created_at DESC, rowid DESC LIMIT 40",
+            params![task_id, execution_id],
+        )?;
+        let mut seen_ids = std::collections::BTreeSet::new();
+        let mut ordered_ids: Vec<String> = Vec::new();
+        for call in calls {
+            let Some(raw) = call["result"].as_str() else { continue };
+            let Ok(parsed) = serde_json::from_str::<Value>(raw) else { continue };
+            if let Some(arr) = parsed["evidence"].as_array() {
+                for item in arr {
+                    if let Some(eid) = item["evidenceId"].as_str() {
+                        if seen_ids.insert(eid.to_string()) {
+                            ordered_ids.push(eid.to_string());
+                        }
+                    }
+                }
+            }
+            if let Some(eid) = parsed["evidenceId"].as_str() {
+                if seen_ids.insert(eid.to_string()) {
+                    ordered_ids.push(eid.to_string());
+                }
+            }
+            if ordered_ids.len() >= 48 {
+                break;
+            }
+        }
+        let mut out_ev = Vec::new();
+        for eid in ordered_ids {
+            if let Ok(Some(row)) = get_json(
+                &conn,
+                "SELECT e.id, e.authority, e.quote, e.locator, a.name AS source_name
+                   FROM evidence e
+                   LEFT JOIN artifact_versions av ON av.id=e.material_version_id
+                   LEFT JOIN artifacts a ON a.id=av.artifact_id
+                  WHERE e.task_id=? AND e.id=?",
+                params![task_id, eid],
+            ) {
+                let auth = row["authority"].as_str().unwrap_or("C");
+                if !matches!(auth, "A" | "B") {
+                    continue;
+                }
+                let quote = row["quote"].as_str().unwrap_or("").trim();
+                // Skip trivial header-only lines that carry no substantive fact.
+                if quote.chars().count() < 8 {
+                    continue;
+                }
+                let line = row["locator"]
+                    .as_str()
+                    .and_then(|s| serde_json::from_str::<Value>(s).ok())
+                    .and_then(|v| v["line"].as_i64());
+                out_ev.push(json!({
+                    "evidenceId": row["id"],
+                    "authority": auth,
+                    "source": clip_text(row["source_name"].as_str().unwrap_or(""), 40),
+                    "line": line,
+                    "quote": clip_text(quote, 120),
+                }));
+                if out_ev.len() >= 24 {
+                    break;
+                }
+            }
+        }
+        out_ev
+    };
     let drafts = get_all_json(
         &state.db.read_conn(),
         "SELECT section_key, length(content) AS chars, updated_at FROM report_section_drafts
@@ -1959,18 +2038,21 @@ fn checkpoint_snapshot(state: &AppState, task_id: &str, execution_id: &str) -> R
         "results": results.iter().map(|result| json!({
             "resultId": result["id"],
             "role": result["role"],
+            "nodeId": result["plan_node_id"],
             "reviewState": result["review_state"],
-            "summary": clip_text(result["summary"].as_str().unwrap_or(""), 600),
+            "summary": clip_text(result["summary"].as_str().unwrap_or(""), 220),
             "unresolved": result["unresolved"],
         })).collect::<Vec<_>>(),
         "findings": findings.iter().map(|finding| json!({
             "findingId": finding["id"],
             "key": finding["key"],
             "title": finding["title"],
-            "statement": clip_text(finding["statement"].as_str().unwrap_or(""), 300),
+            "statement": clip_text(finding["statement"].as_str().unwrap_or(""), 160),
             "state": finding["state"],
+            "ownExecution": finding["execution_id"].as_str() == Some(execution_id),
             "metrics": metric_index(finding["claims"].as_str().unwrap_or("[]")),
         })).collect::<Vec<_>>(),
+        "recentEvidence": recent_evidence,
         "drafts": drafts,
         "generatedAt": now(),
     }))
@@ -2028,12 +2110,16 @@ fn render_checkpoint_rework(snapshot: &Value, max_chars: usize) -> String {
 /// Human/model readable checkpoint built from persisted business state. It is
 /// also the compaction summary: AF never asks the model to summarize an almost
 /// full window, because that request is the one that fails.
+///
+/// Sections use explicit character budgets so verbose goal metadata or stale
+/// historical results can never crowd out active rework instructions, confirmed
+/// findings, or freshly fetched evidence from the current execution.
 pub fn render_checkpoint(snapshot: &Value, max_chars: usize) -> String {
     let mut out = String::new();
     out.push_str("## 任务检查点（AF 依据持久化业务状态生成）\n");
     out.push_str(&format!(
         "- 目标：{}\n- 需求版本：v{}（需求原文见下）\n- 当前执行：{} / 节点 {}\n",
-        snapshot["goal"].as_str().unwrap_or(""),
+        clip_text(snapshot["goal"].as_str().unwrap_or(""), 200),
         snapshot["requirementVersion"].as_i64().unwrap_or(1),
         snapshot["role"].as_str().unwrap_or(""),
         snapshot["planNodeId"].as_str().unwrap_or("（无）"),
@@ -2043,80 +2129,107 @@ pub fn render_checkpoint(snapshot: &Value, max_chars: usize) -> String {
         .filter(|r| !r.trim().is_empty())
     {
         out.push_str("\n### 用户最新要求\n");
-        out.push_str(requirement);
+        out.push_str(&clip_text(requirement, 600));
         out.push('\n');
     }
-    if let Some(goal) = snapshot.get("currentGoal") {
-        out.push_str("\n### 当前目标、验收标准与交付状态\n");
-        out.push_str(&clip_text(&goal.to_string(), max_chars / 3));
-        out.push('\n');
+    if let Some(goal) = snapshot.get("currentGoal").filter(|g| !g.is_null()) {
+        let mut goal_lines = Vec::new();
+        if let Some(deliveries) = goal["deliveries"].as_array().filter(|d| !d.is_empty()) {
+            let items: Vec<String> = deliveries
+                .iter()
+                .take(4)
+                .map(|d| {
+                    format!(
+                        "{}({}/{})",
+                        d["id"].as_str().unwrap_or(""),
+                        d["form"].as_str().unwrap_or(""),
+                        d["status"].as_str().unwrap_or("")
+                    )
+                })
+                .collect();
+            goal_lines.push(format!("- 当前交付回执：{}", items.join("；")));
+        }
+        if let Some(criteria) = goal["successCriteria"].as_array().filter(|c| !c.is_empty()) {
+            let summary: Vec<String> = criteria
+                .iter()
+                .take(10)
+                .map(|c| {
+                    let nid = c["nodeId"].as_str().unwrap_or("");
+                    let cnt = c["standardCount"]
+                        .as_u64()
+                        .or_else(|| c["standards"].as_array().map(|a| a.len() as u64))
+                        .unwrap_or(0);
+                    format!("{nid}({cnt}项标准)")
+                })
+                .collect();
+            goal_lines.push(format!("- 当前目标验收节点：{}", summary.join("、")));
+        }
+        if !goal_lines.is_empty() {
+            out.push_str("\n### 当前目标与交付状态\n");
+            for line in goal_lines {
+                out.push_str(&line);
+                out.push('\n');
+            }
+        }
     }
-    out.push_str(&render_checkpoint_rework(snapshot, max_chars / 2));
+    let rework_budget = (max_chars / 3).max(1_500);
+    out.push_str(&render_checkpoint_rework(snapshot, rework_budget));
     if let Some(goal) = snapshot["assignmentGoal"].as_str().filter(|g| !g.is_empty()) {
         out.push_str("\n### 本节点最近一次委派目标\n");
-        out.push_str(&clip_text(goal, 2_000));
+        out.push_str(&clip_text(goal, 1_000));
         out.push('\n');
     }
     out.push_str("\n### 计划\n");
-    for decision in snapshot["decisions"].as_array().into_iter().flatten() {
+    for decision in snapshot["decisions"].as_array().into_iter().flatten().take(8) {
         out.push_str(&format!(
             "- 已回答业务决定 {}：{}；答复 {}\n",
             decision["id"].as_str().unwrap_or(""),
-            decision["title"].as_str().unwrap_or(""),
-            decision["answer"].as_str().unwrap_or(""),
+            clip_text(decision["title"].as_str().unwrap_or(""), 60),
+            clip_text(decision["answer"].as_str().unwrap_or(""), 100),
         ));
     }
     for node in snapshot["nodes"].as_array().into_iter().flatten() {
         out.push_str(&format!(
-            "- {} · {} · {}\n",
+            "- {} · {} · {}：{}\n",
             node["nodeId"].as_str().unwrap_or(""),
             node["assignee"].as_str().unwrap_or(""),
             node["status"].as_str().unwrap_or(""),
+            clip_text(node["title"].as_str().unwrap_or(""), 60),
         ));
-        out.push_str(&format!("  {}\n", node["title"].as_str().unwrap_or("")));
     }
-    let results = snapshot["results"].as_array().cloned().unwrap_or_default();
-    if !results.is_empty() {
-        out.push_str("\n### 子结果（已验收的可直接复用；待验收的需实质验收）\n");
-        for result in &results {
-            out.push_str(&format!(
-                "- {} · {} · {}\n  {}\n",
+    let active_results: Vec<&Value> = snapshot["results"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|r| !matches!(r["reviewState"].as_str(), Some("STALE" | "SUPERSEDED")))
+        .collect();
+    if !active_results.is_empty() {
+        let mut res_block = String::from("\n### 有效子结果（已验收可直接复用；待验收需实质验收）\n");
+        let res_budget = (max_chars / 5).max(1_000);
+        for result in &active_results {
+            let line = format!(
+                "- {} · {} · {}：{}\n",
                 result["resultId"].as_str().unwrap_or(""),
                 result["role"].as_str().unwrap_or(""),
                 result["reviewState"].as_str().unwrap_or(""),
-                result["summary"].as_str().unwrap_or(""),
-            ));
-        }
-    }
-    let findings = snapshot["findings"].as_array().cloned().unwrap_or_default();
-    if !findings.is_empty() {
-        out.push_str(
-            "\n### 已确认结论（数字只能通过 finding/claim 引用，详情用 af_context_read）\n",
-        );
-        for finding in &findings {
-            out.push_str(&format!(
-                "- {} · {} · {}\n  {}\n",
-                finding["findingId"].as_str().unwrap_or(""),
-                finding["key"].as_str().unwrap_or(""),
-                finding["title"].as_str().unwrap_or(""),
-                finding["statement"].as_str().unwrap_or(""),
-            ));
-            let metrics = finding["metrics"].as_array().cloned().unwrap_or_default();
-            if !metrics.is_empty() {
-                let metrics = metrics
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .collect::<Vec<_>>()
-                    .join(" · ");
-                out.push_str(&format!("  指标：{metrics}\n"));
+                clip_text(result["summary"].as_str().unwrap_or(""), 140),
+            );
+            if res_block.chars().count() + line.chars().count() > res_budget {
+                break;
             }
+            res_block.push_str(&line);
         }
+        out.push_str(&res_block);
     }
+    // Allocate remaining space explicitly between findings and this execution's
+    // freshly fetched evidence so neither starves the other.
+    let footer = "\n### 使用说明\n- 这是可验证的工作检查点，不是新的任务。不要重做已验收结论，不要重复已成功的工具调用。\n- 需要原文、材料定位、计算结果或已提交模块时，用 af_context_read 按需读取。\n- 先完成下一项必要工具调用，再逐步推进；专业角色用 af_submit_result 冻结内容，af_review_result 验收，af_deliver 按目标交付；不要重做已验收模块或使用旧报告写入路径。仅旧版非模块报告兼容任务沿用其报告草稿与发布流程。\n";
+    let mut next_block = String::new();
     let drafts = snapshot["drafts"].as_array().cloned().unwrap_or_default();
     if !drafts.is_empty() {
-        out.push_str("\n### 已保存报告草稿\n");
+        next_block.push_str("\n### 已保存报告草稿\n");
         for draft in &drafts {
-            out.push_str(&format!(
+            next_block.push_str(&format!(
                 "- {} · {} 字 · {}\n",
                 draft["section_key"].as_str().unwrap_or(""),
                 draft["chars"].as_i64().unwrap_or(0),
@@ -2124,8 +2237,6 @@ pub fn render_checkpoint(snapshot: &Value, max_chars: usize) -> String {
             ));
         }
     }
-    // Next step is derived from the plan: ready main nodes, in-flight children,
-    // and results still waiting for substantive review.
     let mut next = Vec::new();
     for node in snapshot["nodes"].as_array().into_iter().flatten() {
         let status = node["status"].as_str().unwrap_or("");
@@ -2138,20 +2249,108 @@ pub fn render_checkpoint(snapshot: &Value, max_chars: usize) -> String {
             next.push(format!(
                 "{} · {} · {}",
                 node["nodeId"].as_str().unwrap_or(""),
-                node["title"].as_str().unwrap_or(""),
+                clip_text(node["title"].as_str().unwrap_or(""), 50),
                 status
             ));
         }
     }
     if !next.is_empty() {
-        out.push_str("\n### 未完成与下一步\n");
+        next_block.push_str("\n### 未完成与下一步\n");
         for item in next.iter().take(12) {
-            out.push_str(&format!("- {item}\n"));
+            next_block.push_str(&format!("- {item}\n"));
         }
     }
-    out.push_str(
-        "\n### 使用说明\n- 这是可验证的工作检查点，不是新的任务。不要重做已验收结论，不要重复已成功的工具调用。\n- 需要原文、材料定位、计算结果或已提交模块时，用 af_context_read 按需读取。\n- 先完成下一项必要工具调用，再逐步推进；专业角色用 af_submit_result 冻结内容，af_review_result 验收，af_deliver 按目标交付；不要重做已验收模块或使用旧报告写入路径。仅旧版非模块报告兼容任务沿用其报告草稿与发布流程。\n",
-    );
+    let reserved_tail = next_block.chars().count() + footer.chars().count();
+    let remaining = max_chars.saturating_sub(out.chars().count() + reserved_tail);
+    let recent_ev = snapshot["recentEvidence"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let findings = snapshot["findings"].as_array().cloned().unwrap_or_default();
+    let ev_budget = if recent_ev.is_empty() {
+        0
+    } else if findings.is_empty() {
+        remaining
+    } else {
+        (remaining * 2 / 5).max(800).min(remaining)
+    };
+    let findings_budget = remaining.saturating_sub(ev_budget);
+
+    if !findings.is_empty() && findings_budget > 80 {
+        let mut f_block = String::from(
+            "\n### 已确认结论（本执行优先；数字通过 finding/claim 引用，详情用 af_context_read）\n",
+        );
+        let mut omitted = 0usize;
+        for finding in &findings {
+            let metrics = finding["metrics"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .take(4)
+                .collect::<Vec<_>>()
+                .join(", ");
+            let line = if metrics.is_empty() {
+                format!(
+                    "- {} · {} · {}：{}\n",
+                    finding["findingId"].as_str().unwrap_or(""),
+                    finding["key"].as_str().unwrap_or(""),
+                    clip_text(finding["title"].as_str().unwrap_or(""), 40),
+                    clip_text(finding["statement"].as_str().unwrap_or(""), 90),
+                )
+            } else {
+                format!(
+                    "- {} · {} · {} [{}]\n",
+                    finding["findingId"].as_str().unwrap_or(""),
+                    finding["key"].as_str().unwrap_or(""),
+                    clip_text(finding["title"].as_str().unwrap_or(""), 45),
+                    clip_text(&metrics, 100),
+                )
+            };
+            if f_block.chars().count() + line.chars().count() + 40 > findings_budget {
+                omitted += 1;
+                continue;
+            }
+            f_block.push_str(&line);
+        }
+        if omitted > 0 {
+            f_block.push_str(&format!(
+                "- （其余 {omitted} 条已确认结论请用 af_context_read(section=findings) 读取）\n"
+            ));
+        }
+        out.push_str(&f_block);
+    }
+    if !recent_ev.is_empty() && ev_budget > 80 {
+        let mut e_block = String::from(
+            "\n### 本执行已抓取原文摘录（尚未入库的事实勿遗忘，可直接引用 evidenceId 登记 finding）\n",
+        );
+        let mut omitted = 0usize;
+        for ev in &recent_ev {
+            let loc = ev["line"]
+                .as_i64()
+                .map(|l| format!(" L{l}"))
+                .unwrap_or_default();
+            let line = format!(
+                "- {} [{}级 {}{}] {}\n",
+                ev["evidenceId"].as_str().unwrap_or(""),
+                ev["authority"].as_str().unwrap_or(""),
+                ev["source"].as_str().unwrap_or(""),
+                loc,
+                clip_text(ev["quote"].as_str().unwrap_or(""), 100),
+            );
+            if e_block.chars().count() + line.chars().count() + 40 > ev_budget {
+                omitted += 1;
+                continue;
+            }
+            e_block.push_str(&line);
+        }
+        if omitted > 0 {
+            e_block.push_str(&format!("- （本执行另有 {omitted} 条已抓取摘录）\n"));
+        }
+        out.push_str(&e_block);
+    }
+    out.push_str(&next_block);
+    out.push_str(footer);
     clip_text(&out, max_chars)
 }
 
@@ -4276,7 +4475,7 @@ fn apply_revision_plan(
         for node_id in &affected_list {
             let results = get_all_json(
                 &tx.tx,
-                "SELECT id, execution_id, finding_refs FROM execution_results WHERE task_id=? AND plan_node_id=? AND review_state IN ('PENDING','ACCEPTED','VERIFIED')",
+                "SELECT id, execution_id, finding_refs FROM execution_results WHERE task_id=? AND plan_node_id=? AND review_state IN ('PENDING','ACCEPTED','VERIFIED','REWORK')",
                 params![task_id, node_id],
             )?;
             for result in results {
@@ -4477,11 +4676,17 @@ pub fn apply_requirement(
         bail!("content is required");
     }
     let outcome = apply_requirement_plan(state, &id.task_id, content, requested)?;
+    let hint = if requested.is_empty() {
+        "全局需求已更新，请调用 af_plan 重新声明受影响节点的范围、依据、输入、依赖和验收标准，再委派执行。"
+    } else {
+        "局部需求已更新：未受影响节点的契约与完成状态已保留。调用 af_plan 时只需提交受影响节点的定义（或对未受影响节点传 keepExisting=true），服务端会自动保留并合并未受影响节点。"
+    };
     Ok(json!({
         "planVersion": outcome.plan_version,
         "requirementVersion": outcome.requirement_version,
         "affectedNodes": outcome.affected,
         "roles": outcome.roles,
+        "hint": hint,
     }))
 }
 
@@ -5892,12 +6097,165 @@ fn tool_plan(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value>
     if id.role != "main" {
         bail!("af_plan is main-only");
     }
-    let nodes = args["nodes"].as_array().cloned().unwrap_or_default();
-    if nodes.is_empty() {
+    let raw_nodes = args["nodes"].as_array().cloned().unwrap_or_default();
+    if raw_nodes.is_empty() {
         bail!("nodes required");
     }
-    // Validate the graph before persisting anything: duplicate ids, unknown or
-    // self dependencies and cycles would otherwise surface only at delegation.
+    let effective = state
+        .scenarios
+        .for_task(&id.task_id)
+        .map_err(|e| anyhow!(e.message))?
+        .ok_or_else(|| anyhow!("task scenario definition missing"))?;
+    let requirement = state.db.requirement_version(&id.task_id)?;
+    // Load the previous contract before rebuilding specs. Main-agent replans
+    // often repeat the same stable node ids while omitting moduleId, and after
+    // a partial requirement change only affected nodes lose their task_specs:
+    // unaffected locked nodes can be inherited verbatim (either via explicit
+    // keepExisting=true or by omitting them when partial pending specs exist).
+    let (previous_specs, previous_nodes, previous_node_rows) = {
+        let conn = state.db.read_conn();
+        let previous_version = crate::task_contract::current_plan_version(&conn, &id.task_id);
+        if previous_version <= 0 {
+            (
+                std::collections::BTreeMap::new(),
+                std::collections::BTreeMap::new(),
+                Vec::new(),
+            )
+        } else {
+            let rows = get_all_json(
+                &conn,
+                "SELECT * FROM task_specs WHERE task_id=? AND plan_version=?",
+                params![id.task_id, previous_version],
+            )?;
+            let mut contracts = std::collections::BTreeMap::new();
+            for row in rows {
+                let parsed = crate::task_contract::spec_from_row_public(&row)?;
+                contracts.insert(parsed.node_id.clone(), parsed);
+            }
+            let rows = get_all_json(
+                &conn,
+                "SELECT node_id,title,assignee,status,deps,execution_id FROM plan_nodes WHERE task_id=? AND plan_version=? ORDER BY rowid",
+                params![id.task_id, previous_version],
+            )?;
+            let mut by_node = std::collections::BTreeMap::new();
+            for row in &rows {
+                by_node.insert(
+                    row["node_id"].as_str().unwrap_or("").to_string(),
+                    (
+                        row["status"].as_str().unwrap_or("").to_string(),
+                        row["execution_id"].as_str().map(str::to_string),
+                    ),
+                );
+            }
+            (contracts, by_node, rows)
+        }
+    };
+    let mut seen_input_ids = std::collections::BTreeSet::new();
+    for node in &raw_nodes {
+        let node_id = node["nodeId"].as_str().unwrap_or("").trim();
+        if node_id.is_empty() {
+            bail!("计划节点缺少 nodeId");
+        }
+        if !seen_input_ids.insert(node_id.to_string()) {
+            bail!("计划节点 {} 重复", node_id);
+        }
+    }
+    let has_pending_spec_nodes = !previous_specs.is_empty()
+        && previous_node_rows.iter().any(|row| {
+            let nid = row["node_id"].as_str().unwrap_or("");
+            !previous_specs.contains_key(nid)
+        });
+    let mut nodes: Vec<Value> = Vec::new();
+    let mut preserved_specs: std::collections::BTreeMap<String, crate::task_contract::TaskSpec> =
+        std::collections::BTreeMap::new();
+    let mut preserved_ids = std::collections::BTreeSet::new();
+    let keep_node_json = |row: &Value, spec: &crate::task_contract::TaskSpec| -> Value {
+        let deps: Value = row["deps"]
+            .as_str()
+            .and_then(|s| serde_json::from_str(s).ok())
+            .unwrap_or_else(|| json!([]));
+        let mut obj = json!({
+            "nodeId": spec.node_id,
+            "title": row["title"].as_str().unwrap_or(&spec.node_id),
+            "assignee": spec.assignee,
+            "deps": deps,
+            "keepExisting": true,
+        });
+        if let Some(module_id) = &spec.module_id {
+            obj["moduleId"] = json!(module_id);
+        }
+        obj
+    };
+    // When a partial requirement change left unaffected nodes with frozen specs
+    // and cleared only affected nodes' specs, auto-inherit omitted unaffected
+    // nodes in their original order so the caller does not have to re-dictate
+    // locked contracts (which would drift digests or hit TASK_SCOPE_LOCKED).
+    if has_pending_spec_nodes {
+        for row in &previous_node_rows {
+            let nid = row["node_id"].as_str().unwrap_or("");
+            if !seen_input_ids.contains(nid) {
+                if let Some(prev_spec) = previous_specs.get(nid) {
+                    let mut inherited = prev_spec.clone();
+                    inherited.requirement_version = requirement;
+                    inherited.basis["requirementVersion"] = json!(requirement);
+                    nodes.push(keep_node_json(row, &inherited));
+                    preserved_specs.insert(nid.to_string(), inherited);
+                    preserved_ids.insert(nid.to_string());
+                }
+            }
+        }
+    }
+    for mut node in raw_nodes {
+        let node_id = node["nodeId"].as_str().unwrap_or("").trim().to_string();
+        if node["keepExisting"].as_bool() == Some(true) {
+            let Some(prev_spec) = previous_specs.get(&node_id) else {
+                bail!(
+                    "节点 {} 没有可沿用的当前契约，不能设置 keepExisting=true；请完整声明该节点的范围、依据、输入、依赖和验收标准",
+                    node_id
+                );
+            };
+            let row = previous_node_rows
+                .iter()
+                .find(|r| r["node_id"].as_str() == Some(node_id.as_str()));
+            let mut inherited = prev_spec.clone();
+            inherited.requirement_version = requirement;
+            inherited.basis["requirementVersion"] = json!(requirement);
+            let node_json = if let Some(row) = row {
+                keep_node_json(row, &inherited)
+            } else {
+                let mut obj = json!({
+                    "nodeId": inherited.node_id,
+                    "title": node["title"].as_str().unwrap_or(&inherited.node_id),
+                    "assignee": inherited.assignee,
+                    "deps": inherited.basis["deps"].clone(),
+                    "keepExisting": true,
+                });
+                if let Some(module_id) = &inherited.module_id {
+                    obj["moduleId"] = json!(module_id);
+                }
+                obj
+            };
+            nodes.push(node_json);
+            preserved_specs.insert(node_id.clone(), inherited);
+            preserved_ids.insert(node_id);
+            continue;
+        }
+        let omitted_module = node
+            .as_object()
+            .is_some_and(|object| !object.contains_key("moduleId"));
+        if omitted_module {
+            if let Some(module_id) = previous_specs
+                .get(&node_id)
+                .and_then(|previous| previous.module_id.as_deref())
+            {
+                node["moduleId"] = json!(module_id);
+            }
+        }
+        nodes.push(node);
+    }
+    // Validate the merged graph before persisting anything: duplicate ids,
+    // unknown or self dependencies and cycles would otherwise surface only at
+    // delegation.
     let mut node_ids = std::collections::BTreeSet::new();
     for node in &nodes {
         let node_id = node["nodeId"].as_str().unwrap_or("").trim();
@@ -5963,71 +6321,13 @@ fn tool_plan(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value>
             bail!("计划依赖存在循环，涉及节点 {}", node_id);
         }
     }
-    let effective = state
-        .scenarios
-        .for_task(&id.task_id)
-        .map_err(|e| anyhow!(e.message))?
-        .ok_or_else(|| anyhow!("task scenario definition missing"))?;
-    let requirement = state.db.requirement_version(&id.task_id)?;
-    // Load the previous contract before rebuilding specs. Main-agent replans
-    // often repeat the same stable node ids while omitting moduleId. In that
-    // case the frozen module binding is part of the node's existing contract
-    // and must be carried forward; otherwise a valid report plan silently
-    // becomes a module-less plan that can never be assembled.
-    let (previous_specs, previous_nodes) = {
-        let conn = state.db.read_conn();
-        let previous_version = crate::task_contract::current_plan_version(&conn, &id.task_id);
-        if previous_version <= 0 {
-            (
-                std::collections::BTreeMap::new(),
-                std::collections::BTreeMap::new(),
-            )
-        } else {
-            let rows = get_all_json(
-                &conn,
-                "SELECT * FROM task_specs WHERE task_id=? AND plan_version=?",
-                params![id.task_id, previous_version],
-            )?;
-            let mut contracts = std::collections::BTreeMap::new();
-            for row in rows {
-                let parsed = crate::task_contract::spec_from_row_public(&row)?;
-                contracts.insert(parsed.node_id.clone(), parsed);
-            }
-            let rows = get_all_json(
-                &conn,
-                "SELECT node_id,status,execution_id FROM plan_nodes WHERE task_id=? AND plan_version=?",
-                params![id.task_id, previous_version],
-            )?;
-            let mut by_node = std::collections::BTreeMap::new();
-            for row in rows {
-                by_node.insert(
-                    row["node_id"].as_str().unwrap_or("").to_string(),
-                    (
-                        row["status"].as_str().unwrap_or("").to_string(),
-                        row["execution_id"].as_str().map(str::to_string),
-                    ),
-                );
-            }
-            (contracts, by_node)
-        }
-    };
-    let mut nodes = nodes;
-    for node in &mut nodes {
-        let node_id = node["nodeId"].as_str().unwrap_or("");
-        let omitted_module = node
-            .as_object()
-            .is_some_and(|object| !object.contains_key("moduleId"));
-        if omitted_module {
-            if let Some(module_id) = previous_specs
-                .get(node_id)
-                .and_then(|previous| previous.module_id.as_deref())
-            {
-                node["moduleId"] = json!(module_id);
-            }
-        }
-    }
     let mut specs = Vec::new();
     for node in &nodes {
+        let node_id = node["nodeId"].as_str().unwrap_or("");
+        if let Some(inherited) = preserved_specs.get(node_id) {
+            specs.push(inherited.clone());
+            continue;
+        }
         if node.get("moduleIds").is_some() {
             bail!("节点 {} 当前只支持一个 moduleId；承担多个模块时请拆分节点，各自绑定标准与依赖", node["nodeId"]);
         }
@@ -6113,6 +6413,9 @@ fn tool_plan(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value>
         }
     }
     for spec in &mut specs {
+        if preserved_ids.contains(&spec.node_id) {
+            continue;
+        }
         spec.basis["deliveryScope"] = json!(delivery_scope);
         spec.basis["scopeReason"] = json!(scope_reason);
         // Protocol negotiation keeps old clients/contracts readable. The shipped
@@ -7738,14 +8041,43 @@ fn context_read_payload(state: &AppState, id: &ExecIdentity, args: &Value) -> Re
         out.insert("materials".into(), json!(page));
     }
     if want_results {
-        let sql = with_role("SELECT id, execution_id, plan_node_id, version, delivery_mode, review_state, summary, unresolved FROM execution_results WHERE task_id=? AND review_state IN ('ACCEPTED','VERIFIED')");
-        let rows = state.db.read(|c| {
-            get_all_json(
-                c,
-                &format!("{sql} ORDER BY created_at LIMIT {limit} OFFSET {offset}"),
-                params![task_id],
-            )
-        })?;
+        let sql = with_role("SELECT id, execution_id, plan_node_id, version, delivery_mode, review_state, requirement_version, task_contract_id, created_at, summary, unresolved FROM execution_results WHERE task_id=? AND review_state IN ('ACCEPTED','VERIFIED')");
+        let (rows, current_req_ver, latest_user_msg_id, latest_user_msg_at, current_contracts) =
+            state.db.read(|c| {
+                let rows = get_all_json(
+                    c,
+                    &format!("{sql} ORDER BY created_at DESC LIMIT {limit} OFFSET {offset}"),
+                    params![task_id],
+                )?;
+                let req_ver: i64 = c.query_row(
+                    "SELECT requirement_version FROM tasks WHERE id=?",
+                    params![task_id],
+                    |r| r.get(0),
+                )?;
+                let latest_msg = get_json(
+                    c,
+                    "SELECT id, created_at FROM messages WHERE task_id=? AND sender='user' ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                    params![task_id],
+                )?;
+                let msg_id = latest_msg
+                    .as_ref()
+                    .and_then(|m| m["id"].as_str().map(str::to_string));
+                let msg_at = latest_msg
+                    .as_ref()
+                    .and_then(|m| m["created_at"].as_str().map(str::to_string));
+                let specs = get_all_json(
+                    c,
+                    "SELECT node_id, contract_id FROM task_specs WHERE task_id=? AND plan_version=(SELECT plan_version FROM tasks WHERE id=?)",
+                    params![task_id, task_id],
+                )?;
+                let mut map = std::collections::BTreeMap::new();
+                for s in specs {
+                    if let (Some(n), Some(cid)) = (s["node_id"].as_str(), s["contract_id"].as_str()) {
+                        map.insert(n.to_string(), cid.to_string());
+                    }
+                }
+                Ok((rows, req_ver, msg_id, msg_at, map))
+            })?;
         let items: Vec<Value> = rows
             .into_iter()
             .map(|r| {
@@ -7754,6 +8086,19 @@ fn context_read_payload(state: &AppState, id: &ExecIdentity, args: &Value) -> Re
                     .and_then(|s| serde_json::from_str::<Vec<Value>>(s).ok())
                     .map(|v| v.len())
                     .unwrap_or(0);
+                let res_req = r["requirement_version"].as_i64().unwrap_or(0);
+                let node_id = r["plan_node_id"].as_str().unwrap_or("");
+                let contract_id = r["task_contract_id"].as_str().unwrap_or("");
+                let created_at = r["created_at"].as_str().unwrap_or("");
+                let matches_current_contract = !node_id.is_empty()
+                    && current_contracts
+                        .get(node_id)
+                        .is_some_and(|cur| cur == contract_id);
+                let after_latest_msg = latest_user_msg_at
+                    .as_deref()
+                    .is_none_or(|ts| created_at >= ts);
+                let is_current_goal = matches_current_contract
+                    || (res_req == current_req_ver && after_latest_msg);
                 json!({
                     "id": r["id"],
                     "executionId": r["execution_id"],
@@ -7761,6 +8106,10 @@ fn context_read_payload(state: &AppState, id: &ExecIdentity, args: &Value) -> Re
                     "version": r["version"],
                     "deliveryMode": r["delivery_mode"],
                     "reviewState": r["review_state"],
+                    "requirementVersion": res_req,
+                    "isCurrentGoal": is_current_goal,
+                    "currentGoalMessageId": if is_current_goal { json!(latest_user_msg_id) } else { Value::Null },
+                    "createdAt": r["created_at"],
                     "summary": clip_text(r["summary"].as_str().unwrap_or(""), 300),
                     "unresolvedCount": unresolved,
                 })
@@ -9052,7 +9401,22 @@ fn commit_finding_with_calculation(
     })?;
     }
 
-    let guidance: Vec<String> = verdicts
+    let required_missing_ids: std::collections::BTreeSet<&str> = required_missing
+        .iter()
+        .map(|v| v.rule_id.as_str())
+        .collect();
+    // Keep the full verdict set in findings/audit_events, but omit unrelated
+    // non-required `not_evaluable` noise from the tool reply so every
+    // af_calculate call does not bloat the model context window by ~4-5KB.
+    let reply_verdicts: Vec<_> = verdicts
+        .iter()
+        .filter(|v| {
+            v.verdict == "fail"
+                || v.verdict == "pass"
+                || (v.verdict == "not_evaluable" && required_missing_ids.contains(v.rule_id.as_str()))
+        })
+        .collect();
+    let guidance: Vec<String> = reply_verdicts
         .iter()
         .filter(|v| v.verdict == "fail" || v.verdict == "not_evaluable")
         .map(|v| {
@@ -9073,7 +9437,7 @@ fn commit_finding_with_calculation(
         "decision": decision,
         "evidenceCount": evidence.len(),
         "claims": claims.len(),
-        "verdicts": verdicts.iter().filter(|v|v.verdict!="not_applicable").collect::<Vec<_>>(),
+        "verdicts": reply_verdicts,
         "calculationFailures": calculation_failed.iter().map(|v| &v.rule_id).collect::<Vec<_>>(),
         "policyHits": policy_hits.iter().map(|v| &v.rule_id).collect::<Vec<_>>(),
         "unverifiable": required_missing.iter().map(|v| &v.rule_id).collect::<Vec<_>>(),
@@ -17835,9 +18199,49 @@ mod finding_gate_tests {
         let override_reserve = &settings["compaction"]["modelOverrides"][key]["reserveTokens"];
         let expected = i64::from(state.settings.compaction_reserve_tokens(
             profile["contextWindow"].as_u64().unwrap() as u32,
-            profile["maxTokens"].as_u64().unwrap() as u32,
+            state.settings.target_output_tokens(Some(&profile)),
         ));
         assert_eq!(override_reserve.as_i64().unwrap(), expected);
+        // A 32k/64k maxTokens model must still cap routine compaction reserve
+        // target at 16,384 so a 128k window does not thrash at ~81k.
+        let large_profile = json!({"provider":"deepseek","name":"deepseek-flash","contextWindow":128000,"maxTokens":32768});
+        let target = state.settings.target_output_tokens(Some(&large_profile));
+        assert_eq!(target, 16_384);
+        let large_reserve = state.settings.compaction_reserve_tokens(128_000, target);
+        assert!(
+            large_reserve <= 33_000 && 128_000 - large_reserve >= 95_000,
+            "128k/32k model should compact around 96k, not 81k: reserve={large_reserve}"
+        );
+        assert_eq!(settings["compaction"]["keepRecentTokens"], 8_000);
+    }
+
+    #[test]
+    fn checkpoint_preserves_own_recent_evidence_and_drops_stale_results() {
+        let (state, identity) = setup();
+        state.db.write(|tx| {
+            tx.tx.execute("INSERT INTO executions (id,task_id,session_id,plan_node_id,role,status,run_state,cleanup_state,generation,allowed_tools,created_at,updated_at) VALUES (?,'t_ckpt_ev','sess_ckpt','n-ops','operations-analyst','ACTIVE','RUNNING','PRESENT',1,'[]',?,?)", params![identity.execution_id, now(), now()]).ok();
+            tx.tx.execute("INSERT INTO executions (id,task_id,session_id,plan_node_id,role,status,run_state,cleanup_state,generation,allowed_tools,created_at,updated_at) VALUES ('exec_ops_ev',?,'sess_ops','n-ops','operations-analyst','ACTIVE','RUNNING','PRESENT',1,'[]',?,?)", params![identity.task_id, now(), now()])?;
+            tx.tx.execute("INSERT INTO executions (id,task_id,session_id,plan_node_id,role,status,run_state,cleanup_state,generation,allowed_tools,created_at,updated_at) VALUES ('exec_other_ev',?,'sess_other','n-fin','financial-analyst','ACTIVE','RUNNING','PRESENT',1,'[]',?,?)", params![identity.task_id, now(), now()])?;
+            // Seed a stale result and an accepted result.
+            tx.tx.execute("INSERT INTO execution_results (id,task_id,execution_id,plan_node_id,version,requirement_version,summary,findings,artifact_refs,evidence_refs,unresolved,review_state,created_at) VALUES ('res_stale_ckpt',?,'exec_other_ev','n-fin',1,1,'作废历史摘要不应占用检查点空间','[]','[]','[]','[]','STALE',?)", params![identity.task_id, now()])?;
+            tx.tx.execute("INSERT INTO execution_results (id,task_id,execution_id,plan_node_id,version,requirement_version,summary,findings,artifact_refs,evidence_refs,unresolved,review_state,created_at) VALUES ('res_active_ckpt',?,'exec_other_ev','n-fin',2,1,'有效已验收财务摘要','[]','[]','[]','[]','ACCEPTED',?)", params![identity.task_id, now()])?;
+            // Seed A-grade evidence fetched by exec_ops_ev vs another execution exec_other_ev.
+            tx.tx.execute("INSERT INTO artifacts (id,task_id,kind,name,created_at) VALUES ('art_pdf_ckpt',?,'web_source','1225238488.PDF',?)", params![identity.task_id, now()])?;
+            tx.tx.execute("INSERT INTO artifact_versions (id,artifact_id,task_id,version,kind,name,blob_digest,mime,size,meta,created_at) VALUES ('artv_pdf_ckpt','art_pdf_ckpt',?,1,'web_source','1225238488.PDF','dg','text/plain',100,'{}',?)", params![identity.task_id, now()])?;
+            tx.tx.execute("INSERT INTO evidence (id,task_id,material_version_id,locator,quote,digest,authority,created_at) VALUES ('ev_own_util',?,'artv_pdf_ckpt','{\"line\":1988}','2025 年逆变器的产能利用率为 88.95%，储能电池产能利用率为 65.99%。','d1','A',?)", params![identity.task_id, now()])?;
+            tx.tx.execute("INSERT INTO evidence (id,task_id,material_version_id,locator,quote,digest,authority,created_at) VALUES ('ev_other_secret',?,'artv_pdf_ckpt','{\"line\":100}','其他执行抓取的不应混入当前执行摘要','d2','A',?)", params![identity.task_id, now()])?;
+            tx.tx.execute("INSERT INTO tool_calls (id,task_id,execution_id,tool_name,args,state,result,created_at,completed_at) VALUES ('tc_own_fetch',?,'exec_ops_ev','af.web_fetch','{}','COMPLETED',?,?,?)", params![identity.task_id, json!({"evidence":[{"evidenceId":"ev_own_util"}]}).to_string(), now(), now()])?;
+            tx.tx.execute("INSERT INTO tool_calls (id,task_id,execution_id,tool_name,args,state,result,created_at,completed_at) VALUES ('tc_other_fetch',?,'exec_other_ev','af.web_fetch','{}','COMPLETED',?,?,?)", params![identity.task_id, json!({"evidence":[{"evidenceId":"ev_other_secret"}]}).to_string(), now(), now()])?;
+            Ok(())
+        }).unwrap();
+        let snap = checkpoint_snapshot(&state, &identity.task_id, "exec_ops_ev").unwrap();
+        let summary = render_checkpoint(&snap, 8_000);
+        assert!(summary.contains("ev_own_util"), "own fetched evidence missing: {summary}");
+        assert!(summary.contains("88.95%"), "own fetched quote missing: {summary}");
+        assert!(!summary.contains("ev_other_secret"), "must not leak another execution's evidence");
+        assert!(!summary.contains("res_stale_ckpt"), "stale results must not bloat checkpoint");
+        assert!(summary.contains("res_active_ckpt"), "active result should remain visible");
+        assert!(summary.chars().count() <= 8_000);
     }
 
     #[test]

@@ -344,10 +344,10 @@ fn default_retry_backoff() -> u64 {
     90
 }
 fn default_keep_recent() -> u32 {
-    20_000
+    8_000
 }
 fn default_checkpoint_chars() -> usize {
-    12_000
+    8_000
 }
 
 impl Default for RecoveryConfig {
