@@ -352,6 +352,30 @@ fn full_credit_build_enters_execution_with_all_eight_module_contracts() {
 }
 
 #[test]
+fn full_plan_reports_all_missing_dependency_edges_before_persisting() {
+    let (state, id) = credit_setup();
+    let effective = state.scenarios.current_effective().unwrap().unwrap();
+    let modules = &effective.build_report.as_ref().unwrap().retained_modules;
+    let nodes: Vec<Value> = modules.iter().map(|m| json!({
+        "nodeId":m.id,"title":m.title,"moduleId":m.id,"assignee":m.roles[0],"deps":m.depends_on.iter().take(1).collect::<Vec<_>>(),
+        "ownerBasis":if m.roles[0]=="main" {"no-specialist"} else {"specialist"},
+        "decisionReason":"按完整报告冻结要求分工"
+    })).collect();
+    let error = tool_plan(&state, &id, &json!({"nodes":nodes})).unwrap_err().to_string();
+    assert!(error.contains("PLAN_DEPENDENCIES_INCOMPLETE"), "{error}");
+    let mut edges = 0;
+    for module in modules {
+        for dependency in module.depends_on.iter().skip(1) {
+            edges += 1;
+            assert!(error.contains(&format!("节点 {} 必须声明对模块 {} 的依赖", module.id, dependency)), "{error}");
+        }
+    }
+    assert!(edges > 1);
+    let count:i64 = state.db.read_conn().query_row("SELECT COUNT(*) FROM task_specs WHERE task_id=?", params![id.task_id], |r|r.get(0)).unwrap();
+    assert_eq!(count,0);
+}
+
+#[test]
 fn full_credit_plan_rejects_prose_only_missing_module_before_persisting() {
     let (state, id) = credit_setup();
     let effective = state.scenarios.current_effective().unwrap().unwrap();

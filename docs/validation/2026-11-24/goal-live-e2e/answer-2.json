@@ -1,0 +1,218 @@
+{
+  "task": {
+    "contextVersion": 0,
+    "contractFlow": "contract",
+    "createdAt": "2026-11-24T17:03:52.463Z",
+    "deliveryFlow": "module",
+    "deliveryFlowSource": "frozen_build",
+    "goal": "隆基绿能的核心业务是什么呀？",
+    "id": "task_5bb4dcab6409",
+    "ownerId": "user_9e6797c18194",
+    "planVersion": 3,
+    "requirementVersion": 1,
+    "scenarioId": "bank-credit-research",
+    "scenarioRevisionId": "rev_34fec2336347e618",
+    "status": "DELIVERED",
+    "stopEpoch": 0,
+    "title": "隆基绿能｜目标完成与连续对话实测",
+    "updatedAt": "2026-11-24T17:22:02.131Z"
+  },
+  "completion": {
+    "artifactVersionId": null,
+    "blockers": [],
+    "deliverableId": "dlv_a598b7837925",
+    "deliveryFlow": "module",
+    "deliveryFlowSource": "frozen_build",
+    "form": "answer",
+    "state": "DELIVERED",
+    "taskStatus": "DELIVERED",
+    "title": "与隆基绿能业务相似的可比上市公司"
+  },
+  "deliverables": [
+    {
+      "artifactVersionId": null,
+      "content": {
+        "note": null,
+        "text": "隆基绿能（隆基绿能科技股份有限公司，上交所 A 股上市）的核心业务是光伏，走垂直一体化路线：以单晶硅片、单晶电池、单晶组件为主要产品，向下游提供集中式与分布式光伏电站解决方案，并延伸至建筑光伏一体化（BIPV）、绿氢装备，近期通过并购切入储能系统。\n\n一、业务定位（年报原文口径）\n年报称公司「主要从事单晶硅片、电池组件、绿氢装备等产品的研发、生产、销售，并提供分布式光伏电站、地面光伏电站、建筑光伏一体化等多元场景解决方案」，并称正从太阳能科技公司向以光伏为主体的绿色能源系统解决方案提供商转型，业务遍布全球多个国家和地区。\n\n二、主要产品线\n单晶硅棒（拉晶，主要自用）→ 单晶硅片（泰睿系列，支撑 BC、TOPCon、HJT 等电池路线）→ 单晶电池片（HPBC 电池，主要自用）→ 单晶组件（Hi-MO 系列，含防积灰、耐盐雾、抗风沙等场景化矩阵）；此外为集中式与分布式电站提供解决方案，并布局 BIPV 组件与彩色光伏建材、碱性水电解槽绿氢装备、储能系统解决方案。年报称单晶硅片累计出货量全球第一、组件累计出货量稳居全球前二。\n\n三、收入结构（最新已披露年度，合并口径，人民币元）\n- 组件及电池：599.2038亿元，占合并营业收入 85.1782%\n- 硅片及硅棒：65.3986亿元，占 9.2966%\n- 电站业务：21.4446亿元，占 3.0484%\n- 其他：17.4235亿元，占 2.4768%\n四板块合计等于同期合并营业收入 703.4705亿元，分母为同一合并口径。可见核心业务收入高度集中于「组件及电池」，硅片及硅棒次之，电站业务与其他合计不足一成。\n\n四、口径提示与缺口\n1. 硅棒、电池片「主要为自用」，分产品收入只反映对外销售部分，不能据此推断其产能或产量规模。\n2. 绿氢装备、储能系统、BIPV 虽在年报「主要产品」中列示，但分产品收入表未单列对应收入与占比，属「未单独披露」，本次未作估算。\n3. 数据来源：巨潮资讯网披露的隆基绿能最新年度报告（含公司股票简况、报告期内业务与主要产品、主营业务分产品情况等章节），合并口径；此后公告与季度数据未纳入本次核对。\n\n本答复仅回答核心业务构成，未包含财务比率、同业排名或授信结论。"
+      },
+      "createdAt": "2026-11-24T17:08:00.680Z",
+      "createdByExecutionId": "exec_1016cb4a18e8",
+      "deliveredAt": "2026-11-24T17:08:00.680Z",
+      "digest": "8b840eaa56a60eac75328b6ef5898d7ba87b6f8f9b604eaf4efe84ae230c8b82",
+      "form": "answer",
+      "id": "dlv_830f3b5592d8",
+      "limited": false,
+      "resultRefs": [
+        {
+          "candidateDigest": "a2e9cb07332aa9eb79001381ee1475389757def4be8c270a4338a2a0ba525928",
+          "candidateSchema": "af.candidate.v2",
+          "claimCount": 12,
+          "contentDigest": "f70d14ffe4a6bfb6989c9c40583c29cf947d641655a12cd43e4ce05e2e82c8c2",
+          "contractId": "ct_8d48e08267d0ff88619e",
+          "deliveryMode": "DELEGATED",
+          "evidenceCount": 3,
+          "evidenceIds": [
+            "ev_20f3ec212310",
+            "ev_74763938b380",
+            "ev_e844e3170dbe"
+          ],
+          "executionId": "exec_656b2e5c5846",
+          "findingIds": [
+            "find_0dffa16f0059",
+            "find_2930a2a01e30",
+            "find_a3e583980fb6",
+            "find_df442ce99c39"
+          ],
+          "limitedReason": null,
+          "nodeId": "core-business",
+          "resultId": "res_438f059b2bfe",
+          "reviewPolicy": "semantic-v1",
+          "reviewState": "ACCEPTED",
+          "revisionOf": null,
+          "standardDigest": "f73c3ee7ef26c2f236666f2b6a17823cc0f9ccf85b60e838f3e8c6923feb12de",
+          "title": "回答隆基绿能（601012.SH）核心业务是什么：1) 主营业务定位与主要产品线（单晶硅片、电池组件、光伏电站/解决方案、氢能等是否仍为主要板块）；2) 最新已披露年度的分产品/分行业收入构成与占比；3) 说明数据披露期间、合并口径及来源定位（年报页码/URL）；4) 明确指出无公开依据的部分标注缺失，不得编造。不做财务比率复算、行业判断或授信结论。",
+          "version": 1
+        }
+      ],
+      "reviewReason": null,
+      "revisionOf": null,
+      "snapshot": {
+        "adopted": [
+          {
+            "candidateDigest": "a2e9cb07332aa9eb79001381ee1475389757def4be8c270a4338a2a0ba525928",
+            "candidateSchema": "af.candidate.v2",
+            "claimCount": 12,
+            "contentDigest": "f70d14ffe4a6bfb6989c9c40583c29cf947d641655a12cd43e4ce05e2e82c8c2",
+            "contractId": "ct_8d48e08267d0ff88619e",
+            "deliveryMode": "DELEGATED",
+            "evidenceCount": 3,
+            "evidenceIds": [
+              "ev_20f3ec212310",
+              "ev_74763938b380",
+              "ev_e844e3170dbe"
+            ],
+            "executionId": "exec_656b2e5c5846",
+            "findingIds": [
+              "find_0dffa16f0059",
+              "find_2930a2a01e30",
+              "find_a3e583980fb6",
+              "find_df442ce99c39"
+            ],
+            "limitedReason": null,
+            "nodeId": "core-business",
+            "resultId": "res_438f059b2bfe",
+            "reviewPolicy": "semantic-v1",
+            "reviewState": "ACCEPTED",
+            "revisionOf": null,
+            "standardDigest": "f73c3ee7ef26c2f236666f2b6a17823cc0f9ccf85b60e838f3e8c6923feb12de",
+            "title": "回答隆基绿能（601012.SH）核心业务是什么：1) 主营业务定位与主要产品线（单晶硅片、电池组件、光伏电站/解决方案、氢能等是否仍为主要板块）；2) 最新已披露年度的分产品/分行业收入构成与占比；3) 说明数据披露期间、合并口径及来源定位（年报页码/URL）；4) 明确指出无公开依据的部分标注缺失，不得编造。不做财务比率复算、行业判断或授信结论。",
+            "version": 1
+          }
+        ],
+        "conflicts": [],
+        "form": "answer",
+        "limited": false,
+        "limitedReasons": [],
+        "planVersion": 1,
+        "receipt": null,
+        "references": [],
+        "requirementVersion": 1,
+        "scenario": {
+          "digest": "34fec2336347e6186e21084a719dac55126a994ef5a27b88da0753e849c2d317",
+          "revisionId": "rev_34fec2336347e618",
+          "templateDigest": "c4164d9dd130eb6651f2c1737818a26cbe91dc56fc14813af099e103dbcf0d57"
+        },
+        "sourceMessageId": "msg_0f2b671c9bec"
+      },
+      "status": "DELIVERED",
+      "supersededBy": null,
+      "title": "隆基绿能核心业务构成（基于最新年度报告）"
+    },
+    {
+      "artifactVersionId": null,
+      "content": {
+        "note": null,
+        "text": "隆基绿能的核心业务是单晶硅棒/硅片—单晶电池片—单晶组件的垂直一体化制造，终端产品以组件为主，另有电站与光伏解决方案业务（按其 2025 年年度报告核定的合并口径，组件及电池为第一大收入来源，硅片及硅棒次之）。\n\n以\"硅片（硅棒）／电池／组件制造至少一个环节为主营、且拥有自有产能\"为基准，与隆基业务相似的 A 股上市公司可分四层：\n\n1. 一体化多环节（硅棒/硅片—电池—组件贯通，模式最接近隆基）：晶澳科技、东方日升、晶科能源、天合光能、阿特斯。\n2. 硅片为主：TCL中环、双良节能。\n3. 电池或组件单一环节为主：爱旭股份、钧达股份（钧达只做电池，无硅片与组件）。\n4. 多环节但无硅片（硅料—电池—组件）：通威股份——与隆基在电池、组件两端直接竞争，差别在硅片环节。\n\n未列入主名单的非同类主业：逆变器、光伏胶膜与玻璃等辅材、单晶炉等专用设备、跟踪支架、电站投资运营——它们与隆基只是客户相同、产业链相邻，收入驱动因素也不同步。\n\n说明：名单仅按各公司年报披露的\"主要业务/主要产品\"环节相似度分层，未做财务复算、估值比较或授信结论；证券代码、上市地、年报章节依据与来源等级见所附同业名单。协鑫集成、亿晶光电等其他组件环节公司本轮未逐一取证，属待补充，不否认其可比性。"
+      },
+      "createdAt": "2026-11-24T17:22:00.397Z",
+      "createdByExecutionId": "exec_1016cb4a18e8",
+      "deliveredAt": "2026-11-24T17:22:00.397Z",
+      "digest": "511111a169a21558a2650bc11685bfc7967978f2e39f07d6ad9babe86ea3efdd",
+      "form": "answer",
+      "id": "dlv_a598b7837925",
+      "limited": false,
+      "resultRefs": [
+        {
+          "candidateDigest": "7da6e95f3cf7124eb73c1e0567a4bf9b223fcc7bfcb20b0f8cb11ed4e0d00aeb",
+          "candidateSchema": "af.candidate.v2",
+          "claimCount": 0,
+          "contentDigest": "1bf0179662525307cf89188600cad708e70b446773df4da369a162ea2f368ca5",
+          "contractId": "ct_164383b65a772d19354b",
+          "deliveryMode": "DELEGATED",
+          "evidenceCount": 1,
+          "evidenceIds": [
+            "ev_20f3ec212310"
+          ],
+          "executionId": "exec_c5789e6acbd0",
+          "findingIds": [],
+          "limitedReason": null,
+          "nodeId": "peer-listing",
+          "resultId": "res_f6bc6fbb8155",
+          "reviewPolicy": "semantic-v1",
+          "reviewState": "ACCEPTED",
+          "revisionOf": "res_f52cc86b17ee",
+          "standardDigest": "2f91098518f2e86412bfd7f5cd93b962ac51a464c8a2697cc70b2f3113a3a623",
+          "title": "以已验收的隆基核心业务口径为基准（光伏垂直一体化：单晶硅片/硅棒、单晶电池片、单晶组件为主，另有电站与光伏解决方案业务），识别并列出与其主营业务相似的 A 股/港股等公开市场上市公司，按业务相似度分层：(1) 硅片+电池+组件一体化或主产业链多环节；(2) 纯组件/电池为主；(3) 硅片为主。每家公司给出证券简称、上市地、证券代码、主营与隆基重叠的具体环节、相似性依据。对仅从事辅材/设备/逆变器/支架/电站运营等非同类主业的公司，如列出必须单列并说明差异，不得混入主名单。不要求财务复算、估值比较、评分或授信建议。",
+          "version": 1
+        }
+      ],
+      "reviewReason": null,
+      "revisionOf": null,
+      "snapshot": {
+        "adopted": [
+          {
+            "candidateDigest": "7da6e95f3cf7124eb73c1e0567a4bf9b223fcc7bfcb20b0f8cb11ed4e0d00aeb",
+            "candidateSchema": "af.candidate.v2",
+            "claimCount": 0,
+            "contentDigest": "1bf0179662525307cf89188600cad708e70b446773df4da369a162ea2f368ca5",
+            "contractId": "ct_164383b65a772d19354b",
+            "deliveryMode": "DELEGATED",
+            "evidenceCount": 1,
+            "evidenceIds": [
+              "ev_20f3ec212310"
+            ],
+            "executionId": "exec_c5789e6acbd0",
+            "findingIds": [],
+            "limitedReason": null,
+            "nodeId": "peer-listing",
+            "resultId": "res_f6bc6fbb8155",
+            "reviewPolicy": "semantic-v1",
+            "reviewState": "ACCEPTED",
+            "revisionOf": "res_f52cc86b17ee",
+            "standardDigest": "2f91098518f2e86412bfd7f5cd93b962ac51a464c8a2697cc70b2f3113a3a623",
+            "title": "以已验收的隆基核心业务口径为基准（光伏垂直一体化：单晶硅片/硅棒、单晶电池片、单晶组件为主，另有电站与光伏解决方案业务），识别并列出与其主营业务相似的 A 股/港股等公开市场上市公司，按业务相似度分层：(1) 硅片+电池+组件一体化或主产业链多环节；(2) 纯组件/电池为主；(3) 硅片为主。每家公司给出证券简称、上市地、证券代码、主营与隆基重叠的具体环节、相似性依据。对仅从事辅材/设备/逆变器/支架/电站运营等非同类主业的公司，如列出必须单列并说明差异，不得混入主名单。不要求财务复算、估值比较、评分或授信建议。",
+            "version": 1
+          }
+        ],
+        "conflicts": [],
+        "form": "answer",
+        "limited": false,
+        "limitedReasons": [],
+        "planVersion": 3,
+        "receipt": null,
+        "references": [],
+        "requirementVersion": 1,
+        "scenario": {
+          "digest": "34fec2336347e6186e21084a719dac55126a994ef5a27b88da0753e849c2d317",
+          "revisionId": "rev_34fec2336347e618",
+          "templateDigest": "c4164d9dd130eb6651f2c1737818a26cbe91dc56fc14813af099e103dbcf0d57"
+        },
+        "sourceMessageId": "msg_0b993c6aa9f5"
+      },
+      "status": "DELIVERED",
+      "supersededBy": null,
+      "title": "与隆基绿能业务相似的可比上市公司"
+    }
+  ],
+  "pageErrors": []
+}

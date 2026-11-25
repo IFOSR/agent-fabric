@@ -151,6 +151,7 @@ export interface Snapshot {
       deps: string[];
       executionId: string | null;
       spec?: null | TaskSpec;
+      reviewReason?: string | null;
     }>;
   };
   executions: Array<{
@@ -288,7 +289,7 @@ export interface Snapshot {
   }>;
   deliverables: Deliverable[];
   completion: {
-    state: 'IN_PROGRESS' | 'AWAITING_USER_REVIEW' | 'DELIVERED' | 'NEEDS_REVIEW';
+    state: 'IN_PROGRESS' | 'AWAITING_USER_REVIEW' | 'DELIVERED' | 'NEEDS_REVIEW' | 'STOPPED' | 'STOPPING';
     deliverableId: string | null;
     form?: string;
     title?: string;

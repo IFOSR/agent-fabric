@@ -264,3 +264,5 @@ export const readScenarioSource = (id: string, offset = 0, maxChars = 6000) =>
   api<{ sourceId: string; name: string; offset: number; totalChars: number; nextOffset: number | null; text: string }>(
     `/api/scenario/sources/${encodeURIComponent(id)}?offset=${offset}&maxChars=${maxChars}`,
   );
+
+export const resumeStoppedTask = (taskId: string) => api(`/api/tasks/${taskId}/resume`, { method: 'POST' });

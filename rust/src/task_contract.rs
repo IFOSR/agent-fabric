@@ -1345,6 +1345,7 @@ pub fn validate_review(
                 "expectedChange": item["expectedChange"].as_str().unwrap_or("").trim(),
                 "keep": item["keep"].as_str().unwrap_or("").trim(),
                 "editTargets": item["editTargets"].clone(),
+                "checks": item["checks"].clone(),
             }));
         }
         Ok((Vec::new(), normalised))

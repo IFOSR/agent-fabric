@@ -581,7 +581,7 @@ textarea.input { resize: vertical; }
 }
 .composer-dock textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .composer-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.composer-actions .btn.primary { margin-left: auto; }
+.composer-actions .composer-submit { margin-left: auto; min-width: 64px; }
 .composer-banner { border-radius: 8px; padding: 7px 10px; }
 
 .tab-scroll { flex: 1; overflow-y: auto; min-height: 0; background: #f5f6f8; }

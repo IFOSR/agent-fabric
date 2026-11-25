@@ -280,11 +280,12 @@ pub fn build_task_view_for_scope(
     )?;
     let plan = if let Some(plan_row) = &plan_row {
         let version = plan_row["version"].as_i64().unwrap_or(0);
-        let nodes = get_all_json(
+        let mut nodes = get_all_json(
             &conn,
             "SELECT * FROM plan_nodes WHERE task_id=? AND plan_version=? ORDER BY rowid",
             rusqlite::params![task_id, version],
         )?;
+        crate::real::project_current_node_states(&conn, task_id, &mut nodes)?;
         let spec_rows = if chat {
             Vec::new()
         } else {
@@ -325,6 +326,7 @@ pub fn build_task_view_for_scope(
                 "title": n["title"],
                 "assignee": n["assignee"],
                 "status": n["status"],
+                "reviewReason": n["reviewReason"],
                 "deps": parse_json(n.get("deps").and_then(Value::as_str).unwrap_or("[]"), json!([])),
                 "executionId": n["execution_id"],
                 "requirementVersion": n["requirement_version"],
@@ -769,7 +771,7 @@ pub fn build_task_view_for_scope(
     )? }
     .into_iter()
     .map(|m| {
-        json!({
+        let mut message = json!({
             "id": m["id"],
             "ordinal": m["ordinal"],
             "streamState": m["stream_state"],
@@ -780,7 +782,9 @@ pub fn build_task_view_for_scope(
             "thinking": m["thinking"],
             "createdAt": m["created_at"],
             "executionId": m["execution_id"],
-        })
+        });
+        crate::answer_presentation::project_message(&conn, task_id, &mut message);
+        message
     })
     .collect::<Vec<_>>();
 
@@ -1294,18 +1298,21 @@ pub fn build_task_view_for_scope(
         })
     })
     .collect::<Vec<_>>();
-    let latest_delivery = deliverables
+    let relevant_delivery_ids: std::collections::BTreeSet<String> = crate::real::goal_completion::relevant_deliveries(&conn, task_id)?
+        .iter().filter_map(|r| r["id"].as_str().map(str::to_owned)).collect();
+    let current_deliverables: Vec<&Value> = deliverables.iter().filter(|r| r["id"].as_str().is_some_and(|id| relevant_delivery_ids.contains(id))).collect();
+    let latest_delivery = current_deliverables
         .iter()
         .rev()
         .find(|row| row["status"].as_str() == Some("NEEDS_REVIEW"))
         .or_else(|| {
-            deliverables
+            current_deliverables
                 .iter()
                 .rev()
                 .find(|row| row["status"].as_str() == Some("READY"))
         })
         .or_else(|| {
-            deliverables
+            current_deliverables
                 .iter()
                 .rev()
                 .find(|row| row["status"].as_str() != Some("SUPERSEDED"))
@@ -1330,33 +1337,39 @@ pub fn build_task_view_for_scope(
     for node in crate::real::pending_required_nodes(&conn, task_id)? {
         blockers.push(json!({"code":"MODULE_INCOMPLETE","nodeId":node["node_id"],"title":node["title"],"detail":node["status"]}));
     }
-    if let Some(modules) = frozen
-        .get("buildReport")
-        .and_then(|report| report.get("retainedModules"))
-        .and_then(Value::as_array)
-    {
-        let planned: std::collections::BTreeSet<String> = get_all_json(
-            &conn,
-            "SELECT module_id FROM task_specs WHERE task_id=? AND plan_version=(SELECT plan_version FROM tasks WHERE id=?) AND module_id IS NOT NULL",
-            rusqlite::params![task_id, task_id],
-        )?
-        .into_iter()
-        .filter_map(|row| row["module_id"].as_str().map(str::to_string))
-        .collect();
-        for module in modules {
-            let module_id = module["id"].as_str().unwrap_or("");
-            if !planned.contains(module_id) {
-                blockers.push(json!({
-                    "code":"MODULE_NOT_PLANNED",
-                    "moduleId":module_id,
-                    "sectionKey":module["sectionKey"],
-                    "detail":"构建必需模块尚未规划节点"
-                }));
+    if plan_row.is_some() && !crate::real::scoped_work::focused_plan(&conn, task_id)? {
+        if let Some(modules) = frozen
+            .get("buildReport")
+            .and_then(|report| report.get("retainedModules"))
+            .and_then(Value::as_array)
+        {
+            let cancelled = crate::real::cancelled_module_ids(&conn, task_id)?;
+            let planned: std::collections::BTreeSet<String> = get_all_json(
+                &conn,
+                "SELECT module_id FROM task_specs WHERE task_id=? AND plan_version=(SELECT plan_version FROM tasks WHERE id=?) AND module_id IS NOT NULL",
+                rusqlite::params![task_id, task_id],
+            )?
+            .into_iter()
+            .filter_map(|row| row["module_id"].as_str().map(str::to_string))
+            .collect();
+            for module in modules {
+                let module_id = module["id"].as_str().unwrap_or("");
+                if cancelled.contains(module_id) {
+                    continue;
+                }
+                if !planned.contains(module_id) {
+                    blockers.push(json!({
+                        "code":"MODULE_NOT_PLANNED",
+                        "moduleId":module_id,
+                        "sectionKey":module["sectionKey"],
+                        "detail":"构建必需模块尚未规划节点"
+                    }));
+                }
             }
         }
     }
     let pending_results: i64 = conn.query_row(
-        "SELECT COUNT(*) FROM execution_results WHERE task_id=? AND review_state='PENDING'",
+        "SELECT COUNT(*) FROM execution_results r JOIN tasks t ON t.id=r.task_id WHERE r.task_id=? AND r.review_state='PENDING' AND (r.plan_node_id IS NULL OR EXISTS(SELECT 1 FROM plan_nodes n WHERE n.task_id=t.id AND n.plan_version=t.plan_version AND n.node_id=r.plan_node_id AND n.execution_id=r.execution_id AND n.status NOT IN ('CANCELLED','STALE')))",
         rusqlite::params![task_id],
         |row| row.get(0),
     )?;
@@ -1405,6 +1418,9 @@ pub fn build_task_view_for_scope(
                 "detail":row["reviewReason"],
             }));
         }
+    }
+    if matches!(task["status"].as_str(), Some("STOPPED" | "STOPPING")) {
+        completion["state"] = task["status"].clone();
     }
     completion["blockers"] = json!(blockers);
     completion["deliveryFlow"] = json!(task["delivery_flow"]);

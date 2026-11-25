@@ -4,6 +4,7 @@ type Node = NonNullable<Snapshot['plan']>['nodes'][number];
 
 /** Historical completion remains in the audit trail; applicability is current. */
 export function dependencyReview(snap: Pick<Snapshot, 'plan' | 'results'>, node: Node): string | null {
+  if (node.reviewReason) return '已有结果的依据或前置分析已更新，需要局部复核。历史成果已保留。';
   if (node.status !== 'DONE') return null;
   const nodes = new Map(snap.plan?.nodes.map(item => [item.nodeId, item]));
   const resultFor = (item: Node) => [...snap.results].reverse().find(result =>

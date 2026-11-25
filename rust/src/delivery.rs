@@ -755,7 +755,34 @@ fn normalize_amount(value: f64, unit: &str) -> f64 {
 /// different values for the same metric/period/scope/entity are a business
 /// conflict: assembly must return it to the responsible modules.
 pub fn claim_conflicts(adopted: &[(String, Vec<Value>)]) -> Vec<Value> {
-    let mut groups: BTreeMap<(String, String, String, String), Vec<(String, Value)>> =
+    claim_conflicts_with_assumptions(adopted, &BTreeMap::new())
+}
+
+/// Only server-registered assumption evidence can distinguish scenarios. Labels
+/// supplied in result text cannot suppress a factual conflict. Base observations
+/// stay in the factual group; derived outputs inherit their assumption inputs.
+pub fn claim_conflicts_with_assumptions(
+    adopted: &[(String, Vec<Value>)],
+    assumptions: &BTreeMap<String, Value>,
+) -> Vec<Value> {
+    fn context(claim: &Value, assumptions: &BTreeMap<String, Value>, depth: usize) -> std::collections::BTreeSet<String> {
+        let mut keys = std::collections::BTreeSet::new();
+        if depth > 32 { return keys; }
+        if let Some(declared) = claim["evidenceId"].as_str().and_then(|id| assumptions.get(id)) {
+            let fields = ["metric", "value", "unit", "entity", "period", "scope", "sourcePeriod"];
+            if fields.iter().all(|field| if *field == "value" {
+                claim[*field].as_f64() == declared[*field].as_f64()
+            } else { claim[*field] == declared[*field] }) {
+                let identity: BTreeMap<_, _> = fields.iter().map(|field| (*field, declared[*field].clone())).collect();
+                keys.insert(serde_json::to_string(&identity).unwrap());
+            }
+        }
+        for input in claim["derivation"]["inputs"].as_object().into_iter().flat_map(|inputs| inputs.values()) {
+            keys.extend(context(input, assumptions, depth + 1));
+        }
+        keys
+    }
+    let mut groups: BTreeMap<(String, String, String, String, Vec<String>), Vec<(String, Value)>> =
         BTreeMap::new();
     for (result_id, claims) in adopted {
         for claim in claims {
@@ -767,6 +794,7 @@ pub fn claim_conflicts(adopted: &[(String, Vec<Value>)]) -> Vec<Value> {
                 claim["period"].as_str().unwrap_or("").to_string(),
                 claim["scope"].as_str().unwrap_or("").to_string(),
                 claim["entity"].as_str().unwrap_or("").to_string(),
+                context(claim, assumptions, 0).into_iter().collect(),
             );
             groups
                 .entry(key)
@@ -775,7 +803,7 @@ pub fn claim_conflicts(adopted: &[(String, Vec<Value>)]) -> Vec<Value> {
         }
     }
     let mut conflicts = Vec::new();
-    for ((metric, period, scope, entity), values) in groups {
+    for ((metric, period, scope, entity, scenario), values) in groups {
         let distinct: std::collections::BTreeSet<String> = values
             .iter()
             .map(|(_, claim)| {
@@ -795,7 +823,15 @@ pub fn claim_conflicts(adopted: &[(String, Vec<Value>)]) -> Vec<Value> {
                 "period": period,
                 "scope": scope,
                 "entity": entity,
-                "values": values.iter().map(|(id, value)| json!({"resultId": id, "value": value["value"], "unit": value["unit"]})).collect::<Vec<_>>(),
+                "scenarioAssumptions": scenario,
+                "values": values.iter().map(|(id, value)| {
+                    let mut entry = json!({"resultId": id, "value": value["value"], "unit": value["unit"]});
+                    if let Some(finding_id) = value["_reportFindingId"].as_str() {
+                        entry["findingId"] = json!(finding_id);
+                        entry["standardIds"] = value["_reviewStandardIds"].clone();
+                    }
+                    entry
+                }).collect::<Vec<_>>(),
             }));
         }
     }
@@ -974,6 +1010,37 @@ mod tests {
         assert_eq!(conflicts.len(), 1);
         assert_eq!(conflicts[0]["metric"], "m");
         assert_eq!(conflicts[0]["values"].as_array().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn distinct_registered_scenarios_coexist_but_same_scenario_conflicts_remain() {
+        let base = json!({"metric":"sales","period":"2025","scope":"segment","entity":"company","unit":"cny","value":1000});
+        let assumption = |id: &str, value: f64| json!({"metric":"change","period":"2025","scope":"segment","entity":"company","unit":"ratio","value":value,"evidenceId":id});
+        let a = assumption("a", 0.01);
+        let b = assumption("b", 0.02);
+        let registry = BTreeMap::from([("a".into(), a.clone()), ("b".into(), b.clone()), ("a-copy".into(), a.clone())]);
+        let output = |input: &Value, value: f64| json!({"metric":"impact","period":"2025","scope":"segment","entity":"company","unit":"cny","value":value,"derivation":{"inputs":{"R":base,"S":input}}});
+        let adopted = vec![("r1".into(), vec![base.clone(), a.clone(), output(&a, 10.0)]),
+            ("r2".into(), vec![base.clone(), b.clone(), output(&b, 20.0)])];
+        assert_eq!(claim_conflicts(&adopted).len(), 2);
+        assert!(claim_conflicts_with_assumptions(&adopted, &registry).is_empty());
+        let mut conflicting = adopted.clone();
+        conflicting.push(("bad".into(), vec![output(&a, 11.0)]));
+        assert_eq!(claim_conflicts_with_assumptions(&conflicting, &registry).len(), 1);
+        // Re-registering the identical assumption is not a new scenario.
+        let duplicate = assumption("a-copy", 0.01);
+        conflicting[2].1 = vec![output(&duplicate, 11.0)];
+        assert_eq!(claim_conflicts_with_assumptions(&conflicting, &registry).len(), 1);
+        let mut wrong_base = base.clone(); wrong_base["value"] = json!(900);
+        conflicting[2].1 = vec![wrong_base];
+        assert_eq!(claim_conflicts_with_assumptions(&conflicting, &registry).len(), 1);
+        // An arbitrary scenario label or altered registered assumption cannot
+        // turn two conflicting factual observations into separate scenarios.
+        let mut fake = base.clone(); fake["value"] = json!(900); fake["scenario"] = json!("optimistic");
+        conflicting[2].1 = vec![fake];
+        assert_eq!(claim_conflicts_with_assumptions(&conflicting, &registry).len(), 1);
+        let mut forged = a.clone(); forged["value"] = json!(0.03);
+        assert!(claim_conflicts_with_assumptions(&[("x".into(), vec![output(&forged, 30.0), output(&forged, 40.0)])], &registry).len() == 1);
     }
 
     #[test]

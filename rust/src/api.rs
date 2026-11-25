@@ -1343,9 +1343,9 @@ async fn add_message(
         )?;
         tx.tx.execute(
             "UPDATE tasks SET goal=CASE WHEN goal='' OR goal='用户将在对话中说明任务需求。' THEN ? ELSE goal END,
-                status=CASE WHEN status IN ('CREATED','NEEDS_ATTENTION') THEN 'ACTIVE' ELSE status END,
+                status=CASE WHEN status IN ('CREATED','NEEDS_ATTENTION') OR (?='main' AND status IN ('DELIVERED','REVIEWING')) THEN 'ACTIVE' ELSE status END,
                 updated_at=? WHERE id=?",
-            params![body.content, now_iso(), task_id],
+            params![body.content, target_role, now_iso(), task_id],
         )?;
         tx.audit(
             &task_id,
@@ -1598,6 +1598,16 @@ async fn stop_task(
     Ok(Json(
         json!({ "status": "STOPPED", "stoppedExecutions": stopped }),
     ))
+}
+
+async fn resume_stopped_task(
+    State(state): State<AppState>, headers: HeaderMap, Path(task_id): Path<String>,
+) -> ApiResult<Json<Value>> {
+    ensure_origin(&headers)?;
+    let user=require_user(&state,&headers)?;
+    require_task_perm(&state,&user,&task_id,"operate")?;
+    runtime::resume_stopped(&state,&task_id,&user.id).map_err(|e|ApiError::conflict("STATE_CONFLICT",e.to_string()))?;
+    Ok(Json(snapshot_for(&state,&user,&task_id)?))
 }
 
 async fn recover_task(
@@ -3538,6 +3548,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/tasks/{task_id}/stop", post(stop_task))
         .route("/api/tasks/{task_id}/recover", post(recover_task))
+        .route("/api/tasks/{task_id}/resume", post(resume_stopped_task))
         .route(
             "/api/tasks/{task_id}/executions/{execution_id}/recover",
             post(recover_execution),
@@ -3742,5 +3753,43 @@ mod task_deletion_api_tests {
         let denied_retry = delete_task(State(state.clone()),headers_for("user_outsider"),Path("task_api_delete".into())).await.unwrap_err();
         assert_eq!(denied_retry.status,StatusCode::NOT_FOUND);
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(test)]
+mod followup_goal_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn new_main_message_reopens_goal_before_planning_and_keeps_pending_review() {
+        let dir = std::env::temp_dir().join(format!("af-followup-api-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let config_path = dir.join("af.yaml");
+        std::fs::write(&config_path, format!("projectId: followup-test\ndataDir: {}\nscenario:\n  dir: {}\n", dir.display(), dir.join("no-import").display())).unwrap();
+        let config = crate::config::load_config(Some(config_path.to_str().unwrap()),None).unwrap();
+        let state = AppState::new(config).unwrap();
+        state.db.write(|tx| {
+            tx.tx.execute("INSERT INTO tasks(id,title,goal,owner_id,status,scenario_id,scenario_snapshot_id,created_at,updated_at) VALUES ('followup','followup','original goal','user_manager','DELIVERED','s','s','now','now')", [])?;
+            for permission in ["view","operate"] {
+                tx.tx.execute("INSERT INTO task_access VALUES ('followup','user_manager',?)",params![permission])?;
+            }
+            tx.tx.execute("INSERT INTO executions(id,task_id,session_id,role,status,run_state,cleanup_state,created_at,updated_at) VALUES ('main','followup','s','main','ACTIVE','IDLE','PRESENT','now','now')", [])?;
+            // An unresolved review must survive the new goal. It also prevents
+            // this API regression from starting an external model process.
+            tx.tx.execute("INSERT INTO human_requests(id,task_id,execution_id,kind,status,title,body,expires_at,meta,created_at) VALUES ('review','followup','main','checkpoint','PENDING','review','review','future','{\"checkpointId\":\"review\"}','now')", [])?;
+            Ok(())
+        }).unwrap();
+        let mut headers = HeaderMap::new();
+        headers.insert(header::COOKIE,format!("af_session={}",create_session_token(&state.config,"user_manager")).parse().unwrap());
+        for status in ["DELIVERED", "REVIEWING"] {
+            state.db.write(|tx| {tx.tx.execute("UPDATE tasks SET status=? WHERE id='followup'",params![status])?;Ok(())}).unwrap();
+            let _ = add_message(State(state.clone()),headers.clone(),Path("followup".into()),Json(MessageInput {content:"新的用户问题".into(),client_message_id:None,target_role:None})).await.unwrap();
+            assert_eq!(state.db.get_task("followup").unwrap().unwrap()["status"], "ACTIVE");
+            assert_eq!(state.db.read_conn().query_row("SELECT status FROM human_requests WHERE id='review'",[],|r|r.get::<_,String>(0)).unwrap(), "PENDING");
+        }
+        state.db.write(|tx| {tx.tx.execute("UPDATE tasks SET status='STOPPED' WHERE id='followup'",[])?;Ok(())}).unwrap();
+        let error = add_message(State(state.clone()),headers,Path("followup".into()),Json(MessageInput {content:"不能恢复已停止任务".into(),client_message_id:None,target_role:None})).await.unwrap_err();
+        assert_eq!(error.status,StatusCode::CONFLICT);
+        assert_eq!(state.db.get_task("followup").unwrap().unwrap()["status"], "STOPPED");
     }
 }

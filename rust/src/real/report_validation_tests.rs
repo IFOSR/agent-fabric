@@ -1507,11 +1507,11 @@ fn late_acceptance_of_old_result_is_not_mistaken_for_consumption() {
         })
         .unwrap();
     assert_eq!(
-        report_validation::unconsumed_results(&state, &id.task_id).unwrap(),
+        goal_completion::unconsumed_results(&state, &id.task_id).unwrap(),
         vec!["old_result"]
     );
     tool_report_render(&state, &id, &args).unwrap();
-    assert!(report_validation::unconsumed_results(&state, &id.task_id)
+    assert!(goal_completion::unconsumed_results(&state, &id.task_id)
         .unwrap()
         .is_empty());
 }

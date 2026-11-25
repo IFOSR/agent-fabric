@@ -1,0 +1,62 @@
+{
+  "taskId": "task_9ed19efef68d",
+  "createdAt": "2026-11-24T15:07:48.677Z",
+  "actions": [
+    {
+      "at": "2026-11-24T15:07:49.127Z",
+      "type": "message",
+      "text": "隆基绿能的核心业务是什么呀？"
+    },
+    {
+      "type": "navigate_and_refresh",
+      "at": "2026-11-24T15:09:07.638Z"
+    },
+    {
+      "type": "answer_completed",
+      "count": 1,
+      "at": "2026-11-24T15:12:54.399Z",
+      "cursor": 1156,
+      "deliveryIds": [
+        "dlv_1b38e8783f7e"
+      ]
+    },
+    {
+      "type": "answer_completed",
+      "count": 1,
+      "at": "2026-11-24T15:15:27.653Z",
+      "cursor": 1156,
+      "deliveryIds": [
+        "dlv_1b38e8783f7e"
+      ]
+    },
+    {
+      "at": "2026-11-24T15:15:30.080Z",
+      "type": "message",
+      "text": "和它类似业务的上市公司有哪些呀？"
+    },
+    {
+      "type": "answer_completed",
+      "count": 2,
+      "at": "2026-11-24T15:25:23.679Z",
+      "cursor": 1899,
+      "deliveryIds": [
+        "dlv_1b38e8783f7e",
+        "dlv_f3a92a8788bf"
+      ]
+    },
+    {
+      "at": "2026-11-24T15:26:59.634Z",
+      "type": "message",
+      "text": "请生成隆基绿能的信用分析报告。"
+    },
+    {
+      "type": "tabs_mobile",
+      "at": "2026-11-24T15:48:50.206Z",
+      "pageErrors": []
+    },
+    {
+      "type": "stop",
+      "at": "2026-11-24T16:57:38.372Z"
+    }
+  ]
+}

@@ -117,6 +117,22 @@ fn module_document_requires_every_build_module_even_if_plan_marks_internal() {
 }
 
 #[tokio::test]
+async fn document_section_references_select_results_without_a_redundant_top_level_list() {
+    let (state,id)=setup("food-cold-chain","section_result_adoption");
+    main_execution(&state,&id);
+    let module=w5_food_module(&state,&id);
+    let sections=json!([{"title":"冷链评价","resultIds":[module["resultId"]]}]);
+    assert!(tool_deliver(&state,&id,&json!({"form":"document","resultIds":[],"sections":sections})).is_err(),
+        "an explicit empty adoption list must not be silently expanded");
+    assert!(tool_deliver(&state,&id,&json!({"form":"document","sections":[{"title":"错误引用","resultIds":["missing_result"]}]})).is_err());
+    let delivery=tool_deliver(&state,&id,&json!({"form":"document","title":"冷链评价","sections":sections})).unwrap();
+    assert_eq!(delivery["status"],"READY");
+    let row=get_json(&state.db.read_conn(),"SELECT result_refs FROM deliverables WHERE id=?",params![delivery["deliverableId"].as_str().unwrap()]).unwrap().unwrap();
+    let refs:Value=serde_json::from_str(row["result_refs"].as_str().unwrap()).unwrap();
+    assert_eq!(refs[0]["resultId"],module["resultId"]);
+}
+
+#[tokio::test]
 async fn assembly_stage_blocks_new_business_tools_and_allows_final_export() {
     let (state, id) = setup("food-cold-chain", "w5_stage");
     main_execution(&state, &id);
@@ -543,14 +559,14 @@ fn build_contract_allowing_answer_accepts_adopted_module_without_forcing_a_repor
 }
 
 #[test]
-fn snapshot_lists_required_modules_that_are_not_planned_yet() {
+fn snapshot_does_not_assume_full_report_before_user_goal_is_planned() {
     let (state, id) = setup("credit-build-validation", "w5_unplanned");
     let snap = crate::snapshot::build_snapshot(&state.db, &id.task_id, "user_test", vec![]).unwrap();
-    assert!(snap["completion"]["blockers"]
+    assert!(!snap["completion"]["blockers"]
         .as_array()
         .unwrap()
         .iter()
-        .any(|blocker| blocker["code"] == "MODULE_NOT_PLANNED" && blocker["moduleId"] == "liquidity"));
+        .any(|blocker| blocker["code"] == "MODULE_NOT_PLANNED"));
 }
 
 #[test]
@@ -2433,4 +2449,17 @@ fn pending_budget_quiesces_active_executions() {
         })
         .unwrap();
     assert_eq!(events, 1);
+}
+
+#[test]
+fn explicit_resume_ready_document_preserves_report_and_waits_for_user() {
+    let (state,id)=setup("food-cold-chain","resume-ready-report");
+    main_execution(&state,&id);
+    let module=w5_food_module(&state,&id);
+    let doc=tool_deliver(&state,&id,&json!({"form":"document","title":"冷链验收报告","resultIds":[module["resultId"]]})).unwrap();
+    crate::runtime::mark_stopped(&state,&id.task_id).unwrap();
+    assert_eq!(crate::runtime::prepare_stopped_resume(&state,&id.task_id,"owner").unwrap(),"REVIEWING");
+    verify_delivery_artifact(&state,&id.task_id,doc["artifactVersionId"].as_str().unwrap()).unwrap();
+    let count:i64=state.db.read_conn().query_row("SELECT COUNT(*) FROM deliverables WHERE task_id=?",params![id.task_id],|r|r.get(0)).unwrap();
+    assert_eq!(count,1);
 }

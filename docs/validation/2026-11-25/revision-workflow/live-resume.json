@@ -1,0 +1,25 @@
+{
+  "implementationDigest": "sha256:834d276e9e20839a3f4a5fe48f44ea76edb293a86a3656110255d235e8476f4b",
+  "status": "REVIEWING",
+  "before": {
+    "status": "STOPPED",
+    "execution_results": 33,
+    "result_reviews": 33,
+    "deliverables": 3,
+    "executions": 34,
+    "maxAuditSeq": 32256
+  },
+  "after": {
+    "execution_results": 33,
+    "result_reviews": 33,
+    "deliverables": 3,
+    "executions": 35
+  },
+  "eventsAfterContinue": [
+    {
+      "type": "task.user_resumed",
+      "occurred_at": "2026-11-25T03:42:51.605Z"
+    }
+  ],
+  "checkedAt": "2026-11-25T03:49:50.646Z"
+}

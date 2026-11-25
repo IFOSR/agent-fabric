@@ -871,7 +871,7 @@ export function ExecutionList({ snap }: { snap: Snapshot }) {
             <div className="exec-head">
               <span className="exec-role">{roleLabel(execution.role)}</span>
               <span className={`pill tone-${display.tone}`}>{display.label}</span>
-              <span className="hint">gen {execution.generation}</span>
+              <span className="hint">角色执行 {execution.generation}</span>
             </div>
             <div className="exec-meta mono">{short(execution.id, 18)}</div>
             <div className="hint">{display.detail}</div>
@@ -1129,6 +1129,8 @@ const DELIVERY_STATUS_LABEL: Record<string, string> = {
 const COMPLETION_LABEL: Record<string, string> = {
   IN_PROGRESS: '尚未交付',
   AWAITING_USER_REVIEW: '等待用户确认交付',
+  STOPPED: '任务已停止',
+  STOPPING: '正在停止',
   DELIVERED: '已交付',
   NEEDS_REVIEW: '交付需要复核',
 };
@@ -1584,7 +1586,7 @@ export function auditSummary(event: Snapshot['audit'][number], roleOverride?: st
         tone: 'neutral',
       };
     case 'execution.created':
-      return { title: '启动专业执行', detail: `${role}${p.generation ? ` · 第 ${p.generation} 代` : ''}${p.goal ? ` · ${clip(p.goal, 100)}` : ''}`, tone: 'neutral' };
+      return { title: '启动专业执行', detail: `${role}${p.generation ? ` · 该角色第 ${p.generation} 次执行` : ''}${p.goal ? ` · ${clip(p.goal, 100)}` : ''}`, tone: 'neutral' };
     case 'execution.started':
       return { title: '执行启动', detail: role, tone: 'neutral' };
     case 'execution.running':

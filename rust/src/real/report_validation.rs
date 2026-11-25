@@ -1146,17 +1146,6 @@ pub(super) fn validation_decision_request(
 }
 
 /// Accepted result IDs, not creation timestamps, prove report consumption.
-pub(super) fn unconsumed_results(state: &AppState, task_id: &str) -> Result<Vec<String>> {
-    state.db.read(|c| {
-        let report=get_json(c,"SELECT meta FROM artifact_versions WHERE task_id=? AND kind='report' AND json_extract(meta,'$.requirementVersion')=(SELECT requirement_version FROM tasks WHERE id=?) ORDER BY created_at DESC,rowid DESC LIMIT 1",params![task_id,task_id])?;
-        let consumed:Value=report.and_then(|r|serde_json::from_str::<Value>(r["meta"].as_str()?).ok()).unwrap_or_default();
-        Ok(get_all_json(c,"SELECT id FROM execution_results WHERE task_id=? AND requirement_version=(SELECT requirement_version FROM tasks WHERE id=?) AND review_state='ACCEPTED' ORDER BY id",params![task_id,task_id])?.into_iter().filter_map(|r| {
-            let id=r["id"].as_str()?;
-            if consumed["acceptedResultIds"].as_array().is_some_and(|ids|ids.iter().any(|v|v==id)) {None} else {Some(id.to_string())}
-        }).collect())
-    })
-}
-
 /// The existing supervisor retries only a changed saved candidate. Validation
 /// has no publication side effects, and publication still rechecks the digest.
 pub(super) fn compensate(state: &AppState, id: &ExecIdentity) -> Result<bool> {

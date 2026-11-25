@@ -421,6 +421,13 @@ pub fn answer_request_side_effects(
         .and_then(Value::as_str)
         .and_then(|s| serde_json::from_str(s).ok())
         .unwrap_or_else(|| json!({}));
+    let chose_revision_stop = ["value", "decision"].iter().any(|key|
+        matches!(answer[*key].as_str(), Some("先停止，检查修改要求" | "先停止")))
+        || answer["selected"].as_array().is_some_and(|values| values.iter().any(|v| v.as_str()==Some("先停止，检查修改要求")));
+    if meta.get("revisionContractId").is_some() && chose_revision_stop {
+        mark_stopped(state,task_id)?;
+        return Ok(());
+    }
     if let Some(fact_key) = meta.get("factKey").and_then(Value::as_str) {
         let value = answer
             .get("value")
@@ -446,6 +453,7 @@ pub fn answer_request_side_effects(
 }
 
 pub fn mark_stopped(state: &AppState, task_id: &str) -> Result<Vec<String>> {
+    let _lifecycle=state.real.lifecycle.lock().unwrap_or_else(|e|e.into_inner());
     crate::real::stop_task(state, task_id);
     let now = now_iso();
     let execs = state.db.read(|c| {
@@ -898,11 +906,54 @@ pub fn resume_main(state: &AppState, task_id: &str, prompt: &str) -> Result<()> 
             None,
             Actor::af(),
             "task.resumed",
-            json!({ "reason": "supervisor detected idle main with open plan nodes" }),
+            json!({ "reason": "supervisor rebuilding idle main for remaining current-request work" }),
         )?;
+        let main: String = tx.tx.query_row("SELECT id FROM executions WHERE task_id=? AND role='main' ORDER BY created_at DESC,rowid DESC LIMIT 1",params![task_id],|r|r.get(0))?;
+        tx.audit(task_id, Some(&main), Actor::af(), "execution.session_rebuilt",
+            json!({"role":"main","reason":"automatic recovery of remaining current-request work"}))?;
         Ok(())
     })?;
     crate::real::start_main(state, task_id, Some(prompt))
+}
+
+/// Only the authenticated user endpoint may lift STOPPED. Fresh execution
+/// identity keeps every pre-stop token revoked, including delayed callbacks.
+pub(crate) fn prepare_stopped_resume(state: &AppState, task_id: &str, user_id: &str) -> Result<String> {
+    let _lifecycle=state.real.lifecycle.lock().unwrap_or_else(|e|e.into_inner());
+    state.db.write(|tx| {
+        let changed=tx.tx.execute("UPDATE tasks SET status='ACTIVE',updated_at=? WHERE id=? AND status='STOPPED'",params![now_iso(),task_id])?;
+        if changed!=1 { return Err(anyhow!("只有已停止的任务可显式继续；请刷新当前状态")); }
+        let old=get_json(&tx.tx,"SELECT * FROM executions WHERE task_id=? AND role='main' ORDER BY created_at DESC,rowid DESC LIMIT 1",params![task_id])?.ok_or_else(||anyhow!("主执行不存在"))?;
+        let execution=new_id("exec"); let session=new_id("sess"); let at=now_iso();
+        let generation:i64=tx.tx.query_row("SELECT COALESCE(MAX(generation),0)+1 FROM executions WHERE task_id=? AND role='main'",params![task_id],|r|r.get(0))?;
+        tx.tx.execute("INSERT INTO agent_sessions(id,task_id,role,session_rel_dir,execution_id,created_at) VALUES(?,?,'main',?,?,?)",params![session,task_id,format!("sessions/{session}"),execution,at])?;
+        tx.tx.execute("INSERT INTO executions(id,task_id,session_id,role,status,run_state,cleanup_state,generation,predecessor_execution_id,allowed_tools,created_at,updated_at) VALUES(?,?,?,'main','ACTIVE','IDLE','PRESENT',?,?,?,?,?)",params![execution,task_id,session,generation,old["id"].as_str().unwrap_or(""),old["allowed_tools"].as_str().unwrap_or("[]"),at,at])?;
+        // A frozen pending submission can still be reviewed without restarting
+        // its author. Keep RELEASED so all of that author's tokens stay revoked.
+        let pending=get_all_json(&tx.tx,"SELECT e.id,e.plan_node_id,r.task_contract_id,r.standard_digest FROM executions e JOIN plan_nodes n ON n.execution_id=e.id AND n.task_id=e.task_id JOIN tasks t ON t.id=e.task_id AND t.plan_version=n.plan_version JOIN execution_results r ON r.execution_id=e.id AND r.task_id=e.task_id WHERE e.task_id=? AND e.status='STOPPED' AND r.review_state='PENDING' AND r.superseded_by IS NULL",params![task_id])?;
+        for row in pending {
+            if let Some(spec)=crate::task_contract::load_spec(&tx.tx,task_id,row["plan_node_id"].as_str().unwrap_or(""))? {
+                if crate::task_contract::contract_is_current(&spec,row["task_contract_id"].as_str().unwrap_or(""),row["standard_digest"].as_str().unwrap_or("")) {
+                    tx.tx.execute("UPDATE executions SET status='SUBMITTED',cleanup_state='RELEASED',run_state='IDLE',updated_at=? WHERE id=?",params![at,row["id"].as_str().unwrap_or("")])?;
+                    tx.audit(task_id,row["id"].as_str(),Actor::user(user_id),"execution.review_restored",json!({"reason":"继续审核冻结结果，原执行权限保持撤销"}))?;
+                }
+            }
+        }
+        // Revalidate real receipts against the current goal before scheduling
+        // anything. A ready report returns to review, an answer to delivered.
+        crate::real::revalidate_task_deliveries(&tx.tx,task_id)?;
+        let status:String=tx.tx.query_row("SELECT status FROM tasks WHERE id=?",params![task_id],|r|r.get(0))?;
+        tx.audit(task_id,Some(&execution),Actor::user(user_id),"task.user_resumed",json!({"previousExecutionId":old["id"],"executionId":execution,"status":status,"reason":"用户显式继续，复用已有成果"}))?;
+        Ok(status)
+    })
+}
+
+pub fn resume_stopped(state: &AppState, task_id: &str, user_id: &str) -> Result<()> {
+    let status=prepare_stopped_resume(state,task_id,user_id)?;
+    if status=="ACTIVE" {
+        crate::real::start_main(state,task_id,Some("【用户继续】只完成当前用户目标尚未完成的工作。先读取最新计划、待审结果、已验收成果和取消的用户问题；复用已有证据与成果，不重复取证、计算或交付。原停止前的执行保持失效；有待审结果先审核，未完成节点按原契约继续。先前取消的问题只有仍影响当前目标才重新提出。"))?;
+    }
+    Ok(())
 }
 
 pub fn recover_main(state: &AppState, task_id: &str, user_id: &str) -> Result<()> {
@@ -935,6 +986,6 @@ pub fn recover_main(state: &AppState, task_id: &str, user_id: &str) -> Result<()
         Ok(())
     })?;
     crate::real::start_main(state, task_id, Some(
-        "【AF 人工恢复】用户要求继续完成未完成的工作。复用已验收的子结果，保留领域规则和证据门禁。模块化交付任务使用 af_deliver(resultIds) 组装，禁止调用旧报告入口；样式由渲染器自动修复或改为数据表，不能为展示问题改指标名、重算业务数据或重新规划。仅依赖复核按原标准局部退回，不调用需求变更。先完成下一项必要工具调用，不重新规划已完成部分。若仅剩报告渲染，按冻结交付契约逐章调用 af_report_render(draft=true) 保存完整分析、比较表及图示，最后 useDraft=true、sections=[] 合成。每章充分解释事实、趋势、业务影响与适用边界；复用已有 findings 和已核实 claims，不重做已验收研究，也不能为避免输出上限牺牲报告深度。正文用双花括号 {{claim:<metric>}}，不足以支撑的定量分析先取证和计算；确实无法取得的业务输入在生成过程中集中询问用户，不把未闭环占位留入正式报告，不编造，不略过必答章节。调用失败则仅按具体错误修正。只有报告工具实际成功才说明已交付。",
+        "【AF 人工恢复】用户要求继续未完成的工作。先读当前用户目标、冻结验收标准和交付回执，只处理尚未完成的义务。复用已验收结果，不重复取证、计算或交付，也不重新规划已完成部分。按目标使用 af_deliver 交付答案、计算、核对结果、操作回执或文档；只有明确的旧版文档流程才用旧报告工具。模块化文档采用已验收 resultIds，按原标准组装，等待用户确认。仅依赖复核时按原标准局部退回，不调用需求变更。必要输入不可得时明确缺口及影响，需要用户决策时集中提问；调用失败只修正具体问题。",
     ))
 }

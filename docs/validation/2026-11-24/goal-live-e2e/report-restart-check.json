@@ -1,0 +1,14 @@
+{
+  "taskId": "task_5bb4dcab6409",
+  "events": [
+    {
+      "type": "execution.session_rebuilt",
+      "occurred_at": "2026-11-24T17:26:07.068Z"
+    },
+    {
+      "type": "execution.session_rebuilt",
+      "occurred_at": "2026-11-24T17:26:07.119Z"
+    }
+  ],
+  "status": "ACTIVE"
+}

@@ -19,6 +19,7 @@ import {
   sendMessage,
   stopTask,
   recoverTask,
+  resumeStoppedTask,
   uploadMaterial,
 } from './api';
 import type { Meta, ScenarioRevision, Session, Snapshot, TaskView } from './types';
@@ -79,6 +80,8 @@ export default function App() {
   const [confirmingReport, setConfirmingReport] = useState(false);
   const confirmInFlight = useRef(false);
   const [sendingMessage, setSendingMessage] = useState(false);
+  const [stoppingTaskId, setStoppingTaskId] = useState<string | null>(null);
+  const stopInFlight = useRef(new Set<string>());
   const [supersededReport, setSupersededReport] = useState<{ taskId: string; versionId: string } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
@@ -401,7 +404,7 @@ export default function App() {
       setNewTaskRevision(null);
       setTab('chat');
       await reloadSession();
-      setNotice(`任务已创建，业务场景版本 ${created.scenario?.version ?? newTaskRevision?.version ?? meta?.scenario?.version ?? ''} 已固定。请先完成范围确认，然后描述需求或上传材料。`);
+      setNotice('任务已创建，请描述需求或上传材料。');
     } catch (err: any) {
       setError(`创建任务失败：${err.message}`);
     } finally {
@@ -474,7 +477,7 @@ export default function App() {
   };
 
   const doSend = async () => {
-    if (!snap || !composer.trim() || busy || !canOperate || blockingCheckpoint) return;
+    if (!snap || !composer.trim() || busy || !canOperate || blockingCheckpoint || showStop || taskStopped) return;
     const content = composer.trim();
     setComposer('');
     setBusy(true);
@@ -502,10 +505,11 @@ export default function App() {
     setBusy(true);
     setError(null);
     try {
-      await recoverTask(resumingTaskId);
+      if (snap.task.status === 'STOPPED') await resumeStoppedTask(resumingTaskId);
+      else await recoverTask(resumingTaskId);
       scheduleRefresh(resumingTaskId);
       await reloadSession();
-      setNotice('已恢复派发，正在从中断处继续；已完成的分析会保留并复用。');
+      setNotice('已继续任务，已完成的内容会保留并复用；若已有交付，将回到相应的复核或完成状态。');
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -528,16 +532,24 @@ export default function App() {
   };
 
   const doStop = async () => {
-    if (!snap) return;
-    if (!window.confirm('停止后 AF 会取消等待、终止相关 Pi 执行并保留已完成的记录。确认停止？')) return;
-    setBusy(true);
+    if (!snap || !canStop || !showStop || taskStopping || stopInFlight.current.has(snap.task.id)) return;
+    const stoppedTaskId = snap.task.id;
+    stopInFlight.current.add(stoppedTaskId);
+    setStoppingTaskId(stoppedTaskId);
+    setError(null);
     try {
-      await stopTask(snap.task.id);
-      scheduleRefresh(snap.task.id);
+      await stopTask(stoppedTaskId);
+      detailCache.current = null;
+      setSnap(prev => prev?.task.id === stoppedTaskId
+        ? { ...prev, task: { ...prev.task, status: 'STOPPED' } } : prev);
+      scheduleRefresh(stoppedTaskId);
+      if (activeTaskRef.current === stoppedTaskId) setNotice('任务已停止，已完成的内容和记录已保留。');
+      await reloadSession();
     } catch (err: any) {
-      setError(err.message);
+      if (activeTaskRef.current === stoppedTaskId) setError(`停止失败：${err.message}。请重试。`);
     } finally {
-      setBusy(false);
+      stopInFlight.current.delete(stoppedTaskId);
+      setStoppingTaskId(current => current === stoppedTaskId ? null : current);
     }
   };
 
@@ -592,6 +604,11 @@ export default function App() {
   const tasks = visibleTasks;
   const canCreate = session.user.permissions.includes('task:create');
   const canOperate = snap?.access.permissions.includes('operate') ?? false;
+  const canStop = snap?.access.permissions.includes('stop') ?? false;
+  const taskStopped = snap?.task.status === 'STOPPED';
+  const taskStopping = Boolean(snap && (stoppingTaskId === snap.task.id || snap.task.status === 'STOPPING'));
+  const showStop = Boolean(snap && !taskStopped && (taskStopping || snap.task.status === 'ACTIVE'
+    || (snap.task.status !== 'DELIVERED' && snap.executions.some(execution => execution.runState === 'RUNNING'))));
   const deliveryBlocker = snap?.executions.find((execution) => execution.stage === 'DELIVERY_BLOCKED');
   const dispatchBlocker = snap?.executions.find((execution) => execution.stage === 'DISPATCH_BLOCKED');
   const canAnswer = snap?.access.permissions.includes('answer') ?? false;
@@ -947,6 +964,7 @@ export default function App() {
 
                 <div className="composer-dock">
                   <div className="composer">
+                    {taskStopped && <div className="hint" role="status">任务已停止，已有成果保留。{canOperate && <button className="btn" onClick={() => void doResumeTask()} disabled={busy}>{busy ? '正在继续…' : '继续任务'}</button>}</div>}
                     {blockingCheckpoint && (
                       <div className="banner info composer-banner">
                         请先完成上方「{blockingCheckpoint.title}」确认卡，再发送需求。
@@ -982,8 +1000,9 @@ export default function App() {
                         ref={composerRef}
                         value={composer}
                         rows={2}
-                        disabled={Boolean(blockingCheckpoint)}
-                        placeholder={blockingCheckpoint ? '请先处理上方待确认事项…' : '描述需求、补充要求；输入 @ 可指定子 Agent…'}
+                        disabled={Boolean(blockingCheckpoint) || taskStopped || taskStopping}
+                        placeholder={taskStopped ? '任务已停止' : blockingCheckpoint ? '请先处理上方待确认事项…'
+                          : showStop ? '任务执行中，可先编辑补充要求…' : '描述需求、补充要求；输入 @ 可指定子 Agent…'}
                         onChange={(e) => {
                           const value = e.target.value;
                           setComposer(value);
@@ -1016,8 +1035,12 @@ export default function App() {
                         上传材料
                         <input type="file" multiple hidden disabled={!canOperate} onChange={(e) => void doUpload(e.target.files)} />
                       </label>
-                      <button className="btn primary" onClick={doSend} disabled={busy || !composer.trim() || !canOperate || Boolean(blockingCheckpoint)}>
-                        发送
+                      <button type="button" className={`btn composer-submit ${showStop ? 'danger' : 'primary'}`}
+                        onClick={showStop ? doStop : doSend}
+                        disabled={showStop ? !canStop || taskStopping : busy || !composer.trim() || !canOperate || Boolean(blockingCheckpoint) || taskStopped}
+                        aria-busy={taskStopping}
+                        title={showStop ? canStop ? '停止当前任务，保留已完成的内容和记录' : '当前账号没有停止任务的权限' : undefined}>
+                        {taskStopping ? '停止中…' : showStop ? '停止' : taskStopped ? '已停止' : sendingMessage ? '发送中…' : '发送'}
                       </button>
                     </div>
                   </div>
@@ -1151,7 +1174,7 @@ function InternalAttentionStrip({
   snap,
   onOpenRun,
 }: {
-  snap: Pick<Snapshot, 'executions' | 'plan'>;
+  snap: Pick<Snapshot, 'task' | 'executions' | 'plan'>;
   onOpenRun: () => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
@@ -1159,6 +1182,7 @@ function InternalAttentionStrip({
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
+  if (['STOPPED', 'STOPPING', 'DELIVERED'].includes(snap.task.status)) return null;
   const attention = snap.executions.filter(
     (e) => e.role !== 'main' && ['AWAITING_REVIEW', 'FAILED', 'STALLED'].includes(e.stage),
   );

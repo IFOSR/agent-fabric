@@ -722,6 +722,7 @@ fn deepseek_fetch(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
     if text.chars().count() < 200 {
         bail!("deepseek fetch returned too little text");
     }
+    validate_source_text(&text)?;
     Ok(FetchedPage {
         url: url.to_string(),
         title,
@@ -958,8 +959,7 @@ pub fn fetch(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
     bail!("web fetch unavailable ({})", fallbacks.join("; "))
 }
 
-fn read_bounded(mut response: reqwest::blocking::Response, limit: usize) -> Result<Vec<u8>> {
-    use std::io::Read;
+fn read_bounded(mut response: impl std::io::Read, limit: usize) -> Result<Vec<u8>> {
     let mut buffer = Vec::new();
     let mut chunk = [0u8; 64 * 1024];
     loop {
@@ -975,6 +975,34 @@ fn read_bounded(mut response: reqwest::blocking::Response, limit: usize) -> Resu
     Ok(buffer)
 }
 
+fn decode_transport_body(bytes: Vec<u8>, encoding: &str, limit: usize) -> Result<Vec<u8>> {
+    // Some exchanges send gzip even without Accept-Encoding. Decode before
+    // charset/PDF detection, with the same cap on the expanded body.
+    if bytes.starts_with(&[0x1f, 0x8b]) || encoding.trim().eq_ignore_ascii_case("gzip") {
+        return read_bounded(flate2::read::GzDecoder::new(bytes.as_slice()), limit);
+    }
+    if !encoding.trim().is_empty() && !encoding.trim().eq_ignore_ascii_case("identity") {
+        bail!("unsupported content encoding: {}", encoding);
+    }
+    Ok(bytes)
+}
+
+pub(crate) fn validate_source_text(text: &str) -> Result<()> {
+    let count = text.chars().count();
+    let binary = text.chars().filter(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t')).count();
+    if text.starts_with('\u{1f}') || (binary > 2 && binary * 100 > count) {
+        bail!("来源返回不可读的二进制内容，未取得正文");
+    }
+    // Soft 404s often include a site's normal footer and pass the minimum
+    // length check. Restrict this check to short error pages, not reports that
+    // happen to discuss an unavailable website.
+    if count < 2000 && ["很抱歉，您访问的页面不存在", "您访问的页面不存在或已删除", "The requested URL was not found on this server", "Checking your browser before accessing"]
+        .iter().any(|marker| text.contains(marker)) {
+        bail!("来源返回错误页或访问验证页，未取得正文；请更换可访问来源");
+    }
+    Ok(())
+}
+
 /// AF's own fetcher: keeps working without a key, respects the size budget and
 /// decodes GBK/Big5 pages that naive clients mangle.
 fn fetch_http(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
@@ -982,6 +1010,9 @@ fn fetch_http(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
     let response = client.get(url).send()?;
     if !response.status().is_success() {
         bail!("fetch HTTP {}", response.status());
+    }
+    if response.headers().get("x-tengine-error").is_some_and(|v| v.to_str().unwrap_or("").contains("denied")) {
+        bail!("来源网站拒绝自动访问，未取得正文；请换用可访问的公告来源");
     }
     let final_url = response.url().to_string();
     if !is_public_url(&final_url) {
@@ -993,6 +1024,8 @@ fn fetch_http(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
         .and_then(|v| v.to_str().ok())
         .unwrap_or("")
         .to_lowercase();
+    let content_encoding = response.headers().get(reqwest::header::CONTENT_ENCODING)
+        .and_then(|v| v.to_str().ok()).unwrap_or("").to_owned();
     let is_pdf_type = content_type.contains("pdf");
     if !(is_pdf_type
         || content_type.contains("text/html")
@@ -1007,8 +1040,11 @@ fn fetch_http(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
     } else {
         opts.max_bytes
     };
-    let bytes = read_bounded(response, limit)?;
+    let bytes = decode_transport_body(read_bounded(response, limit)?, &content_encoding, limit)?;
     let is_pdf = is_pdf_type || bytes.starts_with(b"%PDF");
+    if looks_like_pdf(&final_url) && !is_pdf {
+        bail!("PDF 地址未返回 PDF 正文（可能为访问验证页），不能作为报告证据；请换用公告来源");
+    }
     if is_pdf {
         // Annual reports and exchange filings are usually PDFs, which the
         // DeepSeek Fetch API cannot return and the HTML path would mangle.
@@ -1036,6 +1072,7 @@ fn fetch_http(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
     if text.chars().count() < 200 {
         bail!("page text too short");
     }
+    validate_source_text(&text)?;
     let title = Regex::new(r"(?is)<title[^>]*>(.*?)</title>")
         .ok()
         .and_then(|re| re.captures(&raw))
@@ -1076,6 +1113,29 @@ pub fn excerpt(text: &str, query: &str, max_chars: usize) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn source_errors_are_not_readable_business_evidence() {
+        assert!(super::validate_source_text(&format!("很抱歉，您访问的页面不存在\n{}", "网站页脚".repeat(60))).is_err());
+        assert!(super::validate_source_text("\u{1f}压缩数据误解码").is_err());
+        assert!(super::validate_source_text(&format!("{}\n很抱歉，您访问的页面不存在", "报告正文引用网站错误提示。".repeat(300))).is_ok());
+        assert!(super::validate_source_text("公司主营业务为组件研发、制造和销售。\n来源：年度报告").is_ok());
+    }
+
+    #[test]
+    fn compressed_http_bodies_decode_before_text_or_pdf_and_keep_size_limit() {
+        use std::io::Write;
+        let original = "<html>公开披露资料</html>".repeat(100);
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        encoder.write_all(original.as_bytes()).unwrap();
+        let compressed = encoder.finish().unwrap();
+        for encoding in ["gzip", ""] {
+            assert_eq!(super::decode_transport_body(compressed.clone(), encoding, 10000).unwrap(), original.as_bytes());
+            assert!(super::decode_transport_body(compressed.clone(), encoding, 200).is_err());
+        }
+        assert!(super::decode_transport_body(vec![0x1f, 0x8b, 0], "gzip", 10000).is_err());
+        assert!(super::decode_transport_body(b"compressed".to_vec(), "br", 10000).is_err());
+    }
+
     use super::decode_html_bytes;
     use super::{clamp_query, parse_deepseek_results, SearchProvider};
 

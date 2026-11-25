@@ -961,6 +961,102 @@ fn invalid_basis_cannot_be_accepted() {
 }
 
 #[test]
+fn targeted_result_paging_does_not_depend_on_unrelated_section_envelope() {
+    let (state, id, result_id) = w4r_setup("targeted_paging");
+    let page = tool_context_read(&state, &id, &json!({"resultId":result_id,"contentOffset":0,"contentLimit":100})).unwrap();
+    let mut next = page["read"].clone();
+    next["section"] = json!("results");
+    let continuation = tool_context_read(&state, &id, &next).unwrap();
+    assert_eq!(page["contentPage"]["digest"], continuation["contentPage"]["digest"]);
+    assert_eq!(page["resultIdentity"], continuation["resultIdentity"]);
+    assert_eq!(page["resultIdentity"]["resultId"], result_id);
+    assert_ne!(page["resultIdentity"]["candidateDigest"], page["contentPage"]["digest"]);
+    next["contentDigest"] = json!("changed-content");
+    assert!(tool_context_read(&state, &id, &next).is_err());
+}
+
+#[test]
+fn accepted_downstream_cannot_be_reaccepted_after_upstream_revision() {
+    let (state, id) = setup("credit-build-validation", "accepted_dependency_revision");
+    main_execution(&state, &id);
+    let mut b = task_node("b"); b["deps"] = json!(["a"]); b["deliveryRequired"] = json!(true);
+    tool_plan(&state, &id, &json!({"workProtocol":"scoped-v1","deliveryScope":"focused","scopeReason":"核对两项依赖结果","nodes":[internal_node("a", &[]), b]})).unwrap();
+    seed_legacy_self_result(&state, &id, &json!({"nodeId":"a","summary":"first upstream"})).unwrap();
+    let digest = node_standard(&state, &id.task_id, "b");
+    child_execution(&state, &id.task_id, "child_b", "financial-analyst", "b", &digest);
+    let child = ExecIdentity {execution_id:"child_b".into(),role:"financial-analyst".into(),..id.clone()};
+    let mut submission = quote_submission("downstream");
+    submission["content"] = json!({"body":"downstream"});
+    let result = tool_submit_result(&state, &child, &submission).unwrap();
+    accept_standard(&state, &id, &result).unwrap();
+    assert!(pending_required_nodes(&state.db.read_conn(), &id.task_id).unwrap().is_empty());
+    assert_eq!(accept_standard(&state, &id, &result).unwrap()["already"], true);
+    seed_legacy_self_result(&state, &id, &json!({"nodeId":"a","summary":"changed upstream"})).unwrap();
+    let error = accept_standard(&state, &id, &result).unwrap_err().to_string();
+    assert!(error.contains("RESULT_REVIEW_STALE"), "{error}");
+    let error = tool_delegate(&state,&id,&json!({"nodeId":"b","role":"financial-analyst","goal":"复核依赖"})).unwrap_err().to_string();
+    assert!(error.contains("RESULT_REWORK_REQUIRED"),"{error}");
+    let error = tool_submit_result(&state,&child,&submission).unwrap_err().to_string();
+    assert!(error.contains("RESULT_REWORK_REQUIRED"),"{error}");
+    let pending = pending_required_nodes(&state.db.read_conn(), &id.task_id).unwrap();
+    assert!(pending.iter().any(|n| n["node_id"]=="b" && n["status"]=="PENDING"));
+    let progress = tool_progress_snapshot(&state, &id).unwrap();
+    assert!(progress["plan"].as_array().unwrap().iter().any(|n| n["node_id"]=="b" && n["status"]=="PENDING"));
+    tool_review_result(&state, &id, &json!({"resultId":result["resultId"],"decision":"rework","reworkItems":[{"standardId":"S","location":"dependency","issue":"upstream changed","expectedChange":"review updated dependency","editTargets":[{"path":"/body","append":true}]}]})).unwrap();
+}
+
+#[test]
+fn conflicting_candidate_findings_are_rejected_before_downstream_acceptance() {
+    let (state, id) = setup("credit-build-validation", "candidate_conflict_review");
+    main_execution(&state, &id);
+    tool_plan(&state, &id, &json!({"nodes":[task_node("n")]})).unwrap();
+    let digest = node_standard(&state, &id.task_id, "n");
+    child_execution(&state, &id.task_id, "child_conflict", "financial-analyst", "n", &digest);
+    let child = ExecIdentity {execution_id:"child_conflict".into(),role:"financial-analyst".into(),..id.clone()};
+    let misplaced = tool_submit_result(&state, &child, &json!({"findingReplacements":[{"from":"old","to":"new"}]})).unwrap_err().to_string();
+    assert!(misplaced.contains("revision.findingReplacements"));
+    let first = confirmed_metric(&state, &id.task_id, &child.execution_id, "f_old", "ev_old", "financials.metrics.current_ratio.latest");
+    let second = confirmed_metric(&state, &id.task_id, &child.execution_id, "f_new", "ev_new", "financials.metrics.current_ratio.latest");
+    state.db.write(|tx| {
+        tx.tx.execute("UPDATE findings SET claims=json_set(claims,'$[0].value',2.0) WHERE id=?", params![second])?;
+        Ok(())
+    }).unwrap();
+    let submission = tool_submit_result(&state, &child, &json!({"summary":"更正后保留了两套引用",
+        "content":{"body":"流动比率取更正值。"},"findingRefs":[first,second],
+        "standardResponses":[{"standardId":"S","status":"met","location":"正文","findingRefs":[first,second]}]})).unwrap();
+    let error = accept_standard(&state, &id, &submission).unwrap_err().to_string();
+    assert!(error.contains("RESULT_CLAIM_CONFLICT"), "{error}");
+    assert!(error.contains("f_old") && error.contains("f_new") && error.contains("standardIds"));
+    assert_eq!(w4_row(&state, submission["resultId"].as_str().unwrap())["review_state"], "PENDING");
+    tool_review_result(&state, &id, &json!({"resultId":submission["resultId"],"decision":"rework",
+        "reworkItems":[{"standardId":"S","location":"正文及引用","issue":"旧值残留","expectedChange":"采用核验后的正确口径"}]})).unwrap();
+}
+
+#[test]
+fn adoption_uses_reviewed_findings_not_linked_diagnostic_attempts() {
+    let (state, id, result_id) = w4r_setup("adoption_diagnostics");
+    let extra = confirmed_metric(&state, &id.task_id, "exec_adoption_diagnostics",
+        "f_diagnostic", "ev_diagnostic", "financials.metrics.other.latest");
+    state.db.write(|tx| {
+        tx.tx.execute("UPDATE findings SET result_id=?,state='REJECTED' WHERE id=?",
+            params![result_id, extra])?;
+        Ok(())
+    }).unwrap();
+    w4_accept(&state, &id, &result_id);
+    let conn = state.db.read_conn();
+    adopted_result(&conn, &id.task_id, &result_id)
+        .expect("unadopted diagnostic must not invalidate the reviewed candidate");
+    // A confirmed record added after review must not silently extend its basis.
+    conn.execute("UPDATE findings SET state='CONFIRMED',evidence_refs='[\"ev_not_adopted\"]' WHERE id=?",
+        params![extra]).unwrap();
+    let (basis, _, _) = adopted_result(&conn, &id.task_id, &result_id).unwrap();
+    assert!(!basis.to_string().contains("ev_not_adopted"));
+    conn.execute("UPDATE findings SET state='REJECTED' WHERE id='f_adoption_diagnostics'", []).unwrap();
+    assert!(adopted_result(&conn, &id.task_id, &result_id).is_err(),
+        "an invalid formal reference must still block delivery");
+}
+
+#[test]
 fn startup_migration_does_not_downgrade_damaged_v2_result() {
     let (state, id, result_id) = w4r_setup("w4r_restart");
     w4_drop_content_trigger(&state);

@@ -1,7 +1,7 @@
 //! Domain-neutral task scope and exact, version-bound revision operations.
 use super::*;
 
-pub(super) fn focused_plan(conn: &rusqlite::Connection, task: &str) -> Result<bool> {
+pub(crate) fn focused_plan(conn: &rusqlite::Connection, task: &str) -> Result<bool> {
     let rows = get_all_json(conn,
         "SELECT s.basis FROM task_specs s JOIN tasks t ON t.id=s.task_id AND t.plan_version=s.plan_version WHERE s.task_id=?",
         params![task])?;
@@ -21,9 +21,12 @@ pub(super) fn require_scoped_results(
     task: &str,
     adopted: &[Value],
 ) -> Result<()> {
+    // Older tool descriptions called deliveryRequired a document-only flag.
+    // A focused specialist's accepted work still has to support the answer,
+    // even when that legacy plan explicitly set the flag to false.
     let required = get_all_json(conn,
         "SELECT s.node_id,s.contract_id FROM task_specs s JOIN tasks t ON t.id=s.task_id AND t.plan_version=s.plan_version
-         WHERE s.task_id=? AND COALESCE(json_extract(s.basis,'$.deliveryRequired'),1)=1", params![task])?;
+         WHERE s.task_id=? AND (s.assignee<>'main' OR COALESCE(json_extract(s.basis,'$.deliveryRequired'),1)=1)", params![task])?;
     if required.is_empty() {
         bail!("局部答复必须有按本次问题定义并验收的工作结果，不能用空计划跳过验收");
     }
@@ -99,6 +102,11 @@ pub(super) fn existing_submission(
         return Ok(None);
     }
     let previous=get_json(conn,"SELECT id,review_state FROM execution_results WHERE task_id=? AND plan_node_id=? AND task_contract_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1",params![id.task_id,node,spec.contract_id])?;
+    if let Some(row) = &previous {
+        if row["review_state"] == "ACCEPTED" && !result_applicability(conn,&id.task_id,row["id"].as_str().unwrap_or(""))?.0 {
+            bail!("RESULT_REWORK_REQUIRED：原结果 {} 的证据或依赖版本已变化，不能返回已完成。请通知主 Agent 先用 af_review_result decision=rework 明确局部复核要求；没有退回契约时直接提交不会更新旧结果", row["id"].as_str().unwrap_or(""));
+        }
+    }
     Ok(previous.filter(|row|matches!(row["review_state"].as_str(),Some("PENDING"|"ACCEPTED"))).map(|row|json!({
         "resultId":row["id"],"status":if row["review_state"]=="PENDING" {"SUBMITTED"} else {"ACCEPTED"},"reused":true,
         "note":"原结果已提交或已验收，本次未创建新版本，也未采纳重复提交的修改。请结束本轮等待主 Agent 审核；数字扫描提示不是退回意见，只有明确退回后才按指定位置修订。"
@@ -107,8 +115,79 @@ pub(super) fn existing_submission(
 
 /// A review authorizes exact fragments, not a rewrite of the entire result.
 /// The meaning of each correction is still checked by the independent reviewer.
+fn table_rows_location(content: &Value, path: &str) -> Option<(String, Option<usize>, usize)> {
+    let parts: Vec<_> = path.split('/').collect();
+    if !(parts.len() == 4 || parts.len() == 5) || parts[1] != "tables" || parts[3] != "rows" { return None; }
+    let table = parts[2].parse::<usize>().ok()?;
+    let row = if parts.len() == 5 { Some(parts[4].parse::<usize>().ok()?) } else { None };
+    let columns = content["tables"][table]["columns"].as_array()?.len();
+    Some((format!("/tables/{table}/rows"), row, columns))
+}
+
+fn replacement_rows(value: &Value, columns: usize) -> Result<Vec<Value>> {
+    let values = value.as_array().ok_or_else(|| anyhow!("表格行修改须提供一行或多行数组"))?;
+    let is_row = |v: &Value| v.as_array().is_some_and(|cells| cells.len() == columns && cells.iter().all(|cell| !cell.is_array()));
+    if is_row(value) { return Ok(vec![value.clone()]); }
+    if !values.is_empty() && values.iter().all(is_row) { return Ok(values.clone()); }
+    bail!("表格行须与 {columns} 列表头对应；批量追加请提供多行数组，不能把多行嵌入一个单元格")
+}
+
+/// Review amendments are append-only audit entries; the original verdict stays immutable.
+pub(super) fn effective_items(conn: &rusqlite::Connection, task: &str, review: &Value) -> Result<Vec<Value>> {
+    let mut items = parse(&review["rework_items"]).as_array().cloned().unwrap_or_default();
+    let updates = get_all_json(conn, "SELECT payload FROM audit_events WHERE task_id=? AND type='revision.scope_extended' AND json_extract(payload,'$.reviewId')=? ORDER BY seq", params![task, review["id"].as_str().unwrap_or("")])?;
+    for update in updates {
+        items.extend(parse(&update["payload"])["items"].as_array().cloned().unwrap_or_default());
+    }
+    Ok(items)
+}
+
+pub(super) fn target_contexts(content: &Value, items: &[Value]) -> Value {
+    json!(items.iter().enumerate().flat_map(|(i,item)| item["editTargets"].as_array().into_iter().flatten().enumerate().map(move |(j,t)| {
+        let path=t["path"].as_str().unwrap_or("");
+        let parts:Vec<_>=path.split('/').collect();
+        let table=parts.get(2).and_then(|s|s.parse::<usize>().ok()).and_then(|n|content["tables"].get(n));
+        let row=parts.get(4).and_then(|s|s.parse::<usize>().ok()).and_then(|n|table.and_then(|t|t["rows"].get(n)));
+        json!({"item":i,"target":j,"path":path,"before":content.pointer(path),"tableTitle":table.map(|t|&t["title"]),"columns":table.map(|t|&t["columns"]),"row":row})
+    })).collect::<Vec<_>>())
+}
+
+/// Anchors are mandatory for newly issued table-cell reviews. Historical reviews
+/// remain readable and patchable, without inventing labels after the fact.
+pub(super) fn validate_new_targets(content: &Value, items: &[Value]) -> Result<()> {
+    validate_targets(content, items)?;
+    let mut seen:Vec<&Value>=Vec::new();
+    for item in items { for target in item["editTargets"].as_array().into_iter().flatten() {
+        let path=target["path"].as_str().unwrap_or("");
+        for previous in &seen {
+            let old=previous["path"].as_str().unwrap_or("");
+            let same_fragment=match (previous["quote"].as_str(),target["quote"].as_str()) {
+                (Some(a),Some(b)) => a.contains(b) || b.contains(a), _=>true,
+            };
+            if (path==old && same_fragment) || path.starts_with(&format!("{old}/")) || old.starts_with(&format!("{path}/")) { bail!("修订目标重复或重叠，请合并为一个完整修改位置：{path}"); }
+        }
+        seen.push(target);
+        let p:Vec<_>=path.split('/').collect();
+        if p.len()==6 && p[1]=="tables" && p[3]=="rows" && (target.get("rowLabel").is_none() || target.get("columnLabel").is_none()) {
+            bail!("表格单元格必须提供 rowLabel 和 columnLabel；请读取实际行列，不要手算行号。当前定位：{}", target_contexts(content, items));
+        }
+    }}
+    Ok(())
+}
+
 pub(super) fn validate_targets(content: &Value, items: &[Value]) -> Result<()> {
     for item in items {
+        if !item["checks"].is_null() && !item["checks"].is_array() { bail!("checks 必须是数组"); }
+        for check in item["checks"].as_array().into_iter().flatten() {
+            let path=check["path"].as_str().unwrap_or("");
+            if !path.starts_with('/') || path=="/" { bail!("完成条件必须指向具体字段"); }
+            match check["kind"].as_str().unwrap_or("") {
+                "absent" => {},
+                "equals" if check.get("value").is_some() => {},
+                "contains"|"notContains" if check["value"].as_str().is_some_and(|v|!v.is_empty()) && content.pointer(path).is_some_and(Value::is_string) => {},
+                _ => bail!("修订完成条件无效：{}",check),
+            }
+        }
         let targets = item["editTargets"].as_array().filter(|v|!v.is_empty())
             .ok_or_else(||anyhow!("局部退回需在 editTargets 指明可修改的 content JSON 路径和原文（如 path=/body、quote=问题段原文）；补充内容用 append=true。其他内容将自动保留"))?;
         for target in targets {
@@ -119,7 +198,25 @@ pub(super) fn validate_targets(content: &Value, items: &[Value]) -> Result<()> {
             let old = content
                 .pointer(path)
                 .ok_or_else(|| anyhow!("修订位置 {path} 不存在，请读取原稿后定位"))?;
-            if target["append"] == true {
+            let parts: Vec<_> = path.split('/').collect();
+            if parts.len()==6 && parts[1]=="tables" && parts[3]=="rows" && target.get("rowLabel").is_some() {
+                let table=parts[2].parse::<usize>()?;
+                let row=parts[4].parse::<usize>()?;
+                let col=parts[5].parse::<usize>()?;
+                let label_column=target["rowLabelColumn"].as_u64().unwrap_or(0) as usize;
+                if target.get("rowLabelColumn").is_some_and(|v|v.as_u64().is_none()) || content["tables"][table]["rows"][row].get(label_column).is_none() || target["rowLabel"].is_null() || target["columnLabel"].is_null() {
+                    bail!("行列锚点须指向实际非空标签，不能使用越界列或 null");
+                }
+                if target["remove"] == true { bail!("不能删除表格中的单个单元格；删除完整行或修订单元格值"); }
+                if target["rowLabel"] != content["tables"][table]["rows"][row][target["rowLabelColumn"].as_u64().unwrap_or(0) as usize] || target["columnLabel"] != content["tables"][table]["columns"][col] {
+                    bail!("REVISION_ANCHOR_MISMATCH：{path} 实际行列与审核指定不符，请按指标名与列名重新定位");
+                }
+            }
+            if target["remove"] == true {
+                if target["append"] == true || target.get("quote").is_some() || target.get("before") != Some(old) {
+                    bail!("删除须提供完整 before，不能同时追加或局部引用");
+                }
+            } else if target["append"] == true {
                 if !old.is_string() && !old.is_array() {
                     bail!("append 只支持正文字符串或列表");
                 }
@@ -129,7 +226,7 @@ pub(super) fn validate_targets(content: &Value, items: &[Value]) -> Result<()> {
                 }
             } else if !target.get("before").is_some_and(|v| v == old)
                 || old.is_object()
-                || old.is_array()
+                || (old.is_array() && !table_rows_location(content, path).is_some_and(|(_, row, _)| row.is_some()))
             {
                 bail!("结构化修订必须用 before 指明原单元格值；不允许整表或整对象替换");
             }
@@ -145,6 +242,8 @@ fn patch_content(content: &Value, items: &[Value], changes: &Value) -> Result<Va
         .ok_or_else(|| anyhow!("revision.changes 必须是数组；无需改正文时可传空数组"))?;
     let mut out = content.clone();
     let mut seen = std::collections::BTreeSet::new();
+    let mut row_replacements = Vec::new();
+    let mut removals: Vec<String> = Vec::new();
     for change in changes {
         let item = change["item"]
             .as_u64()
@@ -161,11 +260,23 @@ fn patch_content(content: &Value, items: &[Value], changes: &Value) -> Result<Va
             .get(item)
             .and_then(|i| i["editTargets"].as_array())
             .and_then(|ts| ts.get(target))
-            .ok_or_else(|| anyhow!("修改超出本次退回指定范围"))?;
+            .ok_or_else(|| anyhow!("修改超出本次退回指定范围：item={item}、target={target}。请使用最新退回记录中的从零开始的下标"))?;
         let path = target["path"].as_str().unwrap();
+        if target["remove"] == true {
+            removals.push(path.to_string());
+            continue;
+        }
         let value = change
             .get("value")
             .ok_or_else(|| anyhow!("修订缺少 value"))?;
+        let table = table_rows_location(content, path);
+        if let Some((rows_path, Some(index), columns)) = &table {
+            if target.get("before").is_some_and(Value::is_array) {
+                row_replacements.push((rows_path.clone(), *index, target["before"].clone(), replacement_rows(value, *columns)?));
+                continue;
+            }
+            if target["append"] == true { bail!("追加表格行请定位 {rows_path}，不能向已有行追加单元格"); }
+        }
         let slot = out
             .pointer_mut(path)
             .ok_or_else(|| anyhow!("修订位置已改变，不能拼接不同版本"))?;
@@ -179,7 +290,11 @@ fn patch_content(content: &Value, items: &[Value], changes: &Value) -> Result<Va
                         .ok_or_else(|| anyhow!("正文追加必须是字符串"))?
                 ));
             } else if let Some(array) = slot.as_array_mut() {
-                array.push(value.clone());
+                if let Some((_, None, columns)) = table {
+                    array.extend(replacement_rows(value, columns)?);
+                } else {
+                    array.push(value.clone());
+                }
             }
         } else if let Some(quote) = target["quote"].as_str() {
             let text = slot.as_str().ok_or_else(|| anyhow!("原文类型已改变"))?;
@@ -203,7 +318,74 @@ fn patch_content(content: &Value, items: &[Value], changes: &Value) -> Result<Va
             *slot = value.clone();
         }
     }
+    // Apply structural changes last and in reverse row order so all review
+    // locations still refer to the exact frozen candidate, never shifted rows.
+    row_replacements.sort_by(|a, b| (&b.0, b.1).cmp(&(&a.0, a.1)));
+    for (path, index, before, rows) in row_replacements {
+        let array = out.pointer_mut(&path).and_then(Value::as_array_mut).ok_or_else(|| anyhow!("表格结构已变化"))?;
+        if array.get(index) != Some(&before) { bail!("表格行修订目标重叠或原值已变化；不能同时替换整行和该行单元格"); }
+        array.splice(index..=index, rows);
+    }
+    // Reject structural overlap, then delete descending array indices.
+    for path in &removals {
+        for (i,j) in &seen {
+            let other=items[*i]["editTargets"][*j]["path"].as_str().unwrap_or("");
+            if other != path && (other.starts_with(&format!("{path}/")) || path.starts_with(&format!("{other}/"))) {
+                bail!("删除位置与其他修订重叠");
+            }
+        }
+        if row_replacement_overlap(content, path, items, &seen) { bail!("删除与表格行结构修改不可混用"); }
+    }
+    removals.sort_by(|a,b| {
+        let (ap,ak)=a.rsplit_once('/').unwrap(); let (bp,bk)=b.rsplit_once('/').unwrap();
+        bp.cmp(ap).then_with(|| match (ak.parse::<usize>(),bk.parse::<usize>()) { (Ok(a),Ok(b))=>b.cmp(&a), _=>bk.cmp(ak) })
+    });
+    removals.dedup();
+    for path in removals {
+        let (parent,key)=path.rsplit_once('/').unwrap();
+        let slot=out.pointer_mut(parent).ok_or_else(||anyhow!("删除位置已变化"))?;
+        if let Some(array)=slot.as_array_mut() { let index=key.parse::<usize>()?; if index>=array.len(){bail!("删除下标越界");} array.remove(index); }
+        else if let Some(object)=slot.as_object_mut() { object.remove(&key.replace("~1","/").replace("~0","~")); }
+        else { bail!("删除目标必须属于列表或对象"); }
+    }
+    let missing: Vec<String> = items.iter().enumerate().flat_map(|(item, review)| {
+        review["editTargets"].as_array().into_iter().flatten().enumerate().filter_map({
+            let seen = &seen;
+            move |(target, edit)| {
+                // An append location can be provided solely to authorize an
+                // evidence-only revision. Replacements are explicit fixes.
+                if edit["append"] == true || seen.contains(&(item, target)) {
+                    return None;
+                }
+                Some(format!("item={item}, target={target}, path={}", edit["path"].as_str().unwrap_or("")))
+            }
+        })
+    }).collect();
+    if !missing.is_empty() {
+        bail!("REVISION_TARGETS_MISSING：本次退回的替换位置尚未全部修订：{}。请一起提交正文和表格的指定修改；纯补证仅在无需替换正文时可使用空 changes", missing.join("；"));
+    }
+    for item in items {
+        for check in item["checks"].as_array().into_iter().flatten() {
+            let path=check["path"].as_str().ok_or_else(||anyhow!("完成条件缺少 path"))?;
+            let value=out.pointer(path);
+            let failed = match check["kind"].as_str().unwrap_or("") {
+                "absent" => value.is_some(),
+                "equals" => value != check.get("value"),
+                "notContains" => value.and_then(Value::as_str).is_none_or(|v| check["value"].as_str().is_none_or(|needle|v.contains(needle))),
+                "contains" => value.and_then(Value::as_str).is_none_or(|v| check["value"].as_str().is_none_or(|needle|!v.contains(needle))),
+                _ => bail!("未知修订完成条件"),
+            };
+            if failed { bail!("REVISION_POSTCONDITION：合并后未满足完成条件 {}",check); }
+        }
+    }
     Ok(out)
+}
+
+fn row_replacement_overlap(content: &Value, path: &str, items: &[Value], seen: &std::collections::BTreeSet<(usize,usize)>) -> bool {
+    seen.iter().any(|(i,j)| {
+        let t=&items[*i]["editTargets"][*j]; let p=t["path"].as_str().unwrap_or("");
+        t["remove"] != true && table_rows_location(content,p).is_some_and(|(rows,row,_)| row.is_some() && t["before"].is_array() && path.starts_with(&format!("{rows}/")))
+    })
 }
 
 pub(super) fn submission(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
@@ -247,10 +429,11 @@ pub(super) fn submission(state: &AppState, id: &ExecIdentity, args: &Value) -> R
         candidate.ok_or_else(|| anyhow!("历史结果缺少完整冻结底稿，不能自动局部修订"))?;
     let review=get_json(&conn,"SELECT id,rework_items FROM result_reviews WHERE task_id=? AND result_id=? AND decision='rework' ORDER BY created_at DESC,rowid DESC LIMIT 1",params![id.task_id,previous["id"].as_str().unwrap()])?
         .ok_or_else(||anyhow!("缺少原稿退回记录"))?;
-    let items = parse(&review["rework_items"])
-        .as_array()
-        .cloned()
-        .unwrap_or_default();
+    let items = effective_items(&conn, &id.task_id, &review)?;
+    let scope_digest = crate::candidate::digest(&json!(items));
+    if (items != parse(&review["rework_items"]).as_array().cloned().unwrap_or_default() && revision.get("scopeDigest").is_none()) || revision.get("scopeDigest").is_some_and(|v| v != &json!(scope_digest)) {
+        bail!("修订范围已补充，请重新读取 review.reworkItems 和 scopeDigest");
+    }
     if args.get("content").is_some() {
         bail!("局部修订不要传 content；服务端会将 changes 合并到原稿，其余内容原样保留");
     }
@@ -290,7 +473,7 @@ pub(super) fn submission(state: &AppState, id: &ExecIdentity, args: &Value) -> R
         .flatten()
     {
         let old = &replacement["from"];
-        let owned = old_responses
+        let mut owned: std::collections::BTreeSet<String> = old_responses
             .as_array()
             .into_iter()
             .flatten()
@@ -299,11 +482,30 @@ pub(super) fn submission(state: &AppState, id: &ExecIdentity, args: &Value) -> R
                     .as_array()
                     .is_some_and(|refs| refs.contains(old))
             })
-            .collect::<Vec<_>>();
+            .filter_map(|response| response["standardId"].as_str().map(str::to_owned))
+            .collect();
+        // A response-only revision can drop its per-standard reference while
+        // the result-level reference is deliberately retained. Its ownership
+        // remains in the immutable revision ancestry; do not make it impossible
+        // to replace that obsolete fact in a later authorized correction.
+        if owned.is_empty() && finding_refs.contains(old) {
+            let mut ancestor = previous["revision_of"].as_str().map(str::to_owned);
+            let mut visited = std::collections::BTreeSet::new();
+            while let Some(rid) = ancestor {
+                if !visited.insert(rid.clone()) { bail!("修订来源链存在循环，无法安全确定结论归属"); }
+                let Some(row) = get_json(&conn, "SELECT standard_responses,revision_of FROM execution_results WHERE task_id=? AND id=? AND task_contract_id=?",
+                    params![id.task_id, rid, contract])? else { break; };
+                owned.extend(parse(&row["standard_responses"]).as_array().into_iter().flatten()
+                    .filter(|response| response["findingRefs"].as_array().is_some_and(|refs| refs.contains(old)))
+                    .filter_map(|response| response["standardId"].as_str().map(str::to_owned)));
+                if !owned.is_empty() { break; }
+                ancestor = row["revision_of"].as_str().map(str::to_owned);
+            }
+        }
         if owned.is_empty()
             || owned
                 .iter()
-                .any(|r| !affected.contains(r["standardId"].as_str().unwrap_or("")))
+                .any(|standard| !affected.contains(standard.as_str()))
         {
             bail!("不能替换未被退回部分使用的结论；需先由审核说明受影响位置");
         }
@@ -311,7 +513,9 @@ pub(super) fn submission(state: &AppState, id: &ExecIdentity, args: &Value) -> R
             .as_str()
             .ok_or_else(|| anyhow!("findingReplacements.to 须为已保存的新结论 ID"))?;
         finding_refs.retain(|f| f != old);
-        finding_refs.push(json!(new));
+        if !finding_refs.iter().any(|reference| reference.as_str() == Some(new)) {
+            finding_refs.push(json!(new));
+        }
         for response in out["standardResponses"].as_array_mut().unwrap() {
             if let Some(refs) = response["findingRefs"].as_array_mut() {
                 for fid in refs {
@@ -348,13 +552,127 @@ pub(super) fn submission(state: &AppState, id: &ExecIdentity, args: &Value) -> R
     if args.get("unresolved").is_none() {
         out["unresolved"] = parse(&previous["unresolved"]);
     }
-    out["_revisionAudit"] = json!({"baseResultId":previous["id"],"candidateDigest":previous["candidate_digest"],"reviewId":review["id"],"changes":revision["changes"],"findingReplacements":revision["findingReplacements"]});
+    out["_revisionAudit"] = json!({"baseResultId":previous["id"],"candidateDigest":previous["candidate_digest"],"reviewId":review["id"],"scopeDigest":scope_digest,"changes":revision["changes"],"findingReplacements":revision["findingReplacements"]});
     Ok(out)
+}
+
+pub(super) fn extend_scope(conn: &rusqlite::Connection, id: &ExecIdentity, target: &Value, scope: &Value) -> Result<()> {
+    if !matches!(target["status"].as_str(),Some("STARTING"|"ACTIVE")) { bail!("只能补充当前正在修订的执行"); }
+    let node=target["plan_node_id"].as_str().unwrap_or("");
+    let spec=current_spec(conn,&id.task_id,node)?.ok_or_else(||anyhow!("缺少当前契约"))?;
+    require_current_contract(conn,&id.task_id,node,target["task_contract_id"].as_str().unwrap_or(""),target["task_spec_digest"].as_str().unwrap_or(""),"补充修订范围")?;
+    let row=get_json(conn,"SELECT * FROM execution_results WHERE task_id=? AND plan_node_id=? AND task_contract_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1",params![id.task_id,node,spec.contract_id])?.ok_or_else(||anyhow!("缺少修订底稿"))?;
+    if row["review_state"]!="REWORK" || scope["baseResultId"]!=row["id"] || scope["candidateDigest"]!=row["candidate_digest"] { bail!("只能补充当前被退回的同一底稿，不能修改已提交的新结果"); }
+    let (_,candidate)=verified_candidate(conn,&id.task_id,&row)?;
+    let candidate=candidate.ok_or_else(||anyhow!("缺少冻结底稿"))?;
+    let review=get_json(conn,"SELECT id,rework_items FROM result_reviews WHERE task_id=? AND result_id=? AND decision='rework' ORDER BY created_at DESC,rowid DESC LIMIT 1",params![id.task_id,row["id"].as_str().unwrap()])?.ok_or_else(||anyhow!("缺少退回记录"))?;
+    let mut effective=effective_items(conn,&id.task_id,&review)?;
+    if scope["reviewId"]!=review["id"] || scope["scopeDigest"]!=json!(crate::candidate::digest(&json!(effective))) { bail!("补充要求的审核版本或范围已变化，请重新读取"); }
+    let (_,items)=crate::task_contract::validate_review(&spec,"rework",&Value::Null,&scope["items"],"")?;
+    validate_new_targets(&candidate["content"],&items)?;
+    // Append-only means existing item/target indices stay stable. New locations
+    // must not overlap a previous authorization; revise its completion condition
+    // through coordination, never silently replace a frozen review instruction.
+    let old_paths:Vec<_>=effective.iter().flat_map(|i|i["editTargets"].as_array().into_iter().flatten()).collect();
+    for item in &items { for t in item["editTargets"].as_array().into_iter().flatten() {
+        if old_paths.iter().any(|old| old["path"]==t["path"] && (old.get("quote").is_none() || t.get("quote").is_none() || old["quote"]==t["quote"])) {
+            bail!("补充范围与已有目标重复；同一位置应按原授权修订");
+        }
+    }}
+    effective.extend(items);
+    // Legacy targets may predate anchors; check their patch validity without
+    // forcing a historical review rewrite.
+    validate_targets(&candidate["content"],&effective)?;
+    Ok(())
+}
+
+/// A bounded revision cycle is separate from process recovery. Count actual
+/// returned candidates in this contract, never role generations or scope edits.
+pub(super) fn revision_budget(state: &AppState, id: &ExecIdentity, row: &Value) -> Result<Option<Value>> {
+    let contract=row["task_contract_id"].as_str().unwrap_or("");
+    if contract.is_empty() { return Ok(None); }
+    state.db.write(|tx| {
+        let pending=get_json(&tx.tx,"SELECT id FROM human_requests WHERE task_id=? AND status='PENDING' AND json_extract(meta,'$.revisionContractId')=?",params![id.task_id,contract])?;
+        if let Some(p)=pending { return Ok(Some(json!({"status":"REVISION_BLOCKED","requestId":p["id"],"note":"返工已暂停，保留待审结果。等待用户决定，不要重复退回或重派。"}))); }
+        let rounds:i64=tx.tx.query_row("SELECT COUNT(DISTINCT r.id) FROM execution_results r JOIN audit_events a ON a.task_id=r.task_id AND json_extract(a.payload,'$.resultId')=r.id WHERE r.task_id=? AND r.task_contract_id=? AND a.type='result.reviewed' AND json_extract(a.payload,'$.decision')='rework' AND a.seq>COALESCE((SELECT MAX(x.seq) FROM audit_events x WHERE x.task_id=r.task_id AND x.type='request.answered' AND json_extract(x.payload,'$.requestId') IN (SELECT h.id FROM human_requests h WHERE h.task_id=r.task_id AND json_extract(h.meta,'$.revisionContractId')=?)),0)",params![id.task_id,contract,contract],|r|r.get(0))?;
+        if rounds<3 { return Ok(None); }
+        let request=new_id("req");
+        let title="修订多轮未收敛，需要决定下一步";
+        let body="这部分内容已退回修订三轮，仍有未解决的问题。已保留最新稿件和全部审核记录，尚未验收通过。可以要求继续集中修订，或先停止并检查标准、资料与修改要求。";
+        let generation:i64=tx.tx.query_row("SELECT generation FROM executions WHERE id=?",params![id.execution_id],|r|r.get(0))?;
+        tx.tx.execute("INSERT INTO human_requests(id,task_id,execution_id,generation,kind,status,title,body,options,expires_at,meta,created_at) VALUES(?,?,?,?,'question','PENDING',?,?,?,'9999-12-31T23:59:59.999Z',?,?)",params![request,id.task_id,id.execution_id,generation,title,body,json!(["继续集中修订，保留已完成内容","先停止，检查修改要求"]).to_string(),json!({"askId":request,"revisionContractId":contract,"resultId":row["id"],"rounds":rounds}).to_string(),now()])?;
+        tx.tx.execute("UPDATE executions SET run_state='WAITING_USER',updated_at=? WHERE id=?",params![now(),id.execution_id])?;
+        tx.audit(&id.task_id,Some(&id.execution_id),Actor::af(),"request.created",json!({"requestId":request,"kind":"question","title":title}))?;
+        tx.audit(&id.task_id,Some(&id.execution_id),Actor::af(),"revision.blocked",json!({"requestId":request,"contractId":contract,"resultId":row["id"],"rounds":rounds}))?;
+        Ok(Some(json!({"status":"REVISION_BLOCKED","requestId":request,"rounds":rounds,"note":body})))
+    })
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn anchors_reject_wrong_row_with_identical_missing_values() {
+        let content=json!({"tables":[{"columns":["指标","说明"],"rows":[["固定资产周转率","缺输入"],["应收账款周转率","缺输入"]]}]});
+        let mut items=vec![json!({"editTargets":[{"path":"/tables/0/rows/1/1","before":"缺输入","rowLabel":"固定资产周转率","columnLabel":"说明"}]})];
+        assert!(validate_new_targets(&content,&items).unwrap_err().to_string().contains("REVISION_ANCHOR_MISMATCH"));
+        items[0]["editTargets"][0]["path"]=json!("/tables/0/rows/0/1");
+        validate_new_targets(&content,&items).unwrap();
+    }
+
+    #[test]
+    fn remove_metadata_entries_descending_and_check_merged_content() {
+        let content=json!({"body":"新结论，旧结论仍成立。","sources":["保留","撤回甲","撤回乙","保留末项"],"data":{"obsolete":{"period":"旧期间"},"keep":"保留"}});
+        let items=vec![json!({"editTargets":[{"path":"/body","quote":"旧结论仍成立。"},{"path":"/sources/1","before":"撤回甲","remove":true},{"path":"/sources/2","before":"撤回乙","remove":true},{"path":"/data/obsolete","before":{"period":"旧期间"},"remove":true}],"checks":[{"path":"/body","kind":"notContains","value":"旧结论"},{"path":"/data/obsolete","kind":"absent"}]})];
+        let mut changes=json!([{"item":0,"target":0,"value":"旧结论仍成立。"},{"item":0,"target":1},{"item":0,"target":2},{"item":0,"target":3}]);
+        assert!(patch_content(&content,&items,&changes).unwrap_err().to_string().contains("REVISION_POSTCONDITION"));
+        changes[0]["value"]=json!("按当前口径适用。");
+        let output=patch_content(&content,&items,&changes).unwrap();
+        assert_eq!(output["sources"],json!(["保留","保留末项"]));
+        assert_eq!(output["data"],json!({"keep":"保留"}));
+    }
+
     use super::*;
+    #[test]
+    #[ignore = "requires a read-only incident export in AF_REVISION_REPLAY_JSON"]
+    fn replay_incident_merges_two_historical_rounds_without_changing_other_content() {
+        let path=std::env::var("AF_REVISION_REPLAY_JSON").unwrap();
+        let fixture:Value=serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        assert!(validate_new_targets(&fixture["content"],fixture["wrongItems"].as_array().unwrap()).unwrap_err().to_string().contains("REVISION_ANCHOR_MISMATCH"));
+        validate_new_targets(&fixture["content"],fixture["items"].as_array().unwrap()).unwrap();
+        let result=patch_content(&fixture["content"],fixture["items"].as_array().unwrap(),&fixture["changes"]).unwrap();
+        assert_eq!(result,fixture["expected"],"one complete patch must match the finally accepted historical content byte for byte");
+        println!("Incident replay: wrong-row review rejected before dispatch; 2 historical revision submissions -> 1 complete patch; all untouched content preserved.");
+    }
+    #[test]
+    fn table_append_and_structural_repair_preserve_other_rows() {
+        let content = json!({"body":"保留正文","tables":[{"columns":["名称","值"],"rows":[["原行",1]]}]});
+        let append = [json!({"editTargets":[{"path":"/tables/0/rows","append":true}]})];
+        for value in [json!(["新增",2]), json!([["新增",2],["另行",3]])] {
+            let patched = patch_content(&content, &append, &json!([{"item":0,"target":0,"value":value}])).unwrap();
+            assert_eq!(patched["tables"][0]["rows"][1], json!(["新增",2]));
+            assert_eq!(patched["tables"][0]["rows"][0], content["tables"][0]["rows"][0]);
+            assert_eq!(patched["body"], content["body"]);
+        }
+        assert!(patch_content(&content, &append, &json!([{"item":0,"target":0,"value":[["缺列"]]}])).is_err());
+        let malformed = json!({"tables":[{"columns":["名称","值"],"rows":[["保留",1],[["甲",2],["乙",3]],["后行",4]]}]});
+        let items = [json!({"editTargets":[{"path":"/tables/0/rows/1","before":malformed["tables"][0]["rows"][1]},{"path":"/tables/0/rows/2/1","before":4}]})];
+        let fixed = patch_content(&malformed, &items, &json!([{"item":0,"target":0,"value":[["甲",2],["乙",3]]},{"item":0,"target":1,"value":5}])).unwrap();
+        assert_eq!(fixed["tables"][0]["rows"], json!([["保留",1],["甲",2],["乙",3],["后行",5]]));
+        let overlap = [json!({"editTargets":[{"path":"/tables/0/rows/0","before":["原行",1]},{"path":"/tables/0/rows/0/1","before":1}]})];
+        assert!(patch_content(&content, &overlap, &json!([{"item":0,"target":0,"value":["重写",2]},{"item":0,"target":1,"value":3}])).is_err());
+        assert!(validate_targets(&content, &[json!({"editTargets":[{"path":"/tables/0/rows","before":content["tables"][0]["rows"]}]})]).is_err());
+    }
+    #[test]
+    fn revision_reports_all_omitted_replacements_and_allows_evidence_only_review() {
+        let content = json!({"body":"旧结论。", "table":[["旧值", "旧状态"]]});
+        let items = vec![json!({"editTargets":[{"path":"/body","quote":"旧结论。"},{"path":"/table/0/0","before":"旧值"},{"path":"/table/0/1","before":"旧状态"}]})];
+        let error = patch_content(&content, &items, &json!([{"item":0,"target":1,"value":"新值"}])).unwrap_err().to_string();
+        assert!(error.contains("REVISION_TARGETS_MISSING"));
+        assert!(error.contains("item=0, target=0, path=/body"));
+        assert!(error.contains("item=0, target=2, path=/table/0/1"));
+        let evidence_only = [json!({"editTargets":[{"path":"/body","append":true}]})];
+        assert_eq!(patch_content(&content, &evidence_only, &json!([])).unwrap(), content);
+    }
     #[test]
     fn patches_preserve_every_unselected_byte_and_structured_value() {
         let content = json!({"body":"已通过的比较。\n需要补充的说明。\n已通过的结论。","tables":[{"rows":[["保留",42],["修正",7]]}]});
