@@ -639,14 +639,72 @@ fn revision_budget_counts_returned_candidates_not_role_generations_or_scope_edit
     let review=json!({"resultId":result["resultId"],"decision":"rework","reworkItems":[{"standardId":"QUESTION-B","location":"末段","issue":"仍有缺口","expectedChange":"修正","editTargets":[{"path":"/body","quote":"结论只适用于本次问题。"}]}]});
     // Direct helper avoids fixture's later-timestamp candidates superseding the
     // current result; the same helper gates the real review mutation.
-    let blocked=scoped_work::revision_budget(&state,&id,&row).unwrap().unwrap();
+    let blocked=scoped_work::revision_budget(&state,&id,&row,"仍有两处毛利率口径不一致").unwrap().unwrap();
     assert_eq!(blocked["status"],"REVISION_BLOCKED");
-    assert_eq!(scoped_work::revision_budget(&state,&id,&row).unwrap().unwrap()["requestId"],blocked["requestId"]);
+    assert_eq!(scoped_work::revision_budget(&state,&id,&row,"重复退回").unwrap().unwrap()["requestId"],blocked["requestId"]);
     assert_eq!(w4_row(&state,result["resultId"].as_str().unwrap())["review_state"],"PENDING");
+    let req_row = state.db.read(|c| get_json(c, "SELECT id, body FROM human_requests WHERE id=?", params![blocked["requestId"].as_str().unwrap()])).unwrap().unwrap();
+    assert!(req_row["body"].as_str().unwrap().contains("仍有两处毛利率口径不一致"));
     let reqs:i64=state.db.read_conn().query_row("SELECT COUNT(*) FROM human_requests WHERE task_id=? AND status='PENDING'",params![id.task_id],|r|r.get(0)).unwrap();
     assert_eq!(reqs,1);
     assert_eq!(execution_row(&state.db,&id.execution_id).unwrap()["run_state"],"WAITING_USER");
+    // While REVISION_BLOCKED is pending, main calling af_ask_user must be blocked
+    // instead of creating a duplicate second popup.
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let ask_blocked = rt
+        .block_on(handle_tool(
+            &state,
+            id.clone(),
+            "af_ask_user",
+            json!({"title":"重复弹窗","question":"再问一次"}),
+            "tc_dup_ask",
+        ))
+        .unwrap();
+    assert_eq!(ask_blocked["status"], "REVISION_BLOCKED");
+    assert_eq!(ask_blocked["requestId"], blocked["requestId"]);
+    let reqs_after:i64=state.db.read_conn().query_row("SELECT COUNT(*) FROM human_requests WHERE task_id=? AND status='PENDING'",params![id.task_id],|r|r.get(0)).unwrap();
+    assert_eq!(reqs_after, 1, "must not create a duplicate human_request while REVISION_BLOCKED");
     drop(review);
+}
+
+#[test]
+fn revision_budget_resets_after_prior_accept_or_node_revision_reset() {
+    let (state, id, child) = focused_case("revision-budget-reset");
+    main_execution(&state, &id);
+    let result = focused_submission(&state, &child);
+    let row = w4_row(&state, result["resultId"].as_str().unwrap());
+    // Seed 3 historical reworks, then an accept on the same contract.
+    state.db.write(|tx| {
+        for n in 0..3 {
+            let rid = format!("hist_rw_{n}");
+            tx.tx.execute("INSERT INTO execution_results(id,task_id,execution_id,plan_node_id,version,requirement_version,summary,findings,artifact_refs,evidence_refs,unresolved,review_state,task_contract_id,created_at) SELECT ?,task_id,execution_id,plan_node_id,?,requirement_version,summary,findings,artifact_refs,evidence_refs,unresolved,'STALE',task_contract_id,created_at FROM execution_results WHERE id=?", params![rid, 10 + n, row["id"].as_str().unwrap()])?;
+            tx.audit(&id.task_id, Some(&child.execution_id), Actor::agent(&id.execution_id, "main"), "result.reviewed", json!({"resultId": rid, "decision": "rework"}))?;
+        }
+        tx.tx.execute("INSERT INTO execution_results(id,task_id,execution_id,plan_node_id,version,requirement_version,summary,findings,artifact_refs,evidence_refs,unresolved,review_state,task_contract_id,created_at) SELECT 'hist_acc',task_id,execution_id,plan_node_id,15,requirement_version,summary,findings,artifact_refs,evidence_refs,unresolved,'STALE',task_contract_id,created_at FROM execution_results WHERE id=?", params![row["id"].as_str().unwrap()])?;
+        tx.audit(&id.task_id, Some(&child.execution_id), Actor::agent(&id.execution_id, "main"), "result.reviewed", json!({"resultId": "hist_acc", "decision": "accept"}))?;
+        Ok(())
+    }).unwrap();
+    // Counter must have reset after prior acceptance, so first rework on fresh candidate is allowed.
+    assert!(scoped_work::revision_budget(&state, &id, &row, "首次退回").unwrap().is_none());
+
+    // Now add 3 more reworks, then a plan.revision_requested targeting this node ("compare").
+    state.db.write(|tx| {
+        for n in 0..3 {
+            let rid = format!("hist_rw2_{n}");
+            tx.tx.execute("INSERT INTO execution_results(id,task_id,execution_id,plan_node_id,version,requirement_version,summary,findings,artifact_refs,evidence_refs,unresolved,review_state,task_contract_id,created_at) SELECT ?,task_id,execution_id,plan_node_id,?,requirement_version,summary,findings,artifact_refs,evidence_refs,unresolved,'STALE',task_contract_id,created_at FROM execution_results WHERE id=?", params![rid, 20 + n, row["id"].as_str().unwrap()])?;
+            tx.audit(&id.task_id, Some(&child.execution_id), Actor::agent(&id.execution_id, "main"), "result.reviewed", json!({"resultId": rid, "decision": "rework"}))?;
+        }
+        tx.audit(&id.task_id, None, Actor::user("user"), "plan.revision_requested", json!({"planVersion": 2, "affectedNodes": ["compare"]}))?;
+        Ok(())
+    }).unwrap();
+    assert!(scoped_work::revision_budget(&state, &id, &row, "重置后首次退回").unwrap().is_none());
+
+    // context_read(section=results) and progress_snapshot must both surface PENDING results.
+    let ctx = tool_context_read(&state, &id, &json!({"section": "results"})).unwrap();
+    assert!(ctx["results"].as_array().unwrap().iter().any(|r| r["id"] == result["resultId"] && r["reviewState"] == "PENDING"));
+    let snap = tool_progress_snapshot(&state, &id).unwrap();
+    assert_eq!(snap["pendingResults"], 1);
+    assert_eq!(snap["pendingResultItems"][0]["resultId"], result["resultId"]);
 }
 
 #[test]

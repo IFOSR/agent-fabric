@@ -236,7 +236,23 @@ pub(super) fn validate_targets(content: &Value, items: &[Value]) -> Result<()> {
             let path=check["path"].as_str().unwrap_or("");
             if !path.starts_with('/') || path=="/" { bail!("完成条件必须指向具体字段"); }
             match check["kind"].as_str().unwrap_or("") {
-                "absent" => {},
+                "absent" => {
+                    // Reject ambiguous bare array-index absent checks (without a value)
+                    // at review time: removing index 0 shifts index 1 into index 0,
+                    // making `/arr/0` forever present unless the array becomes empty.
+                    if check.get("value").is_none() {
+                        if let Some((parent, key)) = path.rsplit_once('/') {
+                            if key.parse::<usize>().is_ok()
+                                && content.pointer(parent).is_some_and(Value::is_array)
+                            {
+                                bail!(
+                                    "修订完成条件无效：对数组元素使用 absent 必须指明待移除的 value（或改指数组路径本身配合 value），避免删除后元素前移导致下标仍存在：{}",
+                                    check
+                                );
+                            }
+                        }
+                    }
+                }
                 "equals" if check.get("value").is_some() => {},
                 "contains"|"notContains" if check["value"].as_str().is_some_and(|v|!v.is_empty()) && content.pointer(path).is_some_and(Value::is_string) => {},
                 _ => bail!("修订完成条件无效：{}",check),
@@ -452,7 +468,26 @@ fn patch_content(content: &Value, items: &[Value], changes: &Value) -> Result<Va
             let path=check["path"].as_str().ok_or_else(||anyhow!("完成条件缺少 path"))?;
             let value=out.pointer(path);
             let failed = match check["kind"].as_str().unwrap_or("") {
-                "absent" => value.is_some(),
+                "absent" => match check.get("value") {
+                    Some(target_val) => {
+                        if let Some(arr) = value.and_then(Value::as_array) {
+                            arr.iter().any(|v| v == target_val)
+                        } else if let Some((parent, key)) = path.rsplit_once('/') {
+                            if key.parse::<usize>().is_ok() {
+                                if let Some(arr) = out.pointer(parent).and_then(Value::as_array) {
+                                    arr.iter().any(|v| v == target_val)
+                                } else {
+                                    value == Some(target_val)
+                                }
+                            } else {
+                                value == Some(target_val)
+                            }
+                        } else {
+                            value == Some(target_val)
+                        }
+                    }
+                    None => value.is_some(),
+                },
                 "equals" => value != check.get("value"),
                 "notContains" => value.and_then(Value::as_str).is_none_or(|v| check["value"].as_str().is_none_or(|needle|v.contains(needle))),
                 "contains" => value.and_then(Value::as_str).is_none_or(|v| check["value"].as_str().is_none_or(|needle|!v.contains(needle))),
@@ -663,24 +698,136 @@ pub(super) fn extend_scope(conn: &rusqlite::Connection, id: &ExecIdentity, targe
 }
 
 /// A bounded revision cycle is separate from process recovery. Count actual
-/// returned candidates in this contract, never role generations or scope edits.
-pub(super) fn revision_budget(state: &AppState, id: &ExecIdentity, row: &Value) -> Result<Option<Value>> {
-    let contract=row["task_contract_id"].as_str().unwrap_or("");
-    if contract.is_empty() { return Ok(None); }
+/// returned candidates in this contract since the last convergence boundary
+/// (user override answer, prior acceptance of this contract, or explicit node
+/// reset via plan.revision_requested), never role generations or scope edits.
+pub(super) fn revision_budget(
+    state: &AppState,
+    id: &ExecIdentity,
+    row: &Value,
+    feedback: &str,
+) -> Result<Option<Value>> {
+    let contract = row["task_contract_id"].as_str().unwrap_or("");
+    if contract.is_empty() {
+        return Ok(None);
+    }
+    let node_id = row["plan_node_id"].as_str().unwrap_or("");
     state.db.write(|tx| {
-        let pending=get_json(&tx.tx,"SELECT id FROM human_requests WHERE task_id=? AND status='PENDING' AND json_extract(meta,'$.revisionContractId')=?",params![id.task_id,contract])?;
-        if let Some(p)=pending { return Ok(Some(json!({"status":"REVISION_BLOCKED","requestId":p["id"],"note":"返工已暂停，保留待审结果。等待用户决定，不要重复退回或重派。"}))); }
-        let rounds:i64=tx.tx.query_row("SELECT COUNT(DISTINCT r.id) FROM execution_results r JOIN audit_events a ON a.task_id=r.task_id AND json_extract(a.payload,'$.resultId')=r.id WHERE r.task_id=? AND r.task_contract_id=? AND a.type='result.reviewed' AND json_extract(a.payload,'$.decision')='rework' AND a.seq>COALESCE((SELECT MAX(x.seq) FROM audit_events x WHERE x.task_id=r.task_id AND x.type='request.answered' AND json_extract(x.payload,'$.requestId') IN (SELECT h.id FROM human_requests h WHERE h.task_id=r.task_id AND json_extract(h.meta,'$.revisionContractId')=?)),0)",params![id.task_id,contract,contract],|r|r.get(0))?;
-        if rounds<3 { return Ok(None); }
-        let request=new_id("req");
-        let title="修订多轮未收敛，需要决定下一步";
-        let body="这部分内容已退回修订三轮，仍有未解决的问题。已保留最新稿件和全部审核记录，尚未验收通过。可以要求继续集中修订，或先停止并检查标准、资料与修改要求。";
-        let generation:i64=tx.tx.query_row("SELECT generation FROM executions WHERE id=?",params![id.execution_id],|r|r.get(0))?;
-        tx.tx.execute("INSERT INTO human_requests(id,task_id,execution_id,generation,kind,status,title,body,options,expires_at,meta,created_at) VALUES(?,?,?,?,'question','PENDING',?,?,?,'9999-12-31T23:59:59.999Z',?,?)",params![request,id.task_id,id.execution_id,generation,title,body,json!(["继续集中修订，保留已完成内容","先停止，检查修改要求"]).to_string(),json!({"askId":request,"revisionContractId":contract,"resultId":row["id"],"rounds":rounds}).to_string(),now()])?;
-        tx.tx.execute("UPDATE executions SET run_state='WAITING_USER',updated_at=? WHERE id=?",params![now(),id.execution_id])?;
-        tx.audit(&id.task_id,Some(&id.execution_id),Actor::af(),"request.created",json!({"requestId":request,"kind":"question","title":title}))?;
-        tx.audit(&id.task_id,Some(&id.execution_id),Actor::af(),"revision.blocked",json!({"requestId":request,"contractId":contract,"resultId":row["id"],"rounds":rounds}))?;
-        Ok(Some(json!({"status":"REVISION_BLOCKED","requestId":request,"rounds":rounds,"note":body})))
+        let pending = get_json(
+            &tx.tx,
+            "SELECT id FROM human_requests WHERE task_id=? AND status='PENDING' AND json_extract(meta,'$.revisionContractId')=?",
+            params![id.task_id, contract],
+        )?;
+        if let Some(p) = pending {
+            return Ok(Some(json!({
+                "status": "REVISION_BLOCKED",
+                "requestId": p["id"],
+                "note": "系统已向用户发出确认请求，返工已暂停并保留待审结果。请直接结束本轮等待用户答复，不要重复退回、不要重派，也不要再调用 af_ask_user 重复弹窗。"
+            })));
+        }
+        // Reset the 3-round counter after:
+        // 1) a user answered a previous revision-budget prompt for this contract,
+        // 2) a result under this contract was accepted (previous cycle converged), or
+        // 3) main explicitly reset this node via plan.revision_requested.
+        let reset_seq: i64 = tx.tx.query_row(
+            "SELECT MAX(seq) FROM (
+                SELECT 0 AS seq
+                UNION ALL
+                SELECT COALESCE(MAX(x.seq), 0) FROM audit_events x
+                  WHERE x.task_id=? AND x.type='request.answered'
+                    AND json_extract(x.payload,'$.requestId') IN (
+                        SELECT h.id FROM human_requests h
+                         WHERE h.task_id=? AND json_extract(h.meta,'$.revisionContractId')=?
+                    )
+                UNION ALL
+                SELECT COALESCE(MAX(x.seq), 0) FROM audit_events x
+                  JOIN execution_results er ON er.id=json_extract(x.payload,'$.resultId') AND er.task_id=x.task_id
+                 WHERE x.task_id=? AND er.task_contract_id=?
+                   AND x.type='result.reviewed' AND json_extract(x.payload,'$.decision') IN ('accept','self_verify')
+                UNION ALL
+                SELECT COALESCE(MAX(x.seq), 0) FROM audit_events x
+                 WHERE x.task_id=? AND x.type='plan.revision_requested'
+                   AND (?<>'' AND EXISTS (
+                       SELECT 1 FROM json_each(COALESCE(json_extract(x.payload,'$.affectedNodes'),'[]'))
+                        WHERE json_each.value=?
+                   ))
+            )",
+            params![
+                id.task_id, id.task_id, contract,
+                id.task_id, contract,
+                id.task_id, node_id, node_id
+            ],
+            |r| r.get(0),
+        )?;
+        let rounds: i64 = tx.tx.query_row(
+            "SELECT COUNT(DISTINCT r.id) FROM execution_results r
+               JOIN audit_events a ON a.task_id=r.task_id AND json_extract(a.payload,'$.resultId')=r.id
+              WHERE r.task_id=? AND r.task_contract_id=?
+                AND a.type='result.reviewed' AND json_extract(a.payload,'$.decision')='rework'
+                AND a.seq>?",
+            params![id.task_id, contract, reset_seq],
+            |r| r.get(0),
+        )?;
+        if rounds < 3 {
+            return Ok(None);
+        }
+        let request = new_id("req");
+        let title = if node_id.is_empty() {
+            "修订多轮未收敛，需要决定下一步".to_string()
+        } else {
+            format!("节点 {node_id} 修订多轮未收敛，需要决定下一步")
+        };
+        let detail = clip_text(feedback.trim(), 600);
+        let body = if detail.is_empty() {
+            "这部分内容已退回修订三轮，仍有未解决的问题。已保留最新稿件和全部审核记录，尚未验收通过。可以要求继续集中修订，或先停止并检查标准、资料与修改要求。".to_string()
+        } else {
+            format!(
+                "这部分内容已退回修订三轮，仍有未解决的问题。已保留最新稿件和全部审核记录，尚未验收通过。\n\n本轮待解决摘要：{detail}\n\n可以要求继续集中修订，或先停止并检查标准、资料与修改要求。"
+            )
+        };
+        let generation: i64 = tx.tx.query_row(
+            "SELECT generation FROM executions WHERE id=?",
+            params![id.execution_id],
+            |r| r.get(0),
+        )?;
+        tx.tx.execute(
+            "INSERT INTO human_requests(id,task_id,execution_id,generation,kind,status,title,body,options,expires_at,meta,created_at) VALUES(?,?,?,?,'question','PENDING',?,?,?,'9999-12-31T23:59:59.999Z',?,?)",
+            params![
+                request,
+                id.task_id,
+                id.execution_id,
+                generation,
+                title,
+                body,
+                json!(["继续集中修订，保留已完成内容", "先停止，检查修改要求"]).to_string(),
+                json!({"askId":request,"revisionContractId":contract,"resultId":row["id"],"nodeId":node_id,"rounds":rounds}).to_string(),
+                now()
+            ],
+        )?;
+        tx.tx.execute(
+            "UPDATE executions SET run_state='WAITING_USER',updated_at=? WHERE id=?",
+            params![now(), id.execution_id],
+        )?;
+        tx.audit(
+            &id.task_id,
+            Some(&id.execution_id),
+            Actor::af(),
+            "request.created",
+            json!({"requestId":request,"kind":"question","title":title}),
+        )?;
+        tx.audit(
+            &id.task_id,
+            Some(&id.execution_id),
+            Actor::af(),
+            "revision.blocked",
+            json!({"requestId":request,"contractId":contract,"resultId":row["id"],"nodeId":node_id,"rounds":rounds}),
+        )?;
+        Ok(Some(json!({
+            "status": "REVISION_BLOCKED",
+            "requestId": request,
+            "rounds": rounds,
+            "note": format!("{body}\n\n系统已创建用户确认请求 {request}，请直接结束本轮等待用户答复，不要再调用 af_ask_user 重复弹窗。")
+        })))
     })
 }
 
@@ -841,5 +988,60 @@ mod tests {
             ]
         })];
         assert!(validate_targets(&content, &cell_remove).is_err());
+    }
+
+    #[test]
+    fn absent_check_handles_array_element_shift_by_value() {
+        let content = json!({
+            "data": {
+                "judgements": {
+                    "financialEvents": {
+                        "unverified": ["85", "87", "88"]
+                    }
+                }
+            }
+        });
+        // Bare index absent check without value must be rejected at review time.
+        let bare = vec![json!({
+            "editTargets": [
+                {"path": "/data/judgements/financialEvents/unverified/0", "before": "85", "remove": true}
+            ],
+            "checks": [
+                {"path": "/data/judgements/financialEvents/unverified/0", "kind": "absent"}
+            ]
+        })];
+        assert!(validate_targets(&content, &bare).is_err());
+
+        // Value-qualified absent checks work both on `/arr/0` and `/arr` even
+        // when "88" shifts into index 0 after removing "85" and "87".
+        let with_val = vec![json!({
+            "editTargets": [
+                {"path": "/data/judgements/financialEvents/unverified/0", "before": "85", "remove": true},
+                {"path": "/data/judgements/financialEvents/unverified/1", "before": "87", "remove": true}
+            ],
+            "checks": [
+                {"path": "/data/judgements/financialEvents/unverified/0", "kind": "absent", "value": "85"},
+                {"path": "/data/judgements/financialEvents/unverified", "kind": "absent", "value": "87"}
+            ]
+        })];
+        validate_new_targets(&content, &with_val).unwrap();
+        let out = patch_content(&content, &with_val, &json!([{"item": 0, "target": 0}, {"item": 0, "target": 1}])).unwrap();
+        assert_eq!(out["data"]["judgements"]["financialEvents"]["unverified"], json!(["88"]));
+
+        // If a still-present value ("88") is checked as absent, postcondition must still fail.
+        let still_there = vec![json!({
+            "editTargets": [
+                {"path": "/data/judgements/financialEvents/unverified/0", "before": "85", "remove": true}
+            ],
+            "checks": [
+                {"path": "/data/judgements/financialEvents/unverified", "kind": "absent", "value": "88"}
+            ]
+        })];
+        assert!(
+            patch_content(&content, &still_there, &json!([{"item": 0, "target": 0}]))
+                .unwrap_err()
+                .to_string()
+                .contains("REVISION_POSTCONDITION")
+        );
     }
 }

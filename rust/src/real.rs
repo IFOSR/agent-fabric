@@ -5094,9 +5094,9 @@ pub async fn handle_tool(
             return denied_tool(state, &identity, &tool_id, "业务节点不能分配给主 Agent 或接管自做；无匹配时必须委派构建指定的兜底 Agent");
         }
     }
-    if identity.role=="main" && matches!(tool.as_str(),"plan"|"plan_update"|"delegate"|"recover_execution"|"apply_requirement"|"review_result"|"deliver"|"update_assignment"|"deliver_self") {
+    if identity.role=="main" && matches!(tool.as_str(),"plan"|"plan_update"|"delegate"|"recover_execution"|"apply_requirement"|"review_result"|"deliver"|"update_assignment"|"deliver_self"|"ask_user") {
         let pending=get_json(&state.db.read_conn(),"SELECT id FROM human_requests WHERE task_id=? AND status='PENDING' AND json_extract(meta,'$.revisionContractId') IS NOT NULL LIMIT 1",params![identity.task_id])?;
-        if let Some(request)=pending { return Ok(json!({"status":"REVISION_BLOCKED","requestId":request["id"],"note":"多轮修订已暂停，等待用户处理已有问题；结束本轮，不要重规划或改派绕过。"})); }
+        if let Some(request)=pending { return Ok(json!({"status":"REVISION_BLOCKED","requestId":request["id"],"note":"多轮修订已暂停，系统已向用户发出确认请求；请直接结束本轮等待用户答复，不要重规划、改派绕过或再次调用 af_ask_user 重复弹窗。"})); }
     }
     let execution = execution_row(&state.db, &identity.execution_id)?;
     let mut allowed: Vec<String> = execution["allowed_tools"]
@@ -7928,7 +7928,7 @@ fn context_read_payload(state: &AppState, id: &ExecIdentity, args: &Value) -> Re
     for (key, sql, binds_two) in [
         ("facts", "SELECT COUNT(*) FROM context_entries WHERE task_id=?", false),
         ("materials", "SELECT COUNT(*) FROM artifacts WHERE task_id=? AND kind='material'", false),
-        ("results", "SELECT COUNT(*) FROM execution_results WHERE task_id=? AND review_state IN ('ACCEPTED','VERIFIED')", false),
+        ("results", "SELECT COUNT(*) FROM execution_results WHERE task_id=? AND review_state IN ('PENDING','ACCEPTED','VERIFIED')", false),
         ("findings", "SELECT COUNT(*) FROM findings WHERE task_id=? AND state='CONFIRMED'", false),
         (
             "plan",
@@ -8041,12 +8041,12 @@ fn context_read_payload(state: &AppState, id: &ExecIdentity, args: &Value) -> Re
         out.insert("materials".into(), json!(page));
     }
     if want_results {
-        let sql = with_role("SELECT id, execution_id, plan_node_id, version, delivery_mode, review_state, requirement_version, task_contract_id, created_at, summary, unresolved FROM execution_results WHERE task_id=? AND review_state IN ('ACCEPTED','VERIFIED')");
+        let sql = with_role("SELECT id, execution_id, plan_node_id, version, delivery_mode, review_state, requirement_version, task_contract_id, created_at, summary, unresolved FROM execution_results WHERE task_id=? AND review_state IN ('PENDING','ACCEPTED','VERIFIED')");
         let (rows, current_req_ver, latest_user_msg_id, latest_user_msg_at, current_contracts) =
             state.db.read(|c| {
                 let rows = get_all_json(
                     c,
-                    &format!("{sql} ORDER BY created_at DESC LIMIT {limit} OFFSET {offset}"),
+                    &format!("{sql} ORDER BY CASE WHEN review_state='PENDING' THEN 0 ELSE 1 END, created_at DESC LIMIT {limit} OFFSET {offset}"),
                     params![task_id],
                 )?;
                 let req_ver: i64 = c.query_row(
@@ -8116,7 +8116,7 @@ fn context_read_payload(state: &AppState, id: &ExecIdentity, args: &Value) -> Re
             })
             .collect();
         let total = state.db.read(|c| c.query_row(
-            &with_role("SELECT COUNT(*) FROM execution_results WHERE task_id=? AND review_state IN ('ACCEPTED','VERIFIED')"),
+            &with_role("SELECT COUNT(*) FROM execution_results WHERE task_id=? AND review_state IN ('PENDING','ACCEPTED','VERIFIED')"),
             params![task_id], |r| r.get::<_, i64>(0)))? as usize;
         let page = take(items, &mut used);
         out.insert(
@@ -8511,11 +8511,15 @@ fn tool_progress_snapshot(state: &AppState, id: &ExecIdentity) -> Result<Value> 
         )
     })?;
     project_current_node_states(&state.db.read_conn(), &id.task_id, &mut plan)?;
-    let pending_results: i64 = state.db.read(|c| {
-        c.query_row(
-            "SELECT COUNT(*) FROM execution_results WHERE task_id=? AND review_state='PENDING'",
+    let pending_results = state.db.read(|c| {
+        get_all_json(
+            c,
+            "SELECT r.id AS resultId, r.plan_node_id AS nodeId, e.role, r.execution_id AS executionId, r.created_at AS createdAt
+               FROM execution_results r
+               LEFT JOIN executions e ON e.id=r.execution_id
+              WHERE r.task_id=? AND r.review_state='PENDING'
+              ORDER BY r.created_at DESC",
             params![id.task_id],
-            |r| r.get(0),
         )
     })?;
     let pending_requests = state.db.read(|c| {
@@ -8528,7 +8532,8 @@ fn tool_progress_snapshot(state: &AppState, id: &ExecIdentity) -> Result<Value> 
     Ok(json!({
         "executions": rows,
         "plan": plan,
-        "pendingResults": pending_results,
+        "pendingResults": pending_results.len(),
+        "pendingResultItems": pending_results,
         "pendingRequests": pending_requests,
         "requirementVersion": task_row(&state.db, &id.task_id)?["requirement_version"],
         "planVersion": task_row(&state.db, &id.task_id)?["plan_version"],
@@ -13792,7 +13797,7 @@ fn tool_review_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         if args["previewOnly"] == true {
             return Ok(json!({"status":"REVIEW_PREVIEW","reviewScope":"self_rework","resultId":result_id,"candidateDigest":row["candidate_digest"],"reworkItems":rework_items,"note":"自做结果预览未改变状态。"}));
         }
-        if let Some(blocked)=scoped_work::revision_budget(state,id,&row)? { return Ok(blocked); }
+        if let Some(blocked)=scoped_work::revision_budget(state,id,&row,feedback)? { return Ok(blocked); }
         let review_id = new_id("review");
         let previous_review_id = row["review_record_id"].as_str().unwrap_or("").to_string();
         state.db.write(|tx| {
@@ -14119,7 +14124,7 @@ fn tool_review_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         return Ok(json!({"status":"REVIEW_PREVIEW","resultId":result_id,"candidateDigest":row["candidate_digest"],"reworkItems":rework_items,"targets":scoped_work::target_contexts(&serde_json::from_str::<Value>(row["content"].as_str().unwrap_or("{}"))?,&rework_items),"note":"仅校验和展示实际修改位置，未退回、未触发新执行。请核对修改是否覆盖正文、表格、状态和来源等关联位置。"}));
     }
     if decision == "rework" {
-        if let Some(blocked)=scoped_work::revision_budget(state,id,&row)? { return Ok(blocked); }
+        if let Some(blocked)=scoped_work::revision_budget(state,id,&row,feedback)? { return Ok(blocked); }
     }
     let review_id = new_id("review");
     let review_module_id = spec.as_ref().and_then(|s| s.module_id.clone());
