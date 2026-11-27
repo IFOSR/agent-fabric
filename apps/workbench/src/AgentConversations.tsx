@@ -3,6 +3,7 @@ import type { Snapshot } from './types';
 import { label, roleLabel, statusTone } from './components';
 import type { ChatItem } from './thinking';
 import { Icon } from './settings/Icon';
+import { useAgentIdentity } from './agent-identity';
 
 export function AgentConversations({ snap, items, renderItem }: {
   snap: Pick<Snapshot, 'executions' | 'messages'>;
@@ -75,12 +76,13 @@ function AgentPane({ role, count, status, expanded, hidden, onToggle, children }
   }, [hidden, expanded]);
 
   const action = expanded ? `收起 ${roleLabel(role)}` : `放大 ${roleLabel(role)}`;
-  return <section className={`agent-conversation agent-${role}${expanded ? ' is-expanded' : ''}`}
+  const agentStyle = useAgentIdentity();
+  return <section className={`agent-conversation${expanded ? ' is-expanded' : ''}`} style={agentStyle(role)}
     hidden={hidden} aria-label={roleLabel(role)} onKeyDown={event => {
       if (event.key === 'Escape' && expanded) { event.stopPropagation(); onToggle(); buttonRef.current?.focus(); }
     }}>
     <header>
-      <div className="agent-pane-heading"><h3>{roleLabel(role)}</h3><span className="hint">{count} 条记录</span></div>
+      <div className="agent-pane-heading"><h3 className="agent-identity">{roleLabel(role)}</h3><span className="hint">{count} 条记录</span></div>
       {status && <span className={`pill tone-${statusTone(status)}`}>{label(status)}</span>}
       <button ref={buttonRef} type="button" className="agent-pane-toggle" title={action} aria-label={action}
         aria-expanded={expanded} onClick={onToggle}><Icon name={expanded ? 'minimize' : 'maximize'} /></button>

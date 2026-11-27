@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AgentLabel } from './AgentLabel';
+import { useAgentIdentity } from './agent-identity';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from './api';
 import { Markdown } from './Markdown';
 import { ReportDownload } from './ReportDownload';
@@ -7,7 +9,7 @@ import { metricDisplayName } from './domain-metric-labels';
 import type { Snapshot } from './types';
 
 interface Version { seriesId?: string; seriesCurrentId?: string; number?: number; id: string; title: string; form: string; status: string; createdAt: string; artifactVersionId: string | null }
-interface Section { index: number; key: string; title: string; status: string; accepted: boolean; conclusion: string; requirement?: string; owners: string[]; limitationCount: number; findingCount: number; change?: string }
+interface Section { index: number; key: string; title: string; status: string; accepted: boolean; conclusion: string; requirement?: string; owners: string[]; contributors?: { name: string; role: string }[]; limitationCount: number; findingCount: number; change?: string }
 interface Overview {
   cursor: number; goal: string; currentId?: string; versions: Version[];
   selected: null | Version & { number: number; reviewState: string; confirmedBy?: { name: string; at: string }; reviewReason?: string; summary?: string; limitedReasons?: string[]; text?: string; data?: unknown; checks?: unknown[]; explanations?: string[]; receiptState?: string; requirementVersion?: number; scenarioName?: string; scenarioVersion?: number; scenarioCreatedAt?: string; basisAvailable: boolean };
@@ -17,7 +19,7 @@ interface Overview {
 interface Claim { metric?: string; value?: number; unit?: string; entity?: string; period?: string; scope?: string; derivation?: { expression?: string; inputs?: Record<string, Claim> } }
 interface Basis {
   title: string; notices: string[];
-  modules: Array<{ id: string; owner: string; requirement: string; limitations: string[]; revisionReason?: string; producedAt?: string; checks?: Array<{ requirement: string; detail: string; status?: string }>; review?: { feedback: string; reviewer: string; at: string } }>;
+  modules: Array<{ id: string; owner: string; ownerRole?: string; requirement: string; limitations: string[]; revisionReason?: string; producedAt?: string; checks?: Array<{ requirement: string; detail: string; status?: string }>; review?: { feedback: string; reviewer: string; reviewerRole?: string; at: string } }>;
   findings: Array<{ id: string; statement: string; claims?: Claim[]; evidence: Array<{ id: string; name: string; quote?: string; locator?: Record<string, unknown>; authority?: string; sourceUrl?: string; materialVersionId?: string; unavailable?: boolean; reason?: string }> }>;
   rules: Array<{ id: string; title: string; check?: string; metric?: string; op?: string; value?: number; expr?: string; inputs?: Record<string, {metric?:string}>; unit?: string; sourceTitle?: string; sourceText?: string; sourceRef?: string; authority?: string; status?: string }>;
   authority?: { primaryHosts?: string[]; nonEvidenceHosts?: string[]; primaryDocTypes?: string[]; materialDefault?: string };
@@ -130,16 +132,40 @@ export function DeliveryWorkspace({focus,snap,active,canOperate,busy,confirming,
       {data.requests.length>0 && <section className="delivery-todos" aria-label="需要你处理"><div className="panel-head"><h3>需要你处理</h3><span className="hint">当前任务待答复 · {data.requests.length} 项</span></div>{data.requests.map(request=><article key={request.id}><strong>{request.title}</strong><Markdown text={request.body}/><button className="btn" disabled={!canOperate} onClick={onQuestions}>前往答复</button></article>)}</section>}
       {delivery && <section className="delivery-conclusions" aria-label="关键结论与依据"><div className="panel-head"><div><h3>关键结论与依据</h3><p className="hint">按交付内容核对。展开后查看具体要求、结论原文、适用规则和材料依据。</p></div></div>
         {data.sections.length===0 && <p className="empty">本版没有保存章节依据索引，可先阅读成果原文，或查看审计记录。</p>}
-        {data.sections.map(item=><article className={`delivery-section ${section===item.index?'is-open':''}`} key={`${delivery.id}:${item.key}`}>
-          <button className="delivery-section-toggle" aria-expanded={section===item.index} aria-controls={`delivery-basis-${item.index}`} onClick={()=>setSection(section===item.index?null:item.index)}>
-            <span className="delivery-section-number">{String(item.index+1).padStart(2,'0')}</span><span className="delivery-section-main"><strong>{item.title}</strong><span>{item.conclusion ? excerpt(item.conclusion):'本版没有单独的结论摘要，请展开核对或阅读成果原文。'}</span><small>{item.owners.join('、')}{item.limitationCount>0 ? ` · ${item.limitationCount} 项适用限制，展开查看`:''}</small></span>
-            <span className="delivery-section-status">{item.change && <span className="pill tone-warn">{changeLabels[item.change]}</span>}<span className={`pill tone-${item.accepted?'ok':'neutral'}`}>{item.accepted?'Agent 已验收':item.status==='pending'?'待补充':'验收记录待核对'}</span><span>{section===item.index?'收起':'查看依据'} {section===item.index?'−':'＋'}</span></span>
-          </button>
+        {data.sections.map(item => <DeliverySection key={`${delivery.id}:${item.key}`} item={item} open={section===item.index} onToggle={()=>setSection(section===item.index?null:item.index)}>
           {section===item.index && <div id={`delivery-basis-${item.index}`}><SectionBasis key={`${delivery.id}:${item.index}`} base={base} taskId={snap.task.id} versionId={delivery.id} revision={snap.cursor} section={item} canRevise={!historical&&canOperate&&!busy&&!resource.pending} onRevise={()=>onRevise(`「${delivery.title}」第 ${delivery.number} 版的「${item.title}」`)}/></div>}
-        </article>)}
+        </DeliverySection>)}
       </section>}
     </>}
   </div></div>;
+}
+
+function DeliverySection({ item, open, onToggle, children }: { item: Section; open: boolean; onToggle: () => void; children: ReactNode }) {
+  const contributors = item.contributors;
+  const style = useAgentIdentity()(contributors?.length === 1 ? contributors[0].role : undefined);
+  return (
+    <article className={`delivery-section${open ? ' is-open' : ''}${style ? ' agent-output' : ''}`} style={style}>
+      <button className="delivery-section-toggle" aria-expanded={open} aria-controls={`delivery-basis-${item.index}`} onClick={onToggle}>
+        <span className="delivery-section-number">{String(item.index + 1).padStart(2, '0')}</span>
+        <span className="delivery-section-main">
+          <strong>{item.title}</strong>
+          {(contributors?.length || item.owners.length) > 0 && <small>
+            产出：{contributors?.length ? contributors.map(({ name, role }, index) => (
+              <Fragment key={`${role}:${name}`}>{index > 0 && '、'}<AgentLabel role={role}>{name}</AgentLabel></Fragment>
+            )) : item.owners.join('、')}
+          </small>}
+          <span>{item.conclusion ? excerpt(item.conclusion) : '本版没有单独的结论摘要，请展开核对或阅读成果原文。'}</span>
+          {item.limitationCount > 0 && <small>{item.limitationCount} 项适用限制，展开查看</small>}
+        </span>
+        <span className="delivery-section-status">
+          {item.change && <span className="pill tone-warn">{changeLabels[item.change]}</span>}
+          <span className={`pill tone-${item.accepted ? 'ok' : 'neutral'}`}>{item.accepted ? 'Agent 已验收' : item.status === 'pending' ? '待补充' : '验收记录待核对'}</span>
+          <span>{open ? '收起 −' : '查看依据 ＋'}</span>
+        </span>
+      </button>
+      {children}
+    </article>
+  );
 }
 
 function DeliverySummary({text}:{text:string}) {
@@ -174,8 +200,8 @@ function SectionBasis({base,taskId,versionId,revision,section,canRevise,onRevise
     </Disclosure>)}
     {data.rules.length>0&&<Disclosure className="delivery-context" title={`本章记录的业务规则 · ${data.rules.length} 条`}>{data.rules.map(rule=><article className="delivery-rule" key={rule.id}><strong>{rule.title || '本版业务规则'}</strong>{rule.check==='compare'&&<p>{metricDisplayName(rule.metric||'')||'本项指标'} {({'>':'大于','>=':'不低于','<':'小于','<=':'不高于','==':'等于','!=':'不等于'} as Record<string,string>)[rule.op||'']||rule.op} {rule.value} {rule.unit}</p>}{rule.expr&&<><p>计算公式：{rule.expr}</p>{Object.entries(rule.inputs||{}).map(([variable,input])=><p key={variable}>{variable}：{metricDisplayName(input.metric||'')||input.metric||'本版公式输入'}</p>)}</>}{rule.sourceTitle&&<p>规则出处：{rule.sourceTitle}</p>}{rule.sourceText&&<Disclosure title="查看规则原文"><Markdown text={rule.sourceText}/>{rule.sourceRef&&<p>{rule.sourceRef}</p>}</Disclosure>}</article>)}</Disclosure>}
     <SourcePolicy policy={data.authority}/>
-    {data.modules.map(module=><Disclosure className="delivery-context" key={module.id} title={`产出与验收记录 · ${module.owner}`}>
-      <p>产出：{module.owner}{module.producedAt ? ` · ${when(module.producedAt)}`:''}</p>{module.revisionReason&&<><strong>本次修订原因</strong><Markdown text={module.revisionReason}/></>}{module.review?<><p>验收：{module.review.reviewer} · {when(module.review.at)}</p><Markdown text={module.review.feedback}/></>:<p>本版未记录独立验收意见；请结合成果与审计记录核对。</p>}
+    {data.modules.map(module=><Disclosure className="delivery-context" key={module.id} title={<>产出与验收记录 · <AgentLabel role={module.ownerRole}>{module.owner}</AgentLabel></>}>
+      <p>产出：<AgentLabel role={module.ownerRole}>{module.owner}</AgentLabel>{module.producedAt ? ` · ${when(module.producedAt)}`:''}</p>{module.revisionReason&&<><strong>本次修订原因</strong><Markdown text={module.revisionReason}/></>}{module.review?<><p>验收：<AgentLabel role={module.review.reviewerRole}>{module.review.reviewer}</AgentLabel> · {when(module.review.at)}</p><Markdown text={module.review.feedback}/></>:<p>本版未记录独立验收意见；请结合成果与审计记录核对。</p>}
       {!!module.checks?.length&&<Disclosure title="查看具体检查要求">{module.checks.map((check,i)=><div className="delivery-check" key={i}><strong>{check.requirement}</strong><Markdown text={check.detail||''}/></div>)}</Disclosure>}
       <NodeResultContent taskId={taskId} resultId={module.id}/>
     </Disclosure>)}

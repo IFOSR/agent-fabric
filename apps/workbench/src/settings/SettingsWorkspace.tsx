@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import {
   addModelProfile,
   addProvider,
@@ -11,11 +11,13 @@ import {
   updateModelProfile,
   updateProvider,
   getSettings,
+  saveAgentDisplayColor,
   saveAgentSettings,
   updateSettings,
   verifyModelProfile,
 } from '../api';
 import type { AgentSettingsInput, SettingsData } from '../types';
+import { agentColors, agentColorPreset, agentIdentityStyle } from '../agent-identity';
 import { toolLabel } from '../components';
 import { Icon } from './Icon';
 import { ScenarioWorkspace } from './ScenarioWorkspace';
@@ -95,7 +97,7 @@ export function SettingsWorkspace({
 }: {
   canManage: boolean;
   onClose: () => void;
-  onChanged: () => void;
+  onChanged: (settings?: SettingsData) => void;
   onUseRevision: (revisionId: string, scenarioName: string, version: string) => void;
   piInstalled?: boolean;
   piCommand?: string;
@@ -150,7 +152,7 @@ export function SettingsWorkspace({
       const next = await operation();
       setData(next);
       setFeedback({ text: success, error: false });
-      onChanged();
+      onChanged(next);
       return true;
     } catch (err) {
       setFeedback({ text: err instanceof Error ? err.message : '保存失败，请重试', error: true });
@@ -283,7 +285,7 @@ export function SettingsWorkspace({
                 </h1>
                 <p>
                   {editor
-                    ? '清晰定义配置，保存后用于新任务。已有任务保留原场景快照。'
+                    ? editor.kind === 'agent' ? '在这里设置职责、能力和工作台中的显示颜色。' : '清晰定义配置，保存后用于新任务。已有任务保留原场景快照。'
                     : section === 'scenario' ? '查看章节依据，修订知识与规则，校验并保存可追溯的业务场景版本。' : sectionInfo.subtitle + '。所有配置集中管理，按需分配给 Agent。'}
                 </p>
               </div>
@@ -715,7 +717,7 @@ export function SettingsWorkspace({
                                   {role.isMain ? '主 Agent' : role.enabled ? '已启用' : '已停用'}
                                 </span>
                               </span>
-                              <strong>{role.name}</strong>
+                              <strong className="agent-identity" style={agentIdentityStyle(role.id, data.agentDisplayColors?.[role.id])}>{role.name}</strong>
                               <code>{role.id}</code>
                               <p>{role.description || '尚未填写能力说明，可在配置中添加职责与调用边界。'}</p>
                               <span className="agent-card-capabilities">
@@ -1262,8 +1264,13 @@ function AgentForm({
   onDirty,
   onDelete,
 }: FormProps & { data: SettingsData; agentId?: string; onDelete: () => void }) {
-  const role = data.roles.find((r) => r.id === agentId);
+  const [savedId, setSavedId] = useState(agentId);
+  const role = data.roles.find((r) => r.id === savedId);
   const [id, setId] = useState(agentId ?? '');
+  const savedColor = savedId ? data.agentDisplayColors?.[savedId] ?? '' : '';
+  const [color, setColor] = useState(savedColor);
+  const defaultColor = agentColorPreset(id.trim());
+  const colorPreview = { '--agent-ink': agentColorPreset(id.trim(), color).ink } as CSSProperties;
   const validationRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<AgentSettingsInput>(() => ({
     name: role?.name ?? '',
@@ -1278,8 +1285,11 @@ function AgentForm({
   const [tab, setTab] = useState<'identity' | 'tools' | 'skills' | 'model'>('identity');
   const [filter, setFilter] = useState('');
   const [invalid, setInvalid] = useState('');
-  const baseline = useRef(JSON.stringify({ id, draft }));
-  const changed = JSON.stringify({ id, draft }) !== baseline.current;
+  const [baseline, setBaseline] = useState(() => JSON.stringify({ id, draft }));
+  const draftKey = JSON.stringify({ id, draft });
+  const configChanged = !savedId || draftKey !== baseline;
+  const colorChanged = color !== savedColor;
+  const changed = draftKey !== baseline || colorChanged;
   useEffect(() => {
     onDirty(changed);
   }, [changed, onDirty]);
@@ -1289,7 +1299,12 @@ function AgentForm({
     update(key, draft[key].includes(value) ? draft[key].filter((v) => v !== value) : [...draft[key], value]);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const isMainAgent = agentId === 'main' || !!role?.isMain;
+    if (busy || !canManage) return;
+    if (!configChanged) {
+      if (savedId && colorChanged && await run(() => saveAgentDisplayColor(savedId, color || null), '显示颜色已保存')) onDone();
+      return;
+    }
+    const isMainAgent = savedId === 'main' || !!role?.isMain;
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id.trim()) || !draft.name.trim() || !draft.prompt.trim()) {
       setInvalid('请填写名称、有效的 Agent ID 和能力提示词。');
       setTab('identity');
@@ -1300,7 +1315,7 @@ function AgentForm({
       setTab('identity');
       return;
     }
-    if (!agentId && data.roles.some((r) => r.id === id.trim())) {
+    if (!savedId && data.roles.some((r) => r.id === id.trim())) {
       setInvalid('Agent ID 已存在，请换一个 ID。');
       setTab('identity');
       return;
@@ -1312,13 +1327,16 @@ function AgentForm({
       description: draft.description.trim(),
       whenToUse: draft.whenToUse.trim(),
     };
-    if (
-      await run(
-        () => (agentId ? saveAgentSettings(agentId, body) : createAgentSettings({ ...body, id: id.trim() })),
-        agentId ? 'Agent 配置已保存，新任务将使用新的场景快照' : 'Agent 已创建；请在主 Agent 提示词中说明何时委派它',
-      )
-    )
-      onDone();
+    const roleId = savedId ?? id.trim();
+    const saved = await run(
+      () => (savedId ? saveAgentSettings(roleId, body) : createAgentSettings({ ...body, id: roleId })),
+      savedId ? 'Agent 配置已保存，新任务将使用新的场景快照' : 'Agent 已创建',
+    );
+    if (!saved) return;
+    setSavedId(roleId);
+    setBaseline(draftKey);
+    if (colorChanged && !await run(() => saveAgentDisplayColor(roleId, color || null), 'Agent 配置与显示颜色已保存')) return;
+    onDone();
   };
   useEffect(() => {
     if (invalid) validationRef.current?.focus();
@@ -1344,7 +1362,7 @@ function AgentForm({
           <Icon name="agent" size={24} />
         </div>
         <div>
-          <strong>{draft.name || '未命名 Agent'}</strong>
+          <strong className="agent-identity" style={colorPreview}>{draft.name || '未命名 Agent'}</strong>
           <span>{role?.isMain ? '主 Agent · 协调与决策' : '专业 Agent · 按需参与任务'}</span>
         </div>
         <label className="settings-toggle">
@@ -1414,11 +1432,11 @@ function AgentForm({
                 aria-invalid={!!invalid && !draft.name.trim()}
               />
             </Field>
-            <Field label="Agent ID *" help={agentId ? '创建后不可修改。' : '小写字母、数字或连字符，用于任务委派。'}>
+            <Field label="Agent ID *" help={savedId ? '创建后不可修改。' : '小写字母、数字或连字符，用于任务委派。'}>
               <input
                 className="input mono"
                 value={id}
-                disabled={!!agentId}
+                disabled={!!savedId}
                 onChange={(e) => setId(e.target.value)}
                 placeholder="例如：financial-analyst"
                 maxLength={80}
@@ -1427,10 +1445,23 @@ function AgentForm({
               />
             </Field>
           </div>
+          <div className="settings-agent-color">
+            <label className="settings-field" htmlFor="agent-display-color">
+              <span>显示颜色</span>
+              <span className="settings-agent-color-control">
+                <span className="settings-agent-color-swatch" style={colorPreview} aria-hidden="true" />
+                <select id="agent-display-color" className="input" value={color} onChange={(event) => setColor(event.target.value)} aria-describedby="agent-display-color-help">
+                  <option value="">系统默认（{defaultColor.name}）</option>
+                  {Object.entries(agentColors).map(([value, preset]) => <option key={value} value={value}>{preset.name}</option>)}
+                </select>
+              </span>
+              <small id="agent-display-color-help">保存后，已有和新任务中的此 Agent 都会使用这个颜色。</small>
+            </label>
+          </div>
           <Field
-            label={role?.isMain || agentId === 'main' ? '能力说明' : '职责说明 *'}
+            label={role?.isMain || savedId === 'main' ? '能力说明' : '职责说明 *'}
             help={
-              role?.isMain || agentId === 'main'
+              role?.isMain || savedId === 'main'
                 ? '简要介绍这个 Agent 的职责，会展示在列表中。'
                 : '负责什么、不负责什么。专业 Agent 必填，主 Agent 据此判断是否应委派。'
             }
@@ -1441,10 +1472,10 @@ function AgentForm({
               value={draft.description}
               onChange={(e) => update('description', e.target.value)}
               placeholder="分析财务报表，评估偿债能力与现金流质量。"
-              aria-invalid={!role?.isMain && agentId !== 'main' && !draft.description.trim()}
+              aria-invalid={!role?.isMain && savedId !== 'main' && !draft.description.trim()}
             />
           </Field>
-          {!(role?.isMain || agentId === 'main') && (
+          {!(role?.isMain || savedId === 'main') && (
             <Field
               label="适用时机 *"
               help="哪类任务、哪类模块应交给这个 Agent；与职责说明一同进入运行时的专业角色目录。"
@@ -1649,8 +1680,8 @@ function AgentForm({
       </fieldset>
       <FormActions
         busy={busy}
-        disabled={!canManage || (agentId ? !changed : false)}
-        label={agentId ? '保存修改' : '创建 Agent'}
+        disabled={!canManage || (!!savedId && !changed)}
+        label={savedId ? '保存修改' : '创建 Agent'}
         onCancel={onCancel}
       >
         <span className={changed ? 'unsaved-indicator' : ''}>{changed ? '有未保存的修改' : '配置已同步'}</span>

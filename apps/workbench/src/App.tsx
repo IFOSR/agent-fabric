@@ -4,6 +4,8 @@ import { DeliveryWorkspace } from './DeliveryWorkspace';
 import { AuditWorkspace } from './AuditWorkspace';
 import { MaterialsWorkspace } from './MaterialsWorkspace';
 import { AgentConversations } from './AgentConversations';
+import { AgentColorsContext, useAgentIdentity, type AgentDisplayColors } from './agent-identity';
+import { AgentLabel } from './AgentLabel';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   createTask,
@@ -62,6 +64,7 @@ const COLLAPSED_KEY = 'af.sidebar.collapsed';
 
 export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
+  const [savedAgentColors, setSavedAgentColors] = useState<AgentDisplayColors>();
   const [session, setSession] = useState<Session | null>(null);
   const [booting, setBooting] = useState(true);
   const [taskId, setTaskId] = useState<string | null>(() => new URLSearchParams(location.search).get('task'));
@@ -71,6 +74,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('chat');
   const [showAllTasks, setShowAllTasks] = useState(false);
   const [chatView, setChatView] = useState<'timeline' | 'agents'>('timeline');
+  const [composerExpanded, setComposerExpanded] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [composer, setComposer] = useState('');
@@ -316,11 +320,10 @@ export default function App() {
     setNewWhileAway(false);
   };
   const handleChatScroll = () => {
-    if (chatView !== 'timeline') return;
     const element = chatRef.current;
     if (!element) return;
     const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
-    const stick = distance <= 80;
+    const stick = chatView === 'timeline' ? distance <= 80 : element.scrollTop <= 48;
     // While streaming we set scrollTop every frame, which fires scroll events of
     // its own. Only treat them as the reader's intent when a real gesture
     // (wheel / pointer / touch / key) happened just before.
@@ -329,6 +332,7 @@ export default function App() {
       return;
     }
     chatStickRef.current = stick;
+    if (!stick) setComposerExpanded(false);
     if (stick) {
       setShowChatJump(false);
       setNewWhileAway(false);
@@ -670,6 +674,7 @@ export default function App() {
   };
 
   return (
+    <AgentColorsContext.Provider value={savedAgentColors ?? meta?.agentDisplayColors ?? {}}>
     <div className={`app ${collapsed ? 'sidebar-collapsed' : ''} ${mobileNav ? 'mobile-nav-open' : ''}`}>
       {mobileNav && <button className="mobile-nav-backdrop" aria-label="关闭任务列表" onClick={() => setMobileNav(false)} />}
       <aside className="sidebar">
@@ -894,15 +899,16 @@ export default function App() {
 
             {tab === 'chat' && (
               <div className="chat-layout">
-                <div className="chat-view-switch" role="group" aria-label="协作视图">
-                  <span className="hint">协作记录</span>
-                  <button className={`btn ${chatView === 'timeline' ? 'primary' : ''}`} aria-pressed={chatView === 'timeline'} onClick={() => setChatView('timeline')}>时序瀑布</button>
+                <div className="chat-view-switch" role="group" aria-label="对话视图">
+                  <span className="hint">查看方式</span>
+                  <button className={`btn ${chatView === 'timeline' ? 'primary' : ''}`} aria-pressed={chatView === 'timeline'} onClick={() => setChatView('timeline')}>时间顺序</button>
                   <button className={`btn ${chatView === 'agents' ? 'primary' : ''}`} aria-pressed={chatView === 'agents'} onClick={() => {
                     chatStickRef.current = false;
+                    setComposerExpanded(false);
                     userHoldRef.current = Date.now();
                     setChatView('agents');
                     requestAnimationFrame(() => { if (chatRef.current) chatRef.current.scrollTop = 0; });
-                  }}>按 Agent 分块</button>
+                  }}>按角色查看</button>
                 </div>
                 <div
                   className="chat-scroll"
@@ -962,7 +968,34 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="composer-dock">
+                <div className={`composer-dock${composerExpanded ? '' : ' is-collapsed'}`}>
+                  {!composerExpanded ? (
+                    <div className="composer-compact" aria-label="对话操作">
+                      <span className="composer-compact-state">
+                        {taskStopped ? '任务已停止' : !canOperate ? '只读' : blockingCheckpoint ? '有待确认事项' : ''}
+                      </span>
+                      {showChatJump && chatView === 'timeline' && (
+                        <button type="button" className="btn composer-jump" onClick={jumpChatToLatest}>回到最新</button>
+                      )}
+                      {showStop && (
+                        <button type="button" className="btn danger" onClick={doStop} disabled={!canStop || taskStopping} title="停止当前任务">
+                          {taskStopping ? '停止中…' : '停止'}
+                        </button>
+                      )}
+                      {taskStopped && canOperate && (
+                        <button type="button" className="btn primary" onClick={() => void doResumeTask()} disabled={busy}>
+                          {busy ? '正在继续…' : '继续任务'}
+                        </button>
+                      )}
+                      {!taskStopped && canOperate && !blockingCheckpoint && (
+                        <button type="button" className="btn composer-open" aria-expanded="false" aria-controls="task-composer" onClick={() => {
+                          setComposerExpanded(true);
+                          requestAnimationFrame(() => composerRef.current?.focus());
+                        }}>写消息</button>
+                      )}
+                      {blockingCheckpoint && <span className="hint">请在对话中的确认事项卡片里答复。</span>}
+                    </div>
+                  ) : (
                   <div className="composer">
                     {taskStopped && <div className="hint" role="status">任务已停止，已有成果保留。{canOperate && <button className="btn" onClick={() => void doResumeTask()} disabled={busy}>{busy ? '正在继续…' : '继续任务'}</button>}</div>}
                     {blockingCheckpoint && (
@@ -973,7 +1006,7 @@ export default function App() {
                     {!canOperate && <div className="hint">当前身份只读：不能发送消息或上传材料。</div>}
                     {targetRole !== 'main' && (
                       <div className="composer-target">
-                        发送给：{roleLabel(targetRole)}
+                        <AgentLabel role={targetRole}>发送给：{roleLabel(targetRole)}</AgentLabel>
                         <button type="button" onClick={() => setTargetRole('main')} aria-label="改回主 Agent">×</button>
                       </div>
                     )}
@@ -990,13 +1023,14 @@ export default function App() {
                                 chooseMention(role);
                               }}
                             >
-                              <span>{label}</span>
+                              <AgentLabel role={role}>{label}</AgentLabel>
                               <small>{role}</small>
                             </button>
                           ))}
                         </div>
                       )}
                       <textarea
+                        id="task-composer"
                         ref={composerRef}
                         value={composer}
                         rows={2}
@@ -1031,6 +1065,10 @@ export default function App() {
                       />
                     </div>
                     <div className="composer-actions">
+                      <button type="button" className="btn composer-close" aria-expanded="true" aria-controls="task-composer" onClick={() => {
+                        setComposerExpanded(false);
+                        composerRef.current?.blur();
+                      }}>收起</button>
                       <label className={`btn upload ${canOperate ? '' : 'disabled'}`}>
                         上传材料
                         <input type="file" multiple hidden disabled={!canOperate} onChange={(e) => void doUpload(e.target.files)} />
@@ -1044,8 +1082,9 @@ export default function App() {
                       </button>
                     </div>
                   </div>
+                  )}
                 </div>
-                {showChatJump && chatView === 'timeline' && (
+                {showChatJump && composerExpanded && chatView === 'timeline' && (
                   <button type="button" className="chat-jump" onClick={jumpChatToLatest}>
                     {newWhileAway ? '有新内容 · 回到最新' : '回到最新'}
                   </button>
@@ -1081,7 +1120,10 @@ export default function App() {
       {settingsOpen && (
         <SettingsWorkspace
           canManage={session.user.permissions.includes('settings:manage')}
-          onChanged={() => { void getMeta().then(setMeta).catch(() => undefined); }}
+          onChanged={(settings) => {
+            if (settings) setSavedAgentColors(settings.agentDisplayColors);
+            void getMeta().then(setMeta).catch(() => undefined);
+          }}
           onClose={() => setSettingsOpen(false)}
           piInstalled={meta?.piInstalled}
           piCommand={meta?.piCommand}
@@ -1094,17 +1136,29 @@ export default function App() {
         />
       )}
     </div>
+    </AgentColorsContext.Provider>
   );
 }
 
 function MessageItem({ item }: { item: Exclude<ChatItem, { type: 'request' }> }) {
   const message = item.data;
+  const isAgent = message.sender === 'assistant';
+  const agentStyle = useAgentIdentity();
+  const identity = isAgent ? agentStyle(message.role) : undefined;
   const sender = message.sender === 'user' ? '您' : message.sender === 'system' ? 'AF' : message.role === 'main' ? '主 Agent' : roleLabel(message.role);
   const interrupted = item.type === 'thinking' ? item.interrupted : message.streamState === 'interrupted';
   return (
-    <div data-message-id={item.type === 'message' ? message.id : undefined} data-execution-id={message.executionId ?? ''} className={`msg ${message.sender} agent-${message.role ?? 'unknown'}`}>
+    <div
+      data-message-id={item.type === 'message' ? message.id : undefined}
+      data-execution-id={message.executionId ?? ''}
+      className={`msg ${message.sender}${isAgent ? ' agent-output' : ''}${item.type === 'thinking' ? ' is-thinking' : ''}`}
+      style={identity}
+    >
       <div className="msg-head">
-        <span className="msg-role">{sender}</span>
+        <span className={isAgent ? 'msg-role agent-identity' : 'msg-role'}>
+          {sender}
+        </span>
+        {isAgent && item.type === 'message' && <span className="msg-kind">回复</span>}
         <span className="hint">{time(message.createdAt)}</span>
         {item.type === 'message' && message.streamState === 'streaming' && <span className="hint">正在输出</span>}
         {interrupted && <span className="pill tone-warn">输出中断 · 已保存</span>}
@@ -1133,8 +1187,8 @@ function ReportReviewCard({
 }: {
   snap: Pick<Snapshot, 'task'>;
   reviewer: string;
-  report: any;
-  version: any;
+  report: Snapshot['artifacts'][number];
+  version: Snapshot['artifacts'][number]['versions'][number];
   busy: boolean;
   confirming: boolean;
   canOperate: boolean;
@@ -1143,9 +1197,11 @@ function ReportReviewCard({
   onConfirm: () => void;
   onRequestChange: () => void;
 }) {
+  const style = useAgentIdentity()(version.createdByRole);
   return (
-    <div className="card report-review-panel">
+    <div className={`card report-review-panel${style ? ' agent-output' : ''}`} style={style}>
       <div className="card-head">
+        {style && <span className="agent-identity agent-output-byline">生成：{roleLabel(version.createdByRole)}</span>}
         <span className={`pill tone-${snap.task.status === 'DELIVERED' ? 'ok' : 'warn'}`}>
           {snap.task.status === 'DELIVERED' ? '报告已复核交付' : '报告已生成，等待你复核'}
         </span>
@@ -1255,13 +1311,19 @@ function NewTaskDialog({
 }) {
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal-card">
+      <div
+        className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="new-task-title"
+        onKeyDown={(e) => e.key === 'Escape' && onClose()}
+      >
         <div className="modal-head">
           <div>
-            <h2>新建任务</h2>
+            <h2 id="new-task-title">新建任务</h2>
             <p className="hint">创建后，在对话中描述需求或上传材料，Agent 会直接处理；仅在缺少关键信息时向你提问。</p>
           </div>
-          <button className="link" onClick={onClose}>关闭</button>
+          <button type="button" className="link" onClick={onClose}>关闭</button>
         </div>
         {(selectedRevision || scenario) && (
           <div className="new-task-config" role="status">

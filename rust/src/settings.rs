@@ -2,6 +2,7 @@ use crate::config::Config;
 use crate::db::Db;
 use crate::error::{ApiError, ApiResult};
 use crate::models::AgentInput;
+use rusqlite::params;
 use serde_json::{json, Map, Value};
 
 pub struct SettingsService {
@@ -288,6 +289,33 @@ impl SettingsService {
             .unwrap_or_default()
     }
 
+    pub fn agent_display_colors(&self) -> Value {
+        self.get_value("agentDisplayColors", json!({}))
+    }
+
+    pub fn set_agent_display_color(&self, id: &str, color: Option<&str>) -> ApiResult<Value> {
+        if let Some(color) = color {
+            if !matches!(color, "blue" | "violet" | "teal" | "ochre" | "berry" | "olive" | "slate" | "green" | "clay" | "steel" | "cyan") {
+                return Err(ApiError::bad_request("请选择预设的 Agent 显示颜色"));
+            }
+        }
+        if !self.scenarios.agent_list()?.iter().any(|role| role["id"] == id) {
+            return Err(ApiError::not_found("agent not found"));
+        }
+
+        // Apply only this role's preference, so concurrent edits to other roles merge.
+        let patch = json!({ (id): color }).to_string();
+        self.db.write(|tx| {
+            tx.tx.execute(
+                "INSERT INTO app_settings (key,value,updated_at) VALUES ('agentDisplayColors',json_patch('{}',?),?)
+                 ON CONFLICT(key) DO UPDATE SET value=json_patch(app_settings.value,?), updated_at=excluded.updated_at",
+                params![patch, crate::db::now_iso(), patch],
+            )?;
+            Ok(())
+        })?;
+        Ok(self.get())
+    }
+
     pub fn get(&self) -> Value {
         let effective = self.scenarios.current_effective().ok().flatten();
         let workspace = self.scenarios.workspace().ok().flatten();
@@ -359,6 +387,7 @@ impl SettingsService {
             "availableSkills": available_skills,
             "profiles": self.profiles(),
             "roles": roles,
+            "agentDisplayColors": self.agent_display_colors(),
             "availableTools": tools,
         })
     }

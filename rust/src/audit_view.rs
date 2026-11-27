@@ -331,8 +331,9 @@ fn event_summary(
             _ => clip(&detail_text(&p), 180),
         }
     };
+    let actor_role = (row["actor_type"] == "agent").then_some(&row["actor_role"]);
     Ok(
-        json!({"id":row["record_id"],"seq":row["seq"],"at":row["occurred_at"],"actor":labels.actor(row),"title":title(kind,&p),"subject":subject(conn,task,&p)?,"summary":summary,"status":status,"followup":followup.map(|f|json!({"id":f["record_id"],"at":f["occurred_at"]}))}),
+        json!({"id":row["record_id"],"seq":row["seq"],"at":row["occurred_at"],"actor":labels.actor(row),"actorRole":actor_role,"title":title(kind,&p),"subject":subject(conn,task,&p)?,"summary":summary,"status":status,"followup":followup.map(|f|json!({"id":f["record_id"],"at":f["occurred_at"]}))}),
     )
 }
 

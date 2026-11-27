@@ -1,5 +1,6 @@
 export interface Meta {
   projectId: string;
+  agentDisplayColors?: import('./agent-identity').AgentDisplayColors;
   scenario: null | {
     id: string;
     version: string;
@@ -372,6 +373,7 @@ export interface SettingsData {
   };
   modelProfile: string;
   disabledRoles: string[];
+  agentDisplayColors?: import('./agent-identity').AgentDisplayColors;
   providers: Array<{
     id: string;
     name: string;

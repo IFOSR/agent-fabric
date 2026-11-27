@@ -218,7 +218,7 @@ fn module_summaries(
                 .unwrap_or(Value::Null);
             out.push(json!({"id":id,"conclusion":readable(text(&r["conclusion"]),&edition.effective),
                 "requirement":readable(r["requirement"].as_str().unwrap_or(text(&r["scope"])),&edition.effective),
-                "owner":role_name(&edition.effective,text(&r["role"])),"reviewState":adopted["reviewState"],
+                "owner":role_name(&edition.effective,text(&r["role"])),"ownerRole":r["role"],"reviewState":adopted["reviewState"],
                 "contentDigest":r["contentDigest"],"candidateDigest":r["candidateDigest"],
                 "limitations":list(&r["limitations"]).iter().map(|v|readable(text(v),&edition.effective)).collect::<Vec<_>>() }));
         }
@@ -230,9 +230,11 @@ fn section_rows(conn: &Connection, task: &str, edition: &Edition) -> Result<Vec<
         let modules=module_summaries(conn,task,edition,s)?;
         let accepted=!modules.is_empty() && modules.iter().all(|m| matches!(m["reviewState"].as_str(),Some("ACCEPTED"|"VERIFIED")));
         let conclusion=modules.iter().find_map(|m| m["conclusion"].as_str().filter(|s|!s.is_empty())).unwrap_or("");
+        let contributors = modules.iter().map(|m| (text(&m["owner"]), text(&m["ownerRole"]))).collect::<BTreeSet<_>>();
         Ok(json!({"index":i,"key":s["key"],"title":s["title"],"status":s["status"],"accepted":accepted,
             "conclusion":conclusion,"requirement":modules.first().map(|m|&m["requirement"]),
             "owners":modules.iter().map(|m|text(&m["owner"]).to_string()).collect::<BTreeSet<_>>(),
+            "contributors":contributors.iter().map(|(name, role)| json!({"name":name,"role":role})).collect::<Vec<_>>(),
             "limitationCount":modules.iter().map(|m|list(&m["limitations"]).len()).sum::<usize>(),
             "limitationPreview":modules.iter().flat_map(|m|list(&m["limitations"])).take(2).collect::<Vec<_>>(),
             "fingerprint":modules.iter().map(|m|json!([m["contentDigest"],m["candidateDigest"]])).collect::<Vec<_>>(),
@@ -391,10 +393,11 @@ pub fn basis(db: &Db, task: &str, version_id: &str, section_index: usize) -> Res
         rule_ids.extend(strings(&frozen["ruleIds"]));
         collect_rule_ids(&candidate["findings"], &mut rule_ids);
         let review=get_json(&conn,"SELECT r.feedback,r.standard_reviews,r.created_at, e.role FROM result_reviews r LEFT JOIN executions e ON e.id=r.reviewer_execution_id WHERE r.task_id=? AND r.result_id=? AND r.created_at<=? ORDER BY r.created_at DESC,r.rowid DESC LIMIT 1",params![task,id,text(&version["createdAt"])])?;
-        modules.push(json!({"id":id,"owner":role_name(&edition.effective,text(&candidate["contract"]["assignee"])),
+        let owner_role = text(&candidate["contract"]["assignee"]);
+        modules.push(json!({"id":id,"owner":role_name(&edition.effective,owner_role),"ownerRole":owner_role,
             "requirement":readable(text(&candidate["contract"]["scope"]),&edition.effective),
             "limitations":list(&candidate["unresolved"]).iter().map(|v|readable(text(v),&edition.effective)).collect::<Vec<_>>(),
-            "revisionReason":readable(text(&row["revision_reason"]),&edition.effective),"producedAt":row["created_at"],"checks":candidate["semanticReview"],"review":review.as_ref().map(|r|json!({"feedback":readable(text(&r["feedback"]),&edition.effective),"at":r["created_at"],"reviewer":role_name(&edition.effective,text(&r["role"]))}))}));
+            "revisionReason":readable(text(&row["revision_reason"]),&edition.effective),"producedAt":row["created_at"],"checks":candidate["semanticReview"],"review":review.as_ref().map(|r|json!({"feedback":readable(text(&r["feedback"]),&edition.effective),"at":r["created_at"],"reviewer":role_name(&edition.effective,text(&r["role"])),"reviewerRole":r["role"]}))}));
         for f in list(&candidate["findings"]) {
             if !seen.insert(text(&f["id"]).to_string()) {
                 continue;

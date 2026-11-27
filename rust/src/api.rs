@@ -215,6 +215,7 @@ async fn meta(State(state): State<AppState>) -> Json<Value> {
         "implementation": crate::composition::implementation(),
         "projectId": state.config.project_id,
         "scenario": scenario,
+        "agentDisplayColors": state.settings.agent_display_colors(),
         "readiness": readiness.as_ref().map(|r| json!({
             "state": r.state,
             "model": r.model,
@@ -849,6 +850,30 @@ async fn update_agent(
     }
     body.id = id;
     Ok(Json(state.settings.save_agent(&user.id, body, false)?))
+}
+
+#[derive(Deserialize)]
+struct AgentDisplayColorInput {
+    color: Value,
+}
+
+async fn update_agent_display_color(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(body): Json<AgentDisplayColorInput>,
+) -> ApiResult<Json<Value>> {
+    ensure_origin(&headers)?;
+    let user = require_user(&state, &headers)?;
+    if !user.has("settings:manage") {
+        return Err(ApiError::forbidden("missing settings:manage"));
+    }
+    let color = match &body.color {
+        Value::Null => None,
+        Value::String(color) => Some(color.as_str()),
+        _ => return Err(ApiError::bad_request("请选择预设的 Agent 显示颜色")),
+    };
+    Ok(Json(state.settings.set_agent_display_color(&id, color)?))
 }
 
 async fn delete_agent(
@@ -3445,6 +3470,7 @@ pub fn router(state: AppState) -> Router {
             put(update_profile).delete(delete_profile),
         )
         .route("/api/settings/agents", post(create_agent))
+        .route("/api/settings/agents/{agent_id}/color", put(update_agent_display_color))
         .route(
             "/api/settings/agents/{agent_id}",
             put(update_agent).delete(delete_agent),

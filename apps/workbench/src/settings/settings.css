@@ -774,6 +774,19 @@
   color: var(--muted);
   line-height: 1.7;
 }
+.settings-agent-color { max-width: 340px; }
+.settings-agent-color-control { position: relative; display: grid; align-items: center; }
+.settings-agent-color-control select.input { appearance: none; padding-inline: 34px 34px; font-weight: 400; }
+.settings-agent-color-control::after {
+  content: ''; position: absolute; inset-inline-end: 14px; top: calc(50% - 5px);
+  width: 7px; height: 7px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg); pointer-events: none;
+}
+.settings-agent-color-swatch {
+  position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%);
+  width: 12px; height: 12px; border-radius: 50%; background: var(--agent-ink);
+  pointer-events: none;
+}
 .settings-prompt {
   font-family: var(--mono) !important;
   font-size: 13px !important;

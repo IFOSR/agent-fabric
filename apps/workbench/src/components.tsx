@@ -11,6 +11,8 @@ import { AuthorityTag, VerdictChips } from './DomainBand';
 import { Pager, usePaged } from './paging';
 import { RawJson } from './RawJson';
 import { dependencyReview } from './dependency-review';
+import { useAgentIdentity } from './agent-identity';
+import { AgentLabel } from './AgentLabel';
 
 const STATUS_LABEL: Record<string, string> = {
   CREATED: '已创建',
@@ -408,6 +410,7 @@ export function PlanGraph({
   reviewer?: string;
   onQuestions?: () => void;
 }) {
+  const agentStyle = useAgentIdentity();
   const [selected, setSelected] = useState<string | null>(null);
   const reviewDetailRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -595,13 +598,13 @@ export function PlanGraph({
               <button
                 key={node.nodeId}
                 className={`dag-node ${mainNode ? 'is-main' : userNode ? 'is-user' : 'is-sub'} ${selected === node.nodeId ? 'selected' : ''} tone-border-${tone}`}
-                style={{ left: p.x, top: p.y, width: NW, height: NH }}
+                style={{ left: p.x, top: p.y, width: NW, height: NH, ...agentStyle(node.assignee) }}
                 aria-expanded={selected === node.nodeId}
                 aria-controls={node.nodeId !== REPORT_REVIEW_NODE ? 'selected-work-detail' : undefined}
                 onClick={() => node.nodeId === REPORT_REVIEW_NODE ? selectReview() : setSelected(selected === node.nodeId ? null : node.nodeId)}
               >
                 <div className="dag-node-top">
-                  <span className="dag-role">{node.nodeId === REPORT_REVIEW_NODE ? '用户复核' : roleLabel(node.assignee)}</span>
+                  <span className={`dag-role${userNode ? '' : ' agent-identity'}`}>{node.nodeId === REPORT_REVIEW_NODE ? '用户复核' : roleLabel(node.assignee)}</span>
                   <span className={`pill tone-${tone}`}>{display.label}</span>
                 </div>
                 <div className="dag-title">{node.title}</div>
@@ -810,6 +813,7 @@ function NodeDetail({ snap, node, onClose, onQuestions }: {
   onQuestions?: () => void;
 }) {
   const { execution, result, accepted, rework, requests, findings, waiting } = nodeWork(snap,node);
+  const resultIdentity = useAgentIdentity()(result?.role);
   const [expandedSummary, setExpandedSummary] = useState(false);
   // Prefer the author's explicit conclusion segment over an operational resubmission preamble.
   const summary = result?.summary?.split(/核心结论(?:不变)?[：:]/).at(-1) || result?.summary || '';
@@ -829,13 +833,18 @@ function NodeDetail({ snap, node, onClose, onQuestions }: {
     : result?.reviewState === 'PENDING' ? '由主 Agent 核对成果并验收。'
     : rework ? '按验收意见修订后，重新提交验收。' : '完成本步骤后提交验收。';
   return <section className="node-detail work-detail" id="selected-work-detail" aria-label={`${node.title}详情`}>
-    <header className="panel-head"><div><span className="work-overview-label">{roleLabel(node.assignee)}</span><h3>{node.title}</h3></div><div className="work-detail-actions"><span className={`pill tone-${display.tone}`}>{display.label}</span><button className="link" onClick={onClose}>收起</button></div></header>
+    <header className="panel-head"><div><AgentLabel className="work-overview-label" role={node.assignee}>{roleLabel(node.assignee)}</AgentLabel><h3>{node.title}</h3></div><div className="work-detail-actions"><span className={`pill tone-${display.tone}`}>{display.label}</span><button className="link" onClick={onClose}>收起</button></div></header>
     <section className="work-current"><h4>{snap.historicalGraph ? '当时情况' : '当前情况'}</h4><p>{description}</p>{!snap.historicalGraph && <p className="hint">下一步：{next}</p>}
       {execution?.runState === 'RUNNING' && execution.progress?.detail && <details><summary>查看最近进展{execution.progress.at ? ` · ${time(execution.progress.at)}` : ''}</summary><Markdown text={execution.progress.detail} /></details>}
     </section>
     {requests.length > 0 && <section className="work-questions"><h4>{snap.historicalGraph?'当时待处理的问题':'需要你处理'}</h4>{requests.map(r => <div key={r.id}><strong>{r.title}</strong><Markdown text={r.body} /></div>)}{!snap.historicalGraph && <button className="btn primary" onClick={onQuestions}>前往对话处理</button>}</section>}
     {rework && <section className="work-revision"><h4>本次修订</h4>{rework.reworkItems?.length ? rework.reworkItems.map((item,index) => <div key={index}><strong>{item.location || titleFor(item.standardId)}</strong><p>问题：{item.issue}</p><p>修改要求：{item.expectedChange}</p>{item.keep && <p className="hint">保留内容：{item.keep}</p>}</div>) : <Markdown text={rework.feedback || '按验收意见修订，原有成果已保留。'} />}</section>}
-    {result ? <section className="work-result"><div className="panel-head"><h4>{accepted && !reviewNeeded ? '工作成果' : '已有成果'}</h4><span className="hint">{reviewNeeded || result.currentApplicable === false ? '历史成果 · 待复核' : accepted ? '已验收' : result.reviewState === 'PENDING' ? '已提交 · 待验收' : '待修订'}</span></div>
+    {result ? <section className={`work-result${resultIdentity ? ' agent-output' : ''}`} style={resultIdentity}>
+      <div className="panel-head">
+        <h4>{accepted && !reviewNeeded ? '工作成果' : '已有成果'}</h4>
+        <span className="hint">{reviewNeeded || result.currentApplicable === false ? '历史成果 · 待复核' : accepted ? '已验收' : result.reviewState === 'PENDING' ? '已提交 · 待验收' : '待修订'}</span>
+      </div>
+      {resultIdentity && <p className="hint agent-output-byline">产出：<span className="agent-identity">{roleLabel(result.role)}</span></p>}
       <Markdown text={!expandedSummary && summary.length > 420 ? `${summary.slice(0,420)}…` : summary} />
       {summary.length > 420 && <button className="link" aria-expanded={expandedSummary} onClick={() => setExpandedSummary(!expandedSummary)}>{expandedSummary ? '收起摘要' : '展开完整摘要'}</button>}
       <NodeResultContent key={result.id} taskId={snap.task.id} resultId={result.id} />
@@ -869,7 +878,7 @@ export function ExecutionList({ snap }: { snap: Snapshot }) {
         return (
           <div className="exec-card" key={execution.id}>
             <div className="exec-head">
-              <span className="exec-role">{roleLabel(execution.role)}</span>
+              <AgentLabel className="exec-role" role={execution.role}>{roleLabel(execution.role)}</AgentLabel>
               <span className={`pill tone-${display.tone}`}>{display.label}</span>
               <span className="hint">角色执行 {execution.generation}</span>
             </div>
@@ -957,7 +966,7 @@ export function RequestCards({
             <span className={`pill tone-${statusTone(request.status)}`}>
               {request.isCheckpoint ? '范围确认' : request.kind === 'approval' ? '审批' : '问题'} · {label(request.status)}
             </span>
-            <span className="pill tone-neutral">发起：{roleLabel(request.role)}</span>
+            <AgentLabel className="pill tone-neutral" role={request.role}>发起：{roleLabel(request.role)}</AgentLabel>
             <span className="mono">{short(request.id)}</span>
           </div>
           <div className="card-title">{request.title}</div>
@@ -985,16 +994,17 @@ export function RequestCard({
   onChanged: () => void;
   canAnswer: boolean;
 }) {
+  const style = useAgentIdentity()(request.role);
   if (request.status === 'PENDING') {
     return <PendingCard request={request} taskId={taskId} onChanged={onChanged} canAnswer={canAnswer} />;
   }
   return (
-    <div className="card card-resolved" key={request.id}>
+    <div className={`card card-resolved${style ? ' agent-output' : ''}`} style={style}>
       <div className="card-head">
         <span className={`pill tone-${statusTone(request.status)}`}>
           {request.isCheckpoint ? '范围确认' : request.kind === 'approval' ? '审批' : '问题'} · {label(request.status)}
         </span>
-        <span className="pill tone-neutral">发起：{roleLabel(request.role)}</span>
+        <AgentLabel className="agent-output-byline" role={request.role}>发起：{roleLabel(request.role)}</AgentLabel>
         <span className="mono">{short(request.id)}</span>
       </div>
       <div className="card-title">{request.title}</div>
@@ -1020,6 +1030,7 @@ function PendingCard({
   onChanged: () => void;
   canAnswer: boolean;
 }) {
+  const style = useAgentIdentity()(request.role);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1039,10 +1050,10 @@ function PendingCard({
   };
 
   return (
-    <div data-request-id={request.id} className={`card card-pending ${request.kind === 'approval' ? 'card-approval' : ''} ${request.isCheckpoint ? 'card-checkpoint' : ''}`}>
+    <div data-request-id={request.id} className={`card card-pending ${request.kind === 'approval' ? 'card-approval' : ''} ${request.isCheckpoint ? 'card-checkpoint' : ''}${style ? ' agent-output' : ''}`} style={style}>
       <div className="card-head">
         <span className="pill tone-warn">{request.isCheckpoint ? '开始前需要你确认' : request.kind === 'approval' ? '等待确认' : 'Agent 需要你确认'}</span>
-        <span className="pill tone-neutral">发起：{roleLabel(request.role)}</span>
+        <AgentLabel className="agent-output-byline" role={request.role}>发起：{roleLabel(request.role)}</AgentLabel>
         <span className="mono">{short(request.id)}</span>
         <span className="card-expiry">{expires}</span>
       </div>
@@ -1315,7 +1326,7 @@ export function ArtifactList({ snap }: { snap: Snapshot }) {
       {resultPages.slice.map((result) => (
         <div className="result" key={result.id}>
           <div className="result-head">
-            <span className="pill tone-neutral">{roleLabel(result.role)}</span>
+            <AgentLabel className="pill tone-neutral" role={result.role}>{roleLabel(result.role)}</AgentLabel>
             <span className={`pill tone-${statusTone(result.reviewState)}`}>{label(result.reviewState)}</span>
             <span className="mono">{short(result.executionId)}</span>
             <span className="hint">req v{result.requirementVersion}</span>
@@ -1372,7 +1383,7 @@ export function FindingsPanel({ snap }: { snap: Snapshot }) {
               <button className="finding-head finding-toggle" onClick={() => setExpanded(isOpen ? null : finding.id)}>
                 <span className={`pill tone-${finding.state === 'CONFIRMED' ? 'ok' : 'neutral'}`}>{finding.state === 'CONFIRMED' ? '已确认' : '待验收'}</span>
                 <span className="finding-title">{finding.title}</span>
-                <span className="pill tone-neutral">{roleLabel(finding.role)}</span>
+                <AgentLabel className="pill tone-neutral" role={finding.role}>{roleLabel(finding.role)}</AgentLabel>
                 <span className="mono">{finding.key}</span>
                 <VerdictChips verdicts={finding.verdicts} />
                 <span className="finding-chevron">{isOpen ? '收起' : '展开依据链'}</span>

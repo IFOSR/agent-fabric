@@ -1,6 +1,7 @@
 import { ReportDownload } from './ReportDownload';
 import { currentReport, reviewSections } from './report-review';
 import { roleLabel } from './components';
+import { AgentLabel } from './AgentLabel';
 import type { Snapshot } from './types';
 
 export function ReportReviewPanel({ snap, reviewer, busy, confirming, canOperate, onConfirm, onRequestChange, onEvidence }: {
@@ -40,7 +41,7 @@ export function ReportReviewPanel({ snap, reviewer, busy, confirming, canOperate
             {section.findings.length === 0 && <p>本章节没有关联结论，请结合报告正文检查缺失事项及其影响。</p>}
             {section.missingFindings > 0 && <p className="review-callout">有 {section.missingFindings} 条引用未在当前视图中找到，请查看报告全文及依据。</p>}
             {section.findings.map((finding) => <article className="review-finding" key={finding.id}>
-              <div><strong>{finding.title}</strong><span className="pill tone-neutral">产出：{roleLabel(finding.role)}</span></div>
+              <div><strong>{finding.title}</strong><AgentLabel className="pill tone-neutral" role={finding.role}>产出：{roleLabel(finding.role)}</AgentLabel></div>
               <p>{finding.statement}</p>
               {finding.evidence.length > 0 ? <details><summary>核对证据原文（{finding.evidence.length} 条）</summary>
                 {finding.evidence.map((evidence) => <blockquote key={evidence.id}><strong>{evidence.materialName}</strong><p>{evidence.quote}</p>

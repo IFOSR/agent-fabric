@@ -89,6 +89,8 @@ export const deleteProvider = (id: string) =>
   api(`/api/settings/providers/${encodeURIComponent(id)}`, { method: 'DELETE' });
 export const saveAgentSettings = (id: string, body: import('./types').AgentSettingsInput) =>
   api(`/api/settings/agents/${encodeURIComponent(id)}`, { method: 'PUT', json: body });
+export const saveAgentDisplayColor = (id: string, color: string | null) =>
+  api<import('./types').SettingsData>(`/api/settings/agents/${encodeURIComponent(id)}/color`, { method: 'PUT', json: { color } });
 export const createAgentSettings = (body: import('./types').AgentSettingsInput & { id: string }) =>
   api('/api/settings/agents', { method: 'POST', json: body });
 export const deleteAgentSettings = (id: string) =>
