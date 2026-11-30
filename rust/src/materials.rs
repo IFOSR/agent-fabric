@@ -291,6 +291,48 @@ pub fn list_materials(db: &Db, task_id: &str) -> Result<Vec<Value>> {
     Ok(rows)
 }
 
+/// List cached public web sources already retrieved during this task, deduplicated
+/// by blob digest so parallel executions can reuse them via `af_material_read`
+/// instead of searching and downloading duplicate mirrors.
+pub fn list_web_sources(db: &Db, task_id: &str) -> Result<Vec<Value>> {
+    let policy = task_authority_policy(db, task_id);
+    let conn = db.read_conn();
+    let rows = get_all_json(
+        &conn,
+        "SELECT av.id AS materialVersionId, av.name, av.size, av.blob_digest AS digest, av.meta, av.created_at
+           FROM artifact_versions av JOIN artifacts a ON a.id=av.artifact_id
+          WHERE av.task_id=? AND a.kind='web_source'
+          ORDER BY av.created_at DESC, av.rowid DESC",
+        params![task_id],
+    )?;
+    let mut seen_digests = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for row in rows {
+        let digest = row["digest"].as_str().unwrap_or("").to_string();
+        if !digest.is_empty() && !seen_digests.insert(digest) {
+            continue;
+        }
+        let meta: Value = row["meta"]
+            .as_str()
+            .and_then(|s| serde_json::from_str(s).ok())
+            .unwrap_or_else(|| json!({}));
+        let name = row["name"].as_str().unwrap_or("");
+        let authority = crate::source::authority_with(&policy, "web_source", &meta, name);
+        out.push(json!({
+            "materialVersionId": row["materialVersionId"],
+            "title": meta["title"].as_str().filter(|s| !s.is_empty()).unwrap_or(name),
+            "url": meta["url"],
+            "authority": authority,
+            "size": row["size"],
+            "retrievedAt": meta["retrievedAt"],
+        }));
+        if out.len() >= 60 {
+            break;
+        }
+    }
+    Ok(out)
+}
+
 pub fn material_by_name(db: &Db, task_id: &str, pattern: &str) -> Result<Option<Value>> {
     let re = Regex::new(pattern).ok();
     Ok(list_materials(db, task_id)?.into_iter().rev().find(|m| {
@@ -307,16 +349,29 @@ pub fn material_text(db: &Db, blobs: &BlobStore, version_id: &str) -> Result<Str
             |row| row.get(0),
         )
     })?;
-    // Focused evidence reads reuse extraction of the same immutable PDF.
-    static PDF_TEXT: std::sync::OnceLock<
+    // Focused evidence reads reuse extraction/decoding of the same immutable
+    // material (both PDF and plain text/web_source) so repeated paged reads do
+    // not hit disk on every call.
+    static TEXT_CACHE: std::sync::OnceLock<
         std::sync::Mutex<std::collections::VecDeque<(String, String)>>,
     > = std::sync::OnceLock::new();
-    let cache = PDF_TEXT.get_or_init(Default::default);
+    let cache = TEXT_CACHE.get_or_init(Default::default);
     if let Ok(entries) = cache.lock() {
         if let Some((_, text)) = entries.iter().find(|(key, _)| key == &digest) {
             return Ok(text.clone());
         }
     }
+    let cache_put = |digest: &str, text: &str| {
+        if text.len() <= 16 * 1024 * 1024 {
+            if let Ok(mut entries) = cache.lock() {
+                entries.retain(|(key, _)| key != digest);
+                while entries.len() >= 16 {
+                    entries.pop_front();
+                }
+                entries.push_back((digest.to_string(), text.to_string()));
+            }
+        }
+    };
     let bytes = blobs.read(&digest)?;
     if bytes.starts_with(b"%PDF") {
         // PDF text extraction. Keep the raw-bytes fallback so a malformed or
@@ -325,15 +380,7 @@ pub fn material_text(db: &Db, blobs: &BlobStore, version_id: &str) -> Result<Str
         let extracted = crate::pdf_text::extract(&bytes).ok();
         if let Some(text) = extracted {
             if !text.trim().is_empty() {
-                if text.len() <= 16 * 1024 * 1024 {
-                    if let Ok(mut entries) = cache.lock() {
-                        entries.retain(|(key, _)| key != &digest);
-                        while entries.len() >= 8 {
-                            entries.pop_front();
-                        }
-                        entries.push_back((digest.clone(), text.clone()));
-                    }
-                }
+                cache_put(&digest, &text);
                 return Ok(text);
             }
         }
@@ -341,7 +388,9 @@ pub fn material_text(db: &Db, blobs: &BlobStore, version_id: &str) -> Result<Str
             "PDF 未提取到可读文本：可能是扫描件、图片型 PDF 或加密文件。请上传文字版 PDF，或先 OCR 后再上传。"
         );
     }
-    Ok(String::from_utf8_lossy(&bytes).to_string())
+    let text = String::from_utf8_lossy(&bytes).to_string();
+    cache_put(&digest, &text);
+    Ok(text)
 }
 
 /// The A/B/C policy frozen for this task (falls back to the built-in default).

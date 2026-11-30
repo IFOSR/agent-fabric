@@ -165,7 +165,7 @@ export function AuthorityTag({ level }: { level?: string }) {
   const value = level ?? 'C';
   const hint =
     value === 'A'
-      ? '一手可复核（交易所/监管/政府/年报披露平台）'
+      ? '一手可复核（原始发布机构/监管/官方披露平台）'
       : value === 'B'
         ? '机构整理或媒体转述，需确认后才可阻断'
         : '线索：搜索引擎/社区/未声明来源，永不参与阻断';

@@ -838,6 +838,8 @@ pub fn ensure_result_guards(conn: &Connection) -> Result<()> {
 
 pub struct Db {
     conn: std::sync::Arc<Mutex<Connection>>,
+    read_pool: std::sync::Arc<Vec<Mutex<Connection>>>,
+    read_rr: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     hub: broadcast::Sender<AfEvent>,
 }
 
@@ -845,6 +847,8 @@ impl Clone for Db {
     fn clone(&self) -> Self {
         Self {
             conn: self.conn.clone(),
+            read_pool: self.read_pool.clone(),
+            read_rr: self.read_rr.clone(),
             hub: self.hub.clone(),
         }
     }
@@ -1255,9 +1259,27 @@ impl Db {
             .context("rebuild deliverables without content uniqueness")?;
         }
         crate::deletion::ensure_guards(&conn)?;
+        // Open a small pool of read-only connections on the same WAL database so
+        // concurrent context_read / UI snapshot / polling queries do not stall
+        // behind write transactions.
+        let mut readers = Vec::new();
+        for _ in 0..4 {
+            if let Ok(rc) = Connection::open_with_flags(
+                path,
+                rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY
+                    | rusqlite::OpenFlags::SQLITE_OPEN_URI
+                    | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+            ) {
+                let _ = rc.pragma_update(None, "busy_timeout", 10_000);
+                let _ = rc.pragma_update(None, "query_only", "ON");
+                readers.push(Mutex::new(rc));
+            }
+        }
         let (hub, _) = broadcast::channel(4096);
         Ok(Self {
             conn: std::sync::Arc::new(Mutex::new(conn)),
+            read_pool: std::sync::Arc::new(readers),
+            read_rr: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
             hub,
         })
     }
@@ -1270,12 +1292,39 @@ impl Db {
         self.conn.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    fn lock_reader(&self) -> MutexGuard<'_, Connection> {
+        if self.read_pool.is_empty() {
+            return self.lock();
+        }
+        let n = self.read_pool.len();
+        let start = self
+            .read_rr
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            % n;
+        for i in 0..n {
+            if let Ok(guard) = self.read_pool[(start + i) % n].try_lock() {
+                return guard;
+            }
+        }
+        self.read_pool[start]
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+    }
+
     pub fn read<T>(&self, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T> {
-        let conn = self.lock();
+        let conn = self.lock_reader();
         Ok(f(&conn)?)
     }
 
     pub fn read_conn(&self) -> MutexGuard<'_, Connection> {
+        self.lock_reader()
+    }
+
+    /// The writable connection, for maintenance and fixture code that must
+    /// mutate rows. Regular queries must keep using `read_conn`: those pooled
+    /// connections are opened read-only on purpose, so a stray write fails
+    /// loudly instead of taking the single write lock away from live work.
+    pub fn write_conn(&self) -> MutexGuard<'_, Connection> {
         self.lock()
     }
 

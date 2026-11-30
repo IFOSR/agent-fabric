@@ -1,5 +1,5 @@
 //! Package-defined business obligations. This checks evidence/coverage, never declares
-//! an analyst's prose or a pending bank policy to be substantively approved.
+//! an analyst's prose or a pending policy to be substantively approved.
 use crate::calculation::{canonical_scope, canonical_unit};
 use crate::scenario::schema::EffectiveScenario;
 use serde::{Deserialize, Serialize};
@@ -139,6 +139,29 @@ fn array(row: &Value, key: &str) -> Vec<Value> {
 }
 fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     v[key].as_str().unwrap_or("").trim()
+}
+/// Generic impact field (`impact`), falling back to legacy `creditImpact` for
+/// previously frozen assessments or credit vertical payloads.
+pub(crate) fn impact_text<'a>(v: &'a Value) -> &'a str {
+    let primary = text(v, "impact");
+    if !primary.is_empty() {
+        primary
+    } else {
+        text(v, "creditImpact")
+    }
+}
+fn missing_explanation_fields(v: &Value) -> Vec<&'static str> {
+    let mut missing = Vec::new();
+    if text(v, "analysis").is_empty() {
+        missing.push("analysis");
+    }
+    if impact_text(v).is_empty() {
+        missing.push("impact");
+    }
+    if text(v, "nextAction").is_empty() {
+        missing.push("nextAction");
+    }
+    missing
 }
 fn identity(c: &Value) -> String {
     format!(
@@ -443,9 +466,7 @@ pub fn assess(
         let method_resolved = !method_proofs.is_empty()
             && binding_valid
             && knowledge_linked
-            && ["analysis", "creditImpact", "nextAction"]
-                .iter()
-                .all(|f| !text(&assessment, f).is_empty());
+            && missing_explanation_fields(&assessment).is_empty();
         let report_covered = if method_resolved {
             true
         } else if !declined {
@@ -514,9 +535,7 @@ pub fn assess(
                 }
             }
         }
-        let explained = ["analysis", "creditImpact", "nextAction"]
-            .iter()
-            .all(|f| !text(&assessment, f).is_empty());
+        let explained = missing_explanation_fields(&assessment).is_empty();
         let covered = if o.metrics.is_empty() {
             binding_valid
                 && knowledge_linked
@@ -612,10 +631,7 @@ pub fn assess(
             if assessment.is_null() {
                 issues.push("必须逐项提交 assessments：supported/gap/not_applicable，说明分析、业务影响、下一步；缺口另需具体 reason".into());
             } else if !explained {
-                let missing: Vec<_> = ["analysis", "creditImpact", "nextAction"]
-                    .into_iter()
-                    .filter(|f| text(&assessment, f).is_empty())
-                    .collect();
+                let missing = missing_explanation_fields(&assessment);
                 issues.push(format!(
                     "已提交评估，但缺少说明字段：{}",
                     missing.join("、")
@@ -811,6 +827,19 @@ mod tests {
             "method inapplicability cannot authorize a lending decision"
         );
     }
+    #[test]
+    fn generic_impact_field_works_without_credit_impact_alias() {
+        let (effective, findings, mut sections) = fixture();
+        sections[0]["assessments"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("creditImpact");
+        sections[0]["assessments"][0]["impact"] = json!("影响后续准入或验收判断");
+        let assessed = assess(&effective, &findings, &sections, false);
+        assert_eq!(assessed["canPublish"], true);
+        assert_eq!(assessed["rows"][0]["status"], "supported");
+    }
+
     #[test]
     fn submitted_assessment_reports_exact_missing_knowledge_instead_of_missing_submission() {
         let (mut effective, mut findings, sections) = fixture();

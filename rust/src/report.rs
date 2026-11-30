@@ -296,7 +296,7 @@ pub fn metric_selectors(section: &Value) -> Vec<String> {
     }
     if let Some(assessments) = section["assessments"].as_array() {
         for a in assessments {
-            for field in ["analysis", "creditImpact", "nextAction", "reason"] {
+            for field in ["analysis", "impact", "creditImpact", "nextAction", "reason"] {
                 if let Some(text) = a[field].as_str() {
                     out.extend(pattern.captures_iter(text).map(|c| c[1].trim().to_string()));
                 }
@@ -788,33 +788,16 @@ pub fn source_label(raw_title: &str, source_url: &str, content: Option<&str>) ->
     if !raw_title.starts_with("http") {
         return raw_title.to_string();
     }
+    if let Some(label) =
+        crate::domain::adapter::active().format_source_label(raw_title, source_url, content)
+    {
+        return label;
+    }
     let parsed = reqwest::Url::parse(source_url).ok();
     let host = parsed
         .as_ref()
         .and_then(reqwest::Url::host_str)
         .unwrap_or("来源待核实");
-    if host.contains("eastmoney.com") {
-        if let Some(raw) = content {
-            if let Ok(doc) = serde_json::from_str::<Value>(raw) {
-                if let Some(title) = doc["data"]["notice_title"]
-                    .as_str()
-                    .filter(|t| !t.is_empty())
-                {
-                    let page = parsed.as_ref().and_then(|url| {
-                        url.query_pairs()
-                            .find(|(k, _)| k == "page_index")
-                            .map(|(_, v)| v.into_owned())
-                    });
-                    return format!(
-                        "{}{}（东方财富公告镜像）",
-                        title,
-                        page.map(|p| format!(" · 分页 {}", p)).unwrap_or_default()
-                    );
-                }
-            }
-        }
-        return "东方财富公开数据或公告镜像".into();
-    }
     format!("公开网页 · {}", host)
 }
 

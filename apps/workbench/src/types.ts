@@ -682,6 +682,7 @@ export interface DomainView {
     nonEvidenceHosts: string[];
     primaryDocTypes: string[];
     materialDefault: string;
+    hostLabels?: Record<string, string>;
   };
   knowledge: DomainKnowledgeEntry[];
   rules: DomainRule[];

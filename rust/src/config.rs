@@ -685,7 +685,7 @@ pub fn load_config(explicit_path: Option<&str>, data_dir_override: Option<&str>)
             },
         );
         file.model.profiles.insert(
-            "bank-default".into(),
+            "default".into(),
             ProfileConfig {
                 provider: "code-cli".into(),
                 name: "gpt-6-astra".into(),

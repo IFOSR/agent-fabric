@@ -186,6 +186,37 @@ fn replacement_rows(value: &Value, columns: usize) -> Result<Vec<Value>> {
     bail!("表格行须与 {columns} 列表头对应；批量追加请提供多行数组，不能把多行嵌入一个单元格")
 }
 
+/// Normalize common LLM path prefix drift (`/content/body` -> `/body`,
+/// `/content/tables/...` -> `/tables/...`) so review targets bind cleanly.
+pub(super) fn normalize_content_pointer(path: &str) -> String {
+    let trimmed = path.trim();
+    if let Some(rest) = trimmed.strip_prefix("/content/") {
+        if !rest.is_empty() {
+            return format!("/{rest}");
+        }
+    }
+    trimmed.to_string()
+}
+
+pub(super) fn normalize_rework_items(items: &mut [Value]) {
+    for item in items.iter_mut() {
+        if let Some(targets) = item.get_mut("editTargets").and_then(Value::as_array_mut) {
+            for target in targets.iter_mut() {
+                if let Some(path) = target.get("path").and_then(Value::as_str).map(normalize_content_pointer) {
+                    target["path"] = json!(path);
+                }
+            }
+        }
+        if let Some(checks) = item.get_mut("checks").and_then(Value::as_array_mut) {
+            for check in checks.iter_mut() {
+                if let Some(path) = check.get("path").and_then(Value::as_str).map(normalize_content_pointer) {
+                    check["path"] = json!(path);
+                }
+            }
+        }
+    }
+}
+
 /// Review amendments are append-only audit entries; the original verdict stays immutable.
 pub(super) fn effective_items(conn: &rusqlite::Connection, task: &str, review: &Value) -> Result<Vec<Value>> {
     let mut items = parse(&review["rework_items"]).as_array().cloned().unwrap_or_default();
@@ -543,7 +574,32 @@ pub(super) fn submission(state: &AppState, id: &ExecIdentity, args: &Value) -> R
     let items = effective_items(&conn, &id.task_id, &review)?;
     let scope_digest = crate::candidate::digest(&json!(items));
     if (items != parse(&review["rework_items"]).as_array().cloned().unwrap_or_default() && revision.get("scopeDigest").is_none()) || revision.get("scopeDigest").is_some_and(|v| v != &json!(scope_digest)) {
-        bail!("修订范围已补充，请重新读取 review.reworkItems 和 scopeDigest");
+        let index_summary: Vec<String> = items
+            .iter()
+            .enumerate()
+            .flat_map(|(i, item)| {
+                let sid = item["standardId"].as_str().unwrap_or("?");
+                item["editTargets"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .enumerate()
+                    .map(move |(j, t)| {
+                        format!(
+                            "(item={i},target={j},{sid},{})",
+                            t["path"].as_str().unwrap_or("?")
+                        )
+                    })
+            })
+            .take(30)
+            .collect();
+        bail!(
+            "修订范围已补充，请重新读取 review.reworkItems 和 scopeDigest（最新 scopeDigest=\"{}\"，共 {} 项，目标索引：[{}]；可用 af_context_read(section=\"assignment\") 或 af_context_read(resultId=\"{}\", view=\"review\") 直接查看）",
+            scope_digest,
+            items.len(),
+            index_summary.join(", "),
+            previous["id"].as_str().unwrap_or("")
+        );
     }
     if args.get("content").is_some() {
         bail!("局部修订不要传 content；服务端会将 changes 合并到原稿，其余内容原样保留");
@@ -667,7 +723,7 @@ pub(super) fn submission(state: &AppState, id: &ExecIdentity, args: &Value) -> R
     Ok(out)
 }
 
-pub(super) fn extend_scope(conn: &rusqlite::Connection, id: &ExecIdentity, target: &Value, scope: &Value) -> Result<()> {
+pub(super) fn extend_scope(conn: &rusqlite::Connection, id: &ExecIdentity, target: &Value, scope: &Value) -> Result<(Value, String, usize)> {
     if !matches!(target["status"].as_str(),Some("STARTING"|"ACTIVE")) { bail!("只能补充当前正在修订的执行"); }
     let node=target["plan_node_id"].as_str().unwrap_or("");
     let spec=current_spec(conn,&id.task_id,node)?.ok_or_else(||anyhow!("缺少当前契约"))?;
@@ -678,8 +734,12 @@ pub(super) fn extend_scope(conn: &rusqlite::Connection, id: &ExecIdentity, targe
     let candidate=candidate.ok_or_else(||anyhow!("缺少冻结底稿"))?;
     let review=get_json(conn,"SELECT id,rework_items FROM result_reviews WHERE task_id=? AND result_id=? AND decision='rework' ORDER BY created_at DESC,rowid DESC LIMIT 1",params![id.task_id,row["id"].as_str().unwrap()])?.ok_or_else(||anyhow!("缺少退回记录"))?;
     let mut effective=effective_items(conn,&id.task_id,&review)?;
-    if scope["reviewId"]!=review["id"] || scope["scopeDigest"]!=json!(crate::candidate::digest(&json!(effective))) { bail!("补充要求的审核版本或范围已变化，请重新读取"); }
-    let (_,items)=crate::task_contract::validate_review(&spec,"rework",&Value::Null,&scope["items"],"")?;
+    let current_digest = crate::candidate::digest(&json!(effective));
+    if scope["reviewId"]!=review["id"] || scope["scopeDigest"]!=json!(current_digest) {
+        bail!("补充要求的审核版本或范围已变化，请重新读取（当前 reviewId={}，scopeDigest=\"{}\"）", review["id"].as_str().unwrap_or(""), current_digest);
+    }
+    let (_,mut items)=crate::task_contract::validate_review(&spec,"rework",&Value::Null,&scope["items"],"")?;
+    normalize_rework_items(&mut items);
     validate_new_targets(&candidate["content"],&items)?;
     // Append-only means existing item/target indices stay stable. New locations
     // must not overlap a previous authorization; revise its completion condition
@@ -690,11 +750,14 @@ pub(super) fn extend_scope(conn: &rusqlite::Connection, id: &ExecIdentity, targe
             bail!("补充范围与已有目标重复；同一位置应按原授权修订");
         }
     }}
-    effective.extend(items);
+    effective.extend(items.iter().cloned());
     // Legacy targets may predate anchors; check their patch validity without
     // forcing a historical review rewrite.
     validate_targets(&candidate["content"],&effective)?;
-    Ok(())
+    let new_digest = crate::candidate::digest(&json!(effective));
+    let mut normalized_scope = scope.clone();
+    normalized_scope["items"] = json!(items);
+    Ok((normalized_scope, new_digest, effective.len()))
 }
 
 /// A bounded revision cycle is separate from process recovery. Count actual

@@ -451,7 +451,7 @@ fn frozen_claims_are_used_and_replaced_evidence_invalidates_adoption() {
     .unwrap();
     let (result_id, _) = w4_delegated_result(&state, &id, "liq", "claims");
     w4_accept(&state, &id, &result_id);
-    let conn = state.db.read_conn();
+    let conn = state.db.write_conn();
     // Live text/claims can move for display, but adoption uses the frozen values.
     conn.execute(
         "UPDATE findings SET statement='被改写的实时结论', claims=? WHERE task_id=? AND result_id=?",
@@ -606,7 +606,7 @@ fn candidate_backfill_is_idempotent_and_never_fabricates_historical_proof() {
             Ok(())
         })
         .unwrap();
-    let conn = state.db.read_conn();
+    let conn = state.db.write_conn();
     crate::db::backfill_candidate_binding(&conn).unwrap();
     let first = get_json(
         &conn,
@@ -740,7 +740,7 @@ fn artifact_version_replacement_invalidates_adoption() {
     let row = w4_row(&state, result_id);
     let frozen: Value = serde_json::from_str(row["frozen"].as_str().unwrap()).unwrap();
     assert_eq!(frozen["candidate"]["artifacts"]["art_probe"]["version"], 1);
-    let conn = state.db.read_conn();
+    let conn = state.db.write_conn();
     conn.execute("UPDATE artifacts SET current_version=2 WHERE id='art_probe'", [])
         .unwrap();
     let error = adopted_result(&conn, &id.task_id, result_id).unwrap_err();
@@ -849,7 +849,7 @@ fn legacy_review_backfill_uses_the_result_contract_not_the_current_plan() {
             Ok(())
         })
         .unwrap();
-    let conn = state.db.read_conn();
+    let conn = state.db.write_conn();
     crate::db::backfill_candidate_binding(&conn).unwrap();
     let review = get_json(
         &conn,
@@ -883,7 +883,7 @@ fn upstream_evidence_replacement_invalidates_dependent_self_result() {
         &json!({"nodeId":"b","summary":"汇总完成","content":{"body":"依据上游完成汇总"}}),
     )
     .unwrap();
-    let conn = state.db.read_conn();
+    let conn = state.db.write_conn();
     conn.execute(
         "UPDATE evidence SET digest='sha256:replaced' WHERE id='ev_upstream_evidence'",
         [],
@@ -1043,7 +1043,7 @@ fn adoption_uses_reviewed_findings_not_linked_diagnostic_attempts() {
         Ok(())
     }).unwrap();
     w4_accept(&state, &id, &result_id);
-    let conn = state.db.read_conn();
+    let conn = state.db.write_conn();
     adopted_result(&conn, &id.task_id, &result_id)
         .expect("unadopted diagnostic must not invalidate the reviewed candidate");
     // A confirmed record added after review must not silently extend its basis.
@@ -1071,7 +1071,7 @@ fn startup_migration_does_not_downgrade_damaged_v2_result() {
         })
         .unwrap();
     {
-        let conn = state.db.read_conn();
+        let conn = state.db.write_conn();
         let row = get_json(
             &conn,
             "SELECT * FROM execution_results WHERE id=?",

@@ -2319,6 +2319,8 @@ struct DomainPolicyInput {
     primary_doc_types: Vec<String>,
     #[serde(default)]
     material_default: Option<String>,
+    #[serde(default)]
+    host_labels: Option<std::collections::BTreeMap<String, String>>,
 }
 
 async fn set_domain_policy(
@@ -2358,6 +2360,7 @@ async fn set_domain_policy(
             .material_default
             .filter(|v| crate::source::level_of(v).is_some())
             .unwrap_or(fallback.material_default),
+        host_labels: body.host_labels.unwrap_or(fallback.host_labels),
     };
     Ok(Json(
         state.scenarios.set_authority_policy(policy, &user.id)?,

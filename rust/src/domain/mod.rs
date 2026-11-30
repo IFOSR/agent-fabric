@@ -18,8 +18,9 @@ pub mod replay;
 
 pub use checker::RuleDef;
 pub use manifest::{
-    compose, lint, lint_with, ComposedDelivery, ComposedPackage, KnowledgeEntry, LintIssue,
-    LintOptions, LoadedFixture, LoadedPackage, PackageRef, PackageSkill, SectionBind,
+    compose, lint, lint_with, ComposedDelivery, ComposedPackage, DomainConventions, KnowledgeEntry,
+    LintIssue, LintOptions, LoadedFixture, LoadedPackage, PackageRef, PackageSkill, SectionBind,
+    UnitScaleDef,
 };
 pub use replay::replay;
 

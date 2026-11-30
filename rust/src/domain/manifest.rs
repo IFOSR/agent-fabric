@@ -65,6 +65,36 @@ pub struct Requires {
     pub packages: Vec<String>,
 }
 
+/// Domain-declared unit scaling, identifier patterns, and scope aliases.
+/// Lets a new vertical plug in its own units (USD, tons, MW, m², etc.) and
+/// domain identifier formats (license plates, filing IDs, batch codes) purely
+/// through `package.yaml` without modifying core Rust code.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DomainConventions {
+    /// Additional regex patterns accepted as `identifier`/`code` in
+    /// `allowedLiterals` (full-string match). Still requires `source`/`evidenceId`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub identifier_patterns: Vec<String>,
+    /// Additional unit conversions: `{ "suffix": "兆瓦", "baseUnit": "GW", "scale": 0.001 }`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unit_scales: Vec<UnitScaleDef>,
+    /// Additional scope aliases: `{ "全厂口径": "plant", "合并": "consolidated" }`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub scope_aliases: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct UnitScaleDef {
+    /// Textual suffix as written in source or prose (e.g. "万元", "t", "MW").
+    pub suffix: String,
+    /// Canonical base unit id (e.g. "cny", "kg", "GW").
+    pub base_unit: String,
+    /// Multiply the value written with `suffix` by `scale` to obtain `base_unit`.
+    pub scale: f64,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Assets {
@@ -85,6 +115,9 @@ pub struct Assets {
     pub skills: Vec<SkillAsset>,
     #[serde(default)]
     pub authority: Option<String>,
+    /// Optional domain conventions (custom units, identifier patterns, scope aliases).
+    #[serde(default)]
+    pub conventions: Option<DomainConventions>,
     #[serde(default)]
     pub delivery: Option<DeliveryAsset>,
     #[serde(default)]
@@ -277,6 +310,7 @@ pub struct LoadedPackage {
     pub fixtures: Vec<LoadedFixture>,
     pub metrics: BTreeMap<String, MetricDef>,
     pub authority: Option<crate::source::AuthorityPolicy>,
+    pub conventions: DomainConventions,
     /// Problems detected while loading this single package (before composition).
     pub issues: Vec<LintIssue>,
 }
@@ -327,6 +361,7 @@ pub struct ComposedPackage {
     pub rules: Vec<RuleDef>,
     pub policy: Vec<PolicyClause>,
     pub authority: Option<crate::source::AuthorityPolicy>,
+    pub conventions: DomainConventions,
     pub delivery: Option<ComposedDelivery>,
     pub fixtures: Vec<FixtureRef>,
     pub issues: Vec<LintIssue>,
@@ -506,6 +541,9 @@ pub fn load_package(dir: &Path) -> Result<LoadedPackage> {
         let policy: crate::source::AuthorityPolicy =
             serde_yaml::from_str(&text).with_context(|| format!("parse {}", path.display()))?;
         package.authority = Some(policy);
+    }
+    if let Some(conv) = manifest.assets.conventions.clone() {
+        package.conventions = conv;
     }
     if let Some(mut delivery) = manifest.assets.delivery.clone() {
         if !delivery.instructions_file.is_empty() {
@@ -795,6 +833,26 @@ pub fn compose(packages: &[LoadedPackage]) -> ComposedPackage {
         }
         if let Some(policy) = &package.authority {
             out.authority = Some(policy.clone());
+        }
+        for pat in &package.conventions.identifier_patterns {
+            if !pat.trim().is_empty() && !out.conventions.identifier_patterns.contains(pat) {
+                out.conventions.identifier_patterns.push(pat.clone());
+            }
+        }
+        for unit in &package.conventions.unit_scales {
+            if !unit.suffix.trim().is_empty() && !unit.base_unit.trim().is_empty() {
+                out.conventions
+                    .unit_scales
+                    .retain(|existing| existing.suffix != unit.suffix);
+                out.conventions.unit_scales.push(unit.clone());
+            }
+        }
+        for (alias, canonical) in &package.conventions.scope_aliases {
+            if !alias.trim().is_empty() && !canonical.trim().is_empty() {
+                out.conventions
+                    .scope_aliases
+                    .insert(alias.clone(), canonical.clone());
+            }
         }
         if let Some(delivery) = &package.delivery {
             let composed = out.delivery.get_or_insert_with(ComposedDelivery::default);
@@ -1227,6 +1285,33 @@ pub fn lint_with(
                 "error",
                 "/authority/materialDefault".into(),
                 format!("materialDefault 只能是 A/B/C：{}", policy.material_default),
+            );
+        }
+    }
+    for (idx, pattern) in composed.conventions.identifier_patterns.iter().enumerate() {
+        if regex::Regex::new(pattern).is_err() {
+            push(
+                "CONVENTION_REGEX_INVALID",
+                "error",
+                format!("/conventions/identifierPatterns/{idx}"),
+                format!("编号正则语法无效：{pattern}"),
+            );
+        }
+    }
+    for (idx, unit) in composed.conventions.unit_scales.iter().enumerate() {
+        if unit.suffix.trim().is_empty()
+            || unit.base_unit.trim().is_empty()
+            || !unit.scale.is_finite()
+            || unit.scale <= 0.0
+        {
+            push(
+                "CONVENTION_UNIT_INVALID",
+                "error",
+                format!("/conventions/unitScales/{idx}"),
+                format!(
+                    "单位换算定义无效（需非空 suffix/baseUnit 且 scale > 0）：{}",
+                    unit.suffix
+                ),
             );
         }
     }

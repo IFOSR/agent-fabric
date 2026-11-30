@@ -114,6 +114,25 @@ pub trait DomainAdapter: Sync {
     fn business_text(&self, kind: BusinessText) -> &'static str {
         kind.generic()
     }
+    /// Default section key targeted when formal-decision completion is blocked.
+    fn decision_section_key(&self) -> &'static str {
+        "summary"
+    }
+    /// Optional domain-specific formatting for a raw source URL/title (for
+    /// example, extracting a filing title from an exchange mirror JSON body).
+    fn format_source_label(
+        &self,
+        _raw_title: &str,
+        _source_url: &str,
+        _content: Option<&str>,
+    ) -> Option<String> {
+        None
+    }
+    /// Optional domain-specific default authority policy when no package
+    /// supplies `assets.authority`. Core defaults to a neutral policy.
+    fn default_authority_policy(&self) -> Option<crate::source::AuthorityPolicy> {
+        None
+    }
     fn role_hints(&self) -> &'static [RoleHint] {
         &[]
     }
@@ -167,6 +186,10 @@ pub enum BusinessText {
     MissingCoverage,
     FormalImpact,
     RestrictedDelivery,
+    UnresolvedReportText,
+    PolicyRejectionFootnote,
+    DecisionNotResolvedMessage,
+    DecisionNotResolvedNotice,
 }
 impl BusinessText {
     fn generic(self) -> &'static str {
@@ -175,6 +198,10 @@ impl BusinessText {
         Self::MissingCoverage => "完整报告仍缺少必需的数据或测算。请补充下列资料或明确可采用的口径，答复后继续相关章节。",
         Self::FormalImpact => "正式业务结论与发布",
         Self::RestrictedDelivery => "受限研究交付：{}。不得作为完整标准通过或正式审批依据。",
+        Self::UnresolvedReportText => "正式报告正文包含未闭环占位。先取证或询问用户；已触发否决时明确记录拒绝结论及该项目对本次拒绝的适用范围，不可宣称未调查的事实已核实。",
+        Self::PolicyRejectionFootnote => "\n上述风险已纳入拒绝决定；不以附加条件覆盖已触发的底线否决。\n\n",
+        Self::DecisionNotResolvedMessage => "研究稿已保存，但正式业务决策仍需要补证或规则授权",
+        Self::DecisionNotResolvedNotice => "研究报告已保存；正式业务决策仍需处理业务决定请求。现有证据和报告均已保留，不依赖本问题的工作继续执行，答复后恢复对应修复。",
     }
     }
 }

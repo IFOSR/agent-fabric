@@ -62,3 +62,28 @@ primaryDocTypes:
 
 # 普通用户上传材料的默认等级
 materialDefault: C
+
+# 已知域名的人类可读展示名称（由领域包声明，不写死在通用框架里）
+hostLabels:
+  sse.com.cn: 上海证券交易所
+  szse.cn: 深圳证券交易所
+  cninfo.com.cn: 巨潮资讯网
+  bse.cn: 北京证券交易所
+  neeq.com.cn: 全国股转系统
+  chinaclear.cn: 中国结算
+  gov.cn: 中国政府机构
+  pbc.gov.cn: 中国人民银行
+  nfra.gov.cn: 国家金融监督管理总局
+  csrc.gov.cn: 中国证监会
+  ndrc.gov.cn: 国家发展改革委
+  stats.gov.cn: 国家统计局
+  nea.gov.cn: 国家能源局
+  miit.gov.cn: 工业和信息化部
+  mof.gov.cn: 财政部
+  customs.gov.cn: 海关总署
+  samr.gov.cn: 国家市场监督管理总局
+  chinabond.com.cn: 中国债券信息网
+  sec.gov: 美国证券交易委员会
+  federalregister.gov: 美国联邦公报
+  europa.eu: 欧盟机构
+  ecb.europa.eu: 欧洲中央银行

@@ -633,6 +633,7 @@ impl ScenarioService {
         editable.domain_metrics = composed.metrics.clone();
         editable.rules = composed.rules.clone();
         editable.domain_package_refs = composed.packages.clone();
+        editable.conventions = composed.conventions.clone();
         if let Some(policy) = &composed.authority {
             editable.authority = policy.clone();
         }
@@ -906,6 +907,7 @@ impl ScenarioService {
                 "nonEvidenceHosts": policy.non_evidence_hosts,
                 "primaryDocTypes": policy.primary_doc_types,
                 "materialDefault": policy.material_default,
+                "hostLabels": policy.host_labels,
             },
             "knowledge": knowledge,
             "rules": rules,
@@ -1694,6 +1696,7 @@ impl ScenarioService {
             rules: editable.rules.clone(),
             domain_packages: editable.domain_package_refs.clone(),
             authority: editable.authority.clone(),
+            conventions: editable.conventions.clone(),
         };
 
         for (id, role) in &editable.roles {
@@ -3874,6 +3877,7 @@ fn legacy_effective_from_manifest(
         rules: Vec::new(),
         domain_packages: Vec::new(),
         authority: Default::default(),
+        conventions: Default::default(),
     };
     if let Some(roles) = manifest.get("roles").and_then(Value::as_object) {
         for (id, role) in roles {

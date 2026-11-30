@@ -25,13 +25,14 @@ pub fn markdown(assurance: &Value) -> String {
             _ => "尚未完成",
         };
         let a = &row["assessment"];
+        let impact = crate::assurance::impact_text(a);
         let mut detail = if text(a, "reason").is_empty() {
-            format!("{}；{}", text(a, "creditImpact"), text(a, "nextAction"))
+            format!("{}；{}", impact, text(a, "nextAction"))
         } else {
             format!(
                 "{}；{}；{}",
                 text(a, "reason"),
-                text(a, "creditImpact"),
+                impact,
                 text(a, "nextAction")
             )
         };

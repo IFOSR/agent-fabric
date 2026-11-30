@@ -243,13 +243,31 @@ impl Default for WebOptions {
     }
 }
 
-fn client(opts: &WebOptions) -> Result<Client> {
+const CONNECT_TIMEOUT_SECS: u64 = 8;
+const DEFAULT_HTML_TIMEOUT_MS: u64 = 25_000;
+const DEFAULT_PDF_TIMEOUT_MS: u64 = 60_000;
+
+fn effective_timeout_ms(url: &str, opts: &WebOptions) -> u64 {
+    let cap = if looks_like_pdf(url) {
+        DEFAULT_PDF_TIMEOUT_MS
+    } else {
+        DEFAULT_HTML_TIMEOUT_MS
+    };
+    opts.fetch_timeout_ms.clamp(1_000, cap)
+}
+
+fn client_with_timeout(timeout_ms: u64) -> Result<Client> {
     Ok(Client::builder()
         .user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36")
-        .timeout(Duration::from_millis(opts.fetch_timeout_ms.max(1_000)))
+        .connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS))
+        .timeout(Duration::from_millis(timeout_ms.max(1_000)))
         .redirect(reqwest::redirect::Policy::limited(5))
         .cookie_store(true)
         .build()?)
+}
+
+fn client(opts: &WebOptions) -> Result<Client> {
+    client_with_timeout(opts.fetch_timeout_ms)
 }
 
 /// API client: no browser fingerprinting, no cookies, short timeout so a slow
@@ -257,9 +275,28 @@ fn client(opts: &WebOptions) -> Result<Client> {
 fn api_client(timeout_ms: u64) -> Result<Client> {
     Ok(Client::builder()
         .user_agent("af-server/0.1")
+        .connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS))
         .timeout(Duration::from_millis(timeout_ms.max(1_000)))
         .redirect(reqwest::redirect::Policy::limited(3))
         .build()?)
+}
+
+/// Normalize a public URL for cache lookup (ignore http/https scheme and
+/// fragment differences so the same document is never fetched twice).
+pub fn normalize_cache_url(raw: &str) -> Option<String> {
+    let mut parsed = Url::parse(raw.trim()).ok()?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return None;
+    }
+    parsed.set_fragment(None);
+    let _ = parsed.set_scheme("https");
+    Some(parsed.to_string())
+}
+
+pub fn url_host(raw: &str) -> Option<String> {
+    Url::parse(raw.trim())
+        .ok()
+        .and_then(|u| u.host_str().map(|h| h.to_ascii_lowercase()))
 }
 
 fn is_private_host(host: &str) -> bool {
@@ -713,7 +750,7 @@ fn deepseek_fetch(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
         &endpoint,
         key,
         &json!({ "url": url }),
-        opts.fetch_timeout_ms,
+        effective_timeout_ms(url, opts),
         "fetch",
     )?;
     let title = parsed["title"].as_str().unwrap_or("").trim().to_string();
@@ -1006,7 +1043,7 @@ pub(crate) fn validate_source_text(text: &str) -> Result<()> {
 /// AF's own fetcher: keeps working without a key, respects the size budget and
 /// decodes GBK/Big5 pages that naive clients mangle.
 fn fetch_http(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
-    let client = client(opts)?;
+    let client = client_with_timeout(effective_timeout_ms(url, opts))?;
     let response = client.get(url).send()?;
     if !response.status().is_success() {
         bail!("fetch HTTP {}", response.status());
@@ -1027,7 +1064,13 @@ fn fetch_http(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
     let content_encoding = response.headers().get(reqwest::header::CONTENT_ENCODING)
         .and_then(|v| v.to_str().ok()).unwrap_or("").to_owned();
     let is_pdf_type = content_type.contains("pdf");
+    // Exchange disclosure endpoints (e.g. query.sse.com.cn) answer with JSON and
+    // that payload is a legitimate primary source: a plain-text-ish body we can
+    // page through like any other document. Refusing it only pushed agents onto
+    // worse sources.
+    let is_json_type = content_type.contains("json");
     if !(is_pdf_type
+        || is_json_type
         || content_type.contains("text/html")
         || content_type.contains("text/plain")
         || content_type.contains("application/xhtml"))
@@ -1064,12 +1107,14 @@ fn fetch_http(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
         });
     }
     let raw = decode_html_bytes(&bytes, &content_type);
-    let text = if content_type.contains("text/plain") {
+    let text = if is_json_type {
+        json_to_text(&raw)
+    } else if content_type.contains("text/plain") {
         raw.clone()
     } else {
         html_to_text(&raw)
     };
-    if text.chars().count() < 200 {
+    if text.chars().count() < 200 && !(is_json_type && text.chars().count() >= 40) {
         bail!("page text too short");
     }
     validate_source_text(&text)?;
@@ -1086,6 +1131,16 @@ fn fetch_http(url: &str, opts: &WebOptions) -> Result<FetchedPage> {
         engine: "http".into(),
         fallbacks: Vec::new(),
     })
+}
+
+/// JSON API payloads arrive unbroken on one line, which makes offset paging and
+/// per-line locate useless. Pretty-print so a reader sees one field per line and
+/// keeps the raw scalars intact.
+fn json_to_text(raw: &str) -> String {
+    match serde_json::from_str::<serde_json::Value>(raw) {
+        Ok(value) => serde_json::to_string_pretty(&value).unwrap_or_else(|_| raw.to_string()),
+        Err(_) => raw.to_string(),
+    }
 }
 
 pub fn excerpt(text: &str, query: &str, max_chars: usize) -> String {
@@ -1113,6 +1168,27 @@ pub fn excerpt(text: &str, query: &str, max_chars: usize) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    #[ignore = "hits the network: run with cargo test -- --ignored to reconfirm"]
+    fn live_exchange_json_endpoint_is_fetchable() {
+        // 交易所 F10 接口：JSON 正文是合法一手数据源，先前一律报 unsupported content type。
+        let url = "https://emweb.securities.eastmoney.com/PC_HSF10/CompanySurvey/PageAjax?code=SH601012";
+        let page = super::fetch_http(url, &Default::default()).expect("json endpoint should fetch");
+        assert!(page.text.contains('{'));
+        assert!(page.text.lines().count() > 1);
+    }
+
+    #[test]
+    fn json_api_payloads_become_pageable_text() {
+        // 交易所公告接口返回压缩成一行的 JSON，直接当正文会让按行定位与偏移分页失效。
+        let raw = r#"{"result":[{"title":"固德威：2025年年度报告","URL":"static.sse.com.cn/xx.PDF"}]}"#;
+        let text = super::json_to_text(raw);
+        assert!(text.lines().count() > 3);
+        assert!(text.contains("2025年年度报告"));
+        // 非 JSON 正文原样返回，不因解析失败丢内容。
+        assert_eq!(super::json_to_text("plain body"), "plain body");
+    }
+
     #[test]
     fn source_errors_are_not_readable_business_evidence() {
         assert!(super::validate_source_text(&format!("很抱歉，您访问的页面不存在\n{}", "网站页脚".repeat(60))).is_err());

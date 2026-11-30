@@ -39,6 +39,20 @@ pub fn verify_raw_input_with_unit(
     source: &str,
     unit_header: Option<&str>,
 ) -> Result<()> {
+    verify_raw_input_with_conventions(
+        claim,
+        source,
+        unit_header,
+        &crate::domain::DomainConventions::default(),
+    )
+}
+
+pub fn verify_raw_input_with_conventions(
+    claim: &Value,
+    source: &str,
+    unit_header: Option<&str>,
+    conventions: &crate::domain::DomainConventions,
+) -> Result<()> {
     let quote = claim["quote"].as_str().unwrap_or("");
     let compact = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
     if quote.trim().is_empty() || !compact(source).contains(&compact(quote)) {
@@ -98,7 +112,20 @@ pub fn verify_raw_input_with_unit(
         "亿千瓦时" if units.contains("万亿千瓦时") => {
             scales = vec![10_000.0];
         }
-        _ => (),
+        base => {
+            for def in &conventions.unit_scales {
+                if canonical_unit(&def.base_unit) == base
+                    && !def.suffix.trim().is_empty()
+                    && units.contains(def.suffix.as_str())
+                    && def.scale.is_finite()
+                    && def.scale > 0.0
+                {
+                    if !scales.contains(&def.scale) {
+                        scales.push(def.scale);
+                    }
+                }
+            }
+        }
     }
     let number = regex::Regex::new(r"[-+]?\d[\d,]*(?:\.\d+)?").unwrap();
     let matches = number
@@ -213,15 +240,48 @@ fn output_scope<'a>(rule: &RuleDef, inputs: &'a BTreeMap<String, Value>) -> Resu
     })
 }
 
+/// Compact summary of a formula rule's expected input contract, appended to
+/// validation errors so callers fix all mismatched fields in one round instead
+/// of probing one variable per LLM turn.
+pub fn input_contract_hint(rule: &RuleDef) -> String {
+    let units = rule.params.get("inputUnits").and_then(Value::as_object);
+    let periods = period_contract(rule).ok().flatten();
+    let scopes = scope_contract(rule).ok().flatten();
+    let parts: Vec<String> = rule
+        .inputs
+        .iter()
+        .map(|(var, input)| {
+            let unit = units
+                .and_then(|u| u.get(var))
+                .and_then(Value::as_str)
+                .unwrap_or("?");
+            let mut extra = Vec::new();
+            if let Some(p) = periods.as_ref().and_then(|c| c.inputs.get(var)) {
+                extra.push(format!("period={p}"));
+            }
+            if let Some(s) = scopes.as_ref().and_then(|c| c.inputs.get(var)) {
+                extra.push(format!("scope={s}"));
+            }
+            if extra.is_empty() {
+                format!("{var}:{}({unit})", input.metric)
+            } else {
+                format!("{var}:{}({unit},{})", input.metric, extra.join(","))
+            }
+        })
+        .collect();
+    parts.join("; ")
+}
+
 fn validated_inputs(rule: &RuleDef, inputs: &BTreeMap<String, Value>) -> Result<FactSet> {
     if rule.check != "formula" || rule.claim.is_empty() || rule.category == "policy" {
         bail!("规则 {} 不是可输出指标的计算公式", rule.id);
     }
     if inputs.keys().collect::<Vec<_>>() != rule.inputs.keys().collect::<Vec<_>>() {
         bail!(
-            "规则 {} 必须逐项提供输入：{}；不得缺项、补零或额外传值",
+            "规则 {} 必须逐项提供输入：{}；不得缺项、补零或额外传值（输入契约：{}）",
             rule.id,
-            rule.inputs.keys().cloned().collect::<Vec<_>>().join("、")
+            rule.inputs.keys().cloned().collect::<Vec<_>>().join("、"),
+            input_contract_hint(rule)
         );
     }
     let first = inputs
@@ -241,9 +301,10 @@ fn validated_inputs(rule: &RuleDef, inputs: &BTreeMap<String, Value>) -> Result<
     for (variable, claim) in inputs {
         if claim["metric"].as_str() != Some(rule.inputs[variable].metric.as_str()) {
             bail!(
-                "输入 {} 必须绑定指标 {}",
+                "输入 {} 必须绑定指标 {}（本规则完整输入契约：{}）",
                 variable,
-                rule.inputs[variable].metric
+                rule.inputs[variable].metric,
+                input_contract_hint(rule)
             );
         }
         for field in ["entity", "period", "scope"] {

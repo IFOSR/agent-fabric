@@ -13,35 +13,13 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeMap;
 
-/// Domains whose content is a primary source. Matched on host suffix.
-const PRIMARY_HOSTS: &[&str] = &[
-    // 信息披露 / 交易所
-    "sse.com.cn",
-    "szse.cn",
-    "cninfo.com.cn",
-    "bse.cn",
-    "neeq.com.cn",
-    "chinaclear.cn",
-    // 政府与监管（gov.cn 覆盖部委）
-    "gov.cn",
-    "pbc.gov.cn",
-    "nfra.gov.cn",
-    "csrc.gov.cn",
-    "ndrc.gov.cn",
-    "stats.gov.cn",
-    "nea.gov.cn",
-    "miit.gov.cn",
-    "mof.gov.cn",
-    "customs.gov.cn",
-    "samr.gov.cn",
-    "chinabond.com.cn",
-    // 国际官方
-    "sec.gov",
-    "federalregister.gov",
-    "europa.eu",
-    "ecb.europa.eu",
-];
+/// Neutral default primary hosts when neither a domain package nor a vertical
+/// adapter supplies an authority policy. Domain-specific registries (exchanges,
+/// industry regulators, etc.) belong in the domain package's `authority.yaml`
+/// or the selected `DomainAdapter::default_authority_policy`.
+const NEUTRAL_PRIMARY_HOSTS: &[&str] = &["gov.cn"];
 
 /// Hosts that must never be used as evidence (search results, UGC, social).
 const NON_EVIDENCE_HOSTS: &[&str] = &[
@@ -93,8 +71,9 @@ fn host_of(url: &str) -> Option<String> {
     }
 }
 
-/// Declarative A/B/C policy. Ships with defaults; a domain package may override
-/// it (`assets.authority`), and a deployment may register individual sources.
+/// Declarative A/B/C policy. Core ships with a neutral baseline; a domain
+/// package overrides it via `assets.authority`, and a deployment may register
+/// individual sources or host display labels.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthorityPolicy {
@@ -111,48 +90,76 @@ pub struct AuthorityPolicy {
     /// verifiable origin or an institution registration.
     #[serde(default = "default_material_level")]
     pub material_default: String,
+    /// Optional human-readable labels for known hosts (e.g. `gov.cn -> 中国政府机构`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub host_labels: BTreeMap<String, String>,
 }
 
 fn default_primary_hosts() -> Vec<String> {
-    PRIMARY_HOSTS.iter().map(|s| (*s).to_string()).collect()
+    if let Some(policy) = crate::domain::adapter::active().default_authority_policy() {
+        return policy.primary_hosts;
+    }
+    NEUTRAL_PRIMARY_HOSTS
+        .iter()
+        .map(|s| (*s).to_string())
+        .collect()
 }
-fn default_non_evidence_hosts() -> Vec<String> {
+pub(crate) fn default_non_evidence_hosts() -> Vec<String> {
     NON_EVIDENCE_HOSTS
         .iter()
         .map(|s| (*s).to_string())
         .collect()
 }
 fn default_primary_doc_types() -> Vec<String> {
-    [
-        "年度报告",
-        "年报",
-        "审计报告",
-        "招股说明书",
-        "公告",
-        "监管处罚",
-        "行政处罚",
-        "统计公报",
-    ]
-    .iter()
-    .map(|s| (*s).to_string())
-    .collect()
+    if let Some(policy) = crate::domain::adapter::active().default_authority_policy() {
+        return policy.primary_doc_types;
+    }
+    Vec::new()
 }
 fn default_material_level() -> String {
     "C".into()
 }
+fn default_host_labels() -> BTreeMap<String, String> {
+    if let Some(policy) = crate::domain::adapter::active().default_authority_policy() {
+        return policy.host_labels;
+    }
+    let mut map = BTreeMap::new();
+    map.insert("gov.cn".into(), "政府官方机构".into());
+    map
+}
 
 impl Default for AuthorityPolicy {
     fn default() -> Self {
+        if let Some(policy) = crate::domain::adapter::active().default_authority_policy() {
+            return policy;
+        }
         Self {
-            primary_hosts: default_primary_hosts(),
+            primary_hosts: NEUTRAL_PRIMARY_HOSTS
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect(),
             non_evidence_hosts: default_non_evidence_hosts(),
-            primary_doc_types: default_primary_doc_types(),
+            primary_doc_types: Vec::new(),
             material_default: default_material_level(),
+            host_labels: default_host_labels(),
         }
     }
 }
 
 impl AuthorityPolicy {
+    /// Resolve a configured display label for `host` (exact or suffix match).
+    pub fn host_label(&self, host: &str) -> Option<&str> {
+        let lower = host.trim().to_ascii_lowercase();
+        if let Some(label) = self.host_labels.get(&lower) {
+            return Some(label.as_str());
+        }
+        self.host_labels
+            .iter()
+            .filter(|(domain, _)| host_matches(&lower, domain))
+            .max_by_key(|(domain, _)| domain.len())
+            .map(|(_, label)| label.as_str())
+    }
+
     pub fn subject(&self, host: &str) -> &'static str {
         if self
             .non_evidence_hosts
@@ -290,17 +297,33 @@ mod tests {
     }
 
     #[test]
+    fn host_labels_resolve_by_exact_or_suffix_match() {
+        let mut policy = AuthorityPolicy::default();
+        policy
+            .host_labels
+            .insert("inspection.example.org".into(), "特种设备检验平台".into());
+        assert_eq!(
+            policy.host_label("static.inspection.example.org"),
+            Some("特种设备检验平台")
+        );
+        assert_eq!(policy.host_label("unknown.example.net"), None);
+    }
+
+    #[test]
     fn uploads_are_elevated_only_with_a_primary_origin() {
-        let policy = AuthorityPolicy::default();
+        let mut policy = AuthorityPolicy::default();
+        if !policy.primary_hosts.iter().any(|h| h == "gov.cn") {
+            policy.primary_hosts.push("gov.cn".into());
+        }
         let upload =
-            |meta: serde_json::Value| authority_with(&policy, "material", &meta, "年度报告.pdf");
+            |meta: serde_json::Value| authority_with(&policy, "material", &meta, "官方批文.pdf");
         assert_eq!(upload(json!({})), "C");
         assert_eq!(
-            upload(json!({ "originUrl": "https://www.cninfo.com.cn/x.pdf" })),
+            upload(json!({ "originUrl": "https://www.stats.gov.cn/x.pdf" })),
             "A"
         );
         assert_eq!(
-            upload(json!({ "originUrl": "https://finance.sina.com.cn/x.html" })),
+            upload(json!({ "originUrl": "https://media.example.com/x.html" })),
             "B"
         );
         assert_eq!(
@@ -310,6 +333,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "vertical-credit")]
     #[test]
     fn exchange_and_regulator_pages_are_primary() {
         assert_eq!(

@@ -344,6 +344,9 @@ async fn main() -> Result<()> {
     let listener = tokio::net::TcpListener::bind(addr)
         .await
         .with_context(|| format!("bind {}", addr))?;
+    if cfg!(debug_assertions) {
+        tracing::warn!("af-server is running a debug (unoptimized) build; use `cargo build --release` for production performance");
+    }
     tracing::info!(
         address = %addr,
         data_dir = %config.data_dir.display(),

@@ -71,7 +71,7 @@ const TOOL_LABEL: Record<string, string> = {
   'af.material_read': '读取材料',
   'af.table_parse': '解析表格',
   'af.web_search': '公网检索',
-  'af.web_fetch': '抓取网页/年报',
+  'af.web_fetch': '抓取公开网页/原始文档',
   'af.finding_commit': '记录结论',
   'af.calculate': '按领域公式计算',
   'af.report_render': '渲染报告',

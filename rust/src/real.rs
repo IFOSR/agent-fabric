@@ -96,6 +96,9 @@ pub struct RealRuntime {
     processes: Mutex<HashMap<String, Arc<PiProcess>>>,
     delegate_lock: Mutex<()>,
     decision_resume_lock: Mutex<()>,
+    /// Per-(task_id, host) consecutive network/anti-bot failure count so a dead
+    /// or blocked host trips fast instead of stalling repeated fetches.
+    host_failures: Mutex<HashMap<(String, String), u32>>,
 }
 
 impl RealRuntime {
@@ -105,7 +108,31 @@ impl RealRuntime {
             processes: Mutex::new(HashMap::new()),
             delegate_lock: Mutex::new(()),
             decision_resume_lock: Mutex::new(()),
+            host_failures: Mutex::new(HashMap::new()),
         }
+    }
+    fn record_host_failure(&self, task_id: &str, host: &str) -> u32 {
+        let mut map = self.host_failures.lock().unwrap_or_else(|e| e.into_inner());
+        let entry = map
+            .entry((task_id.to_string(), host.to_ascii_lowercase()))
+            .or_insert(0);
+        *entry = entry.saturating_add(1);
+        *entry
+    }
+    fn reset_host_failure(&self, task_id: &str, host: &str) {
+        let mut map = self.host_failures.lock().unwrap_or_else(|e| e.into_inner());
+        map.remove(&(task_id.to_string(), host.to_ascii_lowercase()));
+    }
+    fn is_host_tripped(&self, task_id: &str, host: &str) -> bool {
+        let map = self.host_failures.lock().unwrap_or_else(|e| e.into_inner());
+        map.get(&(task_id.to_string(), host.to_ascii_lowercase()))
+            .copied()
+            .unwrap_or(0)
+            >= 2
+    }
+    fn clear_task_host_failures(&self, task_id: &str) {
+        let mut map = self.host_failures.lock().unwrap_or_else(|e| e.into_inner());
+        map.retain(|(tid, _), _| tid != task_id);
     }
     fn get(&self, execution_id: &str) -> Option<Arc<PiProcess>> {
         self.processes
@@ -143,6 +170,37 @@ impl RealRuntime {
     }
     pub fn is_alive(&self, execution_id: &str) -> bool {
         self.get(execution_id).is_some()
+    }
+}
+
+/// Kill a child process (and its process group on Unix) and reap it so
+/// terminated executions never accumulate as `<defunct>` zombies.
+fn kill_and_reap(process: &PiProcess) {
+    if let Ok(mut child) = process.child.lock() {
+        #[cfg(unix)]
+        {
+            let _ = Command::new("/bin/kill")
+                .args(["-KILL", "--", &format!("-{}", child.id())])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
+
+/// Non-blocking reap helper for processes that exited naturally (EOF on stdout).
+fn reap_exited_child(process: &PiProcess) {
+    if let Ok(mut child) = process.child.lock() {
+        for _ in 0..25 {
+            match child.try_wait() {
+                Ok(Some(_)) | Err(_) => return,
+                Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+            }
+        }
+        let _ = child.kill();
+        let _ = child.wait();
     }
 }
 
@@ -789,6 +847,7 @@ fn build_system_prompt(state: &AppState, task_id: &str, execution_id: &str) -> R
 - 真实需求/标准变化调用 af_apply_requirement(changeKind=requirement)；原标准下局部业务修订用 changeKind=revision 并传 affectedNodes，沿用原标准直接委派，不重新规划。仅依赖复核用 af_review_result；排版、图表样式由渲染器自动修正或转数据表，不为展示问题重算、改指标名或打回下游。\n\
 - 子 Agent：完成分配范围后用 af_submit_result 提交 findings、evidenceRefs、unresolved，并用 standardResponses 逐项回应任务标准（必需项给出位置或证据；不适用必须说明依据）；未满足项可以如实提交待审，须逐项说明原因、来源限制和影响；能否验收通过由冻结标准及主 Agent 语义判断决定，不得伪装为完整通过。不要声称已经验收。用户直接 @ 你时只回答/执行当前请求，不擅自修改已验收结果。\n\
 - 只有当前需求和证据范围需要公开资料时才检索；用户限定仅用上传材料时遵守范围。网络错误可换来源或重试，不要把工具错误当作用户缺材料。\n\
+- 提高执行效率：同一轮内可将互不依赖的检索、上下文读取或计算并行发出；长文档先用 mode=locate 一次性定位关键词偏移，再按 offset 精确读取（优先复用 unitHeaderEvidence）；同类多项计算可用 af_calculate(items=[...]) 批量提交。\n\
 - 报告正文中的事实和情景数值必须用 `{{{{claim:<metric>}}}}` 占位符引用已核实 claim（双层花括号，不是单层）；服务端会替换为核对过的值。allowedLiterals 只用于有出处的完整日期、编号或政策原文，不能填入纯数值来放行财务事实或情景参数。公开取数、工具绑定和排版修复不需要重复索要用户已给出的授权。
 - 按用户目标选择 af_deliver 的 answer、calculation、material_check、operation 或 document/report；简单答复和检查不强制生成报告。涉及材料事实或数值时采用已验收的专业结果。文档正文由模块作者提交并验收，af_deliver 只组装 resultIds，不重写业务正文；文档待用户确认后完成，其他形式交付成功即完成。\n\n## 本执行可用工具\n{}\n",
             role_def.prompt.trim(),
@@ -1187,6 +1246,7 @@ pub fn spawn_execution(
                     on_record(&state, &task_id, &execution_id, &process, record);
                 }
             }
+            reap_exited_child(&process);
             if state.real.remove_if_current(&execution_id, &process) {
                 on_exit_state(&state, &task_id, &execution_id);
             }
@@ -1246,7 +1306,7 @@ pub fn send_prompt(state: &AppState, execution_id: &str, text: &str) -> Result<(
             *run_state = "IDLE".into();
             let _ = state.db.write(|tx| {
                 tx.tx.execute(
-                    "UPDATE executions SET run_state=CASE WHEN EXISTS(SELECT 1 FROM human_requests WHERE execution_id=? AND status='PENDING') THEN 'WAITING_USER' ELSE 'IDLE' END, updated_at=? WHERE id=?",
+                    "UPDATE executions SET run_state=CASE WHEN EXISTS(SELECT 1 FROM human_requests WHERE execution_id=? AND status='PENDING' AND COALESCE(json_extract(meta,'$.blocking'),'task')<>'advisory') THEN 'WAITING_USER' ELSE 'IDLE' END, updated_at=? WHERE id=?",
                     params![execution_id, now(), execution_id],
                 )?;
                 Ok(())
@@ -1382,7 +1442,7 @@ fn on_record(
                 .unwrap_or_else(|e| e.into_inner()) = None;
             let _ = state.db.write(|tx| {
                 tx.tx.execute(
-                    "UPDATE executions SET run_state=CASE WHEN EXISTS(SELECT 1 FROM human_requests WHERE execution_id=? AND status='PENDING') THEN 'WAITING_USER' ELSE 'IDLE' END, updated_at=? WHERE id=?",
+                    "UPDATE executions SET run_state=CASE WHEN EXISTS(SELECT 1 FROM human_requests WHERE execution_id=? AND status='PENDING' AND COALESCE(json_extract(meta,'$.blocking'),'task')<>'advisory') THEN 'WAITING_USER' ELSE 'IDLE' END, updated_at=? WHERE id=?",
                     params![execution_id, now(), execution_id],
                 )?;
                 tx.audit(
@@ -1848,7 +1908,7 @@ fn checkpoint_snapshot(state: &AppState, task_id: &str, execution_id: &str) -> R
     // result under the same contract has actually been accepted.
     let rework = get_all_json(
         &state.db.read_conn(),
-        "SELECT v.id AS review_id,v.result_id,r.plan_node_id,v.feedback,v.rework_items
+        "SELECT v.id AS review_id,v.result_id,r.plan_node_id,r.candidate_digest,v.feedback,v.rework_items
          FROM result_reviews v JOIN execution_results r ON r.id=v.result_id AND r.task_id=v.task_id
          JOIN task_specs s ON s.task_id=r.task_id AND s.node_id=r.plan_node_id
            AND s.contract_id=r.task_contract_id AND s.plan_version=?
@@ -1866,6 +1926,36 @@ fn checkpoint_snapshot(state: &AppState, task_id: &str, execution_id: &str) -> R
         params![plan_version, task_id, exec["role"].as_str().unwrap_or(""),
             exec["plan_node_id"].as_str().unwrap_or("")],
     )?;
+    let rework_views: Vec<Value> = {
+        let conn = state.db.read_conn();
+        rework
+            .iter()
+            .map(|review| {
+                let review_for_effective = json!({
+                    "id": review["review_id"],
+                    "rework_items": review["rework_items"],
+                });
+                let effective = scoped_work::effective_items(&conn, task_id, &review_for_effective)
+                    .unwrap_or_else(|_| {
+                        serde_json::from_str::<Vec<Value>>(
+                            review["rework_items"].as_str().unwrap_or("[]"),
+                        )
+                        .unwrap_or_default()
+                    });
+                let scope_digest = crate::candidate::digest(&json!(effective));
+                json!({
+                    "reviewId": review["review_id"],
+                    "resultId": review["result_id"],
+                    "baseResultId": review["result_id"],
+                    "candidateDigest": review["candidate_digest"],
+                    "scopeDigest": scope_digest,
+                    "nodeId": review["plan_node_id"],
+                    "feedback": review["feedback"],
+                    "items": effective,
+                })
+            })
+            .collect()
+    };
     let assignment = get_json(
         &state.db.read_conn(),
         "SELECT a.payload FROM audit_events a JOIN executions e ON e.id=a.execution_id AND e.task_id=a.task_id
@@ -2021,11 +2111,7 @@ fn checkpoint_snapshot(state: &AppState, task_id: &str, execution_id: &str) -> R
             let payload = serde_json::from_str::<Value>(update["payload"].as_str().unwrap_or("{}")).unwrap_or(json!({}));
             json!({"seq":update["seq"],"nodeId":update["plan_node_id"],"note":payload["note"]})
         }).collect::<Vec<_>>(),
-        "rework": rework.iter().map(|review| json!({
-            "reviewId": review["review_id"], "resultId": review["result_id"],
-            "nodeId": review["plan_node_id"], "feedback": review["feedback"],
-            "items": serde_json::from_str::<Value>(review["rework_items"].as_str().unwrap_or("[]")).unwrap_or(json!([])),
-        })).collect::<Vec<_>>(),
+        "rework": rework_views,
         "decisions": decisions,
         "planVersion": plan_version,
         "nodes": nodes.iter().map(|node| json!({
@@ -2897,9 +2983,7 @@ fn rebuild_from_checkpoint(
         prompt.push_str("\n已保存上次因派发关系异常而提交失败的完整章节。先用 af_context_read(section=submission_draft) 读取（按 read 续页），核对当前结论引用后重新 af_submit_result；这是待验收草稿，不要重新研究或把它当作已通过。");
     }
     if let Some(process) = state.real.remove(execution_id) {
-        if let Ok(mut child) = process.child.lock() {
-            let _ = child.kill();
-        }
+        kill_and_reap(&process);
     }
     if role == "main" {
         if let Ok(latest) = latest_main(state, task_id) {
@@ -3409,12 +3493,13 @@ fn recover_execution_if_needed(state: &AppState, task_id: &str, execution_id: &s
             return;
         }
     }
-    // Human decisions always win over automatic recovery.
+    // Blocking human decisions always win over automatic recovery; advisory
+    // questions let main keep reviewing and dispatching independent work.
     let pending_human: i64 = state
         .db
         .read(|c| {
             c.query_row(
-                "SELECT COUNT(*) FROM human_requests WHERE task_id=? AND status='PENDING' AND (?='main' OR execution_id=?)",
+                "SELECT COUNT(*) FROM human_requests WHERE task_id=? AND status='PENDING' AND (?='main' OR execution_id=?) AND COALESCE(json_extract(meta,'$.blocking'),'task')<>'advisory'",
                 params![task_id, role, execution_id],
                 |row| row.get(0),
             )
@@ -3639,7 +3724,7 @@ fn recover_execution_if_needed(state: &AppState, task_id: &str, execution_id: &s
                     |row| row.get(0),
                 )?,
                 c.query_row(
-                    "SELECT COUNT(*) FROM human_requests WHERE task_id=? AND status='PENDING' AND (?='main' OR execution_id=?)",
+                    "SELECT COUNT(*) FROM human_requests WHERE task_id=? AND status='PENDING' AND (?='main' OR execution_id=?) AND COALESCE(json_extract(meta,'$.blocking'),'task')<>'advisory'",
                     params![task_id, role, execution_id],
                     |row| row.get(0),
                 )?,
@@ -4366,20 +4451,30 @@ fn apply_revision_plan(
             }
         }
     }
-    // Transitive downstream closure.
+    // Transitive downstream closure. A real requirement change invalidates the
+    // whole subtree up front, because the standards themselves moved. A local
+    // revision only resets the named nodes: downstream work is re-judged when
+    // the revised result is accepted, against whether its business content
+    // actually changed. Eagerly staling it made every wording fix reopen the
+    // whole plan, and a revision that turned out equivalent still cost the
+    // downstream nodes a full rerun.
+    let mut downstream = std::collections::HashSet::new();
     loop {
         let mut added = false;
         for node in &nodes {
             let node_id = node["node_id"].as_str().unwrap_or("");
-            if affected.contains(node_id) {
+            if affected.contains(node_id) || downstream.contains(node_id) {
                 continue;
             }
             let deps: Vec<String> = node["deps"]
                 .as_str()
                 .and_then(|s| serde_json::from_str(&s).ok())
                 .unwrap_or_default();
-            if deps.iter().any(|d| affected.contains(d)) {
-                affected.insert(node_id.to_string());
+            if deps
+                .iter()
+                .any(|d| affected.contains(d) || downstream.contains(d))
+            {
+                downstream.insert(node_id.to_string());
                 added = true;
             }
         }
@@ -4389,6 +4484,13 @@ fn apply_revision_plan(
     }
     if affected.is_empty() {
         bail!("没有匹配到需要返工的节点");
+    }
+    let mut deferred_list: Vec<String> = Vec::new();
+    if requirement_change {
+        affected.extend(downstream.iter().cloned());
+    } else {
+        deferred_list = downstream.iter().cloned().collect();
+        deferred_list.sort();
     }
     let mut affected_list: Vec<String> = affected.iter().cloned().collect();
     affected_list.sort();
@@ -4581,7 +4683,10 @@ fn apply_revision_plan(
             None,
             Actor::af(),
             "plan.reworked",
-            json!({ "planVersion": new_plan_version, "affectedNodes": affected_list, "roles": roles }),
+            json!({ "planVersion": new_plan_version, "affectedNodes": affected_list,
+                "downstreamPending": deferred_list,
+                "downstreamPolicy": if deferred_list.is_empty() { "n/a" } else { "revalidated_when_revision_accepted" },
+                "roles": roles }),
         )?;
         Ok(req)
     })?;
@@ -4596,9 +4701,7 @@ fn apply_revision_plan(
         }) {
             if let Some(exec_id) = row["id"].as_str() {
                 if let Some(process) = state.real.remove(exec_id) {
-                    if let Ok(mut child) = process.child.lock() {
-                        let _ = child.kill();
-                    }
+                    kill_and_reap(&process);
                 }
             }
         }
@@ -4800,12 +4903,18 @@ pub fn resume_answered_question(
     }
     let meta: Value = serde_json::from_str(request["meta"].as_str().unwrap_or("{}"))?;
     let alive = state.real.is_alive(execution_id);
-    if alive && meta["recoveryRequest"] != true {
+    // Legacy synchronous ask_user calls stay live inside tool_ask_user waiting
+    // for the DB row; async ask_user calls and recovery requests returned
+    // immediately and must be delivered to the live execution via prompt/steer.
+    let async_ask = meta["asyncAsk"] == true;
+    if alive && meta["recoveryRequest"] != true && !async_ask {
         return Ok(());
     }
     let checkpoint = checkpoint_snapshot(state, task_id, execution_id)?;
     let reason = if meta["recoveryRequest"] == true {
         "【恢复请求已答复】仅恢复本执行及依赖它的下游，限定下一步工作和每次输出大小；复用已有证据、结论及草稿，不重新执行整项任务。"
+    } else if async_ask {
+        "【用户问题已答复】请根据用户答复继续推进相关工作，保留已有进度，不要重复提问。"
     } else {
         "【用户问题已答复，恢复中断的等待】原 af_ask_user 调用因进程中断已结束，不要重复提问。"
     };
@@ -4818,19 +4927,24 @@ pub fn resume_answered_question(
     } else {
         spawn_execution(state, task_id, execution_id, &prompt)?;
     }
+    let delivery_mode = if async_ask {
+        "async_continuation"
+    } else {
+        "restart_continuation"
+    };
     state.db.write(|tx| {
         let meta:Value = serde_json::from_str(request["meta"].as_str().unwrap_or("{}"))?;
         if let Some(call_id) = meta["toolCallId"].as_str() {
             let completed = tx.tx.execute("UPDATE tool_calls SET state='COMPLETED',result=?,completed_at=?
                 WHERE id=? AND task_id=? AND execution_id=? AND tool_name='af.ask_user' AND state='RUNNING'",
-                params![json!({"requestId":request_id,"answer":answer,"status":"ANSWERED","delivery":"restart_continuation"}).to_string(),now(),call_id,task_id,execution_id])?;
+                params![json!({"requestId":request_id,"answer":answer,"status":"ANSWERED","delivery":delivery_mode}).to_string(),now(),call_id,task_id,execution_id])?;
             if completed > 0 {
                 tx.audit(task_id,Some(execution_id),Actor::af(),"tool.completed",
-                    json!({"toolCallId":call_id,"toolId":"af.ask_user","delivery":"restart_continuation","requestId":request_id}))?;
+                    json!({"toolCallId":call_id,"toolId":"af.ask_user","delivery":delivery_mode,"requestId":request_id}))?;
             }
         }
         tx.audit(task_id,Some(execution_id),Actor::af(),"request.answer_delivered",
-            json!({"requestId":request_id,"mode":"restart_continuation"}))?;
+            json!({"requestId":request_id,"mode":delivery_mode}))?;
         Ok(())
     })
 }
@@ -4927,19 +5041,11 @@ pub fn stop_task(state: &AppState, task_id: &str) {
             )
         })
         .unwrap_or_default();
+    state.real.clear_task_host_failures(task_id);
     for row in ids {
         if let Some(id) = row["id"].as_str() {
             if let Some(process) = state.real.remove(id) {
-                if let Ok(mut child) = process.child.lock() {
-                    #[cfg(unix)]
-                    {
-                        let _ = Command::new("/bin/kill")
-                            .args(["-KILL", "--", &format!("-{}", child.id())])
-                            .stdout(Stdio::null()).stderr(Stdio::null()).status();
-                    }
-                    let _ = child.kill();
-                    let _ = child.wait();
-                }
+                kill_and_reap(&process);
             }
         }
     }
@@ -5243,6 +5349,47 @@ pub async fn handle_tool(
 
     match &result {
         Ok(value) => {
+            let full_json = value.to_string();
+            let preview: String = full_json.chars().take(500).collect();
+            // Compact oversized read-only tool replies inside SQLite so
+            // repeated web_fetch / context_read calls do not bloat the DB with
+            // tens of megabytes of duplicate text (evidence IDs are preserved
+            // so recent-evidence checkpoint recovery keeps working).
+            let stored_result = if full_json.len() > 24_000
+                && matches!(
+                    tool_id.as_str(),
+                    "af.web_fetch" | "af.material_read" | "af.context_read" | "af.web_search"
+                ) {
+                let mut compact = json!({
+                    "compactedInDb": true,
+                    "originalBytes": full_json.len(),
+                    "preview": preview,
+                });
+                if let Some(ev) = value.get("evidence") {
+                    if let Some(arr) = ev.as_array() {
+                        compact["evidence"] = json!(arr
+                            .iter()
+                            .take(40)
+                            .map(|item| json!({"evidenceId": item["evidenceId"]}))
+                            .collect::<Vec<_>>());
+                    }
+                }
+                if let Some(eid) = value.get("evidenceId") {
+                    compact["evidenceId"] = eid.clone();
+                }
+                if let Some(src) = value.get("sourceArtifactVersionId") {
+                    compact["sourceArtifactVersionId"] = src.clone();
+                }
+                if let Some(cached) = value.get("cached") {
+                    compact["cached"] = cached.clone();
+                }
+                if let Some(engine) = value.get("engine") {
+                    compact["engine"] = engine.clone();
+                }
+                compact.to_string()
+            } else {
+                full_json
+            };
             let _ = state.db.write(|tx| {
                 if tool_id == "af.plugin_call" {
                     tx.tx.execute(
@@ -5257,9 +5404,9 @@ pub async fn handle_tool(
                 }
                 tx.tx.execute(
                     "UPDATE tool_calls SET state='COMPLETED', result=?, completed_at=? WHERE id=?",
-                    params![value.to_string(), now(), call_row],
+                    params![stored_result, now(), call_row],
                 )?;
-                tx.audit(&identity.task_id, Some(&identity.execution_id), Actor::agent(&identity.execution_id, &identity.role), "tool.completed", json!({ "toolCallId": call_row, "toolId": tool_id, "preview": value.to_string().chars().take(500).collect::<String>() }))?;
+                tx.audit(&identity.task_id, Some(&identity.execution_id), Actor::agent(&identity.execution_id, &identity.role), "tool.completed", json!({ "toolCallId": call_row, "toolId": tool_id, "preview": preview }))?;
                 Ok(())
             });
         }
@@ -5285,7 +5432,7 @@ pub async fn handle_tool(
         if let Err(error) = &result {
             if convergence::record_delivery_failure(state, &identity, &error.to_string()).unwrap_or(false) {
                 if let Some(process) = state.real.remove(&identity.execution_id) {
-                    if let Ok(mut child) = process.child.lock() { let _ = child.kill(); }
+                    kill_and_reap(&process);
                 }
             }
         }
@@ -7325,7 +7472,14 @@ fn verify_content_numbers(
     if crate::delivery::module_markdown(content).contains("{{table:") {
         bail!("正文存在无法解析的 table 占位符，请提供对应 tables[].id 和表格内容");
     }
-    crate::delivery::validate_allowed_literals(content, &[])?;
+    let conventions = state
+        .scenarios
+        .for_task(task_id)
+        .ok()
+        .flatten()
+        .map(|effective| effective.conventions.clone())
+        .unwrap_or_default();
+    crate::delivery::validate_allowed_literals_with(content, &[], &conventions)?;
     for evidence in crate::delivery::allowed_literal_evidence_ids(content) {
         let exists: i64 = state.db.read(|c| {
             c.query_row(
@@ -7343,14 +7497,63 @@ fn verify_content_numbers(
     }
     let mut numeric_claims = claims.to_vec();
     numeric_claims.extend(rule_constant_claims(state, task_id));
-    let offending = crate::delivery::conflicting_numbers(content, &numeric_claims, &[]);
+    let offending =
+        crate::delivery::conflicting_numbers_with(content, &numeric_claims, &[], &conventions);
     if !offending.is_empty() {
+        // 只报“这些数字不能用”会把修一轮变成七八轮：多数被拦下的数字其实已经
+        // 是确认 claim，缺的只是占位符映射。直接把映射写进错误里。
+        let hints = claim_placeholder_hints(&offending, &numeric_claims);
+        let hint = if hints.is_empty() {
+            String::new()
+        } else {
+            format!("其中可直接替换为占位符：{}。", hints.join("；"))
+        };
         bail!(
-            "模块正文/表格包含未经确认的数字：{}。请引用已确认 claim 的值，或把确有出处的日期/时间/编号加入 content.allowedLiterals（对象示例：{{\"type\":\"time\",\"value\":\"16:00\",\"source\":\"记录时间列\"}}）",
+            "模块正文/表格包含未经确认的数字：{}。{hint}请引用已确认 claim 的值，或把确有出处的日期/时间/编号加入 content.allowedLiterals（对象示例：{{\"type\":\"time\",\"value\":\"16:00\",\"source\":\"记录时间列\"}}）",
             offending.join("、")
         );
     }
     Ok(())
+}
+
+/// Match a rejected literal back to the confirmed claim it came from, so the
+/// error names the placeholder instead of only complaining.
+fn claim_placeholder_hints(offending: &[String], claims: &[Value]) -> Vec<String> {
+    let mut hints: Vec<String> = Vec::new();
+    for token in offending {
+        let cleaned: String = token
+            .chars()
+            .filter(|c| c.is_ascii_digit() || *c == '.' || *c == '-')
+            .collect();
+        let Ok(value) = cleaned.parse::<f64>() else {
+            continue;
+        };
+        for claim in claims {
+            let Some(claim_value) = claim["value"].as_f64() else {
+                continue;
+            };
+            let metric = claim["metric"]
+                .as_str()
+                .filter(|m| !m.trim().is_empty())
+                .unwrap_or("指标");
+            let close = (value - claim_value).abs() <= 1e-9 * claim_value.abs().max(1.0)
+                || (claim_value != 0.0
+                    && (value - claim_value * 100.0).abs() <= 1e-9 * (claim_value * 100.0).abs())
+                || (claim_value != 0.0
+                    && (value - claim_value / 100.0).abs() <= 1e-9 * claim_value.abs());
+            if close {
+                let hint = format!("{} → {{{{claim:{}}}}}", token, metric);
+                if !hints.contains(&hint) {
+                    hints.push(hint);
+                }
+                break;
+            }
+        }
+        if hints.len() >= 6 {
+            break;
+        }
+    }
+    hints
 }
 
 /// Re-check the dependency versions a submission was based on. An accepted
@@ -7751,7 +7954,7 @@ fn context_read_payload(state: &AppState, id: &ExecIdentity, args: &Value) -> Re
         return context_read_finding(state, task_id, finding_id, args);
     }
     if let Some(result_id) = args["resultId"].as_str() {
-        return context_read_result(state, task_id, result_id);
+        return context_read_result_view(state, task_id, result_id, args["view"].as_str());
     }
 
     // A selector alone is a targeted index, never an unfiltered findings dump.
@@ -8324,6 +8527,41 @@ fn context_read_finding(
 }
 
 fn context_read_result(state: &AppState, task_id: &str, result_id: &str) -> Result<Value> {
+    context_read_result_view(state, task_id, result_id, None)
+}
+
+fn compact_semantic_review(semantic: &Value) -> Value {
+    let Some(items) = semantic.as_array() else {
+        return semantic.clone();
+    };
+    let mut compact = Vec::with_capacity(items.len());
+    for item in items {
+        let status = item["response"]["status"].as_str().unwrap_or("");
+        let literal_ok = item["responseQuoteFoundLiterally"].as_bool().unwrap_or(true);
+        let detail = item["detail"].as_str().unwrap_or("");
+        let has_warning = status != "met" || !literal_ok || !detail.is_empty();
+        if has_warning {
+            compact.push(item.clone());
+        } else {
+            compact.push(json!({
+                "standardId": item["standardId"],
+                "required": item["required"],
+                "status": status,
+                "location": item["response"]["location"],
+                "findingRefs": item["response"]["findingRefs"],
+                "evidenceRefs": item["response"]["evidenceRefs"],
+            }));
+        }
+    }
+    json!(compact)
+}
+
+fn context_read_result_view(
+    state: &AppState,
+    task_id: &str,
+    result_id: &str,
+    view: Option<&str>,
+) -> Result<Value> {
     let row = state.db.read(|c| {
         get_json(
             c,
@@ -8359,11 +8597,15 @@ fn context_read_result(state: &AppState, task_id: &str, result_id: &str) -> Resu
             .and_then(|s| serde_json::from_str::<Value>(s).ok())
             .unwrap_or_else(|| json!([]))
     };
-    let effective = review.as_ref().map(|r| scoped_work::effective_items(&state.db.read_conn(),task_id,r)).transpose()?.unwrap_or_default();
+    let effective = review
+        .as_ref()
+        .map(|r| scoped_work::effective_items(&state.db.read_conn(), task_id, r))
+        .transpose()?
+        .unwrap_or_default();
     let review_view = review.map(|r| {
         json!({
-            "id":r["id"],
-            "scopeDigest":crate::candidate::digest(&json!(effective)),
+            "id": r["id"],
+            "scopeDigest": crate::candidate::digest(&json!(effective)),
             "decision": r["decision"],
             "standardDigest": r["standard_digest"],
             "standardReviews": parse(&r["standard_reviews"]),
@@ -8381,6 +8623,75 @@ fn context_read_result(state: &AppState, task_id: &str, result_id: &str) -> Resu
             "previousReviewId": r["previous_review_id"],
         })
     });
+    let frozen_full = parse(&result["frozen"]);
+    let semantic_full = frozen_full["candidate"]["semanticReview"].clone();
+    let numeric_obs = frozen_full["candidate"]["numericObservation"].clone();
+    let view_mode = view.unwrap_or("default").trim();
+    if view_mode == "review" {
+        return Ok(json!({
+            "view": "review",
+            "result": {
+                "id": result["id"],
+                "executionId": result["execution_id"],
+                "reviewState": result["review_state"],
+                "planNodeId": result["plan_node_id"],
+                "version": result["version"],
+                "contractId": result["task_contract_id"],
+                "standardDigest": result["standard_digest"],
+                "candidateDigest": result["candidate_digest"],
+                "review": review_view,
+                "numericObservation": numeric_obs,
+                "unresolved": result.get("unresolved").and_then(|v| v.as_str()).and_then(|s| serde_json::from_str::<Value>(s).ok()),
+            }
+        }));
+    }
+    if view_mode == "content" {
+        return Ok(json!({
+            "view": "content",
+            "result": {
+                "id": result["id"],
+                "planNodeId": result["plan_node_id"],
+                "version": result["version"],
+                "candidateDigest": result["candidate_digest"],
+                "summary": result["summary"],
+                "content": parse(&result["content"]),
+                "standardResponses": parse(&result["standard_responses"]),
+                "findingRefs": parse(&result["finding_refs"]),
+            }
+        }));
+    }
+    if view_mode == "semantic_review" {
+        return Ok(json!({
+            "view": "semantic_review",
+            "result": {
+                "id": result["id"],
+                "planNodeId": result["plan_node_id"],
+                "version": result["version"],
+                "candidateDigest": result["candidate_digest"],
+                "semanticReview": semantic_full,
+                "numericObservation": numeric_obs,
+            }
+        }));
+    }
+    let frozen_field = if view_mode == "frozen" {
+        frozen_full
+    } else {
+        json!({
+            "omitted": true,
+            "candidateDigest": frozen_full["candidateDigest"],
+            "candidateSchema": frozen_full["candidateSchema"],
+            "contentDigest": frozen_full["contentDigest"],
+            "frozenAt": frozen_full["frozenAt"],
+            "planVersion": frozen_full["planVersion"],
+            "requirementVersion": frozen_full["requirementVersion"],
+            "hint": "完整冻结快照默认省略以避免冗余翻页；如需审计原始快照，请传 view=\"frozen\"。",
+        })
+    };
+    let semantic_field = if view_mode == "frozen" {
+        semantic_full
+    } else {
+        compact_semantic_review(&semantic_full)
+    };
     Ok(json!({
         "result": {
             "id": result["id"],
@@ -8390,27 +8701,27 @@ fn context_read_result(state: &AppState, task_id: &str, result_id: &str) -> Resu
             "standardDigest": result["standard_digest"],
             "contractId": result["task_contract_id"],
             "planNodeId": result["plan_node_id"],
-            "findingRefs": parse(&result["finding_refs"]),
-            "standardResponses": parse(&result["standard_responses"]),
-            "dependencyRefs": parse(&result["dependency_refs"]),
             "version": result["version"],
+            "candidateDigest": result["candidate_digest"],
+            "candidateSchema": result["candidate_schema"],
+            "review": review_view,
+            "summary": result["summary"],
             "content": parse(&result["content"]),
-            "frozen": parse(&result["frozen"]),
-            "semanticReview": parse(&result["frozen"])["candidate"]["semanticReview"],
-            "numericObservation": parse(&result["frozen"])["candidate"]["numericObservation"],
+            "standardResponses": parse(&result["standard_responses"]),
+            "findingRefs": parse(&result["finding_refs"]),
+            "dependencyRefs": parse(&result["dependency_refs"]),
+            "semanticReview": semantic_field,
+            "numericObservation": numeric_obs,
+            "frozen": frozen_field,
             "revisionOf": result["revision_of"],
             "revisionReason": result["revision_reason"],
             "previousReviewId": result["previous_review_id"],
-            "candidateDigest": result["candidate_digest"],
-            "candidateSchema": result["candidate_schema"],
             "bindingSource": result["binding_source"],
             "currentApplicable": current_applicable,
             "notApplicableReason": not_applicable_reason,
             "supersededBy": result["superseded_by"],
-            "summary": result["summary"],
             "unresolved": result.get("unresolved").and_then(|v| v.as_str()).and_then(|s| serde_json::from_str::<Value>(s).ok()),
             "artifactRefs": result.get("artifact_refs").and_then(|v| v.as_str()).and_then(|s| serde_json::from_str::<Value>(s).ok()),
-            "review": review_view,
         },
         "findings": findings.into_iter().map(|f| json!({
             "id": f["id"],
@@ -8424,25 +8735,74 @@ fn context_read_result(state: &AppState, task_id: &str, result_id: &str) -> Resu
 
 /// Oversized context is readable in full, including a single large finding or
 /// calculation chain. Character paging never pretends clipped JSON is data.
+/// Lifecycle labels that move as the task advances without changing the
+/// document the caller is paging: applicability verdicts, review state, plan
+/// status, counters and progress. They used to be part of the paging digest, so
+/// accepting an unrelated result or replanning turned a harmless page-2 read
+/// into "上下文读取结果已变化" and the model restarted the whole read. Content
+/// identity still comes from `version`/`candidateDigest`/`standardDigest`,
+/// which stay in the digest.
+const VOLATILE_CONTEXT_KEYS: &[&str] = &[
+    "currentApplicable",
+    "notApplicableReason",
+    "reviewState",
+    "supersededBy",
+    "supersededByFindingId",
+    "review",
+    "state",
+    "status",
+    "counts",
+    "progress",
+    "coordinationRequests",
+    "pendingResults",
+    "pendingRequests",
+    "pendingCount",
+    "updatedAt",
+    "createdAt",
+    "at",
+];
+
+fn mask_volatile_context(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            for (key, item) in map.iter_mut() {
+                if VOLATILE_CONTEXT_KEYS.contains(&key.as_str()) {
+                    *item = json!("…");
+                } else {
+                    mask_volatile_context(item);
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(mask_volatile_context),
+        _ => {}
+    }
+}
+
+fn context_paging_digest(payload: &Value) -> String {
+    let mut stable = payload.clone();
+    mask_volatile_context(&mut stable);
+    crate::scenario::digest_text(&serde_json::to_string(&stable).unwrap_or_default())
+}
+
 fn page_context_payload(payload: Value, args: &Value) -> Result<Value> {
     let text = serde_json::to_string(&payload)?;
     let total = text.chars().count();
-    let digest = crate::scenario::digest_text(&text);
+    let digest = context_paging_digest(&payload);
     if let Some(expected) = args["contentDigest"].as_str() {
         if expected != digest {
             bail!("上下文读取结果已变化，不能拼接不同版本；请从 contentOffset=0 重新读取，不要重做已有计算");
         }
     }
     let budget = if args["section"].is_null() || args["section"] == "overview" {
-        24_000
+        32_000
     } else {
-        16_000
+        24_000
     };
     if total <= budget && args.get("contentOffset").is_none() {
         return Ok(payload);
     }
     let offset = (args["contentOffset"].as_u64().unwrap_or(0) as usize).min(total);
-    let limit = (args["contentLimit"].as_u64().unwrap_or(8000) as usize).clamp(1, 8000);
+    let limit = (args["contentLimit"].as_u64().unwrap_or(16_000) as usize).clamp(1, 24_000);
     let content: String = text.chars().skip(offset).take(limit).collect();
     let returned = content.chars().count();
     let next = offset + returned;
@@ -8454,7 +8814,7 @@ fn page_context_payload(payload: Value, args: &Value) -> Result<Value> {
         "offset":offset,"returned":returned,"totalChars":total,"digest":digest,
         "nextOffset":if next<total {Some(next)} else {None}},
         "read":if next<total {read} else {Value::Null},
-        "hint":"完整结果可逐页读取；content 按顺序拼接后是完整 JSON，不能将单页当完整业务数据。read 为下一次 af_context_read 参数；优先 findingId+claimSelector+inputPath 定向展开计算链。"}))
+        "hint":"完整结果可逐页读取；content 按顺序拼接后是完整 JSON，不能将单页当完整业务数据。read 为下一次 af_context_read 参数；优先使用 view=review|content|semantic_review 或 findingId+claimSelector+inputPath 定向读取。"}))
 }
 
 fn clip_text(text: &str, limit: usize) -> String {
@@ -8770,55 +9130,98 @@ async fn tool_ask_user(
         })?;
         return Ok(reused);
     }
+    let blocking = match args["blocking"].as_str().unwrap_or("advisory").trim() {
+        "task" => "task",
+        _ => "advisory",
+    };
+    // Deduplicate against still-PENDING questions on this task so repeated model
+    // retries cannot pile up identical open human_requests or stall delivery.
+    let target_body = normalized_question_text(question);
+    let target_key = fact_key.map(str::trim).filter(|k| !k.is_empty());
+    if !target_body.is_empty() || target_key.is_some() {
+        let pending_rows = get_all_json(
+            &state.db.read_conn(),
+            "SELECT id,body,meta FROM human_requests
+              WHERE task_id=? AND kind='question' AND status='PENDING'
+              ORDER BY created_at DESC, rowid DESC",
+            params![id.task_id],
+        )?;
+        for row in pending_rows {
+            let meta: Value = row["meta"]
+                .as_str()
+                .and_then(|raw| serde_json::from_str(raw).ok())
+                .unwrap_or_else(|| json!({}));
+            let same_key = target_key.is_some()
+                && meta["factKey"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|k| !k.is_empty())
+                    == target_key;
+            let same_body = !target_body.is_empty()
+                && normalized_question_text(row["body"].as_str().unwrap_or("")) == target_body;
+            if same_key || same_body {
+                let existing_id = row["id"].as_str().unwrap_or("").to_string();
+                let existing_blocking = match meta["blocking"].as_str().unwrap_or("task") {
+                    "advisory" => "advisory",
+                    _ => "task",
+                };
+                if existing_blocking == "task" {
+                    state.db.write(|tx| {
+                        tx.tx.execute(
+                            "UPDATE executions SET run_state='WAITING_USER', updated_at=? WHERE id=?",
+                            params![now(), id.execution_id],
+                        )?;
+                        Ok(())
+                    })?;
+                }
+                let next_action = if existing_blocking == "task" {
+                    "同一问题已处于待用户答复状态，未重复创建。请直接结束本轮，等待用户答复后自动唤醒。"
+                } else {
+                    "同一异步问题已处于待用户答复状态，未重复创建。请继续其他不依赖该问题的工作，或结束本轮等待通知。"
+                };
+                return Ok(json!({
+                    "requestId": existing_id,
+                    "status": "WAITING_USER_ASYNC",
+                    "blocking": existing_blocking,
+                    "reused": true,
+                    "deduplicatedPending": true,
+                    "nextAction": next_action,
+                }));
+            }
+        }
+    }
     let request_id = new_id("req");
     let options = args["options"].as_array().cloned().unwrap_or_default();
-    let meta = json!({ "factKey": args["factKey"], "askId": request_id, "toolCallId":call_id });
+    let meta = json!({
+        "factKey": args["factKey"],
+        "askId": request_id,
+        "toolCallId": call_id,
+        "asyncAsk": true,
+        "blocking": blocking,
+    });
     state.db.write(|tx| {
         tx.tx.execute(
             "INSERT INTO human_requests (id,task_id,execution_id,generation,kind,status,title,body,options,action_id,action_hash,expires_at,answer,answered_by,answered_at,meta,created_at)
              VALUES (?,?,?,?, 'question','PENDING',?,?,?,NULL,NULL,'9999-12-31T23:59:59.999Z',NULL,NULL,NULL,?,?)",
             params![request_id, id.task_id, id.execution_id, id.generation, title, question, serde_json::to_string(&options)?, meta.to_string(), now()],
         )?;
-        tx.tx.execute("UPDATE executions SET run_state='WAITING_USER', updated_at=? WHERE id=?", params![now(), id.execution_id])?;
-        tx.audit(&id.task_id, Some(&id.execution_id), Actor::agent(&id.execution_id, &id.role), "request.created", json!({ "requestId": request_id, "kind": "question", "title": title }))?;
+        if blocking == "task" {
+            tx.tx.execute("UPDATE executions SET run_state='WAITING_USER', updated_at=? WHERE id=?", params![now(), id.execution_id])?;
+        }
+        tx.audit(&id.task_id, Some(&id.execution_id), Actor::agent(&id.execution_id, &id.role), "request.created", json!({ "requestId": request_id, "kind": "question", "title": title, "blocking": blocking, "asyncAsk": true }))?;
         Ok(())
     })?;
-    for _ in 0..36_000 {
-        tokio::time::sleep(Duration::from_millis(200)).await;
-        let row = state.db.read(|c| {
-            get_json(
-                c,
-                "SELECT * FROM human_requests WHERE id=?",
-                params![request_id],
-            )
-        })?;
-        let Some(row) = row else {
-            bail!("request disappeared")
-        };
-        if row["status"].as_str() != Some("PENDING") {
-            state.db.write(|tx| {
-                tx.tx.execute(
-                    "UPDATE executions SET run_state='RUNNING', updated_at=? WHERE id=?",
-                    params![now(), id.execution_id],
-                )?;
-                tx.audit(&id.task_id,Some(&id.execution_id),Actor::af(),"request.answer_delivered",
-                    json!({"requestId":request_id,"mode":"live_tool_return","status":row["status"]}))?;
-                Ok(())
-            })?;
-            return Ok(
-                json!({ "requestId": request_id, "answer": row["answer"].as_str().and_then(|s| serde_json::from_str::<Value>(s).ok()).unwrap_or_else(|| json!({})), "status": row["status"] }),
-            );
-        }
-        if matches!(
-            task_row(&state.db, &id.task_id)?
-                .get("status")
-                .and_then(Value::as_str),
-            Some("STOPPED") | Some("STOPPING")
-        ) {
-            bail!("task stopped");
-        }
-    }
-    bail!("question timed out")
+    let next_action = if blocking == "task" {
+        "问题已发送给用户并暂停等待。请直接结束本轮，用户答复后系统会自动唤醒你继续执行，不要重复提问。"
+    } else {
+        "问题已异步发送给用户（非阻塞）。你可以继续验收已完成结果或派发不依赖该问题的其他工作；若当前无其他独立工作可做，请直接结束本轮等待通知或用户答复，不要重复提问。"
+    };
+    Ok(json!({
+        "requestId": request_id,
+        "status": "WAITING_USER_ASYNC",
+        "blocking": blocking,
+        "nextAction": next_action,
+    }))
 }
 
 /// Web options for one tool call, with the DeepSeek key inherited from the
@@ -8893,12 +9296,63 @@ fn tool_web_search(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<
     Ok(payload)
 }
 
+fn lookup_cached_web_source(
+    conn: &rusqlite::Connection,
+    task_id: &str,
+    url: &str,
+) -> rusqlite::Result<Option<Value>> {
+    if let Some(exact) = get_json(
+        conn,
+        "SELECT id,meta,blob_digest FROM artifact_versions WHERE task_id=? AND kind='web_source' AND (json_extract(meta,'$.url')=? OR json_extract(meta,'$.requestUrl')=?) ORDER BY created_at DESC,rowid DESC LIMIT 1",
+        params![task_id, url, url],
+    )? {
+        return Ok(Some(exact));
+    }
+    let Some(norm) = web::normalize_cache_url(url) else {
+        return Ok(None);
+    };
+    if let Some(by_norm) = get_json(
+        conn,
+        "SELECT id,meta,blob_digest FROM artifact_versions WHERE task_id=? AND kind='web_source' AND (json_extract(meta,'$.normalizedUrl')=? OR json_extract(meta,'$.normalizedRequestUrl')=?) ORDER BY created_at DESC,rowid DESC LIMIT 1",
+        params![task_id, norm, norm],
+    )? {
+        return Ok(Some(by_norm));
+    }
+    let alt = if let Some(rest) = norm.strip_prefix("https://") {
+        Some(format!("http://{rest}"))
+    } else {
+        None
+    };
+    if let Some(alt_url) = alt {
+        return get_json(
+            conn,
+            "SELECT id,meta,blob_digest FROM artifact_versions WHERE task_id=? AND kind='web_source' AND (json_extract(meta,'$.url') IN (?,?) OR json_extract(meta,'$.requestUrl') IN (?,?)) ORDER BY created_at DESC,rowid DESC LIMIT 1",
+            params![task_id, norm, alt_url, norm, alt_url],
+        );
+    }
+    Ok(None)
+}
+
+fn is_circuit_breaker_error(msg: &str) -> bool {
+    let lower = msg.to_ascii_lowercase();
+    lower.contains("timed out")
+        || lower.contains("timeout")
+        || lower.contains("error sending request")
+        || lower.contains("connection refused")
+        || lower.contains("http 502")
+        || lower.contains("http 503")
+        || lower.contains("http 504")
+        || lower.contains("http 522")
+        || msg.contains("来源网站拒绝自动访问")
+        || msg.contains("来源返回错误页或访问验证页")
+}
+
 fn tool_web_fetch(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
     let url = args["url"].as_str().unwrap_or("");
     // Paging reads one immutable task source. Previously each offset fetched
-    // and duplicated the entire annual report (dozens of network calls).
+    // and duplicated the entire document (dozens of network calls).
     if args["refresh"] != true {
-        let cached=state.db.read(|c|get_json(c,"SELECT id,meta,blob_digest FROM artifact_versions WHERE task_id=? AND kind='web_source' AND (json_extract(meta,'$.url')=? OR json_extract(meta,'$.requestUrl')=?) ORDER BY created_at DESC,rowid DESC LIMIT 1",params![id.task_id,url,url]))?;
+        let cached = state.db.read(|c| lookup_cached_web_source(c, &id.task_id, url))?;
         if let Some(cached) = cached {
             let bytes = state.blobs.read(cached["blob_digest"].as_str().unwrap_or(""))?;
             web::validate_source_text(&String::from_utf8_lossy(&bytes))?;
@@ -8911,14 +9365,46 @@ fn tool_web_fetch(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<V
             response["engine"] = json!("task_source_cache");
             response["cached"] = json!(true);
             response["sourceArtifactVersionId"] = cached["id"].clone();
+            response["authority"] = json!(crate::source::authority_with(
+                &materials::task_authority_policy(&state.db, &id.task_id),
+                "web_source",
+                &meta,
+                meta["title"].as_str().unwrap_or(""),
+            ));
             if meta["extractionVersion"].is_null() {
                 response["extractionHint"] = json!("这是旧版提取的不可变来源。若表格相邻列数字连在一起，改读原始 PDF，并用 refresh=true、offset=0 重新提取；新的 PDF 提取保留列间隔。不能拆猜数字或修改旧证据摘录。");
             }
             return Ok(response);
         }
     }
+    let host = web::url_host(url);
+    if args["refresh"] != true {
+        if let Some(ref h) = host {
+            if state.real.is_host_tripped(&id.task_id, h) {
+                bail!(
+                    "域名 {} 在本任务中已连续多次超时或拒绝自动访问，已触发快速熔断跳过；请直接换用其他可访问来源（如需强制重试可传 refresh=true）",
+                    h
+                );
+            }
+        }
+    }
     let opts = web_options(state, id);
-    let page = web::fetch(url, &opts)?;
+    let page = match web::fetch(url, &opts) {
+        Ok(page) => {
+            if let Some(ref h) = host {
+                state.real.reset_host_failure(&id.task_id, h);
+            }
+            page
+        }
+        Err(err) => {
+            if let Some(ref h) = host {
+                if is_circuit_breaker_error(&err.to_string()) {
+                    state.real.record_host_failure(&id.task_id, h);
+                }
+            }
+            return Err(err);
+        }
+    };
     let title = if page.title.trim().is_empty() || page.title.contains('\u{FFFD}') {
         reqwest::Url::parse(&page.url)
             .ok()
@@ -8933,31 +9419,74 @@ fn tool_web_fetch(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<V
     let _publication = state.blobs.publication();
     crate::deletion::require_live_task(&state.db, &id.task_id)?;
     let (digest, size) = state.blobs.put_text(&full)?;
-    let version_id = new_id("artv");
-    let artifact_id = new_id("art");
-    let now = now();
-    let meta = json!({ "url": page.url, "requestUrl":url, "title": title, "retrievedAt": now, "engine": engine, "extractionVersion":"layout-v1" });
-    state.db.write(|tx| {
-        tx.tx.execute("INSERT INTO artifacts (id,task_id,kind,name,current_version,created_at) VALUES (?,?, 'web_source', ?,1,?)", params![artifact_id, id.task_id, title, now])?;
-        tx.tx.execute(
-            "INSERT INTO artifact_versions (id,artifact_id,task_id,version,kind,name,blob_digest,mime,size,created_by_execution_id,record_id,meta,created_at)
-             VALUES (?,?,?,1,'web_source',?,?, 'text/plain', ?,?,NULL,?,?)",
-            params![version_id, artifact_id, id.task_id, title, digest, size as i64, id.execution_id, meta.to_string(), now],
-        )?;
-        Ok(())
-    })?;
+    // If another mirror URL in this task already materialized the exact same
+    // extracted text blob, reuse that immutable artifact version instead of
+    // storing duplicate copies and splitting evidence across mirrors.
+    let existing_same_blob = if args["refresh"] != true {
+        state.db.read(|c| {
+            get_json(
+                c,
+                "SELECT id, meta FROM artifact_versions WHERE task_id=? AND kind='web_source' AND blob_digest=? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                params![id.task_id, digest],
+            )
+        })?
+    } else {
+        None
+    };
+    let (version_id, reused_blob) = if let Some(existing) = existing_same_blob {
+        (
+            existing["id"].as_str().unwrap_or("").to_string(),
+            true,
+        )
+    } else {
+        let version_id = new_id("artv");
+        let artifact_id = new_id("art");
+        let now = now();
+        let meta = json!({
+            "url": page.url,
+            "requestUrl": url,
+            "normalizedUrl": web::normalize_cache_url(&page.url),
+            "normalizedRequestUrl": web::normalize_cache_url(url),
+            "title": title,
+            "retrievedAt": now,
+            "engine": engine,
+            "extractionVersion": "layout-v1"
+        });
+        state.db.write(|tx| {
+            tx.tx.execute("INSERT INTO artifacts (id,task_id,kind,name,current_version,created_at) VALUES (?,?, 'web_source', ?,1,?)", params![artifact_id, id.task_id, title, now])?;
+            tx.tx.execute(
+                "INSERT INTO artifact_versions (id,artifact_id,task_id,version,kind,name,blob_digest,mime,size,created_by_execution_id,record_id,meta,created_at)
+                 VALUES (?,?,?,1,'web_source',?,?, 'text/plain', ?,?,NULL,?,?)",
+                params![version_id, artifact_id, id.task_id, title, digest, size as i64, id.execution_id, meta.to_string(), now],
+            )?;
+            Ok(())
+        })?;
+        (version_id, false)
+    };
     let mut read_args = args.clone();
     read_args["materialVersionId"] = json!(version_id);
     let mut payload = tool_material_read(state, id, &read_args)?;
     payload["url"] = json!(page.url);
     payload["title"] = json!(title);
-    payload["engine"] = json!(engine);
+    payload["engine"] = json!(if reused_blob { "task_source_dedup" } else { engine.as_str() });
+    if reused_blob {
+        payload["cached"] = json!(true);
+        payload["deduplicatedByContent"] = json!(true);
+    }
     payload["evidenceId"] = payload["evidence"]
         .as_array()
         .and_then(|items| items.first())
         .map(|v| v["evidenceId"].clone())
         .unwrap_or(Value::Null);
     payload["sourceArtifactVersionId"] = json!(version_id);
+    // The tier decides how much weight a citation may carry, so the reader must
+    // see it at fetch time instead of guessing from the host name.
+    payload["authority"] = json!(crate::source::authority_with(
+        &materials::task_authority_policy(&state.db, &id.task_id),
+        "web_source",
+        &json!({"url": payload["url"], "title": payload["title"]}),
+        payload["title"].as_str().unwrap_or(""),
+    ));
     if !fallbacks.is_empty() {
         if let Some(map) = payload.as_object_mut() {
             map.insert("degraded".into(), json!(true));
@@ -8968,7 +9497,22 @@ fn tool_web_fetch(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<V
 }
 
 fn tool_material_list(state: &AppState, id: &ExecIdentity) -> Result<Value> {
-    Ok(json!({ "materials": materials::list_materials(&state.db, &id.task_id)? }))
+    // Uploaded materials and already-fetched web pages are both readable by
+    // materialVersionId. Listing only uploads made every agent re-fetch pages
+    // it had already retrieved, and hid the authority tier that decides whether
+    // a claim may cite them at all.
+    let mut payload = json!({
+        "materials": materials::list_materials(&state.db, &id.task_id)?,
+        "webSources": materials::list_web_sources(&state.db, &id.task_id)?,
+    });
+    if payload["webSources"]
+        .as_array()
+        .is_some_and(|items| items.is_empty())
+    {
+        payload["webSources"] = json!([]);
+    }
+    payload["hint"] = json!("materials 为上传件，webSources 为本任务已抓取并缓存的公开来源（含 authority）。两者都用 materialVersionId 读取；已缓存的来源不要重复 af.web_fetch，直接 material_read 即可。");
+    Ok(payload)
 }
 
 /// Keep a focused excerpt around the actual match, including when a PDF or
@@ -9010,28 +9554,188 @@ fn tool_material_read(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
     let text = materials::material_text(&state.db, &state.blobs, version_id)?;
     let chars: Vec<char> = text.chars().collect();
     let compact_focus = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
-    let focus: Vec<String> = args["focus"]
+    let raw_focus: Vec<String> = args["focus"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(Value::as_str)
-        .map(compact_focus)
+        .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .collect();
-    let matches = |line: &str| {
-        let compact = compact_focus(line);
-        focus.iter().any(|f| compact.contains(f))
-    };
+    let focus: Vec<String> = raw_focus
+        .iter()
+        .map(|s| compact_focus(s))
+        .filter(|s| !s.is_empty())
+        .collect();
+    let mode = args["mode"].as_str().unwrap_or("read").trim();
+    if mode == "locate" {
+        if focus.is_empty() {
+            bail!("mode=locate 需要提供至少一个 focus 关键词");
+        }
+        let start_from = args["offset"]
+            .as_u64()
+            .map(|o| usize::try_from(o).unwrap_or(usize::MAX).min(chars.len()))
+            .unwrap_or(0);
+        let limit = (args["limit"].as_u64().unwrap_or(40) as usize).clamp(1, 100);
+        let total_chars = chars.len();
+        let mut hits = Vec::new();
+        let mut total_matches: usize = 0;
+        let mut position: usize = 0;
+        let mut line_no: usize = 0;
+        for segment in text.split_inclusive('\n') {
+            line_no += 1;
+            let seg_len = segment.chars().count();
+            let seg_end = position + seg_len;
+            if seg_end > start_from {
+                let compact = compact_focus(segment);
+                let matched_keywords: Vec<&str> = raw_focus
+                    .iter()
+                    .zip(focus.iter())
+                    .filter(|(_, f)| compact.contains(f.as_str()))
+                    .map(|(raw, _)| raw.as_str())
+                    .collect();
+                if !matched_keywords.is_empty() {
+                    let hit_offset = position + focus_excerpt_start(segment, &focus, 160);
+                    if hit_offset >= start_from {
+                        total_matches += 1;
+                        if hits.len() < limit {
+                            let preview_end = hit_offset.saturating_add(160).min(total_chars);
+                            let preview: String = chars[hit_offset..preview_end]
+                                .iter()
+                                .collect::<String>()
+                                .replace(['\r', '\n'], " ");
+                            let pct = if total_chars > 0 {
+                                ((hit_offset as f64 / total_chars as f64) * 1000.0).round() / 10.0
+                            } else {
+                                0.0
+                            };
+                            hits.push(json!({
+                                "offset": hit_offset,
+                                "line": line_no,
+                                "positionPercent": pct,
+                                "keywords": matched_keywords,
+                                "preview": preview.trim(),
+                            }));
+                        }
+                    }
+                }
+            }
+            position = seg_end;
+        }
+        return Ok(json!({
+            "mode": "locate",
+            "materialVersionId": version_id,
+            "offsetUnit": "unicode_scalar",
+            "totalChars": total_chars,
+            "totalMatches": total_matches,
+            "returned": hits.len(),
+            "truncated": total_matches > hits.len(),
+            "matches": hits,
+            "hint": "以上为全文关键词定位索引（不生成证据）。请选择目标段落的 offset 再用 mode=\"read\" 读取正文并生成 evidenceId。",
+        }));
+    }
     let max_chars = args["maxChars"]
         .as_u64()
         .unwrap_or(12_000)
         .clamp(1, 120_000) as usize;
+    let seek_next = args["seekNext"] == true;
+    if let Some(requested) = args["ranges"].as_array().filter(|list| !list.is_empty()) {
+        // One call, several windows: a document that needs a cover page, a
+        // table and a footnote used to cost three round trips of the agent's
+        // context, and a mid-sequence failure could lose the earlier reads.
+        if requested.len() > 8 {
+            bail!("ranges 一次最多读取 8 段；更多段落请分批读取");
+        }
+        let mut segments = Vec::with_capacity(requested.len());
+        for spec in requested {
+            let offset = spec["offset"]
+                .as_u64()
+                .ok_or_else(|| anyhow!("ranges[].offset 必填，单位为 unicode 字符"))?;
+            let limit = spec["maxChars"]
+                .as_u64()
+                .map(|value| value.clamp(1, 120_000) as usize)
+                .unwrap_or(max_chars);
+            let mut page = material_read_page(
+                state,
+                id,
+                version_id,
+                &chars,
+                &text,
+                &focus,
+                Some(offset),
+                limit,
+                false,
+            )?;
+            page["requestedOffset"] = json!(offset);
+            segments.push(page);
+        }
+        return Ok(json!({
+            "mode": "read",
+            "batched": true,
+            "materialVersionId": version_id,
+            "offsetUnit": "unicode_scalar",
+            "totalChars": chars.len(),
+            "segments": segments,
+            "hint": "segments 按请求顺序返回，各自带 offset/nextOffset/evidence；不同段落之间不连续，不能拼成一段正文。",
+        }));
+    }
+    material_read_page(
+        state,
+        id,
+        version_id,
+        &chars,
+        &text,
+        &focus,
+        args["offset"].as_u64(),
+        max_chars,
+        seek_next,
+    )
+}
+
+
+/// Read one immutable material window. Kept separate from the tool entry so a
+/// single call can serve several non-contiguous windows with the same offset
+/// semantics, evidence binding and unit-header lookup.
+fn material_read_page(
+    state: &AppState,
+    id: &ExecIdentity,
+    version_id: &str,
+    chars: &[char],
+    text: &str,
+    focus: &[String],
+    offset_arg: Option<u64>,
+    max_chars: usize,
+    seek_next: bool,
+) -> Result<Value> {
+    let compact_focus = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
+    let matches = |line: &str| {
+        let compact = compact_focus(line);
+        focus.iter().any(|f| compact.contains(f))
+    };
     // A focus-only read seeks once. Explicit pagination never searches beyond
-    // the returned page, so callers can advance without rereading old matches.
-    let offset = if let Some(offset) = args["offset"].as_u64() {
-        usize::try_from(offset)
+    // the returned page unless seekNext=true is explicitly requested.
+    let offset = if let Some(offset) = offset_arg {
+        let start = usize::try_from(offset)
             .unwrap_or(usize::MAX)
-            .min(chars.len())
+            .min(chars.len());
+        if seek_next && !focus.is_empty() {
+            let mut position = 0;
+            let mut found = None;
+            for segment in text.split_inclusive('\n') {
+                let seg_len = segment.chars().count();
+                if position + seg_len > start && matches(segment) {
+                    let hit = position + focus_excerpt_start(segment, &focus, max_chars);
+                    if hit >= start {
+                        found = Some(hit);
+                        break;
+                    }
+                }
+                position += seg_len;
+            }
+            found.unwrap_or(start)
+        } else {
+            start
+        }
     } else if !focus.is_empty() {
         let mut position = 0;
         let mut found = None;
@@ -9095,9 +9799,89 @@ fn tool_material_read(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         let locator: Value = serde_json::from_str(located["locator"].as_str().unwrap_or("{}"))?;
         evidence.push(json!({ "evidenceId": eid, "quote": located["quote"], "locator":locator }));
     }
-    Ok(
-        json!({ "text": chunk, "evidence": evidence, "offset":offset, "offsetUnit":"unicode_scalar", "totalChars":chars.len(), "nextOffset": if end < chars.len() { Some(end) } else { None } }),
-    )
+    let unit_header_evidence = nearest_unit_header_range(&chars, offset, end).and_then(|range| {
+        let ids = materials::ensure_evidence_ranges(
+            &state.db,
+            &state.blobs,
+            &id.task_id,
+            version_id,
+            &[range],
+        )
+        .ok()?;
+        let eid = ids.into_iter().next()?;
+        let located = state
+            .db
+            .read(|c| {
+                get_json(
+                    c,
+                    "SELECT quote,locator FROM evidence WHERE id=? AND task_id=?",
+                    params![eid, id.task_id],
+                )
+            })
+            .ok()??;
+        let locator: Value = serde_json::from_str(located["locator"].as_str().unwrap_or("{}")).ok()?;
+        Some(json!({ "evidenceId": eid, "quote": located["quote"], "locator": locator }))
+    });
+    let mut reply = json!({
+        "text": chunk,
+        "evidence": evidence,
+        "offset": offset,
+        "offsetUnit": "unicode_scalar",
+        "totalChars": chars.len(),
+        "nextOffset": if end < chars.len() { Some(end) } else { None }
+    });
+    if let Some(uhe) = unit_header_evidence {
+        reply["unitHeaderEvidence"] = uhe;
+    }
+    Ok(reply)
+}
+
+/// Find the nearest preceding unit-header line (within a bounded lookback
+/// window) in the same immutable document so tabular numbers can reference a
+/// real server-verified `unitEvidence` without extra paging round-trips.
+fn nearest_unit_header_range(chars: &[char], page_offset: usize, page_end: usize) -> Option<(usize, usize)> {
+    let window_start = page_offset.saturating_sub(2_000);
+    let prefix: String = chars[window_start..page_end.min(chars.len())].iter().collect();
+    let is_unit_line = |line: &str| {
+        let trimmed = line.trim();
+        let len = trimmed.chars().count();
+        if len < 3 || len > 120 {
+            return false;
+        }
+        let lower = trimmed.to_ascii_lowercase();
+        let has_marker = trimmed.contains("单位")
+            || trimmed.contains("币种")
+            || lower.contains("unit:")
+            || lower.contains("in millions")
+            || lower.contains("in thousands");
+        let has_unit = trimmed.contains('元')
+            || trimmed.contains('%')
+            || trimmed.contains('％')
+            || trimmed.contains("千瓦")
+            || trimmed.contains("吨")
+            || lower.contains("usd")
+            || lower.contains("cny")
+            || lower.contains("rmb")
+            || lower.contains("gw")
+            || lower.contains("mw");
+        has_marker && has_unit
+    };
+    let mut best: Option<(usize, usize)> = None;
+    let mut pos = window_start;
+    for segment in prefix.split_inclusive('\n') {
+        let seg_len = segment.chars().count();
+        let trimmed = segment.trim();
+        if is_unit_line(trimmed) {
+            let leading = segment.chars().take_while(|c| c.is_whitespace()).count();
+            let length = trimmed.chars().count().min(200);
+            best = Some((pos + leading, length));
+            if pos >= page_offset {
+                break;
+            }
+        }
+        pos += seg_len;
+    }
+    best
 }
 
 fn tool_table_parse(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
@@ -9329,7 +10113,17 @@ fn commit_finding_with_calculation(
     let verdicts_json = serde_json::to_string(&verdicts)?;
     let evidence_json = serde_json::to_string(&verified.snapshot())?;
     let citations_json = serde_json::to_string(&citations)?;
+    let required_missing_ids: std::collections::BTreeSet<&str> = required_missing
+        .iter()
+        .map(|v| v.rule_id.as_str())
+        .collect();
     if !dry_run {
+        let skipped_not_evaluable = verdicts
+            .iter()
+            .filter(|v| {
+                v.verdict == "not_evaluable" && !required_missing_ids.contains(v.rule_id.as_str())
+            })
+            .count();
         state.db.write(|tx| {
         tx.tx.execute(
             "INSERT INTO findings (id,task_id,execution_id,result_id,key,title,statement,state,evidence_refs,citations,verdicts,claims,evaluation_id,created_at)
@@ -9378,13 +10172,23 @@ fn commit_finding_with_calculation(
                 "key": key,
                 "state": state_name,
                 "decision": decision,
+                "totalRulesEvaluated": verdicts.len(),
+                "omittedNotEvaluableCount": skipped_not_evaluable,
                 "calculationFailures": calculation_failed.iter().map(|v| v.rule_id.clone()).collect::<Vec<_>>(),
                 "policyHits": policy_hits.iter().map(|v| v.rule_id.clone()).collect::<Vec<_>>(),
             }),
         )?;
-        // One event per rule so the audit trail answers "which rule stopped
-        // which conclusion", independent of the finding payload.
+        // Emit individual rule.evaluated audit events for every applicable
+        // rule (pass / fail / required missing). Unrelated non-required
+        // `not_evaluable` rules remain preserved in full inside
+        // `evaluation_records` and `findings.verdicts` without writing ~85
+        // redundant rows per finding into `audit_events`.
         for verdict in &verdicts {
+            if verdict.verdict == "not_evaluable"
+                && !required_missing_ids.contains(verdict.rule_id.as_str())
+            {
+                continue;
+            }
             tx.audit(
                 &id.task_id,
                 Some(&id.execution_id),
@@ -9406,11 +10210,7 @@ fn commit_finding_with_calculation(
     })?;
     }
 
-    let required_missing_ids: std::collections::BTreeSet<&str> = required_missing
-        .iter()
-        .map(|v| v.rule_id.as_str())
-        .collect();
-    // Keep the full verdict set in findings/audit_events, but omit unrelated
+    // Keep the full verdict set in findings/evaluation_records, but omit unrelated
     // non-required `not_evaluable` noise from the tool reply so every
     // af_calculate call does not bloat the model context window by ~4-5KB.
     let reply_verdicts: Vec<_> = verdicts
@@ -9626,7 +10426,19 @@ fn verify_claim_source_path(
     } else {
         None
     };
-    crate::calculation::verify_raw_input_with_unit(claim, source, unit_source.as_deref())
+    let conventions = state
+        .scenarios
+        .for_task(task_id)
+        .ok()
+        .flatten()
+        .map(|effective| effective.conventions.clone())
+        .unwrap_or_default();
+    crate::calculation::verify_raw_input_with_conventions(
+        claim,
+        source,
+        unit_source.as_deref(),
+        &conventions,
+    )
         .map_err(|e| diagnostic(e, "SOURCE_VALUE_MISMATCH", parent_rule))
 }
 
@@ -9722,6 +10534,52 @@ fn record_calculation_assumption(
 }
 
 fn tool_calculate(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
+    if let Some(items) = args.get("items").and_then(Value::as_array) {
+        if items.is_empty() {
+            bail!("items 不能为空");
+        }
+        if items.len() > 30 {
+            bail!("单次批量计算最多支持 30 项，请分批提交");
+        }
+        let mut results = Vec::with_capacity(items.len());
+        let mut succeeded = 0usize;
+        let mut failed = 0usize;
+        for (index, item) in items.iter().enumerate() {
+            match tool_calculate_one(state, id, item) {
+                Ok(val) => {
+                    succeeded += 1;
+                    results.push(json!({
+                        "index": index,
+                        "key": item["key"],
+                        "ruleId": item["ruleId"],
+                        "ok": true,
+                        "result": val,
+                    }));
+                }
+                Err(err) => {
+                    failed += 1;
+                    results.push(json!({
+                        "index": index,
+                        "key": item["key"],
+                        "ruleId": item["ruleId"],
+                        "ok": false,
+                        "error": err.to_string(),
+                    }));
+                }
+            }
+        }
+        return Ok(json!({
+            "batch": true,
+            "total": items.len(),
+            "succeeded": succeeded,
+            "failed": failed,
+            "results": results,
+        }));
+    }
+    tool_calculate_one(state, id, args)
+}
+
+fn tool_calculate_one(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
     let effective = state
         .scenarios
         .for_task(&id.task_id)
@@ -10423,6 +11281,153 @@ pub(crate) fn result_applicabilities(
         result_applicability_cached(conn, task_id, id, &mut valid, &mut valid_basis)
             .unwrap_or((false, Some("无法判定当前适用性".into())))
     )).collect()
+}
+
+/// Re-judge the nodes downstream of `origin_node` after its result was
+/// accepted, and invalidate only those whose recorded basis no longer holds.
+/// Equivalence is decided by the frozen business candidate, so a revision that
+/// restores the same numbers, evidence and standards leaves downstream work
+/// untouched instead of forcing a full rerun. Dependency cycles are impossible
+/// here because the closure is computed from plan `deps` edges only, and a node
+/// is visited at most once per call.
+fn cascade_inapplicable_dependents(
+    tx: &mut crate::db::TxCtx<'_>,
+    task_id: &str,
+    origin_node: &str,
+) -> Result<Vec<Value>> {
+    if origin_node.is_empty() {
+        return Ok(Vec::new());
+    }
+    let conn: &rusqlite::Connection = &tx.tx;
+    let mut audits: Vec<(String, Value)> = Vec::new();
+    const NOT_REUSED: &str = "NOT EXISTS (SELECT 1 FROM execution_results r WHERE r.task_id=? AND r.review_state IN ('PENDING','ACCEPTED','VERIFIED') AND (r.id = findings.result_id OR EXISTS (SELECT 1 FROM json_each(r.finding_refs) WHERE json_each.value = findings.id)))";
+    let plan_version: i64 = conn.query_row(
+        "SELECT plan_version FROM tasks WHERE id=?",
+        params![task_id],
+        |row| row.get(0),
+    )?;
+    let nodes = get_all_json(
+        conn,
+        "SELECT node_id,status,assignee,execution_id,deps FROM plan_nodes WHERE task_id=? AND plan_version=? ORDER BY node_id",
+        params![task_id, plan_version],
+    )?;
+    let deps_of = |node: &Value| -> Vec<String> {
+        node["deps"]
+            .as_str()
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or_default()
+    };
+    let mut watch: std::collections::HashSet<String> = std::collections::HashSet::new();
+    loop {
+        let mut added = false;
+        for node in &nodes {
+            let node_id = node["node_id"].as_str().unwrap_or("");
+            if node_id == origin_node || watch.contains(node_id) {
+                continue;
+            }
+            if deps_of(node)
+                .iter()
+                .any(|dep| dep == origin_node || watch.contains(dep))
+            {
+                watch.insert(node_id.to_string());
+                added = true;
+            }
+        }
+        if !added {
+            break;
+        }
+    }
+    let mut cascaded = Vec::new();
+    // Resetting a node makes the next one inapplicable, so keep sweeping until
+    // a full pass finds nothing to invalidate.
+    loop {
+        let mut changed = false;
+        for node in &nodes {
+            let node_id = node["node_id"].as_str().unwrap_or("");
+            if !watch.contains(node_id) {
+                continue;
+            }
+            if cascaded
+                .iter()
+                .any(|item: &Value| item["nodeId"].as_str() == Some(node_id))
+            {
+                continue;
+            }
+            let results = get_all_json(
+                conn,
+                "SELECT id FROM execution_results WHERE task_id=? AND plan_node_id=? AND review_state IN ('ACCEPTED','VERIFIED')",
+                params![task_id, node_id],
+            )?;
+            if results.is_empty() {
+                continue;
+            }
+            let mut reason = None;
+            for result in &results {
+                let result_id = result["id"].as_str().unwrap_or("");
+                match result_applicability(conn, task_id, result_id)? {
+                    (true, _) => continue,
+                    (false, why) => {
+                        reason = Some(why.unwrap_or_else(|| "依赖依据已变化".into()));
+                        break;
+                    }
+                }
+            }
+            let Some(reason) = reason else { continue };
+            let ids: Vec<String> = results
+                .iter()
+                .filter_map(|result| result["id"].as_str().map(str::to_string))
+                .collect();
+            for result_id in &ids {
+                conn.execute(
+                    "UPDATE execution_results SET review_state='STALE' WHERE id=?",
+                    params![result_id],
+                )?;
+                let sql = format!(
+                    "UPDATE findings SET state='STALE' WHERE task_id=? AND result_id=? AND state='CONFIRMED' AND {}",
+                    NOT_REUSED
+                );
+                conn.execute(&sql, params![task_id, result_id, task_id])?;
+            }
+            conn.execute(
+                "UPDATE plan_nodes SET status='PENDING', execution_id=NULL, updated_at=? WHERE task_id=? AND plan_version=? AND node_id=?",
+                params![now(), task_id, plan_version, node_id],
+            )?;
+            if let Some(execution_id) = node["execution_id"].as_str().filter(|e| !e.is_empty()) {
+                conn.execute(
+                    "UPDATE executions SET status='REWORK', run_state='IDLE', cleanup_state='RELEASED', updated_at=? WHERE id=?",
+                    params![now(), execution_id],
+                )?;
+            }
+            audits.push((
+                node_id.to_string(),
+                json!({"nodeId": node_id, "resultIds": ids, "reason": reason,
+                    "policy": "content_changed_after_revision"}),
+            ));
+            cascaded.push(json!({
+                "nodeId": node_id,
+                "assignee": node["assignee"],
+                "resultIds": ids,
+                "reason": reason,
+            }));
+            changed = true;
+        }
+        if !changed {
+            break;
+        }
+    }
+    if !cascaded.is_empty() {
+        revalidate_task_deliveries(conn, task_id)?;
+    }
+    for (node_id, payload) in audits {
+        tx.audit(
+            task_id,
+            None,
+            Actor::af(),
+            &format!("plan.downstream_invalidated:{node_id}"),
+            payload,
+        )?;
+    }
+    Ok(cascaded)
 }
 
 pub(crate) fn result_applicability(
@@ -11271,7 +12276,7 @@ pub(crate) fn delivery_gate(
         );
     }
     let pending_questions: i64 = conn.query_row(
-        "SELECT COUNT(*) FROM human_requests WHERE task_id=? AND status='PENDING' AND kind IN ('question','approval')",
+        "SELECT COUNT(*) FROM human_requests WHERE task_id=? AND status='PENDING' AND (kind='approval' OR (kind='question' AND COALESCE(json_extract(meta,'$.blocking'),'task')<>'advisory'))",
         params![task_id],
         |r| r.get(0),
     )?;
@@ -12347,6 +13352,11 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
                 if is_document { None } else { Some(now()) },
             ],
         )?;
+        let open_advisory = get_all_json(
+            &tx.tx,
+            "SELECT id,title,body,created_at FROM human_requests WHERE task_id=? AND status='PENDING' AND kind='question' AND json_extract(meta,'$.blocking')='advisory' ORDER BY created_at",
+            params![id.task_id],
+        )?;
         let task_status = refresh_task_status_from_deliveries(&tx.tx, &id.task_id)?;
         tx.audit(&id.task_id, Some(&id.execution_id), Actor::agent(&id.execution_id, "main"), "delivery.created", json!({
             "deliverableId": deliverable_id,
@@ -12357,13 +13367,14 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
             "resultRefs": adopted,
             "artifactVersionId": artifact_version_id,
             "taskStatus": task_status,
+            "openAdvisoryRequests": open_advisory.iter().map(|r| r["id"].clone()).collect::<Vec<_>>(),
         }))?;
         if is_document {
             tx.audit(&id.task_id, Some(&id.execution_id), Actor::af(), "delivery.assembled", json!({"deliverableId": deliverable_id, "sections": adopted.len()}))?;
         } else if task_status == "DELIVERED" {
             tx.audit(&id.task_id, Some(&id.execution_id), Actor::af(), "task.completed", json!({"deliverableId": deliverable_id, "form": form}))?;
         }
-        Ok(json!({
+        let mut receipt = json!({
             "deliverableId": deliverable_id,
             "form": form,
             "status": if is_document { "READY" } else { "DELIVERED" },
@@ -12372,7 +13383,11 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
             "resultRefs": adopted,
             "taskStatus": task_status,
             "content": content,
-        }))
+        });
+        if !open_advisory.is_empty() {
+            receipt["openAdvisoryRequests"] = json!(open_advisory);
+        }
+        Ok(receipt)
     })
 }
 
@@ -12478,15 +13493,163 @@ fn reusable_confirmed_finding(
     reusable_confirmed_finding_in_node(c, task_id, execution_id, None, fid)
 }
 
+/// Pre-verified lookup table of direct upstream dependency findings for one
+/// submission check pass. Prevents O(N_refs * M_deps) repeated deserialization
+/// and SHA-256 candidate verification inside the DB lock.
+struct DependencyFindingCache {
+    node: String,
+    /// finding_id -> frozen finding snapshot from verified direct dependency
+    by_id: HashMap<String, Value>,
+}
+
+impl DependencyFindingCache {
+    fn build(conn: &rusqlite::Connection, task_id: &str, node: &str) -> Result<Self> {
+        let mut by_id = HashMap::new();
+        if let Some(spec) = current_spec(conn, task_id, node)? {
+            for dep in spec.basis["deps"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+            {
+                if current_node_status(conn, task_id, dep)?.as_deref() != Some("DONE") {
+                    continue;
+                }
+                let Some(result) = valid_result_for_node(conn, task_id, dep)? else {
+                    continue;
+                };
+                let (_, Some(candidate)) = verified_candidate(conn, task_id, &result)? else {
+                    continue;
+                };
+                for finding in candidate["findings"].as_array().into_iter().flatten() {
+                    if let Some(fid) = finding["id"].as_str() {
+                        by_id.entry(fid.to_string()).or_insert_with(|| finding.clone());
+                    }
+                }
+            }
+        }
+        Ok(Self {
+            node: node.to_string(),
+            by_id,
+        })
+    }
+
+    fn verify_live(&self, conn: &rusqlite::Connection, task_id: &str, fid: &str) -> Result<Option<Value>> {
+        let Some(frozen) = self.by_id.get(fid) else {
+            return Ok(None);
+        };
+        let Some(live) = get_json(
+            conn,
+            "SELECT f.* FROM findings f WHERE f.id=? AND f.task_id=? AND f.state='CONFIRMED'
+             AND NOT EXISTS (SELECT 1 FROM findings n WHERE n.task_id=f.task_id AND n.key=f.key
+               AND n.state='CONFIRMED' AND (n.created_at>f.created_at OR (n.created_at=f.created_at AND n.rowid>f.rowid)))",
+            params![fid, task_id],
+        )? else {
+            return Ok(None);
+        };
+        let claims: Vec<Value> = serde_json::from_str(live["claims"].as_str().unwrap_or("[]"))?;
+        let projected: Vec<Value> = claims
+            .iter()
+            .map(|claim| {
+                json!({
+                    "metric": claim["metric"],
+                    "value": claim["value"],
+                    "unit": claim["unit"],
+                    "period": claim["period"],
+                    "scope": claim["scope"],
+                    "entity": claim["entity"],
+                    "derivation": claim["derivation"]
+                })
+            })
+            .collect();
+        if frozen["claims"] == json!(projected)
+            && frozen["key"] == live["key"]
+            && frozen["statement"] == live["statement"]
+            && frozen["evidenceRefs"] == live["evidence_refs"]
+        {
+            return Ok(Some(live));
+        }
+        Ok(None)
+    }
+}
+
+fn reusable_confirmed_finding_cached(
+    c: &rusqlite::Connection,
+    task_id: &str,
+    execution_id: &str,
+    cache: Option<&DependencyFindingCache>,
+    fid: &str,
+) -> rusqlite::Result<Option<Value>> {
+    let exact = get_json(
+        c,
+        "SELECT * FROM findings
+          WHERE id=? AND task_id=? AND execution_id=? AND state='CONFIRMED'",
+        params![fid, task_id, execution_id],
+    )?;
+    if exact.is_some() {
+        return Ok(exact);
+    }
+    let Some(cache) = cache else {
+        return reusable_confirmed_finding(c, task_id, execution_id, fid);
+    };
+    let local = get_json(
+        c,
+        "SELECT f.* FROM findings f
+           JOIN executions e ON e.id=f.execution_id AND e.task_id=f.task_id
+          WHERE f.id=? AND f.task_id=? AND f.state='CONFIRMED'
+            AND e.plan_node_id=?
+            AND NOT EXISTS (
+                SELECT 1 FROM findings newer
+                 WHERE newer.task_id=f.task_id AND newer.key=f.key
+                   AND newer.state='CONFIRMED'
+                   AND (newer.created_at > f.created_at
+                        OR (newer.created_at = f.created_at AND newer.rowid > f.rowid))
+            )
+          LIMIT 1",
+        params![fid, task_id, cache.node],
+    )?;
+    if local.is_some() {
+        return Ok(local);
+    }
+    cache
+        .verify_live(c, task_id, fid)
+        .map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))
+}
+
+fn build_dep_finding_cache(
+    c: &rusqlite::Connection,
+    task_id: &str,
+    execution_id: &str,
+) -> Result<Option<DependencyFindingCache>> {
+    let node: Option<String> = c
+        .query_row(
+            "SELECT plan_node_id FROM executions WHERE id=? AND task_id=?",
+            params![execution_id, task_id],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .optional()?
+        .flatten();
+    let Some(node) = node.filter(|n| !n.trim().is_empty()) else {
+        return Ok(None);
+    };
+    Ok(Some(DependencyFindingCache::build(c, task_id, &node)?))
+}
+
 fn validate_finding_references(
     state: &AppState,
     id: &ExecIdentity,
     references: &[String],
-) -> Result<()> {
+) -> Result<HashMap<String, Value>> {
     let mut invalid = Vec::new();
+    let mut resolved = HashMap::new();
     state.db.read(|c| {
+        let cache = build_dep_finding_cache(c, &id.task_id, &id.execution_id)
+            .map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))?;
         for fid in references {
-            if reusable_confirmed_finding(c, &id.task_id, &id.execution_id, fid)?.is_some() {
+            if let Some(row) =
+                reusable_confirmed_finding_cached(c, &id.task_id, &id.execution_id, cache.as_ref(), fid)?
+            {
+                resolved.insert(fid.clone(), row);
                 continue;
             }
             let latest = get_json(c,
@@ -12498,7 +13661,18 @@ fn validate_finding_references(
             // Suggest only a reference that actually passes the current node's
             // gate. Never suggest cross-node or unconfirmed claims as a repair.
             let replacement = match latest.as_ref().and_then(|r| r["id"].as_str()) {
-                Some(latest_id) if reusable_confirmed_finding(c, &id.task_id, &id.execution_id, latest_id)?.is_some() => Some(latest_id),
+                Some(latest_id)
+                    if reusable_confirmed_finding_cached(
+                        c,
+                        &id.task_id,
+                        &id.execution_id,
+                        cache.as_ref(),
+                        latest_id,
+                    )?
+                    .is_some() =>
+                {
+                    Some(latest_id)
+                }
                 _ => None,
             };
             invalid.push(json!({"findingId":fid,"replacementFindingId":replacement}));
@@ -12508,7 +13682,7 @@ fn validate_finding_references(
     if !invalid.is_empty() {
         bail!("findingRefs 必须是本任务、本节点已确认且未被替代的结论，或当前直接依赖已验收版本中冻结的结论；以下引用均未通过校验：{}。replacementFindingId 仅为有效候选，请读取并核对主体、期间、口径后修订引用；未保存本次结果", json!(invalid));
     }
-    Ok(())
+    Ok(resolved)
 }
 
 #[cfg(test)]
@@ -13021,15 +14195,17 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
             }
         }
     }
-    validate_finding_references(state, id, &all_finding_refs)?;
+    let resolved_refs = validate_finding_references(state, id, &all_finding_refs)?;
     let mut referenced = Vec::new();
     let mut ref_seen = std::collections::BTreeSet::new();
     for fid in &refs {
         if !ref_seen.insert(fid) {
             bail!("重复 findingRefs {}", fid);
         }
-        let row=state.db.read(|c|reusable_confirmed_finding(c,&id.task_id,&id.execution_id,fid))?
-            .ok_or_else(||anyhow!("findingRefs {} 必须是本任务、本节点已确认且未被替代的结论",fid))?;
+        let row = resolved_refs
+            .get(fid)
+            .cloned()
+            .ok_or_else(|| anyhow!("findingRefs {} 必须是本任务、本节点已确认且未被替代的结论", fid))?;
         let key = row["key"].as_str().unwrap_or("").to_string();
         if finding_ids.contains(&key) {
             bail!("结论 {} 不得同时重写和引用", key);
@@ -13044,8 +14220,9 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         if refs.contains(fid) {
             continue;
         }
-        let row=state.db.read(|c|reusable_confirmed_finding(c,&id.task_id,&id.execution_id,fid))?
-            .ok_or_else(||anyhow!("standardResponses.findingRefs {} 必须是本任务、本节点已确认且未被替代的结论",fid))?;
+        let row = resolved_refs
+            .get(fid)
+            .ok_or_else(|| anyhow!("standardResponses.findingRefs {} 必须是本任务、本节点已确认且未被替代的结论", fid))?;
         let key = row["key"].as_str().unwrap_or("").to_string();
         if !finding_ids.contains(&key) {
             finding_ids.push(key);
@@ -13156,8 +14333,17 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         if live_requirement != requirement {
             bail!("需求在提交过程中已变化，请按当前需求重新提交");
         }
+        let tx_dep_cache = build_dep_finding_cache(&tx.tx, &id.task_id, &id.execution_id)?;
         for fid in &all_finding_refs {
-            if reusable_confirmed_finding(&tx.tx, &id.task_id, &id.execution_id, fid)?.is_none() {
+            if reusable_confirmed_finding_cached(
+                &tx.tx,
+                &id.task_id,
+                &id.execution_id,
+                tx_dep_cache.as_ref(),
+                fid,
+            )?
+            .is_none()
+            {
                 bail!("findingRefs {} 在写入前已失效或被其他操作改变", fid);
             }
         }
@@ -13963,7 +15149,7 @@ fn tool_review_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
     };
     let (standard_reviews, rework_items) = match &spec {
         Some(spec) => {
-            let (reviews, items) = crate::task_contract::validate_review(
+            let (reviews, mut items) = crate::task_contract::validate_review(
                 spec,
                 decision,
                 &args["standardReviews"],
@@ -13971,6 +15157,7 @@ fn tool_review_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
                 feedback,
             )?;
             if decision=="rework" && spec.basis["revisionPolicy"]=="targeted-patch-v1" {
+                scoped_work::normalize_rework_items(&mut items);
                 scoped_work::validate_new_targets(&serde_json::from_str::<Value>(row["content"].as_str().unwrap_or("{}"))?,&items)?;
             }
             if decision != "rework" {
@@ -14244,9 +15431,7 @@ fn tool_review_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         outcome?;
         let _ = refresh_assembly_stage(state, &id.task_id);
         if let Some(p) = state.real.remove(&execution_id) {
-            if let Ok(mut c) = p.child.lock() {
-                let _ = c.kill();
-            }
+            kill_and_reap(&p);
         }
         let role = execution_row(&state.db, &execution_id)
             .ok()
@@ -14295,6 +15480,7 @@ fn tool_review_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
             "reworkItems": rework_items,
         }));
     }
+    let mut cascaded: Vec<Value> = Vec::new();
     let outcome = state.db.write(|tx| {
         let current = get_json(
             &tx.tx,
@@ -14337,6 +15523,10 @@ fn tool_review_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         }
         tx.tx.execute("UPDATE executions SET status='ACCEPTED', run_state='IDLE', cleanup_state='RELEASED', updated_at=? WHERE id=?", params![now(), execution_id])?;
         tx.tx.execute("UPDATE plan_nodes SET status='DONE', updated_at=? WHERE task_id=? AND execution_id=?", params![now(), id.task_id, execution_id])?;
+        // A local revision only reset the nodes it named. Now that the revised
+        // content exists, decide by content whether the work built on the old
+        // version still stands.
+        cascaded = cascade_inapplicable_dependents(tx, &id.task_id, &result_node)?;
         tx.tx.execute(
             "INSERT INTO result_reviews (id,task_id,result_id,reviewer_execution_id,decision,standard_digest,standard_reviews,rework_items,feedback,created_at,result_version,contract_id,module_id,candidate_digest,candidate_schema,review_scope,binding_source,revision_reason,previous_review_id)
              VALUES (?,?,?,?, 'accept', ?, ?, '[]', ?, ?, ?, ?, ?, ?, ?, 'delegated', ?, NULL, NULL)",
@@ -14364,9 +15554,7 @@ fn tool_review_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
     outcome?;
     let _ = refresh_assembly_stage(state, &id.task_id);
     if let Some(p) = state.real.remove(&execution_id) {
-        if let Ok(mut c) = p.child.lock() {
-            let _ = c.kill();
-        }
+        kill_and_reap(&p);
     }
     let role = execution_row(&state.db, &execution_id)
         .ok()
@@ -14381,6 +15569,21 @@ fn tool_review_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         "accept",
         feedback,
     );
+    if !cascaded.is_empty() {
+        notify_main(
+            state,
+            &id.task_id,
+            &format!(
+                "【AF 依赖失效通知】结果 {} 的内容与上游旧版本不再等价，下列节点已恢复为 PENDING，其旧结果保留为 STALE 供对照，交付已标记需复核：{}。请重新委派这些节点，未列出的下游节点不受影响。",
+                result_id,
+                cascaded
+                    .iter()
+                    .map(|item| format!("{}（{}）", item["nodeId"].as_str().unwrap_or(""), item["reason"].as_str().unwrap_or("")))
+                    .collect::<Vec<_>>()
+                    .join("；")
+            ),
+        );
+    }
     // result.reviewed is durable. The existing supervisor compensates after
     // process exit or restart; no delayed in-memory notification can be lost.
     Ok(json!({
@@ -14389,6 +15592,7 @@ fn tool_review_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         "standardDigest": bound_digest,
         "contractId": spec.as_ref().map(|s| s.contract_id.clone()),
         "standardReviews": standard_reviews,
+        "downstreamInvalidated": cascaded,
     }))
 }
 
@@ -15791,7 +16995,7 @@ fn render_report_candidate(state: &AppState, id: &ExecIdentity, args: &Value) ->
             item["field"] = json!(field);
             item
         };
-        for field in ["analysis", "creditImpact", "nextAction", "reason"] {
+        for field in ["analysis", "impact", "creditImpact", "nextAction", "reason"] {
             if let Some(value) = row["assessment"][field].as_str() {
                 match render_claim_placeholders(value, &selected, &section["allowedLiterals"]) {
                     Ok(text) => {
@@ -15847,7 +17051,7 @@ fn render_report_candidate(state: &AppState, id: &ExecIdentity, args: &Value) ->
             .any(|term| body.contains(term))
             {
                 validation_errors.push(report_validation::issue("UNRESOLVED_REPORT_TEXT",section,
-                    "正式报告正文包含未闭环占位。先取证或询问用户；已触发否决时明确记录不授信及该项目对本次拒绝的适用范围，不可宣称未调查的事实已核实。"));
+                    crate::domain::adapter::business_text(crate::domain::adapter::BusinessText::UnresolvedReportText)));
             }
         }
     }
@@ -15961,7 +17165,9 @@ fn render_report_candidate(state: &AppState, id: &ExecIdentity, args: &Value) ->
             ));
         }
         markdown.push_str(if decision_complete {
-            "\n上述风险已纳入拒绝决定；不以附加条件覆盖偿债否决。\n\n"
+            crate::domain::adapter::business_text(
+                crate::domain::adapter::BusinessText::PolicyRejectionFootnote,
+            )
         } else {
             "\n以上风险必须纳入业务裁决，按适用政策处置。\n\n"
         });
@@ -16156,13 +17362,22 @@ fn render_report_candidate(state: &AppState, id: &ExecIdentity, args: &Value) ->
             "candidateDigest": args["_candidateDigest"],
             "issues": [{
                 "code":"DECISION_NOT_RESOLVED",
-                "section":"recommendation",
-                "message":"研究稿已保存，但正式授信决策仍需要补证或政策授权",
+                "section": crate::domain::adapter::active().decision_section_key(),
+                "message": crate::domain::adapter::business_text(crate::domain::adapter::BusinessText::DecisionNotResolvedMessage),
                 "dependencyDigest":dependency
             }]
         });
         report_validation::validation_decision_request(state, id, &details, &recovery)?;
-        let _ = insert_message(&state.db,&id.task_id,&id.execution_id,"system","af","研究报告已保存；正式授信仍需处理业务决定请求。现有证据和报告均已保留，不依赖本问题的工作继续执行，答复后恢复对应修复。");
+        let _ = insert_message(
+            &state.db,
+            &id.task_id,
+            &id.execution_id,
+            "system",
+            "af",
+            crate::domain::adapter::business_text(
+                crate::domain::adapter::BusinessText::DecisionNotResolvedNotice,
+            ),
+        );
     }
     Ok(publication)
 }
@@ -16323,14 +17538,18 @@ fn tool_update_assignment(state: &AppState, id: &ExecIdentity, args: &Value) -> 
             bail!("协调请求不存在、已回复或不属于目标执行");
         }
     }
-    let version: i64 = state.db.write(|tx| {
+    let (version, extended_scope): (i64, Option<(String, usize)>) = state.db.write(|tx| {
         if let Some(node_id) = target["plan_node_id"].as_str().filter(|node| !node.is_empty()) {
             require_current_execution(&tx.tx, &id.task_id, node_id, execution_id, "补充要求")?;
         }
-        if args["revisionScope"].is_object() {
-            scoped_work::extend_scope(&tx.tx, id, &target, &args["revisionScope"])?;
-            tx.audit(&id.task_id,Some(execution_id),Actor::agent(&id.execution_id,"main"),"revision.scope_extended",args["revisionScope"].clone())?;
-        }
+        let extended = if args["revisionScope"].is_object() {
+            let (normalized_scope, new_digest, item_count) =
+                scoped_work::extend_scope(&tx.tx, id, &target, &args["revisionScope"])?;
+            tx.audit(&id.task_id,Some(execution_id),Actor::agent(&id.execution_id,"main"),"revision.scope_extended",normalized_scope)?;
+            Some((new_digest, item_count))
+        } else {
+            None
+        };
         let v: i64 = tx.tx.query_row(
             "SELECT requirement_version FROM tasks WHERE id=?",
             params![id.task_id],
@@ -16350,15 +17569,28 @@ fn tool_update_assignment(state: &AppState, id: &ExecIdentity, args: &Value) -> 
         if let Some(request_id) = request_id {
             tx.audit(&id.task_id,Some(execution_id),Actor::agent(&id.execution_id,"main"),"coordination.answered",json!({"requestId":request_id,"executionId":execution_id,"note":note}))?;
         }
-        Ok(v)
+        Ok((v, extended))
     })?;
+    let scope_notice = match &extended_scope {
+        Some((new_digest, item_count)) => format!(
+            "\n本轮修订范围已补齐（最新 scopeDigest=\"{}\"，共 {} 项）。可直接用 af_context_read(section=\"assignment\") 或 af_context_read(resultId={}, view=\"review\") 读取完整 reworkItems 与目标下标，沿用当前执行修完再提交。",
+            new_digest,
+            item_count,
+            args["revisionScope"]["baseResultId"]
+        ),
+        None => String::new(),
+    };
     let _ = send_prompt(
         state,
         execution_id,
-        &format!("【AF 补充要求】requirementVersion={}。{}{}", version, note,
-            if args["revisionScope"].is_object() { format!("\n本轮修订范围已补齐。用 af_context_read(resultId={}) 读取最新 result.review.reworkItems 与 scopeDigest，沿用当前执行修完再提交。",args["revisionScope"]["baseResultId"]) } else { String::new() }),
+        &format!("【AF 补充要求】requirementVersion={}。{}{}", version, note, scope_notice),
     );
-    Ok(json!({ "requirementVersion": version }))
+    let mut reply = json!({ "requirementVersion": version });
+    if let Some((new_digest, item_count)) = extended_scope {
+        reply["scopeDigest"] = json!(new_digest);
+        reply["reworkItemCount"] = json!(item_count);
+    }
+    Ok(reply)
 }
 
 #[cfg(test)]
@@ -20900,6 +22132,8 @@ mod phase_two_tests {
     include!("real/specialist_first_tests.rs");
     include!("real/w4_freeze_tests.rs");
     include!("real/w5_delivery_gate_tests.rs");
+    include!("real/revision_cascade_tests.rs");
+    include!("real/source_reuse_tests.rs");
     include!("real/scoped_work_tests.rs");
     include!("real/semantic_review_tests.rs");
     include!("real/deletion_tests.rs");

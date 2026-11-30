@@ -121,6 +121,14 @@ pub struct BuildReport {
     pub issues: Vec<LintIssue>,
 }
 
+fn is_user_selected_method(entry: &super::manifest::KnowledgeEntry) -> bool {
+    entry.authority == "user_delegated_method"
+        && matches!(
+            entry.status.as_str(),
+            "selected_for_assessment" | "selected_for_credit_assessment"
+        )
+}
+
 fn issue(code: &str, pointer: String, message: impl Into<String>) -> LintIssue {
     LintIssue {
         code: code.into(),
@@ -567,8 +575,7 @@ pub fn compile(package: &mut ComposedPackage) {
             }
         }
         for entry in package.knowledge.iter().filter(|entry| knowledge.contains(&entry.id)) {
-            let user_selected_method = entry.authority == "user_delegated_method"
-                && entry.status == "selected_for_credit_assessment";
+            let user_selected_method = is_user_selected_method(entry);
             if entry.status != "confirmed"
                 && !user_selected_method
                 && !adjudicated.contains(entry.id.as_str())
@@ -666,8 +673,7 @@ pub fn compile(package: &mut ComposedPackage) {
         if entry.source_ref.trim().is_empty() {
             fail("BUILD_SOURCE_MISSING", &entry.id, "保留知识必须有原始出处，待确认授权不能豁免".into());
         }
-        let user_selected_method = entry.authority == "user_delegated_method"
-            && entry.status == "selected_for_credit_assessment";
+        let user_selected_method = is_user_selected_method(entry);
         if entry.status != "confirmed" && !user_selected_method {
             if pending_allowed {
                 warn(

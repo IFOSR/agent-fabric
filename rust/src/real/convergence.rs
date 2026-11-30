@@ -78,6 +78,9 @@ pub(super) fn presentation_equivalent(
 /// Only deterministic delivery validation failures count. Infrastructure errors
 /// keep their normal recovery path. The fingerprint ignores style and result
 /// ids, so resubmitting unchanged content cannot reset the retry budget.
+/// Delivering is bounded even when each attempt fails a different check.
+pub(super) const DELIVERY_ATTEMPT_LIMIT: i64 = 8;
+
 pub(super) fn record_delivery_failure(
     state: &AppState,
     id: &ExecIdentity,
@@ -87,6 +90,11 @@ pub(super) fn record_delivery_failure(
         "REPORT_DATA_INVALID",
         "DELIVERY_MODULES_INCOMPLETE",
         "ASSEMBLY_INVALIDATED",
+        // 交付内容本身的确定性校验：这些以前完全不计入预算，模型可以无限重试。
+        "模块正文",
+        "正文包含",
+        "allowedLiterals",
+        "calculation",
         "图表",
         "文档",
     ]
@@ -127,11 +135,23 @@ pub(super) fn record_delivery_failure(
             "SELECT COUNT(*) FROM audit_events WHERE task_id=? AND type='delivery.attempt_failed' AND seq>? AND json_extract(payload,'$.fingerprint')=?",
             params![id.task_id,boundary,fingerprint], |r| r.get(0))?;
         tx.audit(&id.task_id,Some(&id.execution_id),Actor::af(),"delivery.attempt_failed",json!({"fingerprint":fingerprint,"reason":error,"attempt":prior+1}))?;
-        if prior == 0 { return Ok(false); }
-        let reason = format!("报告生成受阻：针对同一份内容的修复重试仍未通过。已保存全部分析成果，停止自动重试，待修复后从此处继续。具体问题：{error}");
+        // 同一指纹连挂两次就停；但模型会轮换失败类别（正文数字、allowedLiterals、
+        // 模块承接…）把每类预算各用一遍，看起来每次都是“新问题”。所以再加一道
+        // 不分类别的总量闸门，否则交付阶段仍可能长期空转。
+        let total: i64 = tx.tx.query_row(
+            "SELECT COUNT(*) FROM audit_events WHERE task_id=? AND type='delivery.attempt_failed' AND seq>?",
+            params![id.task_id, boundary], |r| r.get(0))?;
+        if prior == 0 && total < DELIVERY_ATTEMPT_LIMIT { return Ok(false); }
+        let repeated = prior > 0;
+        let attempts = if repeated { prior + 1 } else { total };
+        let reason = if repeated {
+            format!("报告生成受阻：针对同一份内容的修复重试仍未通过。已保存全部分析成果，停止自动重试，待修复后从此处继续。具体问题：{error}")
+        } else {
+            format!("报告生成受阻：本轮已连续 {attempts} 次未通过交付校验（失败点在不同检查项）。已保存全部分析成果，停止自动重试，待修复后从此处继续。具体问题：{error}")
+        };
         tx.tx.execute("UPDATE tasks SET status='NEEDS_ATTENTION',updated_at=? WHERE id=? AND status='ACTIVE'",params![now(),id.task_id])?;
         tx.tx.execute("UPDATE executions SET status='BLOCKED',run_state='DELIVERY_BLOCKED',cleanup_state='RELEASED',updated_at=? WHERE id=?",params![now(),id.execution_id])?;
-        tx.audit(&id.task_id,Some(&id.execution_id),Actor::af(),"delivery.blocked",json!({"reason":reason,"fingerprint":fingerprint,"attempts":prior+1}))?;
+        tx.audit(&id.task_id,Some(&id.execution_id),Actor::af(),"delivery.blocked",json!({"reason":reason,"fingerprint":fingerprint,"attempts":attempts,"repeated":repeated}))?;
         Ok(true)
     })
 }

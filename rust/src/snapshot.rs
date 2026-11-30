@@ -345,7 +345,9 @@ pub fn build_task_view_for_scope(
     let pending_requests = get_all_json(
         &conn,
         "SELECT execution_id, MIN(created_at) AS at FROM human_requests
-          WHERE task_id=? AND status='PENDING' GROUP BY execution_id",
+          WHERE task_id=? AND status='PENDING'
+            AND COALESCE(json_extract(meta,'$.blocking'),'task')<>'advisory'
+          GROUP BY execution_id",
         rusqlite::params![task_id],
     )?;
     let pending_request_map: std::collections::HashMap<String, String> = pending_requests

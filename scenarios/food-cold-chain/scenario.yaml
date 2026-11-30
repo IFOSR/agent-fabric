@@ -2,7 +2,7 @@
   "id": "food-cold-chain",
   "version": "0.2.0",
   "runtime": "pi",
-  "modelProfile": "bank-default",
+  "modelProfile": "default",
   "roles": {
     "main": {
       "name": "主 Agent",

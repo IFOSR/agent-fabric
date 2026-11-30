@@ -156,21 +156,20 @@ fn readable(raw: &str, effective: &Value) -> String {
     }
     out
 }
-fn material_name(name: &str, meta: &Value) -> String {
+fn material_name(name: &str, meta: &Value, effective: &Value) -> String {
     let title = meta["title"].as_str().unwrap_or(name);
     let stem = title.split('.').next().unwrap_or(title);
     if stem.len() >= 24 && stem.chars().all(|c| c.is_ascii_hexdigit()) {
         let host = reqwest::Url::parse(text(&meta["url"]))
             .ok()
             .and_then(|u| u.host_str().map(str::to_string));
+        let policy: crate::source::AuthorityPolicy =
+            serde_json::from_value(effective["authority"].clone()).unwrap_or_default();
         return match host.as_deref() {
-            Some(h) if h == "cninfo.com.cn" || h.ends_with(".cninfo.com.cn") => {
-                "巨潮资讯 · 披露文件".into()
-            }
-            Some(h) if h == "sse.com.cn" || h.ends_with(".sse.com.cn") => {
-                "上海证券交易所 · 披露文件".into()
-            }
-            Some(h) => format!("{h} · 原始文件"),
+            Some(h) => match policy.host_label(h) {
+                Some(label) => format!("{label} · 原始文件"),
+                None => format!("{h} · 原始文件"),
+            },
             None => "留存的原始材料".into(),
         };
     }
@@ -409,7 +408,7 @@ pub fn basis(db: &Db, task: &str, version_id: &str, section_index: usize) -> Res
                 match e {
                     Some(e) if !expected.is_null() && e["digest"]==expected["digest"] && e["authority"]==expected["authority"] => {
                         let meta=parsed(&e["material_meta"]);
-                        evidence.push(json!({"id":eid,"name":material_name(text(&e["material_name"]),&meta),"quote":e["quote"],"locator":parsed(&e["locator"]),"authority":expected["authority"],"sourceUrl":meta["url"],"materialVersionId":e["material_version_id"]}));
+                        evidence.push(json!({"id":eid,"name":material_name(text(&e["material_name"]),&meta,&edition.effective),"quote":e["quote"],"locator":parsed(&e["locator"]),"authority":expected["authority"],"sourceUrl":meta["url"],"materialVersionId":e["material_version_id"]}));
                     },
                     _=>evidence.push(json!({"id":eid,"unavailable":true,"name":"原始证据暂无法还原","reason":"原证据记录缺失或已变化，未用当前内容替代历史依据。"})),
                 }

@@ -485,13 +485,19 @@ mod tests {
         let f = Fixture::new();
         seed(&f.db, "task_retry");
         begin(&f.db, "task_retry", "owner").unwrap();
-        f.db.read_conn().execute_batch("CREATE TRIGGER test_purge_failure BEFORE DELETE ON messages BEGIN SELECT RAISE(ABORT,'injected failure'); END;").unwrap();
+        f.db.write(|tx| {
+            tx.tx.execute_batch("CREATE TRIGGER test_purge_failure BEFORE DELETE ON messages BEGIN SELECT RAISE(ABORT,'injected failure'); END;")?;
+            Ok(())
+        })
+        .unwrap();
         assert!(purge_rows(&f.db, "task_retry").is_err());
         assert!(f.db.get_task("task_retry").unwrap().is_some());
         assert_eq!(f.db.read(|c| c.query_row("SELECT COUNT(*) FROM artifacts",[],|r| r.get::<_,i64>(0))).unwrap(),1);
-        f.db.read_conn()
-            .execute_batch("DROP TRIGGER test_purge_failure")
-            .unwrap();
+        f.db.write(|tx| {
+            tx.tx.execute_batch("DROP TRIGGER test_purge_failure")?;
+            Ok(())
+        })
+        .unwrap();
         f.db.write(|tx| {
             tx.tx
                 .execute("UPDATE deleted_tasks SET blob_digests='[]'", [])?;

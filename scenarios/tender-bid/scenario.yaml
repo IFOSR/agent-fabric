@@ -1,7 +1,7 @@
 id: tender-bid
 version: 1.0.0
 runtime: pi
-modelProfile: bank-default
+modelProfile: default
 
 # Example vertical scenario: tender / bid response drafting.
 # Copy this directory to bootstrap another vertical, then edit prompts,

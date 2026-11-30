@@ -416,10 +416,20 @@ fn valid_vehicle_identifier(value: &str) -> bool {
         && suffix.bytes().any(|c| c.is_ascii_digit())
 }
 
-fn valid_identifier_literal(value: &str) -> bool {
+fn valid_identifier_literal_with(
+    value: &str,
+    conventions: &crate::domain::DomainConventions,
+) -> bool {
     let value = value.trim();
     if value.is_empty() || value.chars().count() > 64 {
         return false;
+    }
+    if conventions.identifier_patterns.iter().any(|pattern| {
+        regex::Regex::new(&format!("^(?:{pattern})$"))
+            .map(|re| re.is_match(value))
+            .unwrap_or(false)
+    }) {
+        return true;
     }
     if valid_vehicle_identifier(value) {
         return true;
@@ -431,13 +441,29 @@ fn valid_identifier_literal(value: &str) -> bool {
         return false;
     }
     // Identifiers and codes must contain a letter; pure digits/separators are
-    // business values or dates and cannot be exempted here.
-    value.chars().any(|c| c.is_ascii_alphabetic())
+    // business values or dates and cannot be exempted here — except standard
+    // 6-digit codes or 8–13 digit filing/batch IDs with declared sources.
+    if value.chars().any(|c| c.is_ascii_alphabetic()) {
+        return true;
+    }
+    matches!(value.len(), 6 | 8..=13) && value.chars().all(|c| c.is_ascii_digit())
+}
+
+fn valid_identifier_literal(value: &str) -> bool {
+    valid_identifier_literal_with(value, &crate::domain::DomainConventions::default())
 }
 
 /// Allowed literals are typed date/time/code exemptions, not free text. Every entry
 /// must declare `type`, a formatted `value`, and `source` or `evidenceId`.
 pub fn allowed_literal_values(content: &Value, extra: &[String]) -> anyhow::Result<Vec<String>> {
+    allowed_literal_values_with(content, extra, &crate::domain::DomainConventions::default())
+}
+
+pub fn allowed_literal_values_with(
+    content: &Value,
+    extra: &[String],
+    conventions: &crate::domain::DomainConventions,
+) -> anyhow::Result<Vec<String>> {
     let mut values = Vec::new();
     for entry in content["allowedLiterals"].as_array().into_iter().flatten() {
         match entry {
@@ -462,7 +488,7 @@ pub fn allowed_literal_values(content: &Value, extra: &[String]) -> anyhow::Resu
                 let valid = match kind {
                     "date" => valid_date_literal(value),
                     "time" => valid_time_literal(value),
-                    "identifier" | "code" => valid_identifier_literal(value),
+                    "identifier" | "code" => valid_identifier_literal_with(value, conventions),
                     other => anyhow::bail!(
                         "allowedLiterals 类型 {} 无效；只允许 date/time/identifier/code",
                         if other.is_empty() { "缺失" } else { other }
@@ -470,7 +496,7 @@ pub fn allowed_literal_values(content: &Value, extra: &[String]) -> anyhow::Resu
                 };
                 if !valid {
                     anyhow::bail!(
-                        "allowedLiterals 的 {} 值“{}”格式无效；日期使用 YYYY-MM-DD，时间使用 HH:MM[:SS]，编号使用字母/数字/-_.:/#() 或普通/新能源车牌",
+                        "allowedLiterals 的 {} 值“{}”格式无效；日期使用 YYYY-MM-DD，时间使用 HH:MM[:SS]，编号使用字母/数字/-_.:/#() 或领域包声明的编号规则",
                         kind,
                         value
                     );
@@ -501,7 +527,7 @@ pub fn allowed_literal_values(content: &Value, extra: &[String]) -> anyhow::Resu
     }
     for text in extra {
         let text = text.trim();
-        if valid_date_literal(text) || valid_identifier_literal(text) {
+        if valid_date_literal(text) || valid_identifier_literal_with(text, conventions) {
             values.push(text.to_string());
         } else {
             anyhow::bail!("allowedLiterals 中的“{}”不是允许的日期或编号格式", text);
@@ -525,10 +551,39 @@ pub fn validate_allowed_literals(content: &Value, extra: &[String]) -> anyhow::R
     allowed_literal_values(content, extra).map(|_| ())
 }
 
+pub fn validate_allowed_literals_with(
+    content: &Value,
+    extra: &[String],
+    conventions: &crate::domain::DomainConventions,
+) -> anyhow::Result<()> {
+    allowed_literal_values_with(content, extra, conventions).map(|_| ())
+}
+
 /// Numbers in a module payload that are not backed by a confirmed claim and not
 /// explicitly allowed as identifiers/dates. This is deliberately the same
 /// payload that document assembly publishes, not a separate summary.
-fn claim_value_in_text_unit(value: f64, claim_unit: &str, text_unit: &str) -> Option<f64> {
+fn claim_value_in_text_unit_with(
+    value: f64,
+    claim_unit: &str,
+    text_unit: &str,
+    conventions: &crate::domain::DomainConventions,
+) -> Option<f64> {
+    if let Some(custom) = conventions
+        .unit_scales
+        .iter()
+        .find(|u| u.suffix == text_unit)
+    {
+        if canonical_unit_name(claim_unit) == canonical_unit_name(&custom.base_unit) {
+            return Some(value / custom.scale);
+        }
+        if let Some(claim_scale) = conventions
+            .unit_scales
+            .iter()
+            .find(|u| u.suffix == claim_unit && u.base_unit == custom.base_unit)
+        {
+            return Some(value * claim_scale.scale / custom.scale);
+        }
+    }
     let text = canonical_unit_name(text_unit);
     let claim = canonical_unit_name(claim_unit);
     match text {
@@ -563,9 +618,23 @@ pub fn conflicting_numbers(
     claims: &[Value],
     extra_allowed: &[String],
 ) -> Vec<String> {
+    conflicting_numbers_with(
+        content,
+        claims,
+        extra_allowed,
+        &crate::domain::DomainConventions::default(),
+    )
+}
+
+pub fn conflicting_numbers_with(
+    content: &Value,
+    claims: &[Value],
+    extra_allowed: &[String],
+    conventions: &crate::domain::DomainConventions,
+) -> Vec<String> {
     let text = markdown_table_unit_values(&content_text(content)).replace(',', "");
     let allowed_entries: Vec<String> =
-        allowed_literal_values(content, extra_allowed).unwrap_or_default();
+        allowed_literal_values_with(content, extra_allowed, conventions).unwrap_or_default();
     let allowed_spans: Vec<(usize, usize)> = allowed_entries
         .iter()
         .flat_map(|literal| {
@@ -623,7 +692,13 @@ pub fn conflicting_numbers(
         }
         let after = &text[index..];
         let trimmed_after = after.trim_start();
-        let unit = text_unit(trimmed_after);
+        let custom_unit = conventions
+            .unit_scales
+            .iter()
+            .filter(|u| !u.suffix.is_empty() && trimmed_after.starts_with(u.suffix.as_str()))
+            .max_by_key(|u| u.suffix.len())
+            .map(|u| u.suffix.as_str());
+        let unit = custom_unit.or_else(|| text_unit(trimmed_after));
         // A four-digit year is only a date when it is actually used as one.
         let year = token.len() == 4
             && (token.starts_with("19") || token.starts_with("20"))
@@ -632,6 +707,11 @@ pub fn conflicting_numbers(
                 || after.starts_with('-')
                 || after.starts_with('/'));
         if year {
+            continue;
+        }
+        // 定位信息（页码、章节号、图表序号）不是业务数值：年报里的“第 116—117 页”
+        // “9/249”“表 3”若都要走 allowedLiterals，每份报告都会白跑几轮修订。
+        if is_locator_number(&text, line_start, token_start, index) {
             continue;
         }
         let decimals = token
@@ -644,7 +724,8 @@ pub fn conflicting_numbers(
             };
             let claim_unit = claim["unit"].as_str().unwrap_or("");
             if let Some(text_unit) = unit {
-                let Some(claim_value) = claim_value_in_text_unit(claim_value, claim_unit, text_unit)
+                let Some(claim_value) =
+                    claim_value_in_text_unit_with(claim_value, claim_unit, text_unit, conventions)
                 else {
                     return false;
                 };
@@ -670,7 +751,10 @@ pub fn conflicting_numbers(
                 token.to_string()
             };
             offending.push(match unit {
-                Some(unit) => format!("{}{}", display, unit_suffix(unit)),
+                Some(unit) => {
+                    let suffix = unit_suffix(unit);
+                    format!("{}{}", display, if suffix.is_empty() { unit } else { suffix })
+                }
                 None => display,
             });
         }
@@ -678,6 +762,77 @@ pub fn conflicting_numbers(
     offending.sort();
     offending.dedup();
     offending
+}
+
+/// Page and section references (`第 116—117 页`, `页脚“9/249”`, `表 3`, `图 2`)
+/// locate text instead of asserting a value, so they are not business numbers.
+/// The rule is deliberately narrow: integers only, with explicit locator words,
+/// so business counts (`5 项担保`) and numeric ratios (`120/100`) are still checked.
+fn is_locator_number(text: &str, line_start: usize, start: usize, end: usize) -> bool {
+    let token = &text[start..end];
+    if token.is_empty() || !token.bytes().all(|b| b.is_ascii_digit()) {
+        return false;
+    }
+    const AFTER_NOUNS: [&str; 4] = ["页", "节", "章", "篇"];
+    const BEFORE_NOUNS: [&str; 2] = ["表", "图"];
+    const PAGE_CONTEXT: [&str; 3] = ["页脚", "页码", "第"];
+    let before = text[line_start..start].trim_end();
+    let after = text[end..].trim_start();
+    if AFTER_NOUNS.iter().any(|noun| after.starts_with(noun)) {
+        return true;
+    }
+    if before.ends_with('第') && after.chars().next().is_some_and(|c| "页节章篇表图".contains(c)) {
+        return true;
+    }
+    if BEFORE_NOUNS.iter().any(|noun| before.ends_with(noun)) {
+        return true;
+    }
+    // Page range: `第 116—117 页` or `116-117 页` (the left endpoint has a dash and
+    // another short integer followed by a locator noun).
+    if let Some(rest) = after.strip_prefix('—').or_else(|| after.strip_prefix('-')) {
+        let rest = rest.trim_start();
+        let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+        if !digits.is_empty()
+            && digits.len() <= 4
+            && AFTER_NOUNS
+                .iter()
+                .any(|noun| rest[digits.len()..].trim_start().starts_with(noun))
+        {
+            return true;
+        }
+    }
+    // Explicit PDF page footer like `页脚“9/249”` or `第 9/249 页`: require a
+    // page-context marker on the same line before the slash expression, and keep
+    // both page numbers to 1–4 digits so arbitrary ratios (`120/100`) fail check.
+    let page_footer_context = |prefix: &str| {
+        let trimmed = prefix.trim_end_matches(|c: char| "“\"'‘(（[【 \t".contains(c));
+        PAGE_CONTEXT.iter().any(|marker| trimmed.ends_with(marker))
+    };
+    if token.len() <= 4 && after.starts_with('/') {
+        let rest = &after[1..];
+        let rhs: String = rest.chars().take_while(char::is_ascii_digit).collect();
+        let rhs_ok = (1..=4).contains(&rhs.len())
+            && !rest[rhs.len()..].starts_with('.');
+        let trailing_page = rest[rhs.len()..].trim_start().starts_with('页');
+        if rhs_ok && (trailing_page || page_footer_context(before)) {
+            return true;
+        }
+    }
+    if token.len() <= 4 && before.ends_with('/') {
+        let before_slash = &before[..before.len() - 1];
+        let lhs_len = before_slash
+            .chars()
+            .rev()
+            .take_while(char::is_ascii_digit)
+            .count();
+        if (1..=4).contains(&lhs_len) {
+            let lhs_prefix = &before_slash[..before_slash.len() - lhs_len];
+            if after.starts_with('页') || page_footer_context(lhs_prefix) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn text_unit(after: &str) -> Option<&'static str> {
@@ -980,6 +1135,64 @@ mod tests {
         assert!(!module_markdown(&content).contains("{{table:"));
         assert!(module_markdown(&content).contains("| 流动比率 1.21 倍 |"));
         assert!(!module_markdown(&content).contains("\"text\""));
+    }
+
+    #[test]
+    fn domain_conventions_extend_identifier_and_unit_validation_without_core_changes() {
+        let conventions = crate::domain::DomainConventions {
+            identifier_patterns: vec![r"LOT-\d{4}-\d{3}".into()],
+            unit_scales: vec![crate::domain::UnitScaleDef {
+                suffix: "吨".into(),
+                base_unit: "kg".into(),
+                scale: 1000.0,
+            }],
+            scope_aliases: Default::default(),
+        };
+        let content = json!({
+            "body": "批次 LOT-2026-008 抽检重量 2.5 吨。",
+            "allowedLiterals": [{"type":"identifier","value":"LOT-2026-008","source":"冷链入库单"}]
+        });
+        assert!(validate_allowed_literals_with(&content, &[], &conventions).is_ok());
+        // 2500 kg == 2.5 吨 via package-declared UnitScaleDef
+        let claims = vec![json!({"value": 2500.0, "unit": "kg"})];
+        assert!(conflicting_numbers_with(&content, &claims, &[], &conventions).is_empty());
+        // Without matching claim value, 3.0 吨 is still rejected.
+        let wrong = json!({"body": "抽检重量 3.0 吨。"});
+        let offending = conflicting_numbers_with(&wrong, &claims, &[], &conventions);
+        assert!(offending.contains(&"3.0吨".to_string()));
+    }
+
+    #[test]
+    fn page_and_section_references_are_locators_not_business_values() {
+        let content = json!({"body":"第八节 财务报告：合并利润表位于第 116—117 页，页脚“9/249”，详见 表 3 与 图 2。"});
+        assert!(conflicting_numbers(&content, &[], &[]).is_empty());
+        // 业务计数、分数比率与脱离定位语境的数字仍必须经由 claim 校验，不得被页码规则误放行。
+        let content = json!({"body":"营业收入同比增减 31.93%，新增 5 项担保，涉及 3 条产线，比率 120/100，页脚 9。"});
+        let offending = conflicting_numbers(&content, &[], &[]);
+        assert!(offending.iter().any(|v| v.contains("31.93")));
+        assert!(offending.contains(&"5".to_string()));
+        assert!(offending.contains(&"3".to_string()));
+        assert!(offending.contains(&"120".to_string()));
+        assert!(offending.contains(&"100".to_string()));
+    }
+
+    #[test]
+    fn exchange_codes_are_valid_identifier_literals_but_plain_numbers_are_not() {
+        // 证券代码与公告编号是纯数字，却是天然唯一的标识，报告正文必须能原样引用。
+        assert!(valid_identifier_literal("688390"));
+        assert!(valid_identifier_literal("1225238488"));
+        assert!(valid_identifier_literal("688390.SH"));
+        assert!(valid_identifier_literal("K-CALC-FIN-CURRENT"));
+        // 业务数值与年份不能被当作编号放行：长度不合、或本身就是财务数字。
+        assert!(!valid_identifier_literal("2025"));
+        assert!(!valid_identifier_literal("80"));
+        assert!(!valid_identifier_literal("1.21"));
+        assert!(!valid_identifier_literal("1000000"));
+        // 编号仍必须声明出处，纯数字不会绕过 source/evidenceId 要求。
+        let missing_source = json!({"allowedLiterals":[{"type":"identifier","value":"688390"}]});
+        assert!(allowed_literal_values(&missing_source, &[]).is_err());
+        let declared = json!({"allowedLiterals":[{"type":"identifier","value":"688390","source":"年报封面公司代码"}]});
+        assert!(allowed_literal_values(&declared, &[]).is_ok());
     }
 
     #[test]

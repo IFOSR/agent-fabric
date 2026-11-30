@@ -1094,7 +1094,7 @@ function AuthorityPolicy({ policy }: { policy: Overview["authorityPolicy"] }) {
       <dl>
         <dt>A 级 · 一手来源</dt>
         <dd>
-          监管、交易所及原始披露资料。本任务采用的一手来源域名（包含子域名）：
+          原始发布机构、监管方及官方披露资料。本任务采用的一手来源域名（包含子域名）：
           <div className="materials-hosts">
             {policy.primaryHosts.map((h) => (
               <span key={h}>{h}</span>
@@ -1115,7 +1115,7 @@ function AuthorityPolicy({ policy }: { policy: Overview["authorityPolicy"] }) {
       </dl>
       <p>
         上传材料默认等级为 {policy.materialDefault}
-        ，按登记来源分类；仅凭“年报”等文件名不认定为一手来源。
+        ，按登记来源分类；仅凭文件名不认定为一手来源。
       </p>
       <p>需核对原始出处的文件类型：{policy.primaryDocTypes.join("、")}。</p>
     </Disclosure>

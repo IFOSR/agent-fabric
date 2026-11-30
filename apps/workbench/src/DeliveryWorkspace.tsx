@@ -223,8 +223,8 @@ function ClaimTrace({claim}:{claim:Claim}) {
 function SourcePolicy({policy}:{policy?:Basis['authority']}) {
   return <Disclosure title="如何理解 A / B / C 级来源" className="delivery-context">
     <p>等级说明来源类型。材料是否足以支撑某个结论，还需要结合原文、适用期间与口径核对。</p>
-    <dl className="delivery-source-policy"><dt>A 级 · 一手来源</dt><dd>监管、交易所、发行人等原始发布资料。以下是本版业务场景记录的一手来源域名及其子域名。</dd><dt>B 级 · 整理来源</dt><dd>机构整理、媒体转述等资料，需要结合原始出处核验；具体适用范围以本版规则为准。</dd><dt>C 级 · 线索或待核实来源</dt><dd>用于查找原文或说明假设，不能单独作为已核实事实。试算结果应保留假设和适用限制。</dd></dl>
-    {policy?<><strong>A 级来源域名</strong><div className="delivery-hosts">{policy.primaryHosts?.map(host=><span key={host}>{host}</span>)}</div><strong>C 级线索域名</strong><div className="delivery-hosts">{policy.nonEvidenceHosts?.map(host=><span key={host}>{host}</span>)}</div><p>上传材料优先采用已登记来源和原始发布链接。仅凭“年报”等文件名不能认定为一手来源；普通材料默认等级为 {policy.materialDefault || '未记录'}。</p>{!!policy.primaryDocTypes?.length&&<p>需核验原始出处的文件类型：{policy.primaryDocTypes.join('、')}。</p>}</>:<p>本版未保存来源分级政策，无法还原当时的域名清单。</p>}
+    <dl className="delivery-source-policy"><dt>A 级 · 一手来源</dt><dd>原始发布机构、监管方或官方登记渠道发布的一手资料。以下是本版业务场景记录的一手来源域名及其子域名。</dd><dt>B 级 · 整理来源</dt><dd>机构整理、媒体转述等资料，需要结合原始出处核验；具体适用范围以本版规则为准。</dd><dt>C 级 · 线索或待核实来源</dt><dd>用于查找原文或说明假设，不能单独作为已核实事实。试算结果应保留假设和适用限制。</dd></dl>
+    {policy?<><strong>A 级来源域名</strong><div className="delivery-hosts">{policy.primaryHosts?.map(host=><span key={host}>{host}</span>)}</div><strong>C 级线索域名</strong><div className="delivery-hosts">{policy.nonEvidenceHosts?.map(host=><span key={host}>{host}</span>)}</div><p>上传材料优先采用已登记来源和原始发布链接。仅凭文件名不能认定为一手来源；普通材料默认等级为 {policy.materialDefault || '未记录'}。</p>{!!policy.primaryDocTypes?.length&&<p>需核验原始出处的文件类型：{policy.primaryDocTypes.join('、')}。</p>}</>:<p>本版未保存来源分级政策，无法还原当时的域名清单。</p>}
   </Disclosure>;
 }
 function StructuredContent({value}:{value:unknown}) {

@@ -1056,3 +1056,402 @@ fn partial_requirement_change_allows_replanning_affected_nodes_while_locking_una
     assert_eq!(results[0]["isCurrentGoal"], true);
     assert_eq!(results[0]["currentGoalMessageId"], "msg_partial_req");
 }
+
+#[tokio::test]
+async fn main_ask_user_is_non_blocking_and_advisory_does_not_block_delivery() {
+    let (state, id, child) = focused_case("p0-async-ask-user");
+    main_execution(&state, &id);
+    // Advisory ask returns immediately without sleeping or setting WAITING_USER.
+    let advisory = tool_ask_user(
+        &state,
+        &id,
+        &json!({
+            "title": "补充口径",
+            "question": "可选补充项是否按默认不可判定处理？",
+            "options": ["按默认处理", "稍后补充"]
+        }),
+        "tc_adv_ask",
+    )
+    .await
+    .unwrap();
+    assert_eq!(advisory["status"], "WAITING_USER_ASYNC");
+    assert_eq!(advisory["blocking"], "advisory");
+    assert_ne!(
+        execution_row(&state.db, &id.execution_id).unwrap()["run_state"],
+        "WAITING_USER"
+    );
+    // Complete and accept the child while advisory question is still pending.
+    let result = focused_submission(&state, &child);
+    goal_accept(&state, &id, &result);
+    // Advisory question does not block delivery and is surfaced in the receipt.
+    let delivered = tool_deliver(
+        &state,
+        &id,
+        &json!({
+            "form": "answer",
+            "text": "双方采用一致比较口径，结论只适用于本次问题。",
+            "resultIds": [result["resultId"]]
+        }),
+    )
+    .unwrap();
+    assert_eq!(delivered["status"], "DELIVERED");
+    assert_eq!(
+        delivered["openAdvisoryRequests"].as_array().unwrap().len(),
+        1
+    );
+    // A task-blocking ask still blocks delivery until answered.
+    let blocking = tool_ask_user(
+        &state,
+        &id,
+        &json!({
+            "title": "关键边界确认",
+            "question": "请确认本次分析口径",
+            "blocking": "task"
+        }),
+        "tc_task_ask",
+    )
+    .await
+    .unwrap();
+    assert_eq!(blocking["status"], "WAITING_USER_ASYNC");
+    assert_eq!(blocking["blocking"], "task");
+    assert_eq!(
+        execution_row(&state.db, &id.execution_id).unwrap()["run_state"],
+        "WAITING_USER"
+    );
+    let err = tool_deliver(
+        &state,
+        &id,
+        &json!({
+            "form": "answer",
+            "text": "双方采用一致比较口径，结论只适用于本次问题。",
+            "resultIds": [result["resultId"]]
+        }),
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("待答复的业务问题"));
+    // Repeating the same pending question must reuse the open request instead of
+    // creating duplicate PENDING rows.
+    let dup = tool_ask_user(
+        &state,
+        &id,
+        &json!({
+            "title": "关键边界确认",
+            "question": "请确认本次分析口径！",
+            "blocking": "task"
+        }),
+        "tc_task_ask_dup",
+    )
+    .await
+    .unwrap();
+    assert_eq!(dup["requestId"], blocking["requestId"]);
+    assert_eq!(dup["reused"], true);
+    assert_eq!(dup["deduplicatedPending"], true);
+    let pending_count: i64 = state
+        .db
+        .read(|c| {
+            Ok(c.query_row(
+                "SELECT COUNT(*) FROM human_requests WHERE task_id=? AND status='PENDING'",
+                params![id.task_id],
+                |r| r.get(0),
+            )?)
+        })
+        .unwrap();
+    assert_eq!(pending_count, 2, "one advisory + one deduplicated task ask");
+}
+
+#[test]
+fn assignment_and_review_views_expose_extended_scope_digest_and_normalize_paths() {
+    let (state, id, child) = focused_case("p0-scope-digest-assignment");
+    let result = focused_submission(&state, &child);
+    let base = context_read_result(&state, &id.task_id, result["resultId"].as_str().unwrap()).unwrap();
+    // Default result view omits full frozen snapshot to avoid multi-page bloat,
+    // while keeping frozen summary and view="frozen" escape hatch.
+    assert_eq!(base["result"]["frozen"]["omitted"], true);
+    let full = tool_context_read(
+        &state,
+        &id,
+        &json!({"resultId": result["resultId"], "view": "frozen"}),
+    )
+    .unwrap();
+    assert!(full["result"]["frozen"]["candidate"].is_object());
+
+    // Review with `/content/body` prefix is automatically normalized to `/body`.
+    let review = json!({
+        "resultId": result["resultId"],
+        "decision": "rework",
+        "reworkItems": [{
+            "standardId": "QUESTION-B",
+            "location": "末段",
+            "issue": "边界需明确",
+            "expectedChange": "同步边界说明",
+            "editTargets": [{"path": "/content/body", "quote": "结论只适用于本次问题。"}],
+            "checks": [{"path": "/content/body", "kind": "notContains", "value": "结论只适用于本次问题。"}]
+        }]
+    });
+    tool_review_result(&state, &id, &review).unwrap();
+    child_execution(
+        &state,
+        &id.task_id,
+        "exec_scope_read_check",
+        "financial-analyst",
+        "compare",
+        &node_standard(&state, &id.task_id, "compare"),
+    );
+    let reviser = ExecIdentity {
+        execution_id: "exec_scope_read_check".into(),
+        ..child
+    };
+    let review_view = tool_context_read(
+        &state,
+        &reviser,
+        &json!({"resultId": result["resultId"], "view": "review"}),
+    )
+    .unwrap();
+    assert_eq!(review_view["view"], "review");
+    let before_digest = review_view["result"]["review"]["scopeDigest"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(
+        review_view["result"]["review"]["reworkItems"][0]["editTargets"][0]["path"],
+        "/body"
+    );
+
+    // Extend scope via af_update_assignment and verify section=assignment exposes
+    // the merged rework items and updated scopeDigest immediately.
+    let scope = json!({
+        "baseResultId": result["resultId"],
+        "candidateDigest": base["result"]["candidateDigest"],
+        "reviewId": review_view["result"]["review"]["id"],
+        "scopeDigest": before_digest,
+        "items": [{
+            "standardId": "QUESTION-B",
+            "location": "表格状态",
+            "issue": "同步状态列",
+            "expectedChange": "状态对应正文",
+            "editTargets": [{"path": "/content/tables/0/rows/0/1", "rowLabel": "原件", "columnLabel": "说明", "before": "已核对"}],
+            "checks": [{"path": "/content/tables/0/rows/0/1", "kind": "equals", "value": "仅适用本次比较"}]
+        }]
+    });
+    let updated = tool_update_assignment(
+        &state,
+        &id,
+        &json!({"executionId": reviser.execution_id, "note": "追加表格位置", "revisionScope": scope}),
+    )
+    .unwrap();
+    let new_digest = updated["scopeDigest"].as_str().unwrap().to_string();
+    assert_ne!(new_digest, before_digest);
+    assert_eq!(updated["reworkItemCount"], 2);
+
+    let assignment = tool_context_read(&state, &reviser, &json!({"section": "assignment"})).unwrap();
+    assert_eq!(assignment["rework"][0]["scopeDigest"], new_digest);
+    assert_eq!(
+        assignment["rework"][0]["items"].as_array().unwrap().len(),
+        2
+    );
+    assert_eq!(
+        assignment["rework"][0]["items"][1]["editTargets"][0]["path"],
+        "/tables/0/rows/0/1"
+    );
+
+    // Submitting with stale scopeDigest returns the latest scopeDigest directly in the error.
+    let stale_err = tool_submit_result(
+        &state,
+        &reviser,
+        &json!({
+            "summary": "更新边界",
+            "previewOnly": true,
+            "revision": {
+                "baseResultId": result["resultId"],
+                "candidateDigest": base["result"]["candidateDigest"],
+                "scopeDigest": before_digest,
+                "changes": [{"item": 0, "target": 0, "value": "结论仅用于当前问题的比较。"}]
+            }
+        }),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(stale_err.contains(&new_digest), "error should embed latest scopeDigest: {stale_err}");
+}
+
+#[test]
+fn material_locate_and_seek_next_avoid_blind_offset_scanning() {
+    let (state, id) = setup("credit-build-validation", "p0-material-locate");
+    let text = "目录\n第一部分 摘要 1\n第二部分 详细数据 20\n\n第一部分 摘要\n关键指标 Alpha = 100\n无关段落\n第二部分 详细数据\n关键指标 Alpha = 200\n关键指标 Beta = 300\n结尾";
+    let (digest, size) = state.blobs.put_text(text).unwrap();
+    let version = "artv_p0_locate";
+    state
+        .db
+        .write(|tx| {
+            tx.tx.execute(
+                "INSERT INTO artifacts (id,task_id,kind,name,current_version,created_at) VALUES ('art_p0_locate',?,'web_source','doc.txt',1,?)",
+                params![id.task_id, now()],
+            )?;
+            tx.tx.execute(
+                "INSERT INTO artifact_versions (id,artifact_id,task_id,version,kind,name,blob_digest,mime,size,created_by_execution_id,record_id,meta,created_at)
+                 VALUES (?,'art_p0_locate',?,1,'web_source','doc.txt',?,'text/plain',?,?,NULL,?,?)",
+                params![
+                    version,
+                    id.task_id,
+                    digest,
+                    size as i64,
+                    id.execution_id,
+                    json!({"url":"https://example.com/doc.txt","title":"doc.txt","extractionVersion":"layout-v1"}).to_string(),
+                    now()
+                ],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+
+    // Locate returns all matches in one call without creating noisy evidence.
+    let located = tool_material_read(
+        &state,
+        &id,
+        &json!({"materialVersionId": version, "mode": "locate", "focus": ["关键指标 Alpha", "关键指标 Beta"]}),
+    )
+    .unwrap();
+    assert_eq!(located["mode"], "locate");
+    assert_eq!(located["totalMatches"], 3);
+    let matches = located["matches"].as_array().unwrap();
+    assert_eq!(matches.len(), 3);
+    let first_offset = matches[0]["offset"].as_u64().unwrap();
+    let second_offset = matches[1]["offset"].as_u64().unwrap();
+    assert!(second_offset > first_offset);
+
+    // seekNext=true jumps from after first_offset straight to second_offset.
+    let jumped = tool_material_read(
+        &state,
+        &id,
+        &json!({
+            "materialVersionId": version,
+            "offset": first_offset + 5,
+            "maxChars": 40,
+            "focus": ["关键指标 Alpha"],
+            "seekNext": true
+        }),
+    )
+    .unwrap();
+    assert_eq!(jumped["offset"].as_u64().unwrap(), second_offset);
+    assert!(jumped["text"].as_str().unwrap().contains("200"));
+}
+
+#[test]
+fn web_fetch_normalizes_scheme_cache_and_trips_failing_host() {
+    let (state, id) = setup("credit-build-validation", "p0-web-cache-breaker");
+    let body = "示例公开文档内容，长度超过两百字以通过正文校验。".repeat(15);
+    let (digest, size) = state.blobs.put_text(&body).unwrap();
+    state
+        .db
+        .write(|tx| {
+            tx.tx.execute(
+                "INSERT INTO artifacts (id,task_id,kind,name,current_version,created_at) VALUES ('art_p0_web',?,'web_source','report.txt',1,?)",
+                params![id.task_id, now()],
+            )?;
+            tx.tx.execute(
+                "INSERT INTO artifact_versions (id,artifact_id,task_id,version,kind,name,blob_digest,mime,size,created_by_execution_id,record_id,meta,created_at)
+                 VALUES ('artv_p0_web','art_p0_web',?,1,'web_source','report.txt',?,'text/plain',?,?,NULL,?,?)",
+                params![
+                    id.task_id,
+                    digest,
+                    size as i64,
+                    id.execution_id,
+                    json!({"url":"https://example.com/report.txt","requestUrl":"https://example.com/report.txt","title":"report.txt","extractionVersion":"layout-v1"}).to_string(),
+                    now()
+                ],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    // Fetching via http:// + fragment hits the https:// task_source_cache without network.
+    let hit = tool_web_fetch(
+        &state,
+        &id,
+        &json!({"url": "http://example.com/report.txt#page=2", "maxChars": 120}),
+    )
+    .unwrap();
+    assert_eq!(hit["cached"], true);
+    assert_eq!(hit["engine"], "task_source_cache");
+
+    // Circuit breaker trips after 2 consecutive failures on the same host.
+    assert!(!state.real.is_host_tripped(&id.task_id, "broken.example.com"));
+    state.real.record_host_failure(&id.task_id, "broken.example.com");
+    assert!(!state.real.is_host_tripped(&id.task_id, "broken.example.com"));
+    state.real.record_host_failure(&id.task_id, "broken.example.com");
+    assert!(state.real.is_host_tripped(&id.task_id, "broken.example.com"));
+    let err = tool_web_fetch(
+        &state,
+        &id,
+        &json!({"url": "https://broken.example.com/anything"}),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(err.contains("快速熔断"), "{err}");
+}
+
+#[test]
+fn material_read_attaches_unit_header_and_calculate_supports_batch_with_contract_hints() {
+    let (state, id) = setup("credit-build-validation", "p1-unit-header-and-batch-calc");
+    let text = "财务报表摘要\n单位：元 币种：人民币\n项目\t2025年\n营业收入\t1000.00\n营业成本\t600.00\n资产总计\t2000.00\n负债合计\t800.00\n";
+    let (digest, size) = state.blobs.put_text(text).unwrap();
+    let version = "artv_p1_unit";
+    state
+        .db
+        .write(|tx| {
+            tx.tx.execute(
+                "INSERT INTO artifacts (id,task_id,kind,name,current_version,created_at) VALUES ('art_p1_unit',?,'web_source','table.txt',1,?)",
+                params![id.task_id, now()],
+            )?;
+            tx.tx.execute(
+                "INSERT INTO artifact_versions (id,artifact_id,task_id,version,kind,name,blob_digest,mime,size,created_by_execution_id,record_id,meta,created_at)
+                 VALUES (?,'art_p1_unit',?,1,'web_source','table.txt',?,'text/plain',?,?,NULL,?,?)",
+                params![
+                    version,
+                    id.task_id,
+                    digest,
+                    size as i64,
+                    id.execution_id,
+                    json!({"url":"https://example.com/table.txt","title":"table.txt","extractionVersion":"layout-v1"}).to_string(),
+                    now()
+                ],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+
+    // Reading the data rows after the header still discovers and returns `unitHeaderEvidence`.
+    let start = text[..text.find("资产总计").unwrap()].chars().count();
+    let page = tool_material_read(
+        &state,
+        &id,
+        &json!({"materialVersionId": version, "offset": start, "maxChars": 80, "focus": ["资产总计", "负债合计"]}),
+    )
+    .unwrap();
+    let header_ev = &page["unitHeaderEvidence"];
+    assert!(header_ev["evidenceId"].as_str().is_some(), "expected unitHeaderEvidence: {page}");
+    assert!(header_ev["quote"].as_str().unwrap().contains("单位：元"));
+
+    // Batch calculation runs multiple items in one call and isolates failures
+    // while embedding the rule's input contract hint in error messages.
+    let batch = tool_calculate(
+        &state,
+        &id,
+        &json!({
+            "items": [
+                {
+                    "key": "bad_rule_check",
+                    "title": "无效规则测试",
+                    "statement": "校验隔离失败",
+                    "ruleId": "NON_EXISTENT_RULE",
+                    "inputs": {}
+                }
+            ]
+        }),
+    )
+    .unwrap();
+    assert_eq!(batch["batch"], true);
+    assert_eq!(batch["total"], 1);
+    assert_eq!(batch["succeeded"], 0);
+    assert_eq!(batch["failed"], 1);
+    assert_eq!(batch["results"][0]["ok"], false);
+}

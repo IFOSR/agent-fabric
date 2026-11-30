@@ -282,6 +282,9 @@ pub struct EditableScenario {
     /// A/B/C classification policy frozen with this definition
     #[serde(default)]
     pub authority: crate::source::AuthorityPolicy,
+    /// Domain-declared unit scales, identifier regexes, and scope aliases
+    #[serde(default)]
+    pub conventions: crate::domain::DomainConventions,
     /// Institutional confirmations/overrides for package assets (id -> record).
     #[serde(default)]
     pub domain_confirmations: BTreeMap<String, DomainConfirmation>,
@@ -315,6 +318,7 @@ impl Default for EditableScenario {
             package_skills: Vec::new(),
             domain_package_refs: Vec::new(),
             authority: Default::default(),
+            conventions: Default::default(),
             domain_confirmations: BTreeMap::new(),
             authority_override: None,
         }
@@ -575,6 +579,9 @@ pub struct EffectiveScenario {
     /// A/B/C classification policy (frozen per task)
     #[serde(default)]
     pub authority: crate::source::AuthorityPolicy,
+    /// Domain-declared unit scales, identifier regexes, and scope aliases (frozen per task)
+    #[serde(default)]
+    pub conventions: crate::domain::DomainConventions,
 }
 
 impl Default for EffectiveScenario {
@@ -598,6 +605,7 @@ impl Default for EffectiveScenario {
             rules: Vec::new(),
             domain_packages: Vec::new(),
             authority: Default::default(),
+            conventions: Default::default(),
         }
     }
 }
@@ -641,6 +649,7 @@ impl EffectiveScenario {
             "rules": self.rules,
             "domainPackages": self.domain_packages,
             "authority": self.authority,
+            "conventions": self.conventions,
             "checkpoints": self.checkpoints,
             "approvalRequired": [],
             "limits": { "maxParallelChildren": 10 },

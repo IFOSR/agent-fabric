@@ -119,6 +119,42 @@ fn convergence_cosmetic_revision_keeps_downstream_but_data_change_does_not() {
 }
 
 #[test]
+fn rotating_delivery_failure_classes_still_stop_the_loop() {
+    let (state, id) = setup("credit-build-validation", "convergence_rotating_failures");
+    main_execution(&state, &id);
+    // 每一类的首次失败都算“新问题”，只有总量闸门能拦住这种轮换。
+    // 使用多于 DELIVERY_ATTEMPT_LIMIT 个互不相同的确定性失败类别，确保命中的是总量闸门而非重复指纹。
+    let classes = [
+        "REPORT_DATA_INVALID：图表甲缺少依据",
+        "DELIVERY_MODULES_INCOMPLETE：文档交付受阻",
+        "ASSEMBLY_INVALIDATED：装配已失效",
+        "模块正文/表格包含未经确认的数字：116",
+        "正文包含未经核实的数字：249",
+        "allowedLiterals 的 identifier 值“116”格式无效",
+        "calculation 交付必须引用已验收/已核验的计算结果",
+        "图表渲染缺少坐标轴单位",
+        "文档交付正文为空",
+    ];
+    assert!(classes.len() > convergence::DELIVERY_ATTEMPT_LIMIT as usize);
+    let mut blocked_at = None;
+    for (index, error) in classes.iter().enumerate() {
+        if convergence::record_delivery_failure(&state, &id, error).unwrap() {
+            blocked_at = Some(index + 1);
+            break;
+        }
+    }
+    assert_eq!(
+        blocked_at,
+        Some(convergence::DELIVERY_ATTEMPT_LIMIT as usize),
+        "rotating failure classes must stop at the total-attempt limit"
+    );
+    let task = task_row(&state.db, &id.task_id).unwrap();
+    assert_eq!(task["status"], "NEEDS_ATTENTION");
+    let exec = super::execution_row(&state.db, &id.execution_id).unwrap();
+    assert_eq!(exec["run_state"], "DELIVERY_BLOCKED");
+}
+
+#[test]
 fn convergence_stops_identical_delivery_failures_and_honors_recovery_boundary() {
     let (state, id) = setup("credit-build-validation", "convergence_retry_budget");
     main_execution(&state, &id);

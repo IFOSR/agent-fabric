@@ -1337,7 +1337,11 @@ function NewTaskDialog({
             className="input"
             autoFocus
             value={title}
-            placeholder="例如：隆基绿能信贷调查报告"
+            placeholder={
+              scenario?.business?.name
+                ? `例如：${scenario.business.name}任务`
+                : '请输入本次任务名称'
+            }
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') onCreate();

@@ -49,7 +49,7 @@
   },
   "model": {
     "profiles": {
-      "bank-default": {
+      "default": {
         "provider": "configure-me",
         "name": "configure-me"
       }
