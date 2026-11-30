@@ -7,7 +7,7 @@ type RequestItem = { type: 'request'; data: Request };
 type ThinkingItem = {
   type: 'thinking';
   data: Message;
-  segments: string[];
+  segments: Array<{ id: string; text: string | null }>;
   live: boolean;
   interrupted: boolean;
 };
@@ -41,22 +41,23 @@ export function buildChatItems(messages: Message[], requests: Request[]): ChatIt
       continue;
     }
     const key = JSON.stringify([message.role, message.executionId]);
-    const thinking = message.thinking?.trim();
+    const thinking = message.thinking?.trim() || null;
+    const hasThinking = Boolean(thinking || message.hasThinking);
     const hasReply = Boolean(message.content.trim());
-    if (thinking) {
+    if (hasThinking) {
       let panel = active.get(key);
       if (!panel) {
         panel = { type: 'thinking', data: message, segments: [], live: false, interrupted: false };
         active.set(key, panel);
         rows.push(panel);
       }
-      panel.segments.push(thinking);
+      panel.segments.push({ id: message.id, text: thinking });
       panel.live = !hasReply && message.streamState === 'streaming';
       panel.interrupted = !hasReply && message.streamState === 'interrupted';
     }
     if (hasReply || message.streamState === 'interrupted') {
       active.delete(key);
-      if (hasReply || !thinking) rows.push(event);
+      if (hasReply || !hasThinking) rows.push(event);
     }
   }
   return rows;

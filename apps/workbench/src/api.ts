@@ -111,6 +111,11 @@ export const createTask = (title: string, goal: string, scenarioRevisionId?: str
   }, headers: { 'idempotency-key': clientId('task') } });
 export const getTask = (taskId: string, view: boolean | 'detail' | 'run' | 'summary' = false, signal?: AbortSignal) =>
   api<import('./types').TaskView>(`/api/tasks/${taskId}${typeof view === 'string' ? `?view=${view}` : view ? '?view=chat' : ''}`, { signal });
+export const getTaskThinking = (taskId: string, ids: string[], signal?: AbortSignal) =>
+  api<{ items: Record<string, string | null> }>(
+    `/api/tasks/${encodeURIComponent(taskId)}/thinking?ids=${encodeURIComponent(ids.join(','))}`,
+    { signal },
+  );
 export const getTaskScenarioRevisions = (taskId: string) =>
   api<{ revisions: import('./types').ScenarioRevision[] }>(`/api/tasks/${encodeURIComponent(taskId)}/scenario-revisions`);
 export const sendMessage = (taskId: string, content: string, targetRole = 'main') =>

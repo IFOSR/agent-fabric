@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { currentReport, reviewGraphNodes, REPORT_REVIEW_NODE } from './report-review';
 import type { Snapshot, TaskSpec } from './types';
-import { answerRequest } from './api';
+import { answerRequest, getTaskThinking } from './api';
 import { AuthorityTag, VerdictChips } from './DomainBand';
 import { Pager, usePaged } from './paging';
 import { RawJson } from './RawJson';
@@ -72,6 +72,7 @@ const TOOL_LABEL: Record<string, string> = {
   'af.table_parse': '解析表格',
   'af.web_search': '公网检索',
   'af.web_fetch': '抓取公开网页/原始文档',
+  'af.rag_search': '本地知识库检索',
   'af.finding_commit': '记录结论',
   'af.calculate': '按领域公式计算',
   'af.report_render': '渲染报告',
@@ -1865,17 +1866,66 @@ export function UsageBar({ snap }: { snap: Snapshot }) {
   );
 }
 
-/** Keep long histories out of the DOM until the reader opens the panel. */
-export function ThinkingPanel({ segments, live }: { segments: string[]; live: boolean }) {
+/** Keep long histories out of the DOM and off the wire until the reader opens the panel. */
+export function ThinkingPanel({
+  taskId,
+  segments,
+  live,
+}: {
+  taskId: string;
+  segments: Array<{ id: string; text: string | null }>;
+  live: boolean;
+}) {
   const [open, setOpen] = useState(false);
+  const [loaded, setLoaded] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const preRef = useRef<HTMLPreElement>(null);
   const follow = useRef(true);
-  const lastSegment = segments[segments.length - 1];
+  const missingIds = segments
+    .filter((segment) => segment.text === null && !(segment.id in loaded))
+    .map((segment) => segment.id);
+  const missingKey = missingIds.join(',');
+
+  useEffect(() => {
+    if (!open || !missingKey) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError('');
+    const ids = missingKey.split(',');
+    const chunks: string[][] = [];
+    for (let i = 0; i < ids.length; i += 200) chunks.push(ids.slice(i, i + 200));
+    Promise.all(chunks.map((chunk) => getTaskThinking(taskId, chunk, controller.signal)))
+      .then((pages) => {
+        if (controller.signal.aborted) return;
+        setLoaded((prev) => {
+          const next = { ...prev };
+          for (const page of pages) {
+            for (const [id, text] of Object.entries(page.items ?? {})) {
+              next[id] = typeof text === 'string' ? text.trim() : '';
+            }
+          }
+          return next;
+        });
+      })
+      .catch((err: any) => {
+        if (!controller.signal.aborted) setLoadError(err?.message || '读取思考过程失败');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [open, taskId, missingKey]);
+
+  const resolved = segments
+    .map((segment) => (segment.text !== null ? segment.text : (loaded[segment.id] ?? '')))
+    .filter(Boolean);
+  const lastSegment = resolved[resolved.length - 1];
   useEffect(() => {
     if (open && live && follow.current && preRef.current) {
       preRef.current.scrollTop = preRef.current.scrollHeight;
     }
-  }, [open, live, lastSegment, segments.length]);
+  }, [open, live, lastSegment, resolved.length]);
 
   return (
     <details
@@ -1889,10 +1939,14 @@ export function ThinkingPanel({ segments, live }: { segments: string[]; live: bo
         <span className="thinking-panel-label">{live ? '正在思考' : '思考过程'}</span>
         {segments.length > 1 && <span className="thinking-panel-meta">{segments.length} 段</span>}
       </summary>
-      {open && <pre ref={preRef} tabIndex={0} onScroll={event => {
-        const el = event.currentTarget;
-        follow.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 24;
-      }}>{segments.join('\n\n')}</pre>}
+      {open && (
+        loadError ? <pre ref={preRef} tabIndex={0}>{loadError}</pre> :
+        loading && resolved.length === 0 ? <pre ref={preRef} tabIndex={0}>正在加载思考过程…</pre> :
+        <pre ref={preRef} tabIndex={0} onScroll={event => {
+          const el = event.currentTarget;
+          follow.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 24;
+        }}>{resolved.join('\n\n')}</pre>
+      )}
     </details>
   );
 }

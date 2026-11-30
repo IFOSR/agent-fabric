@@ -1179,6 +1179,49 @@ async fn create_task(
     Ok((StatusCode::CREATED, Json(snapshot)).into_response())
 }
 
+async fn get_task_thinking(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(task_id): Path<String>,
+    Query(query): Query<HashMap<String, String>>,
+) -> ApiResult<Json<Value>> {
+    let user = require_user(&state, &headers)?;
+    require_task_perm(&state, &user, &task_id, "view")?;
+    let ids: Vec<String> = query
+        .get("ids")
+        .map(|raw| {
+            raw.split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .take(400)
+                .map(ToString::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    if ids.is_empty() {
+        return Ok(Json(json!({ "items": {} })));
+    }
+    let items = tokio::task::spawn_blocking(move || -> anyhow::Result<serde_json::Map<String, Value>> {
+        let conn = state.db.read_conn();
+        let rows = crate::db::get_all_json(
+            &conn,
+            "SELECT id, thinking FROM messages
+              WHERE task_id=? AND id IN (SELECT value FROM json_each(?))",
+            params![task_id, serde_json::to_string(&ids)?],
+        )?;
+        let mut map = serde_json::Map::new();
+        for row in rows {
+            if let Some(id) = row["id"].as_str() {
+                map.insert(id.to_string(), row["thinking"].clone());
+            }
+        }
+        Ok(map)
+    })
+    .await
+    .map_err(|error| ApiError::internal(format!("读取思考过程失败：{error}")))??;
+    Ok(Json(json!({ "items": items })))
+}
+
 async fn get_task(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -3559,6 +3602,7 @@ pub fn router(state: AppState) -> Router {
             get(task_scenario_revisions),
         )
         .route("/api/tasks/{task_id}", get(get_task))
+        .route("/api/tasks/{task_id}/thinking", get(get_task_thinking))
         .route("/api/tasks/{task_id}/execution-history", get(execution_history))
         .route("/api/tasks/{task_id}/results/{result_id}/preview", get(result_preview))
         .route("/api/tasks/{task_id}/materials/overview", get(materials_overview))
@@ -3618,7 +3662,7 @@ pub fn router(state: AppState) -> Router {
         .with_state(state.clone());
 
     let dist = state.config.workbench_dist.clone();
-    if dist.exists() {
+    let app = if dist.exists() {
         let index = dist.join("index.html");
         Router::new()
             .merge(api)
@@ -3632,7 +3676,19 @@ pub fn router(state: AppState) -> Router {
                 "engine": "rust",
             }))
         })
-    }
+    };
+    // Compress JSON/text responses, but never buffer text/event-stream (SSE).
+    use tower_http::compression::Predicate as _;
+    let compress_predicate = tower_http::compression::DefaultPredicate::new()
+        .and(tower_http::compression::predicate::NotForContentType::new(
+            "text/event-stream",
+        ));
+    app.layer(
+        tower_http::compression::CompressionLayer::new()
+            .gzip(true)
+            .quality(tower_http::CompressionLevel::Fastest)
+            .compress_when(compress_predicate),
+    )
 }
 
 #[cfg(test)]

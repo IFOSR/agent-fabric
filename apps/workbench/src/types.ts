@@ -198,7 +198,7 @@ export interface Snapshot {
     updatedAt: string;
     deadline: string | null;
   }>;
-  messages: Array<{ ordinal?: number; revision?: number; streamState?: 'streaming' | 'complete' | 'interrupted'; id: string; sender: string; role: string; content: string; thinking?: string | null; createdAt: string; executionId: string | null }>;
+  messages: Array<{ ordinal?: number; revision?: number; streamState?: 'streaming' | 'complete' | 'interrupted'; id: string; sender: string; role: string; content: string; thinking?: string | null; hasThinking?: boolean; createdAt: string; executionId: string | null }>;
   requests: Array<{
     id: string;
     executionId: string;

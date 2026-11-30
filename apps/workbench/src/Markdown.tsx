@@ -61,7 +61,7 @@ function isBlockStart(line: string): boolean {
   return /^\s*(#{1,6}\s|```|>|[-*+]\s+|\d+\.\s+|---+\s*$)/.test(line);
 }
 
-export function Markdown({ text, className = '' }: { text: string; className?: string }) {
+export const Markdown = React.memo(function Markdown({ text, className = '' }: { text: string; className?: string }) {
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   const blocks: ReactNode[] = [];
   let paragraph: string[] = [];
@@ -179,4 +179,4 @@ export function Markdown({ text, className = '' }: { text: string; className?: s
   }
   flushParagraph();
   return <div className={`markdown ${className}`.trim()}>{blocks}</div>;
-}
+});

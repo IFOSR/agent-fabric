@@ -285,7 +285,12 @@ pub fn build_task_view_for_scope(
             "SELECT * FROM plan_nodes WHERE task_id=? AND plan_version=? ORDER BY rowid",
             rusqlite::params![task_id, version],
         )?;
-        crate::real::project_current_node_states(&conn, task_id, &mut nodes)?;
+        // Chat/summary projections only need node/execution status, not full
+        // multi-MB frozen-candidate SHA-256 re-verification on every switch.
+        // Graph/detail/full views still run the full integrity projection.
+        if !chat {
+            crate::real::project_current_node_states(&conn, task_id, &mut nodes)?;
+        }
         let spec_rows = if chat {
             Vec::new()
         } else {
@@ -766,13 +771,35 @@ pub fn build_task_view_for_scope(
         execution["stageSince"] = json!(since);
     }
 
-    let messages = if !include_messages { Vec::new() } else { get_all_json(
-        &conn,
-        "SELECT rowid AS ordinal, * FROM messages WHERE task_id=? ORDER BY created_at, rowid",
-        rusqlite::params![task_id],
-    )? }
+    // Chat view omits historical thinking bodies (often 3–6 MB across hundreds
+    // of folded reasoning steps) and returns only `hasThinking: true` so the
+    // UI keeps exact panel grouping/counts and fetches thinking text on demand
+    // when the user opens a ThinkingPanel. Streaming messages keep live thinking.
+    let messages = if !include_messages {
+        Vec::new()
+    } else if chat {
+        get_all_json(
+            &conn,
+            "SELECT rowid AS ordinal, id, stream_state, stream_revision, sender, role, content,
+                    CASE WHEN stream_state='streaming' THEN thinking ELSE NULL END AS thinking,
+                    CASE WHEN length(trim(coalesce(thinking,''))) > 0 THEN 1 ELSE 0 END AS has_thinking,
+                    created_at, execution_id
+               FROM messages WHERE task_id=? ORDER BY created_at, rowid",
+            rusqlite::params![task_id],
+        )?
+    } else {
+        get_all_json(
+            &conn,
+            "SELECT rowid AS ordinal, id, stream_state, stream_revision, sender, role, content, thinking,
+                    CASE WHEN length(trim(coalesce(thinking,''))) > 0 THEN 1 ELSE 0 END AS has_thinking,
+                    created_at, execution_id
+               FROM messages WHERE task_id=? ORDER BY created_at, rowid",
+            rusqlite::params![task_id],
+        )?
+    }
     .into_iter()
     .map(|m| {
+        let has_thinking = m["has_thinking"].as_i64().unwrap_or(0) != 0;
         let mut message = json!({
             "id": m["id"],
             "ordinal": m["ordinal"],
@@ -782,6 +809,7 @@ pub fn build_task_view_for_scope(
             "role": m["role"],
             "content": m["content"],
             "thinking": m["thinking"],
+            "hasThinking": has_thinking,
             "createdAt": m["created_at"],
             "executionId": m["execution_id"],
         });
@@ -837,21 +865,53 @@ pub fn build_task_view_for_scope(
     })
     .collect::<Vec<_>>();
 
-    let artifact_rows = get_all_json(
-        &conn,
-        "SELECT * FROM artifacts WHERE task_id=? ORDER BY created_at, rowid",
-        rusqlite::params![task_id],
-    )?;
+    // Chat/summary views only display report review cards and whether uploaded
+    // materials exist; web_source artifacts (often 80–200+ rows) are served by
+    // the dedicated MaterialsWorkspace endpoint instead of every chat switch.
+    let artifact_rows = if chat {
+        get_all_json(
+            &conn,
+            "SELECT * FROM artifacts WHERE task_id=? AND kind <> 'web_source' ORDER BY created_at, rowid",
+            rusqlite::params![task_id],
+        )?
+    } else {
+        get_all_json(
+            &conn,
+            "SELECT * FROM artifacts WHERE task_id=? ORDER BY created_at, rowid",
+            rusqlite::params![task_id],
+        )?
+    };
+    let mut versions_by_artifact: std::collections::HashMap<String, Vec<Value>> =
+        std::collections::HashMap::new();
+    let version_rows = if chat {
+        get_all_json(
+            &conn,
+            "SELECT * FROM artifact_versions WHERE task_id=? AND kind <> 'web_source' ORDER BY artifact_id, version",
+            rusqlite::params![task_id],
+        )?
+    } else {
+        get_all_json(
+            &conn,
+            "SELECT * FROM artifact_versions WHERE task_id=? ORDER BY artifact_id, version",
+            rusqlite::params![task_id],
+        )?
+    };
+    for v in version_rows {
+        let aid = v["artifact_id"].as_str().unwrap_or("").to_string();
+        versions_by_artifact.entry(aid).or_default().push(v);
+    }
     let mut artifacts = Vec::new();
     for a in artifact_rows {
-        let versions: Vec<Value> = get_all_json(
-            &conn,
-            "SELECT * FROM artifact_versions WHERE artifact_id=? ORDER BY version",
-            rusqlite::params![a["id"].as_str().unwrap_or("")],
-        )?.into_iter().map(|v| {
+        let aid = a["id"].as_str().unwrap_or("");
+        let versions: Vec<Value> = versions_by_artifact
+            .remove(aid)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|v| {
             let created_by = v["created_by_execution_id"].as_str();
+            let meta = parse_json(v.get("meta").and_then(Value::as_str).unwrap_or("{}"), json!({}));
             json!({
-                "authority": crate::source::authority_with(&authority_policy, v["kind"].as_str().unwrap_or(""), &parse_json(v.get("meta").and_then(Value::as_str).unwrap_or("{}"), json!({})), v["name"].as_str().unwrap_or("")),
+                "authority": crate::source::authority_with(&authority_policy, v["kind"].as_str().unwrap_or(""), &meta, v["name"].as_str().unwrap_or("")),
                 "id": v["id"],
                 "artifactId": v["artifact_id"],
                 "version": v["version"],
@@ -863,7 +923,7 @@ pub fn build_task_view_for_scope(
                 "createdAt": v["created_at"],
                 "createdByExecutionId": v["created_by_execution_id"],
                 "createdByRole": created_by.and_then(|id| role_by_execution.get(id)),
-                "meta": parse_json(v.get("meta").and_then(Value::as_str).unwrap_or("{}"), json!({})),
+                "meta": meta,
             })
         }).collect();
         let artifact_name = sanitize_artifact_name(a["name"].as_str().unwrap_or(""), &versions);
@@ -1541,5 +1601,62 @@ mod graph_view_tests {
         let selected = select_graph_results(rows.as_array().unwrap(), Some(&plan), executions.as_array().unwrap());
         assert_eq!(selected, vec!["current", "historical", "legacy", "rework"]);
         assert!(select_graph_results(rows.as_array().unwrap(), None, &[]).is_empty());
+    }
+
+    #[test]
+    fn chat_view_omits_completed_thinking_and_web_sources_while_keeping_streaming_thinking() {
+        let dir = std::env::temp_dir().join(format!("af-chat-view-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = Db::open(&dir.join("af.sqlite")).unwrap();
+        let now = "2026-11-30T00:00:00Z";
+        db.write(|tx| {
+            tx.tx.execute(
+                "INSERT INTO tasks (id,title,goal,owner_id,status,scenario_id,scenario_snapshot_id,requirement_version,context_version,plan_version,event_seq,stop_epoch,sim_state,created_at,updated_at)
+                 VALUES ('t1','demo','goal','u1','ACTIVE','sc','snap',1,0,0,5,0,'{}',?,?)",
+                rusqlite::params![now, now],
+            )?;
+            tx.tx.execute(
+                "INSERT INTO messages (id,task_id,session_id,execution_id,sender,role,content,thinking,stream_state,stream_revision,created_at)
+                 VALUES ('m_done','t1','s1','e1','assistant','main','done reply','long historical reasoning','complete',1,?)",
+                rusqlite::params![now],
+            )?;
+            tx.tx.execute(
+                "INSERT INTO messages (id,task_id,session_id,execution_id,sender,role,content,thinking,stream_state,stream_revision,created_at)
+                 VALUES ('m_live','t1','s1','e1','assistant','main','','live reasoning','streaming',2,?)",
+                rusqlite::params![now],
+            )?;
+            tx.tx.execute(
+                "INSERT INTO artifacts (id,task_id,kind,name,current_version,created_at)
+                 VALUES ('a_web','t1','web_source','page.html',1,?),('a_rep','t1','report','report.md',1,?)",
+                rusqlite::params![now, now],
+            )?;
+            tx.tx.execute(
+                "INSERT INTO artifact_versions (id,artifact_id,task_id,version,kind,name,blob_digest,mime,size,meta,created_at)
+                 VALUES ('av_web','a_web','t1',1,'web_source','page.html','d1','text/plain',10,'{}',?),
+                        ('av_rep','a_rep','t1',1,'report','report.md','d2','text/markdown',20,'{}',?)",
+                rusqlite::params![now, now],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+
+        let chat = build_task_view_for_scope(&db, "t1", "u1", vec!["view".into()], TaskViewScope::Chat).unwrap();
+        let msgs = chat["messages"].as_array().unwrap();
+        assert_eq!(msgs.len(), 2);
+        assert_eq!(msgs[0]["id"], "m_done");
+        assert!(msgs[0]["thinking"].is_null());
+        assert_eq!(msgs[0]["hasThinking"], true);
+        assert_eq!(msgs[1]["id"], "m_live");
+        assert_eq!(msgs[1]["thinking"], "live reasoning");
+        assert_eq!(msgs[1]["hasThinking"], true);
+        let arts = chat["artifacts"].as_array().unwrap();
+        assert_eq!(arts.len(), 1);
+        assert_eq!(arts[0]["kind"], "report");
+
+        let detail = build_task_view_for_scope(&db, "t1", "u1", vec!["view".into()], TaskViewScope::Detail).unwrap();
+        assert_eq!(detail["messages"][0]["thinking"], "long historical reasoning");
+        assert_eq!(detail["artifacts"].as_array().unwrap().len(), 2);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

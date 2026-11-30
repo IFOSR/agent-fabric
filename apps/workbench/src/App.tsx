@@ -6,7 +6,7 @@ import { MaterialsWorkspace } from './MaterialsWorkspace';
 import { AgentConversations } from './AgentConversations';
 import { AgentColorsContext, useAgentIdentity, type AgentDisplayColors } from './agent-identity';
 import { AgentLabel } from './AgentLabel';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   createTask,
   getMeta,
@@ -119,9 +119,12 @@ export default function App() {
   const chatScope = loaded?.task.id !== taskId || tab === 'chat';
   const taskViewScope = chatScope ? true : tab === 'evidence' ? 'summary' : tab === 'run' ? 'run' : tab === 'audit' || tab === 'materials' ? 'summary' : 'detail';
   const detailCache = useRef<Snapshot | null>(null);
-  const streamReady = useRef<string | null>(null);
+  // Keep a small LRU of recently visited task chat snapshots so switching back
+  // renders immediately while the background refresh validates the latest cursor.
+  const chatCache = useRef(new Map<string, TaskView>());
   const pendingMessageDeltas = useRef(new Map<string, Snapshot['messages'][number]>());
-  const refreshOnReady = useRef<() => void>(() => {});
+  const refreshOnReconnect = useRef<() => void>(() => {});
+  const [visibleLimit, setVisibleLimit] = useState(120);
 
   useEffect(() => {
     (async () => {
@@ -148,20 +151,26 @@ export default function App() {
     setTab('chat');
     setTargetRole('main');
     setMention(null);
+    setVisibleLimit(120);
+    const cached = chatCache.current.get(taskId);
+    if (cached) setSnap(cached);
   }, [taskId, session?.user.id]);
 
   // One live subscription per task. Switching tabs changes the HTTP projection,
-  // not the event stream; reconnects still trigger a fresh read.
+  // not the event stream; reconnects trigger a fresh read without delaying initial paint.
   useEffect(() => {
     if (!taskId || !session) return;
     let active = true;
-    streamReady.current = null;
+    let sawInitialReady = false;
     pendingMessageDeltas.current.clear();
     const source = new EventSource(`/api/tasks/${taskId}/events?mode=live`);
     source.addEventListener('ready', () => {
       if (!active) return;
-      streamReady.current = taskId;
-      refreshOnReady.current();
+      if (sawInitialReady) {
+        refreshOnReconnect.current();
+      } else {
+        sawInitialReady = true;
+      }
     });
     source.addEventListener('af.event', () => { if (active) scheduleRefresh(taskId); });
     source.addEventListener('message.delta', event => {
@@ -176,7 +185,7 @@ export default function App() {
         }
       } catch { /* reconnect refresh recovers persisted tokens */ }
     });
-    return () => { active = false; source.close(); streamReady.current = null; };
+    return () => { active = false; source.close(); };
   }, [taskId, session?.user.id, scheduleRefresh]);
 
   useEffect(() => {
@@ -187,9 +196,7 @@ export default function App() {
     let timer = 0;
     let inFlight = false;
     let dirty = false;
-    let fallback = 0;
     const refresh = async () => {
-      window.clearTimeout(fallback);
       if (!current()) return;
       if (inFlight) { dirty = true; return; }
       inFlight = true;
@@ -207,9 +214,23 @@ export default function App() {
           ? { ...cached, ...next, plan: cached.plan, view: cached.view } : next;
         const deltas = [...pendingMessageDeltas.current.values()];
         pendingMessageDeltas.current.clear();
-        setSnap(prev => prev?.task.id === taskId && prev.cursor > next.cursor ? prev : ({ ...view, messages: mergeMessages(
-          prev?.task.id === taskId ? prev.messages : [], [...next.messages, ...deltas],
-        ) }));
+        setSnap(prev => {
+          if (prev?.task.id === taskId && prev.cursor > next.cursor) return prev;
+          const merged = {
+            ...view,
+            messages: mergeMessages(
+              prev?.task.id === taskId ? prev.messages : [],
+              [...next.messages, ...deltas],
+            ),
+          };
+          chatCache.current.delete(taskId);
+          chatCache.current.set(taskId, merged);
+          if (chatCache.current.size > 12) {
+            const oldest = chatCache.current.keys().next().value;
+            if (oldest) chatCache.current.delete(oldest);
+          }
+          return merged;
+        });
         setSession(prev => prev ? {
           ...prev, tasks: prev.tasks.map(task => task.id === taskId && task.updatedAt <= next.task.updatedAt ? {
             ...task, title: next.task.title, status: next.task.status, updatedAt: next.task.updatedAt,
@@ -228,15 +249,15 @@ export default function App() {
       timer = window.setTimeout(() => { timer = 0; void refresh(); }, 220);
     };
     refreshActive.current = id => { if (id === taskId) schedule(); };
-    refreshOnReady.current = () => { void refresh(); };
-    if (streamReady.current === taskId) void refresh();
-    else fallback = window.setTimeout(() => { void refresh(); }, 350);
+    refreshOnReconnect.current = () => { void refresh(); };
+    // Fetch immediately on task/tab switch in parallel with EventSource instead
+    // of blocking behind the SSE handshake or a 350ms fallback timer.
+    void refresh();
     return () => {
       controller.abort();
       window.clearTimeout(timer);
-      window.clearTimeout(fallback);
       refreshActive.current = () => {};
-      refreshOnReady.current = () => {};
+      refreshOnReconnect.current = () => {};
     };
   }, [taskId, session?.user.id, taskViewScope]);
 
@@ -392,6 +413,8 @@ export default function App() {
     setSession(null);
     setSnap(null);
     setTaskId(null);
+    detailCache.current = null;
+    chatCache.current.clear();
   };
 
 
@@ -467,6 +490,7 @@ export default function App() {
     setBusy(true);
     try {
       await deleteTask(targetTaskId);
+      chatCache.current.delete(targetTaskId);
       if (targetTaskId === taskId) {
         setTaskId(null);
         setSnap(null);
@@ -618,7 +642,7 @@ export default function App() {
   const canAnswer = snap?.access.permissions.includes('answer') ?? false;
   const renderChatItem = (item: ChatItem) => item.type === 'request'
     ? <RequestCard key={item.data.id} request={item.data} taskId={snap!.task.id} onChanged={() => scheduleRefresh(snap!.task.id)} canAnswer={canAnswer} />
-    : <MessageItem key={`${item.type}:${item.data.id}`} item={item} />;
+    : <MessageItem key={`${item.type}:${item.data.id}`} taskId={snap!.task.id} item={item} />;
   const pendingRequests = snap?.requests.filter((r) => r.status === 'PENDING') ?? [];
   const internalAttention = (snap?.executions ?? []).filter(
     (e) => e.role !== 'main' && ['AWAITING_REVIEW', 'FAILED', 'STALLED'].includes(e.stage),
@@ -928,7 +952,25 @@ export default function App() {
                   }}
                 >
                   <div className={`chat-stream${chatView === 'agents' ? ' chat-stream-agents' : ''}`}>
-                    {chatView === 'timeline' ? chatItems.map(renderChatItem) : (
+                    {chatView === 'timeline' ? (
+                      <>
+                        {chatItems.length > visibleLimit && (
+                          <div className="chat-load-more" style={{ textAlign: 'center', padding: '8px 0' }}>
+                            <button
+                              type="button"
+                              className="btn compact"
+                              onClick={() => setVisibleLimit((n) => n + 150)}
+                            >
+                              显示更早记录（还有 {chatItems.length - visibleLimit} 条）
+                            </button>
+                          </div>
+                        )}
+                        {(chatItems.length > visibleLimit
+                          ? chatItems.slice(chatItems.length - visibleLimit)
+                          : chatItems
+                        ).map(renderChatItem)}
+                      </>
+                    ) : (
                       <AgentConversations key={snap.task.id} snap={snap} items={chatItems} renderItem={renderChatItem} />
                     )}
 
@@ -1140,7 +1182,7 @@ export default function App() {
   );
 }
 
-function MessageItem({ item }: { item: Exclude<ChatItem, { type: 'request' }> }) {
+const MessageItem = memo(function MessageItem({ taskId, item }: { taskId: string; item: Exclude<ChatItem, { type: 'request' }> }) {
   const message = item.data;
   const isAgent = message.sender === 'assistant';
   const agentStyle = useAgentIdentity();
@@ -1163,14 +1205,14 @@ function MessageItem({ item }: { item: Exclude<ChatItem, { type: 'request' }> })
         {item.type === 'message' && message.streamState === 'streaming' && <span className="hint">正在输出</span>}
         {interrupted && <span className="pill tone-warn">输出中断 · 已保存</span>}
       </div>
-      {item.type === 'thinking' ? <ThinkingPanel segments={item.segments} live={item.live} /> : (
+      {item.type === 'thinking' ? <ThinkingPanel taskId={taskId} segments={item.segments} live={item.live} /> : (
         message.content.trim() && <div className="msg-body">
           {message.sender === 'user' ? message.content : <Markdown text={message.content} />}
         </div>
       )}
     </div>
   );
-}
+});
 
 function ReportReviewCard({
   snap,
