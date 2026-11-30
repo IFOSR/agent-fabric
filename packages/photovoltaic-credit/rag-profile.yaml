@@ -1,0 +1,45 @@
+# 领域语料库配置（由领域资产包声明，RAG 服务内核不感知任何行业词汇）。
+# 切换行业只需替换本文件与 dataRoot 下的语料目录。
+corpusId: photovoltaic-credit-demo
+# 本机离线语料根；可用环境变量 AF_RAG_DATA_ROOT 覆盖。
+dataRoot: /Users/yuanjubian/program/guangda/data
+
+chunking:
+  targetChars: 900
+  maxChars: 1400
+  overlapChars: 120
+  maxTableChars: 1800
+
+embedding:
+  model: BAAI/bge-small-zh-v1.5
+  dim: 512
+
+sources:
+  - glob: "光伏核心28家_近三年年度报告_文本版/*/*年度报告.md"
+    category: annual_report
+    sourceLevel: A
+    pattern: '^(?P<entity>[^/]+)_(?P<entityCode>[^/]+)/(?P<period>\d{4})年度报告\.md$'
+    title: "{entity}{period}年年度报告"
+  - glob: "OFF官方数据/*"
+    category: official_stat
+    sourceLevel: A
+    pattern: '^(?P<issuer>[^_]+)_(?P<topic>.+)\.(md|html)$'
+  - glob: "POL政策原文/*"
+    category: policy
+    sourceLevel: A
+    pattern: '^(?P<issuer>[^_]+)_(?P<topic>.+)\.(md|html)$'
+  - glob: "RAT评级报告/*"
+    category: rating_report
+    sourceLevel: B
+    pattern: '^(?P<issuer>[^_]+)_(?P<entity>.+)\.(pdf|html|md)$'
+  - glob: "BRK券商研报/*"
+    category: research_report
+    sourceLevel: B
+    pattern: '^(?P<issuer>[^_]+)_(?P<topic>.+)\.(md|html|pdf)$'
+  - glob: "MED财经媒体/*"
+    category: media
+    sourceLevel: B
+    pattern: '^(?P<issuer>[^_]+)_(?P<topic>.+)\.(md|html|pdf)$'
+  - glob: "光伏行业智能体_外部数据源清单与关键数据总表.xlsx"
+    category: summary_table
+    sourceLevel: B

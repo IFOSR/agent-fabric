@@ -1,6 +1,6 @@
 apiVersion: af.domain/v1
 id: photovoltaic-credit
-version: 1.6.5
+version: 2.0.0
 title: 光伏制造与电站（信贷插件）
 layers: [common-credit, new-energy, photovoltaic]
 requires:
@@ -65,6 +65,7 @@ assets:
     - knowledge/data-acquisition.md
     - knowledge/industry-calculation.md
     - knowledge/reference-rulebook.md
+    - knowledge/report-templates.md
   snapshot:
     - knowledge/snapshot-pv-2025.md
   policy:

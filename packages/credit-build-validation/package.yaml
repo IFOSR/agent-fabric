@@ -3,7 +3,7 @@ id: credit-build-validation
 version: 1.0.0
 title: 信用机制验证（限定实验范围）
 requires:
-  packages: [photovoltaic-credit@^1.6]
+  packages: [photovoltaic-credit@^2.0]
 build: build.yaml
 assets:
   knowledge: [knowledge.md]

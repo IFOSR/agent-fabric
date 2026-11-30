@@ -109,6 +109,9 @@ domainPackages:
   - photovoltaic-credit
   - credit-report
 
+# 离线 RAG 语料库（由领域资产声明；框架只透传 corpusId）。
+ragCorpusId: photovoltaic-credit-demo
+
 knowledge: []
 
 reportTemplate: templates/report.md

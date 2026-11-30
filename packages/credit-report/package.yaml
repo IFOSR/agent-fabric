@@ -1,10 +1,10 @@
 apiVersion: af.domain/v1
 id: credit-report
-version: 1.3.1
+version: 2.0.0
 title: 完整信贷报告构建契约（模块与标准映射）
 requires:
   af: ">=1.5"
-  packages: [photovoltaic-credit@^1.6]
+  packages: [photovoltaic-credit@^2.0]
 build: build.yaml
 assets:
   fixtures:
