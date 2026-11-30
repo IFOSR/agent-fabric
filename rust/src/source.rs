@@ -231,6 +231,14 @@ pub fn authority_with(
                 Some(host) => policy.subject(&host),
             }
         }
+        "rag_document" => {
+            // The offline corpus declares a source level in its profile. It is
+            // recorded for provenance only; it never rejects a valid finding.
+            meta.get("sourceLevel")
+                .and_then(Value::as_str)
+                .and_then(level_of)
+                .unwrap_or("C")
+        }
         "material" => {
             // A user upload can be elevated when the uploader declares a
             // verifiable origin on a primary host. Without it the file is a lead.

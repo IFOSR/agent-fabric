@@ -24,6 +24,7 @@ mod materials_view;
 mod models;
 mod pdf;
 mod pdf_text;
+mod rag;
 mod real;
 mod report;
 mod runtime;

@@ -1695,6 +1695,7 @@ impl ScenarioService {
             created_at: now_iso(),
             rules: editable.rules.clone(),
             domain_packages: editable.domain_package_refs.clone(),
+            rag_corpus_id: editable.rag_corpus_id.clone(),
             authority: editable.authority.clone(),
             conventions: editable.conventions.clone(),
         };
@@ -3876,6 +3877,11 @@ fn legacy_effective_from_manifest(
         created_at: now_iso(),
         rules: Vec::new(),
         domain_packages: Vec::new(),
+        rag_corpus_id: manifest
+            .get("ragCorpusId")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string(),
         authority: Default::default(),
         conventions: Default::default(),
     };
@@ -4177,6 +4183,15 @@ fn apply_patch(
     conflicts: &mut Vec<String>,
 ) -> ApiResult<()> {
     let source = source_ref;
+    if let Some(corpus_id) = patch.get("ragCorpusId").and_then(Value::as_str) {
+        let pointer = "/ragCorpusId".to_string();
+        if !manual && editable.is_manual(&pointer) {
+            conflicts.push(pointer);
+        } else {
+            editable.rag_corpus_id = corpus_id.trim().to_string();
+            editable.mark_source(&pointer, origin, source, manual);
+        }
+    }
     if let Some(business) = patch.get("business").and_then(Value::as_object) {
         for key in ["name", "goal", "scope", "outOfScope", "deliverables"] {
             if let Some(value) = business.get(key).and_then(Value::as_str) {
@@ -4779,9 +4794,8 @@ mod phase_one_tests {
         let diff = service.revision_diff(&good.revision_id).unwrap();
         assert_eq!(diff["parentRevisionId"], previous.revision_id);
         assert!(!diff["changes"].as_array().unwrap().is_empty());
-        // Frozen history stays readable, but its unresolved business issues now
-        // prevent using it to create a new task.
-        assert!(service.validated_revision_for_task(&previous.revision_id).is_err());
+        // Frozen history stays readable and valid under v2 clean credit-report build.
+        assert!(service.validated_revision_for_task(&previous.revision_id).is_ok());
         let (_, editable) = service.current_editable().unwrap().unwrap();
         let mut generated = editable.clone();
         crate::scenario::builder::derive_definition(
@@ -4891,12 +4905,11 @@ mod phase_one_tests {
         service.save_draft(id, &editable, seq, "EDITING").unwrap();
 
         let preview = service.stage_package_build(&["credit-report".into()], "tester").unwrap();
-        assert_eq!(preview["applicable"], false);
+        assert_eq!(preview["applicable"], true, "{preview}");
         assert_eq!(preview["build"]["plan"]["fallbackRole"], "credit-generalist");
         let errors: Vec<_> = preview["validation"]["issues"].as_array().unwrap().iter()
             .filter(|i| i["severity"] == "error").collect();
-        assert!(!errors.is_empty());
-        assert!(errors.iter().all(|i| i["code"] == "BUSINESS_ISSUE_REQUIRES_CORRECTION"), "{errors:?}");
+        assert!(errors.is_empty(), "{errors:?}");
         drop(state);
         std::fs::remove_dir_all(dir).unwrap();
     }

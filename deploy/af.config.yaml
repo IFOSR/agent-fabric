@@ -171,6 +171,9 @@ scenario:
   dir: scenarios/bank-credit-research
 
 web:
+  # Demo 阶段默认关闭公网实时抓取，所有检索走本地离线 RAG；
+  # 需要公网实时数据时改为 true 即可恢复（同时会重新下发 web_search/web_fetch）。
+  enabled: false
   # 检索/抓取后端：auto（已登记 DeepSeek provider 时用 DeepSeek，否则本地）| deepseek | scrape
   searchProvider: auto
   fetchProvider: auto
@@ -190,6 +193,14 @@ web:
   maxResults: 10
   maxFetchChars: 120000
   cacheTtlSeconds: 86400
+
+rag:
+  # 本地离线混合检索（LanceDB + BM25 + 向量 + RRF），领域无关。
+  # 具体 corpusId 由场景/领域资产声明，框架只配置端点与通用开关。
+  enabled: true
+  baseUrl: http://127.0.0.1:8910
+  defaultTopK: 6
+  timeoutMs: 10000
 
 materials:
   maxFileBytes: 134217728
@@ -238,8 +249,9 @@ recovery:
   # 暂停自动恢复；用户明确选择继续后才越过预算。
   caseBudgetSeconds: 0
   # 边界压缩保留的最近上下文（应与 Pi compaction.keepRecentTokens 一致）。
-  # 中文场景下 Pi 按 ~4 chars/token 估算，8000 约对应 ~32k 字符（~14k–18k 真实中文 tokens）。
-  keepRecentTokens: 8000
+  # 中文场景下 Pi 按 ~4 chars/token 估算，4000 约对应 ~16k 字符（~7k–9k 真实中文 tokens），
+  # 避免压缩后起跑线过高导致反复压缩。
+  keepRecentTokens: 4000
   # 检查点/压缩摘要的最大字符数。
   checkpointMaxChars: 8000
   # 允许在压缩持续失败时从持久化检查点重建会话（不是新建业务任务）。

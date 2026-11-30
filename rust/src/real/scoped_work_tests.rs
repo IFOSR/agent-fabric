@@ -78,15 +78,15 @@ fn focused_answer_delivers_accepted_work_without_complete_domain_module() {
     let delivery=tool_deliver(&state,&id,&json!({"form":"answer","text":"双方采用一致比较口径。结论只适用于本次问题。","resultIds":[result["resultId"]]})).unwrap();
     assert_eq!(delivery["status"], "DELIVERED");
     assert!(tool_deliver(&state, &id, &json!({"form":"answer","text":"不能省略结果"})).is_err());
-    assert!(
-        tool_deliver(
-            &state,
-            &id,
-            &json!({"form":"document","resultIds":[result["resultId"]]})
-        )
-        .is_err(),
-        "focused work is not a complete report"
-    );
+    // Demand-driven topic plans without a preset `moduleId` can also deliver a
+    // structured document/report covering all planned nodes (e.g. industry report).
+    let topic_doc = tool_deliver(
+        &state,
+        &id,
+        &json!({"form":"document","title":"专题比较报告","resultIds":[result["resultId"]]}),
+    )
+    .unwrap();
+    assert_eq!(topic_doc["status"], "READY");
     let repeated = tool_delegate(
         &state,
         &id,

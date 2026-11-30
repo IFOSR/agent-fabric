@@ -869,22 +869,7 @@ fn every_repo_scenario_exposes_a_responsibility_list() {
         let (state, _) = setup(scenario, &format!("w1_roles_{scenario}"));
         let (_, editable) = state.scenarios.current_editable().unwrap().unwrap();
         let validation = state.scenarios.validate(&editable);
-        if scenario == "bank-credit-research" {
-            // The example intentionally retains unresolved policy/source choices.
-            // A role-catalog check must not require bypassing the new save gate.
-            assert_eq!(validation["ok"], false, "{validation}");
-            let errors = validation["issues"].as_array().unwrap().iter()
-                .filter(|issue| issue["severity"] == "error").collect::<Vec<_>>();
-            let expected = ["PV-TEST-ADMISSION-CONFLICT", "PV-TEST-SCORE-BOUNDARIES",
-                "PV-TEST-LIMIT-ASSUMPTIONS", "PV-TEST-PENDING-POLICIES", "PV-TEST-REFERENCE-ONLY"];
-            assert_eq!(errors.len(), expected.len(), "{validation}");
-            for issue in errors {
-                assert_eq!(issue["code"], "BUSINESS_ISSUE_REQUIRES_CORRECTION");
-                assert!(expected.iter().any(|id| issue["pointer"] == format!("/build/issues/{id}")), "{issue}");
-            }
-        } else {
-            assert_eq!(validation["ok"], true, "{scenario}: {validation}");
-        }
+        assert_eq!(validation["ok"], true, "{scenario}: {validation}");
         let effective = state.scenarios.current_effective().unwrap().unwrap();
         for (id, role) in &effective.roles {
             if id == "main" || role.is_main || !role.enabled {

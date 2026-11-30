@@ -270,6 +270,9 @@ pub struct EditableScenario {
     /// domain package references (scenario- or repo-relative)
     #[serde(default)]
     pub domain_packages: Vec<String>,
+    /// Offline RAG corpus bound to this scenario (domain asset declares it).
+    #[serde(default)]
+    pub rag_corpus_id: String,
     /// deterministic rules contributed by domain packages
     #[serde(default)]
     pub rules: Vec<crate::domain::RuleDef>,
@@ -314,6 +317,7 @@ impl Default for EditableScenario {
             gaps: Vec::new(),
             field_sources: BTreeMap::new(),
             domain_packages: Vec::new(),
+            rag_corpus_id: String::new(),
             rules: Vec::new(),
             package_skills: Vec::new(),
             domain_package_refs: Vec::new(),
@@ -576,6 +580,9 @@ pub struct EffectiveScenario {
     /// installed domain packages (id/version/digest) for audit
     #[serde(default)]
     pub domain_packages: Vec<crate::domain::PackageRef>,
+    /// Offline RAG corpus this scenario binds to (frozen per task).
+    #[serde(default)]
+    pub rag_corpus_id: String,
     /// A/B/C classification policy (frozen per task)
     #[serde(default)]
     pub authority: crate::source::AuthorityPolicy,
@@ -604,6 +611,7 @@ impl Default for EffectiveScenario {
             created_at: String::new(),
             rules: Vec::new(),
             domain_packages: Vec::new(),
+            rag_corpus_id: String::new(),
             authority: Default::default(),
             conventions: Default::default(),
         }
@@ -648,6 +656,7 @@ impl EffectiveScenario {
             "deliverySummary": self.delivery.summary,
             "rules": self.rules,
             "domainPackages": self.domain_packages,
+            "ragCorpusId": self.rag_corpus_id,
             "authority": self.authority,
             "conventions": self.conventions,
             "checkpoints": self.checkpoints,

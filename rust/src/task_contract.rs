@@ -148,9 +148,16 @@ pub fn module_standards(
         .iter()
         .find(|m| m.id == module_id)
         .ok_or_else(|| {
+            let valid = report
+                .retained_modules
+                .iter()
+                .map(|m| m.id.as_str())
+                .collect::<Vec<_>>()
+                .join(", ");
             anyhow::anyhow!(
-                "模块 {} 不在当前任务的有效构建范围内（可能被排除或未构建）",
-                module_id
+                "模块 {} 不在当前任务的有效构建范围内；当前可用 moduleId：{}",
+                module_id,
+                if valid.is_empty() { "（无）" } else { valid.as_str() }
             )
         })?;
     if !module.roles.iter().any(|role| role == assignee) {
@@ -1354,27 +1361,87 @@ pub fn validate_review(
     }
 }
 
+/// Factor out boilerplate sentences repeated across 3+ standard details into a
+/// shared note at the top of the delegation brief, keeping every unique rule,
+/// formula, and condition intact without repeating the same prose 40 times.
+fn compact_standard_details(standards: &[TaskStandard]) -> (Vec<String>, Vec<String>) {
+    let mut sentence_counts: std::collections::BTreeMap<String, usize> =
+        std::collections::BTreeMap::new();
+    let split_sentences = |detail: &str| -> Vec<String> {
+        detail
+            .split('。')
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .map(|s| format!("{s}。"))
+            .collect()
+    };
+    for s in standards {
+        let mut seen_in_item = std::collections::HashSet::new();
+        for sent in split_sentences(&s.detail) {
+            if sent.chars().count() >= 16 && seen_in_item.insert(sent.clone()) {
+                *sentence_counts.entry(sent).or_insert(0) += 1;
+            }
+        }
+    }
+    let shared_set: std::collections::HashSet<String> = sentence_counts
+        .into_iter()
+        .filter(|(_, count)| *count >= 3)
+        .map(|(sent, _)| sent)
+        .collect();
+    let mut shared_ordered: Vec<String> = Vec::new();
+    let mut shared_seen = std::collections::HashSet::new();
+    let mut per_item: Vec<String> = Vec::with_capacity(standards.len());
+    for s in standards {
+        if s.detail.trim().is_empty() {
+            per_item.push(String::new());
+            continue;
+        }
+        let mut unique_parts = Vec::new();
+        for sent in split_sentences(&s.detail) {
+            if shared_set.contains(&sent) {
+                if shared_seen.insert(sent.clone()) {
+                    shared_ordered.push(sent);
+                }
+            } else {
+                unique_parts.push(sent);
+            }
+        }
+        per_item.push(unique_parts.join(""));
+    }
+    (shared_ordered, per_item)
+}
+
 /// Human-readable contract sent to the delegated execution. The child then has
 /// exactly the same standard version the reviewer will use.
 pub fn delegation_brief(spec: &TaskSpec) -> String {
+    let (shared_notes, unique_details) = compact_standard_details(&spec.standards);
     let standards = spec
         .standards
         .iter()
-        .map(|s| {
+        .zip(unique_details.iter())
+        .map(|(s, detail)| {
             format!(
                 "- {} [{}]：{}{}",
                 s.id,
                 if s.required { "必需" } else { "可选" },
                 s.requirement,
-                if s.detail.is_empty() {
+                if detail.is_empty() {
                     String::new()
                 } else {
-                    format!("（{}）", s.detail)
+                    format!("（{}）", detail)
                 }
             )
         })
         .collect::<Vec<_>>()
         .join("\n");
+    let shared_block = if shared_notes.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\n通用要求（适用于下列各项标准）：{}\n",
+            shared_notes.join("")
+        )
+    };
     let deps = spec.basis["deps"]
         .as_array()
         .map(|d| {
@@ -1385,7 +1452,7 @@ pub fn delegation_brief(spec: &TaskSpec) -> String {
         })
         .unwrap_or_default();
     format!(
-        "责任角色：{}\n执行方式：委派\n分工理由：{}\n分工记录：{}\n范围：{}\n依据：冻结版本 {}（需求版本 {}）\n输入：{}\n依赖：{}\n完成标准：{}\n标准版本：{}\n\n验收标准（逐项回应，不得遗漏必需项）：\n{}",
+        "责任角色：{}\n执行方式：委派\n分工理由：{}\n分工记录：{}\n范围：{}\n依据：冻结版本 {}（需求版本 {}）\n输入：{}\n依赖：{}\n完成标准：{}\n标准版本：{}\n\n验收标准（逐项回应，不得遗漏必需项）：{}\n{}",
         spec.assignee,
         spec.basis["decisionReason"].as_str().unwrap_or("未记录"),
         assignment_summary(&spec.basis),
@@ -1396,6 +1463,7 @@ pub fn delegation_brief(spec: &TaskSpec) -> String {
         if deps.is_empty() { "无" } else { &deps },
         spec.expected_output,
         spec.standard_digest,
+        shared_block,
         standards
     )
 }

@@ -1646,7 +1646,14 @@ mod contract_tests {
         let delivery = composed.delivery.expect("photovoltaic delivery contract");
         assert_eq!(delivery.completion_target, "formal_decision");
         assert_eq!(delivery.auto_compose, Some(true));
-        assert_eq!(delivery.obligations.len(), 97);
+        // The rebuilt photovoltaic package contributes exactly 13 classic
+        // standards; shared common-credit duties remain part of the pool.
+        let pv_standards = delivery
+            .obligations
+            .iter()
+            .filter(|o| o.id.starts_with("STD-"))
+            .count();
+        assert_eq!(pv_standards, 13);
     }
 
     #[test]

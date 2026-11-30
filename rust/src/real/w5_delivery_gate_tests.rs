@@ -638,6 +638,14 @@ fn confirmation_and_archive_recheck_the_assembly_stage_inside_the_write_transact
 fn planning_rejects_a_required_synthesis_node_without_a_deliverable_module() {
     let (state, id) = setup("food-cold-chain", "w5_pending_synthesis");
     main_execution(&state, &id);
+    // Explicitly test the full-coverage gate: when a build declares `coverage: full`,
+    // required nodes must bind to a retained module.
+    let mut full = (*state.scenarios.for_task(&id.task_id).unwrap().unwrap()).clone();
+    full.build_report.as_mut().unwrap().plan.coverage = "full".into();
+    state.db.write(|tx| {
+        tx.tx.execute("UPDATE tasks SET effective_config=? WHERE id=?", params![serde_json::to_string(&full)?, id.task_id])?;
+        Ok(())
+    }).unwrap();
     let error = tool_plan(
         &state,
         &id,
@@ -2011,10 +2019,26 @@ fn renderable_chart_data_reaches_the_final_document() {
 fn every_required_node_needs_a_module_not_only_some_nodes() {
     let (state, id) = setup("credit-build-validation", "w6_all_nodes_unmapped");
     main_execution(&state, &id);
+    // Demand-driven plan without moduleId succeeds and can even deliver a custom report;
+    // when the build is explicitly `coverage: full`, unbound required nodes are still rejected.
+    let custom = tool_plan(
+        &state,
+        &id,
+        &json!({"nodes":[{"nodeId":"assessment","title":"专题分析","assignee":"financial-analyst","deps":[],
+            "standards":[{"id":"STD-ASSESS","requirement":"完成专题分析"}]}]}),
+    )
+    .unwrap();
+    assert_eq!(custom["contracts"].as_array().unwrap().len(), 1);
+    let mut full = (*state.scenarios.for_task(&id.task_id).unwrap().unwrap()).clone();
+    full.build_report.as_mut().unwrap().plan.coverage = "full".into();
+    state.db.write(|tx| {
+        tx.tx.execute("UPDATE tasks SET effective_config=? WHERE id=?", params![serde_json::to_string(&full)?, id.task_id])?;
+        Ok(())
+    }).unwrap();
     let error = tool_plan(
         &state,
         &id,
-        &json!({"nodes":[{"nodeId":"assessment","title":"冷链验收","assignee":"financial-analyst","deps":[],
+        &json!({"nodes":[{"nodeId":"assessment_full","title":"冷链验收","assignee":"financial-analyst","deps":[],
             "standards":[{"id":"STD-ASSESS","requirement":"完成冷链验收"}]}]}),
     )
     .unwrap_err();

@@ -28,6 +28,8 @@ fn fallback_build_rejects_missing_role_main_ownership_and_missing_capabilities()
     for fault in ["missing","main-owner"] {
         let mut package = crate::domain::compose(&raw);
         let plan = package.build.as_mut().unwrap();
+        // These invariants are enforced for full builds; exercise them directly.
+        plan.coverage = "full".into();
         if fault == "missing" { plan.fallback_role = None; }
         else { plan.modules.iter_mut().find(|m| m.id=="recommendation").unwrap().roles=vec!["main".into()]; }
         crate::domain::build::compile(&mut package);
@@ -39,6 +41,7 @@ fn fallback_build_rejects_missing_role_main_ownership_and_missing_capabilities()
     let stored: String = state.db.read(|c| c.query_row("SELECT editable FROM scenario_revisions WHERE id=?",params![effective.revision_id],|r|r.get(0))).unwrap();
     for fault in ["disabled","missing","submit","calculate","self-review"] {
         let mut editable: crate::scenario::schema::EditableScenario=serde_json::from_str(&stored).unwrap();
+        editable.build_report.as_mut().unwrap().plan.coverage = "full".into();
         let role = editable.roles.get_mut("credit-generalist").unwrap();
         match fault {
             "disabled" => role.enabled=false,
@@ -102,7 +105,7 @@ fn frozen_fallback_module_ownership_precedes_candidate_annotations() {
         node
     }).collect();
     let result=tool_plan(&state,&id,&json!({"nodes":nodes})).unwrap();
-    assert_eq!(result["contracts"].as_array().unwrap().len(),8);
+    assert_eq!(result["contracts"].as_array().unwrap().len(),7);
 }
 
 #[tokio::test]

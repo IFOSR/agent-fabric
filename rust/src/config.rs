@@ -344,7 +344,7 @@ fn default_retry_backoff() -> u64 {
     90
 }
 fn default_keep_recent() -> u32 {
-    8_000
+    4_000
 }
 fn default_checkpoint_chars() -> usize {
     8_000
@@ -427,6 +427,10 @@ fn default_runtime_backend() -> String {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WebConfig {
+    /// When false, public-network tools (`af.web_search` / `af.web_fetch`) are
+    /// removed from the grant so agents use the offline RAG index instead.
+    #[serde(default = "default_true")]
+    pub enabled: bool,
     #[serde(default = "default_web_results")]
     pub max_results: u32,
     /// `auto` | `deepseek` | `scrape`. `auto` prefers DeepSeek when a key is
@@ -466,6 +470,7 @@ pub struct WebConfig {
 impl Default for WebConfig {
     fn default() -> Self {
         Self {
+            enabled: true,
             max_results: default_web_results(),
             search_provider: default_search_provider(),
             fetch_provider: default_search_provider(),
@@ -484,6 +489,38 @@ impl Default for WebConfig {
 }
 fn default_web_results() -> u32 {
     10
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RagConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default = "default_rag_base_url")]
+    pub base_url: String,
+    #[serde(default = "default_rag_top_k")]
+    pub default_top_k: u32,
+    #[serde(default = "default_rag_timeout_ms")]
+    pub timeout_ms: u64,
+}
+impl Default for RagConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            base_url: default_rag_base_url(),
+            default_top_k: default_rag_top_k(),
+            timeout_ms: default_rag_timeout_ms(),
+        }
+    }
+}
+fn default_rag_base_url() -> String {
+    "http://127.0.0.1:8910".into()
+}
+fn default_rag_top_k() -> u32 {
+    6
+}
+fn default_rag_timeout_ms() -> u64 {
+    10_000
 }
 fn default_search_provider() -> String {
     "auto".into()
@@ -539,6 +576,8 @@ pub struct FileConfig {
     pub runtime: RuntimeConfig,
     #[serde(default)]
     pub web: WebConfig,
+    #[serde(default)]
+    pub rag: RagConfig,
 }
 
 impl Default for FileConfig {
@@ -565,6 +604,7 @@ impl Default for FileConfig {
             recovery: RecoveryConfig::default(),
             runtime: RuntimeConfig::default(),
             web: WebConfig::default(),
+            rag: RagConfig::default(),
         }
     }
 }
@@ -622,6 +662,7 @@ pub struct Config {
     pub recovery: RecoveryConfig,
     pub runtime: RuntimeConfig,
     pub web: WebConfig,
+    pub rag: RagConfig,
     pub allow_remote_internal: bool,
 }
 
@@ -728,6 +769,15 @@ pub fn load_config(explicit_path: Option<&str>, data_dir_override: Option<&str>)
     if let Some(provider) = env_string("AF_WEB_FETCH_PROVIDER") {
         file.web.fetch_provider = provider;
     }
+    if let Ok(value) = std::env::var("AF_WEB_ENABLED") {
+        file.web.enabled = value != "false" && value != "0";
+    }
+    if let Some(base) = env_string("AF_RAG_BASE_URL") {
+        file.rag.base_url = base;
+    }
+    if let Ok(value) = std::env::var("AF_RAG_ENABLED") {
+        file.rag.enabled = value != "false" && value != "0";
+    }
     let data_dir = if Path::new(&file.data_dir).is_absolute() {
         PathBuf::from(&file.data_dir)
     } else {
@@ -755,6 +805,7 @@ pub fn load_config(explicit_path: Option<&str>, data_dir_override: Option<&str>)
         recovery: file.recovery,
         runtime: file.runtime,
         web: file.web,
+        rag: file.rag,
         allow_remote_internal: env_string("AF_ALLOW_REMOTE_INTERNAL")
             .map(|v| v == "true")
             .unwrap_or(false),

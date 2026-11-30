@@ -557,7 +557,12 @@ pub(super) fn submission(state: &AppState, id: &ExecIdentity, args: &Value) -> R
         }
         return Ok(args.clone());
     };
-    if !strict && args.get("revision").is_none() {
+    if !strict {
+        if args.get("revision").is_some() && args.get("content").is_none() {
+            // Non-strict (direct full-revision) contract: if the model still
+            // passed a legacy `revision` object without `content`, tell it cleanly.
+            bail!("当前契约无需使用 revision 补丁；请直接传入修订后的完整 content、findingRefs 与 standardResponses 重交");
+        }
         return Ok(args.clone());
     }
     let revision = &args["revision"];

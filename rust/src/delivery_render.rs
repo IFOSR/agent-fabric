@@ -66,8 +66,217 @@ fn display_value(claim: &Value, target: &str) -> Result<Option<f64>> {
     Ok(claim["value"].as_f64().map(|v| v * scale))
 }
 
-/// Keep labels and missing points from the accepted definition. Metric-based
-/// charts resolve only against this adopted module's claims, never global data.
+/// Resolve `{{claim:<selector>}}` placeholders to a verified value.
+fn claim_placeholder(text: &str, claims: &[Value]) -> Result<Option<f64>> {
+    let Some(inner) = text
+        .trim()
+        .strip_prefix("{{claim:")
+        .and_then(|rest| rest.strip_suffix("}}"))
+    else {
+        return Ok(None);
+    };
+    let claim = claim_for(inner.trim(), claims)?;
+    Ok(claim["value"].as_f64())
+}
+
+/// Parse one chart point from any of the shapes the model may send:
+/// a bare number, a `{x,y}`/`{label,value}`/`{period,value}` object, an
+/// `[x, y]` tuple, or a `{{claim:...}}` placeholder.
+fn parse_point(value: &Value, claims: &[Value]) -> Result<(Option<String>, Option<f64>)> {
+    match value {
+        Value::Number(number) => Ok((None, number.as_f64())),
+        Value::String(text) => Ok((None, claim_placeholder(text, claims)?)),
+        Value::Array(items) => {
+            let label = items.first().map(|item| {
+                item.as_str()
+                    .map(str::to_string)
+                    .unwrap_or_else(|| item.to_string())
+            });
+            let second = items.get(1);
+            let number = second.and_then(Value::as_f64).or(match second.and_then(Value::as_str) {
+                Some(text) => claim_placeholder(text, claims)?,
+                None => None,
+            });
+            Ok((label, number))
+        }
+        Value::Object(object) => {
+            let label = ["x", "label", "name", "period"]
+                .iter()
+                .find_map(|key| object.get(*key))
+                .map(|item| {
+                    item.as_str()
+                        .map(str::to_string)
+                        .unwrap_or_else(|| item.to_string())
+                });
+            let number = ["y", "value"]
+                .iter()
+                .find_map(|key| object.get(*key))
+                .and_then(|item| {
+                    item.as_f64().or_else(|| {
+                        item.as_str()
+                            .and_then(|text| claim_placeholder(text, claims).ok().flatten())
+                    })
+                });
+            Ok((label, number))
+        }
+        _ => Ok((None, None)),
+    }
+}
+
+/// Normalize every accepted chart shape into `{labels, series:[{name,data,unit}]}`.
+/// Structural gaps are presentation problems the caller may downgrade; a missing
+/// metric or conflicting value remains a genuine data error.
+fn normalize_chart_series(chart: &Value, claims: &[Value]) -> Result<Value> {
+    let title = chart["title"].as_str().unwrap_or("图表").to_string();
+    let mut unit = chart["unit"].as_str().unwrap_or("").to_string();
+    let explicit_labels: Vec<String> = ["xAxis", "labels", "categories"]
+        .iter()
+        .find_map(|key| chart[*key].as_array())
+        .map(|items| {
+            items
+                .iter()
+                .map(|item| {
+                    item.as_str()
+                        .map(str::to_string)
+                        .unwrap_or_else(|| item.to_string())
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut labels = explicit_labels.clone();
+    let mut series: Vec<(String, Vec<Option<f64>>, String)> = Vec::new();
+
+    if let Some(metrics) = chart["metrics"].as_array() {
+        let mut points = Vec::new();
+        let mut series_unit = String::new();
+        for metric in metrics {
+            let selector = metric
+                .as_str()
+                .ok_or_else(|| anyhow!("DATA: 图表 {title} 的 metric 必须为字符串"))?;
+            let claim = claim_for(selector, claims).map_err(|_| {
+                anyhow!("DATA: 图表 {title} 的指标 {selector} 未绑定本模块已核验数据")
+            })?;
+            if series_unit.is_empty() {
+                series_unit = claim["unit"].as_str().unwrap_or("").to_string();
+            }
+            if explicit_labels.is_empty() {
+                labels.push(claim["period"].as_str().unwrap_or(selector).to_string());
+            }
+            points.push(display_value(claim, &series_unit)?);
+        }
+        series.push((title.clone(), points, series_unit));
+    }
+
+    let mut metric_points: Vec<Option<f64>> = Vec::new();
+    let mut metric_unit = String::new();
+    for item in chart["series"].as_array().into_iter().flatten() {
+        let name = item["name"]
+            .as_str()
+            .or_else(|| item["label"].as_str())
+            .unwrap_or(&title)
+            .to_string();
+        let mut series_unit = item["unit"]
+            .as_str()
+            .map(str::to_string)
+            .unwrap_or_default();
+        if let Some(selector) = item["metric"].as_str() {
+            let selector = chart_selector(item)?;
+            let claim = claim_for(&selector, claims).map_err(|_| {
+                anyhow!("DATA: 图表 {title} 的指标 {selector} 未绑定本模块已核验数据")
+            })?;
+            if metric_unit.is_empty() {
+                // The chart's declared unit is the display target; converting a
+                // ratio claim to percent must scale the number, not mislabel it.
+                metric_unit = if unit.is_empty() {
+                    claim["unit"].as_str().unwrap_or("").to_string()
+                } else {
+                    unit.clone()
+                };
+            }
+            if explicit_labels.is_empty() {
+                // A metric series item labels that single point with its own
+                // name (e.g. a category); the claim period is not the axis label.
+                labels.push(name.clone());
+            }
+            let value = display_value(claim, &metric_unit)?;
+            metric_points.push(value);
+            continue;
+        }
+        if let Some(data) = item["data"].as_array().or_else(|| item["points"].as_array()) {
+            let mut points = Vec::new();
+            for value in data {
+                let (label, number) = parse_point(value, claims)?;
+                if let Some(label) = label {
+                    if explicit_labels.is_empty() && labels.len() < points.len() {
+                        labels.push(label);
+                    }
+                }
+                points.push(number);
+            }
+            series.push((name, points, series_unit));
+        }
+    }
+    if !metric_points.is_empty() {
+        // Metric items share one series named after the chart, matching the
+        // original presentation contract.
+        series.insert(0, (title.clone(), metric_points, metric_unit));
+    }
+
+    if series.is_empty() {
+        if let Some(data) = chart["data"].as_array().or_else(|| chart["points"].as_array()) {
+            let mut points = Vec::new();
+            for value in data {
+                let (label, number) = parse_point(value, claims)?;
+                if let Some(label) = label {
+                    if explicit_labels.is_empty() && labels.len() < points.len() {
+                        labels.push(label);
+                    }
+                }
+                points.push(number);
+            }
+            series.push((title.clone(), points, String::new()));
+        }
+    }
+
+    if series.is_empty() {
+        bail!("PRESENTATION: 图表 {title} 没有可渲染的数据结构");
+    }
+    let count = series.iter().map(|(_, points, _)| points.len()).max().unwrap_or(0);
+    while labels.len() < count {
+        labels.push((labels.len() + 1).to_string());
+    }
+    if unit.is_empty() {
+        unit = series
+            .iter()
+            .map(|(_, _, u)| u.as_str())
+            .find(|u| !u.is_empty())
+            .unwrap_or("")
+            .to_string();
+    }
+    let series_json: Vec<Value> = series
+        .into_iter()
+        .map(|(name, mut points, series_unit)| {
+            while points.len() < count {
+                points.push(None);
+            }
+            json!({
+                "name": name,
+                "data": points,
+                "unit": if series_unit.is_empty() { unit.clone() } else { series_unit }
+            })
+        })
+        .collect();
+    let mut out = chart.clone();
+    if let Some(object) = out.as_object_mut() {
+        object.insert("labels".into(), json!(labels));
+        object.insert("series".into(), json!(series_json));
+        object.insert("unit".into(), json!(unit));
+        for key in ["metrics", "data", "points", "xAxis", "categories"] {
+            object.remove(key);
+        }
+    }
+    Ok(out)
+}
 fn chart_markdown(chart: &Value, claims: &[Value]) -> Result<String> {
     let title = chart["title"].as_str().unwrap_or("图表");
     let caption = [
@@ -97,7 +306,20 @@ fn chart_markdown(chart: &Value, claims: &[Value]) -> Result<String> {
     }
     let kind = if kind == "column" { "bar" } else { kind };
     if !matches!(kind, "bar" | "line") {
-        bail!("图表 {title} 的类型 {kind} 尚不支持渲染");
+        bail!("PRESENTATION: 图表 {title} 的类型 {kind} 尚不支持渲染");
+    }
+    // Accept every shape the model may send; genuine data errors keep the DATA
+    // prefix so the caller can still block, while presentation gaps degrade.
+    let normalized = normalize_chart_series(chart, claims)?;
+    let chart = &normalized;
+    let units: std::collections::BTreeSet<&str> = chart["series"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|item| item["unit"].as_str().filter(|unit| !unit.is_empty()))
+        .collect();
+    if units.len() > 1 {
+        bail!("PRESENTATION: 图表 {title} 混用单位，改用逐项单位的数据表");
     }
     let mut labels: Vec<String> = chart["xAxis"]
         .as_array()
@@ -164,7 +386,7 @@ fn chart_markdown(chart: &Value, claims: &[Value]) -> Result<String> {
             } else if let Some(data) = item["data"].as_array() {
                 if let Some(item_unit) = item["unit"].as_str() {
                     if !unit.is_empty() && canonical_unit(&unit) != canonical_unit(item_unit) {
-                        bail!("图表 {title} 的数据系列使用不同单位，改用逐项单位的数据表");
+                        bail!("PRESENTATION: 图表 {title} 的数据系列使用不同单位，改用逐项单位的数据表");
                     }
                     unit = item_unit.to_string();
                 }
@@ -385,15 +607,21 @@ fn chart_data_table(chart: &Value, claims: &[Value]) -> Result<String> {
                 .as_array()
                 .or_else(|| chart["labels"].as_array())
                 .or_else(|| chart["categories"].as_array());
-            for (index, value) in series["data"].as_array().into_iter().flatten().enumerate() {
-                let number = value.as_f64().or_else(|| value["value"].as_f64());
-                if !value.is_null() && !number.is_some_and(f64::is_finite) {
-                    bail!("图表 {title} 第 {} 项不是有效数值", index + 1);
-                }
-                let point = labels
-                    .and_then(|ls| ls.get(index))
-                    .and_then(Value::as_str)
-                    .map(str::to_string)
+            for (index, value) in series["data"]
+                .as_array()
+                .or_else(|| series["points"].as_array())
+                .into_iter()
+                .flatten()
+                .enumerate()
+            {
+                let (point_label, number) = parse_point(value, claims)?;
+                let point = point_label
+                    .or_else(|| {
+                        labels
+                            .and_then(|ls| ls.get(index))
+                            .and_then(Value::as_str)
+                            .map(str::to_string)
+                    })
                     .unwrap_or_else(|| format!("第 {} 项", index + 1));
                 rows.push(format!(
                     "| {} | {} | — | — | {} | {} |",
@@ -410,13 +638,27 @@ fn chart_data_table(chart: &Value, claims: &[Value]) -> Result<String> {
             }
         }
     }
+    if selectors.is_empty() && rows.is_empty() {
+        if let Some(data) = chart["data"].as_array().or_else(|| chart["points"].as_array()) {
+            for (index, value) in data.iter().enumerate() {
+                let (point_label, number) = parse_point(value, claims)?;
+                rows.push(format!(
+                    "| {} | {} | — | — | {} | {} |",
+                    cell(title),
+                    cell(&point_label.unwrap_or_else(|| format!("第 {} 项", index + 1))),
+                    number.map(|n| n.to_string()).unwrap_or_else(|| "—".into()),
+                    cell(chart["unit"].as_str().unwrap_or("—"))
+                ));
+            }
+        }
+    }
     for (label, selector) in selectors {
         let selected: Vec<_> = claims
             .iter()
             .filter(|c| crate::report::claim_matches(&selector, c))
             .collect();
         if selected.is_empty() {
-            bail!("图表 {title} 的指标 {selector} 未绑定本模块已核验数据");
+            bail!("DATA: 图表 {title} 的指标 {selector} 未绑定本模块已核验数据");
         }
         // Different scenarios can be listed separately. Conflicting values for
         // the exact same scenario remain a business error, not a styling issue.
@@ -437,7 +679,7 @@ fn chart_data_table(chart: &Value, claims: &[Value]) -> Result<String> {
             let value = claim["value"]
                 .as_f64()
                 .filter(|v| v.is_finite())
-                .ok_or_else(|| anyhow!("图表 {title} 的指标 {selector} 缺少有效数值"))?;
+                .ok_or_else(|| anyhow!("DATA: 图表 {title} 的指标 {selector} 缺少有效数值"))?;
             let row = format!(
                 "| {} | {} | {} | {} | {} | {} |",
                 cell(&label),
@@ -453,7 +695,7 @@ fn chart_data_table(chart: &Value, claims: &[Value]) -> Result<String> {
         }
     }
     if rows.is_empty() {
-        bail!("图表 {title} 缺少可交付的数据");
+        bail!("PRESENTATION: 图表 {title} 缺少可交付的数据");
     }
     let caption = [
         "caption",
@@ -468,6 +710,31 @@ fn chart_data_table(chart: &Value, claims: &[Value]) -> Result<String> {
     .collect::<Vec<_>>()
     .join("\n\n");
     Ok(format!("\n\n### {}\n\n{}\n\n图示以数据表呈现，各项单位和适用口径见表。\n\n| 项目 | 期间／分类 | 主体 | 口径／情景 | 数值 | 单位 |\n| --- | --- | --- | --- | ---: | --- |\n{}\n",cell(title),caption,rows.join("\n")))
+}
+
+/// Readable non-blocking placeholder when a chart cannot be drawn or tabulated.
+fn chart_notice(chart: &Value, reason: &str) -> String {
+    let title = chart["title"].as_str().unwrap_or("图示");
+    let caption = [
+        "caption",
+        "interpretation",
+        "description",
+        "note",
+        "unitNote",
+        "source",
+    ]
+    .iter()
+    .filter_map(|key| chart[*key].as_str())
+    .filter(|value| !value.trim().is_empty())
+    .collect::<Vec<_>>()
+    .join("\n\n");
+    let reason = reason.trim_start_matches("PRESENTATION:").trim();
+    format!(
+        "\n\n### {}\n\n{}\n\n> 本图未以图形呈现（{}）；相关数据请以正文表格与文字说明为准。\n",
+        cell(title),
+        caption,
+        cell(reason)
+    )
 }
 
 pub fn render_module(content: &Value, claims: &[Value]) -> Result<(String, Vec<Value>)> {
@@ -489,12 +756,22 @@ pub fn render_module(content: &Value, claims: &[Value]) -> Result<(String, Vec<V
                     out.push_str(&table);
                     notices.push(json!({"chartIndex":index,"title":chart["title"],"action":"data_table","reason":error.to_string(),"blocking":false}));
                 }
-                Err(data_error) => errors.push(format!(
-                    "图表 {}（{}）：{}",
-                    index + 1,
-                    chart["title"].as_str().unwrap_or("未命名"),
-                    data_error
-                )),
+                Err(data_error) => {
+                    let message = data_error.to_string();
+                    if message.starts_with("PRESENTATION:") {
+                        // Display shape is not a data defect: keep a readable
+                        // notice instead of rejecting the whole submission.
+                        out.push_str(&chart_notice(chart, &message));
+                        notices.push(json!({"chartIndex":index,"title":chart["title"],"action":"notice","reason":message,"blocking":false}));
+                    } else {
+                        errors.push(format!(
+                            "图表 {}（{}）：{}",
+                            index + 1,
+                            chart["title"].as_str().unwrap_or("未命名"),
+                            message
+                        ));
+                    }
+                }
             },
         }
     }

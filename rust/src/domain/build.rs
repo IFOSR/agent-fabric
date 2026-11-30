@@ -743,12 +743,24 @@ pub fn compile(package: &mut ComposedPackage) {
         }
     }
     let delivery = package.delivery.get_or_insert_with(Default::default);
-    if plan.coverage != "full" {
-        delivery.decision_policy = None;
-    } else if let Some(policy) = &delivery.decision_policy {
-        if !knowledge.contains(&policy.knowledge_ref) {
-            fail("BUILD_DECISION_POLICY_UNBOUND", &policy.knowledge_ref,
-                "完整构建的决策方法必须绑定到保留模块，不能在执行阶段丢失依据".into());
+    // A module-scoped build still keeps a decision policy the package declares,
+    // as long as the retained modules carry its knowledge basis. A policy whose
+    // basis was excluded is dropped (module scope) or fails (full scope).
+    let decision_knowledge = delivery
+        .decision_policy
+        .as_ref()
+        .map(|policy| policy.knowledge_ref.clone());
+    if let Some(knowledge_ref) = decision_knowledge {
+        if !knowledge.contains(&knowledge_ref) {
+            if plan.coverage == "full" {
+                fail(
+                    "BUILD_DECISION_POLICY_UNBOUND",
+                    &knowledge_ref,
+                    "完整构建的决策方法必须绑定到保留模块，不能在执行阶段丢失依据".into(),
+                );
+            } else {
+                delivery.decision_policy = None;
+            }
         }
     }
     delivery.completion_target = "research".into();
@@ -782,6 +794,16 @@ pub fn compile(package: &mut ComposedPackage) {
             bind
         })
         .collect();
+    // Prune decision_policy.report_groups to retained section keys so a
+    // narrowed module-scoped build never leaves dangling section references.
+    if let Some(policy) = delivery.decision_policy.as_mut() {
+        let kept_keys: BTreeSet<String> =
+            delivery.sections.iter().map(|s| s.key.clone()).collect();
+        for group in &mut policy.report_groups {
+            group.sections.retain(|k| kept_keys.contains(k));
+        }
+        policy.report_groups.retain(|g| !g.sections.is_empty());
+    }
     package.issues.extend(warnings.iter().cloned());
     let mut build_issues = warnings.clone();
     build_issues.extend(errors.iter().cloned());
@@ -1156,6 +1178,9 @@ mod tests {
             .parent()
             .unwrap();
         let mut raw = super::super::load_package_dir(root, "credit-report").unwrap();
+        if let Some(plan) = raw.iter_mut().find_map(|package| package.build.as_mut()) {
+            plan.coverage = "full".into();
+        }
         for package in &mut raw {
             package.fixtures.clear();
         }
@@ -1169,6 +1194,9 @@ mod tests {
     fn full_build_cannot_waive_aggregate_coverage_with_allow_uncovered() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         let mut raw = super::super::load_package_dir(root, "credit-report").unwrap();
+        if let Some(plan) = raw.iter_mut().find_map(|package| package.build.as_mut()) {
+            plan.coverage = "full".into();
+        }
         for package in &mut raw {
             package.fixtures.retain(|f| f.case != "build-all-inputs-missing");
             for fixture in &mut package.fixtures {
@@ -1192,25 +1220,23 @@ mod tests {
             .iter_mut()
             .find_map(|package| package.build.as_mut())
             .unwrap();
-        let pending_issue = plan
-            .issues
-            .iter_mut()
-            .find(|issue| issue.id == "PV-TEST-PENDING-POLICIES")
-            .unwrap();
-        pending_issue
-            .asset_refs
-            .retain(|id| id != "K-RULE-PV-ALERT-CURTAIL" && id != "K-POL-PV-P01");
+        // Exercise the full-build adjudication gate directly: no adjudications
+        // means every retained pending asset must be reported.
+        plan.coverage = "full".into();
+        plan.allow_pending_assets = true;
+        plan.pending_asset_authorization = "test authorization".into();
+        plan.issues.clear();
         let composed = super::super::compose(&raw);
         let pending: Vec<_> = errors(&composed)
             .into_iter()
             .filter(|error| error.contains("BUILD_PENDING_ASSET_UNADJUDICATED"))
             .collect();
         assert!(
-            pending.iter().any(|error| error.contains("K-RULE-PV-ALERT-CURTAIL")),
+            pending.iter().any(|error| error.contains("K-RULE-FIN-EBITDA")),
             "{pending:?}"
         );
         assert!(
-            pending.iter().any(|error| error.contains("K-POL-PV-P01")),
+            pending.iter().any(|error| error.contains("K-RULE-FIN-INTEREST")),
             "{pending:?}"
         );
     }
@@ -1322,5 +1348,27 @@ mod tests {
             .iter()
             .any(|i| i.code == "BUILD_PENDING_ASSET_RETAINED" && i.severity == "warning"));
         assert_eq!(authorized.rules[0].status, "pending");
+    }
+
+    #[test]
+    fn real_credit_report_package_builds_seven_modules_and_thirteen_standards() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap();
+        let loaded = super::super::load_package_dir(root, "credit-report").unwrap();
+        let composed = super::super::compose(&loaded);
+        let errors: Vec<String> = errors(&composed);
+        assert!(errors.is_empty(), "credit-report build has errors: {errors:?}");
+        let report = composed.build_report.as_ref().expect("build report");
+        let ids: Vec<&str> = report.plan.modules.iter().map(|m| m.id.as_str()).collect();
+        assert_eq!(ids.len(), 7, "modules: {ids:?}");
+        let standards: std::collections::BTreeSet<&str> = report
+            .plan
+            .modules
+            .iter()
+            .flat_map(|m| m.standard_refs.iter().map(String::as_str))
+            .collect();
+        assert_eq!(standards.len(), 13, "standards: {standards:?}");
+        assert_eq!(composed.delivery.as_ref().map(|d| d.obligations.len()), Some(13));
     }
 }

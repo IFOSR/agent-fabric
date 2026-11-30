@@ -33,7 +33,6 @@ pub fn submission_draft(conn: &Connection, task_id: &str, execution_id: &str) ->
          SELECT tc.id AS toolCallId,tc.args,tc.error,tc.created_at AS createdAt
          FROM tool_calls tc JOIN lineage l ON l.id=tc.execution_id
          WHERE tc.task_id=?1 AND tc.tool_name='af.submit_result' AND tc.state='FAILED'
-           AND tc.error LIKE '%当前派发%'
          ORDER BY tc.created_at DESC,tc.rowid DESC LIMIT 1", params![task_id,execution_id])?)
 }
 

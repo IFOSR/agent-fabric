@@ -144,6 +144,10 @@ pub struct RuleVerdict {
     pub business_meaning: String,
     pub affects: Vec<String>,
     pub source_ref: String,
+    /// A marking-only assertion (e.g. source authority) records its evaluation
+    /// for provenance but never blocks a correct calculation.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub advisory: bool,
 }
 
 impl RuleVerdict {
@@ -165,12 +169,14 @@ impl RuleVerdict {
             business_meaning: rule.business_meaning.clone(),
             affects: rule.affects.clone(),
             source_ref: rule.source_ref.clone(),
+            advisory: false,
         }
     }
 
-    /// A calculation failure blocks the claim itself.
+    /// A calculation failure blocks the claim itself. Advisory (marking-only)
+    /// verdicts never block: source authority is recorded, not enforced.
     pub fn blocks_calculation(&self) -> bool {
-        self.verdict == "fail" && self.severity == "error" && self.category != "policy"
+        !self.advisory && self.verdict == "fail" && self.severity == "error" && self.category != "policy"
     }
 
     /// A policy hit never hides the fact; it only restricts the decision.
@@ -481,8 +487,11 @@ fn eval_assert(rule: &RuleDef, evidence: &EvidenceContext) -> RuleVerdict {
                 .iter()
                 .any(|a| authority_rank(a) >= authority_rank(min));
             verdict.verdict = if ok { "pass" } else { "fail" }.into();
+            // Source authority is provenance only: it is recorded and shown,
+            // but it never rejects a numerically correct finding.
+            verdict.advisory = true;
             verdict.detail = Some(format!(
-                "要求至少 1 条 {} 级来源，实际：{}",
+                "要求至少 1 条 {} 级来源，实际：{}；来源等级仅作标记，不阻断计算",
                 min,
                 if evidence.authorities.is_empty() {
                     "未知".to_string()
@@ -1090,6 +1099,26 @@ mod assert_tests {
         let verdict = evaluate_one(&rule, &FactSet::default(), &ctx);
         assert_eq!(verdict.verdict, "pass");
         assert!(verdict.detail.unwrap().contains("均具备原文定位"));
+    }
+
+    #[test]
+    fn authority_below_minimum_is_advisory_and_never_blocks() {
+        let mut rule = authority_rule();
+        rule.severity = "error".into();
+        rule.status = "confirmed".into();
+        let b_only = EvidenceContext {
+            authorities: vec!["B".into()],
+            all_have_locator: true,
+            count: 1,
+        };
+        let verdict = evaluate_one(&rule, &FactSet::default(), &b_only);
+        // The shortfall is still recorded for provenance...
+        assert_eq!(verdict.verdict, "fail");
+        assert!(verdict.advisory);
+        assert!(verdict.detail.as_deref().unwrap_or("").contains("仅作标记"));
+        // ...but it must not reject an otherwise valid calculation.
+        assert!(!verdict.blocks_calculation());
+        assert!(!verdict.blocks());
     }
 }
 

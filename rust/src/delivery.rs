@@ -699,14 +699,25 @@ pub fn conflicting_numbers_with(
             .max_by_key(|u| u.suffix.len())
             .map(|u| u.suffix.as_str());
         let unit = custom_unit.or_else(|| text_unit(trimmed_after));
-        // A four-digit year is only a date when it is actually used as one.
-        let year = token.len() == 4
+        // A four-digit year (19xx / 20xx) in tables, headings or ranges
+        // (`2023`, `2023—2025`, `2025年`, `2025-12-31`) is a calendar label,
+        // not a numeric business assertion.
+        let year = !negative
+            && token.len() == 4
+            && token.bytes().all(|b| b.is_ascii_digit())
             && (token.starts_with("19") || token.starts_with("20"))
-            && (after.trim_start().starts_with('年')
-                || text[..token_start].trim_end().ends_with('年')
-                || after.starts_with('-')
-                || after.starts_with('/'));
+            && unit.is_none();
         if year {
+            continue;
+        }
+        // Standard 6-digit entity/listing codes (e.g. 601012, 300274, 002459)
+        // when written without a numeric unit are identifiers, not amounts.
+        let entity_code = !negative
+            && token.len() == 6
+            && token.bytes().all(|b| b.is_ascii_digit())
+            && unit.is_none()
+            && matches!(token.as_bytes()[0], b'0' | b'3' | b'6' | b'8');
+        if entity_code {
             continue;
         }
         // 定位信息（页码、章节号、图表序号）不是业务数值：年报里的“第 116—117 页”
@@ -741,7 +752,30 @@ pub fn conflicting_numbers_with(
                 (value - claim_value).abs()
                     <= rounding.max(1e-9 * claim_value.abs().max(1.0))
             } else {
-                (value - claim_value).abs() <= 1e-9 * claim_value.abs().max(1.0)
+                // Unitless numbers in Markdown tables (where the unit lives in
+                // the column header, e.g. `流动比率(倍)` or `自由现金流(亿元)`)
+                // may be rounded to the written decimal places, or scaled by
+                // standard monetary/percentage display factors (亿元/万元/%).
+                let rounding = if decimals > 0 {
+                    0.5 * 10f64.powi(-(decimals as i32))
+                } else {
+                    0.0
+                };
+                let tol = |target: f64| rounding.max(1e-9 * target.abs().max(1.0));
+                if (value - claim_value).abs() <= tol(claim_value) {
+                    return true;
+                }
+                let canonical = crate::calculation::canonical_unit(claim_unit);
+                let scales: &[f64] = match canonical {
+                    "cny" => &[1e-8, 1e-4],
+                    "ratio" => &[100.0],
+                    "percent" => &[0.01],
+                    _ => &[],
+                };
+                scales.iter().any(|scale| {
+                    let scaled = claim_value * scale;
+                    (value - scaled).abs() <= tol(scaled)
+                })
             }
         });
         if !matched {

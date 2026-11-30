@@ -4318,11 +4318,13 @@ __export(typebox_exports, {
 var INTERNAL_URL = process.env.AF_INTERNAL_URL ?? "http://127.0.0.1:8901/internal";
 var TOKEN = process.env.AF_EXECUTION_TOKEN ?? "";
 var ALLOWED = (process.env.AF_ALLOWED_TOOLS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+var ROLE = process.env.AF_ROLE ?? "";
+var IS_REWORK = process.env.AF_IS_REWORK === "1";
 var TARGET_OUTPUT_TOKENS = Number(process.env.AF_TARGET_OUTPUT_TOKENS ?? 0) || 8192;
 var MIN_OUTPUT_TOKENS = Number(process.env.AF_MIN_OUTPUT_TOKENS ?? 0) || 2048;
 var CONTEXT_WINDOW = Number(process.env.AF_CONTEXT_WINDOW ?? 0) || 0;
 var SAFETY_MARGIN_TOKENS = Number(process.env.AF_SAFETY_MARGIN_TOKENS ?? 0) || 4096;
-var KEEP_RECENT_TOKENS = Number(process.env.AF_KEEP_RECENT_TOKENS ?? 0) || 2e4;
+var KEEP_RECENT_TOKENS = Number(process.env.AF_KEEP_RECENT_TOKENS ?? 0) || 4e3;
 function postJson(path, body, timeoutMs = 2 * 60 * 60 * 1e3) {
   const url = new URL(`${INTERNAL_URL}${path}`);
   const payload = Buffer.from(JSON.stringify(body ?? {}), "utf8");
@@ -4447,19 +4449,27 @@ var ClaimSchema = typebox_exports.Object({
   value: typebox_exports.Number(),
   unit: typebox_exports.Optional(typebox_exports.String()),
   entity: typebox_exports.Optional(typebox_exports.String()),
-  period: typebox_exports.Optional(typebox_exports.String({ description: "\u5206\u6790\u671F\u95F4\uFF1Bv2 \u516C\u5F0F\u540C\u65F6\u8981\u6C42 sourcePeriod \u6307\u660E\u4E8B\u5B9E\u5B9E\u9645\u671F\u95F4" })),
-  sourcePeriod: typebox_exports.Optional(typebox_exports.String({ description: "\u771F\u5B9E\u6765\u6E90\u671F\u95F4\uFF0CYYYY / YYYY-H1 / YYYY-Q1\uFF1B\u671F\u521D\u4F59\u989D\u4E3A\u5BF9\u5E94\u671F\u521D\u65E5\u671F YYYY-MM-DD\uFF0C\u4E0D\u5F97\u6539\u5199\u6210\u5206\u6790\u671F\u95F4" })),
-  unitEvidence: typebox_exports.Optional(typebox_exports.Object({ evidenceId: typebox_exports.String(), quote: typebox_exports.Optional(typebox_exports.String()) }, { description: "\u6570\u503C\u884C\u672A\u5E26\u5355\u4F4D\u65F6\uFF0C\u5F15\u7528\u540C\u4E00\u539F\u6587\u5FEB\u7167\u7684\u8868\u5934 evidenceId\uFF0C\u670D\u52A1\u7AEF\u8BFB\u53D6\u5B8C\u6574\u539F\u6587\u6821\u9A8C\u500D\u7387\uFF1B\u53EF\u7701\u7565 quote\uFF0C\u82E5\u63D0\u4F9B\u5FC5\u987B\u662F\u8BE5\u8BC1\u636E\u7684\u771F\u5B9E\u8FDE\u7EED\u6458\u5F55\uFF0C\u4E0D\u80FD\u6539\u5199\u5355\u4F4D" })),
+  period: typebox_exports.Optional(typebox_exports.String()),
+  sourcePeriod: typebox_exports.Optional(typebox_exports.String({ description: "\u771F\u5B9E\u671F\u95F4 YYYY/YYYY-H1/YYYY-Q1 \u6216\u671F\u521D YYYY-MM-DD" })),
+  unitEvidence: typebox_exports.Optional(typebox_exports.Object({ evidenceId: typebox_exports.String(), quote: typebox_exports.Optional(typebox_exports.String()) }, { description: "\u540C\u884C\u65E0\u5355\u4F4D\u65F6\u5F15\u7528\u540C\u5FEB\u7167\u8868\u5934 evidenceId" })),
   scope: typebox_exports.Optional(typebox_exports.String()),
   evidenceId: typebox_exports.String(),
   quote: typebox_exports.Optional(typebox_exports.String())
 });
-var CalculationClaimSchema = typebox_exports.Object({
-  ...ClaimSchema.properties,
-  unit: typebox_exports.String(),
-  entity: typebox_exports.String(),
-  period: typebox_exports.String({ description: "\u5206\u6790\u671F\u95F4\uFF1Bv2 \u516C\u5F0F\u8FD8\u987B\u63D0\u4F9B sourcePeriod \u6307\u660E\u4E8B\u5B9E\u5B9E\u9645\u671F\u95F4" }),
-  scope: typebox_exports.String({ description: "\u771F\u5B9E\u7EDF\u8BA1\u53E3\u5F84\uFF1B\u5206\u90E8\u6570\u636E\u4F7F\u7528 \u5206\u90E8:\u5B9E\u9645\u5206\u90E8\u540D\u79F0" })
+var CalcInputSchema = typebox_exports.Object({
+  findingId: typebox_exports.Optional(typebox_exports.String()),
+  metric: typebox_exports.String(),
+  value: typebox_exports.Optional(typebox_exports.Number()),
+  unit: typebox_exports.Optional(typebox_exports.String()),
+  entity: typebox_exports.Optional(typebox_exports.String()),
+  period: typebox_exports.Optional(typebox_exports.String()),
+  sourcePeriod: typebox_exports.Optional(typebox_exports.String()),
+  scope: typebox_exports.Optional(typebox_exports.String()),
+  evidenceId: typebox_exports.Optional(typebox_exports.String()),
+  quote: typebox_exports.Optional(typebox_exports.String()),
+  unitEvidence: typebox_exports.Optional(typebox_exports.Object({ evidenceId: typebox_exports.String(), quote: typebox_exports.Optional(typebox_exports.String()) })),
+  assumption: typebox_exports.Optional(typebox_exports.Object({ rationale: typebox_exports.String(), limitations: typebox_exports.String() })),
+  parameter: typebox_exports.Optional(typebox_exports.Object({ choice: typebox_exports.String(), rationale: typebox_exports.String() }))
 });
 var Loosely = typebox_exports.Object({}, { additionalProperties: true });
 function afExtension(pi) {
@@ -4530,16 +4540,17 @@ function afExtension(pi) {
     }
     return void 0;
   });
-  pi.on("session_before_compact", async (event) => {
+  pi.on("session_before_compact", async (event, ctx) => {
     const info = compactionInfo(event);
     await observe("/compaction/begin", info);
     try {
       const summary = await afSummary(info);
       if (summary) {
+        const cjkCut = firstKeptEntryId(ctx, KEEP_RECENT_TOKENS);
         return {
           compaction: {
             summary,
-            firstKeptEntryId: event?.preparation?.firstKeptEntryId,
+            firstKeptEntryId: cjkCut ?? event?.preparation?.firstKeptEntryId,
             tokensBefore: event?.preparation?.tokensBefore
           }
         };
@@ -4635,7 +4646,7 @@ function afExtension(pi) {
       async execute(toolCallId, params) {
         if (ALLOWED.length > 0 && !ALLOWED.includes(name)) throw new Error(`tool ${name} is not enabled`);
         try {
-          const args = name === "af_plan" ? { ...params, workProtocol: "scoped-v1" } : params ?? {};
+          const args = params ?? {};
           const response = await postJson(`/tools/${callName}`, { toolCallId, args });
           return result(response.result);
         } catch (error) {
@@ -4647,43 +4658,41 @@ function afExtension(pi) {
       }
     });
   };
-  define("af_plan", "\u4E3B Agent \u6309\u7528\u6237\u95EE\u9898\u62C6\u89E3\u5DE5\u4F5C\uFF0C\u4E0D\u6309\u5B8C\u6574\u9886\u57DF\u6A21\u677F\u6269\u5C55\u8303\u56F4\u3002\u5C40\u90E8\u95EE\u7B54\u7528 focused \u4E0E\u95EE\u9898\u4E13\u5C5E standards\uFF0C\u901A\u5E38\u4E0D\u586B moduleId\uFF1B\u4ECD\u4F7F\u7528\u76F8\u5173\u9886\u57DF\u77E5\u8BC6\u3001\u516C\u5F0F\u548C\u8BC1\u636E\u6821\u9A8C\u3002\u4EC5\u7528\u6237\u8981\u6C42\u5B8C\u6574\u6A21\u5757\u8BC4\u4EF7\u65F6\u624D\u7528 moduleId \u5F15\u5165\u6574\u5957\u6807\u51C6\u3002\u4E0D\u80FD\u4E3A\u4EA4\u4ED8\u5F62\u5F0F\u9519\u8BEF\u6269\u5C55\u4EFB\u52A1\uFF0C\u4E5F\u4E0D\u80FD\u4E3A\u5C40\u90E8\u4FEE\u8BA2\u91CD\u89C4\u5212\u5DF2\u9A8C\u6536\u8282\u70B9\u3002\u5C40\u90E8\u9700\u6C42\u53D8\u66F4\u540E\u53EF\u53EA\u63D0\u4EA4\u53D7\u5F71\u54CD\u8282\u70B9\u7684\u5B9A\u4E49\uFF08\u6216\u5BF9\u672A\u53D7\u5F71\u54CD\u8282\u70B9\u8BBE keepExisting=true\uFF09\uFF0C\u670D\u52A1\u7AEF\u81EA\u52A8\u4FDD\u7559\u672A\u53D7\u5F71\u54CD\u8282\u70B9\u7684\u5951\u7EA6\u4E0E\u5B8C\u6210\u72B6\u6001\u3002\u6BCF\u4E2A\u8282\u70B9\u59D4\u6D3E\u4E13\u4E1A\u6216\u515C\u5E95\u89D2\u8272\uFF0C\u4E3B Agent \u9A8C\u6536\u3002", typebox_exports.Object({
-    deliveryScope: typebox_exports.Optional(typebox_exports.Union([typebox_exports.Literal("full"), typebox_exports.Literal("focused")], { description: "\u9ED8\u8BA4 full\uFF1A\u5B8C\u6574\u6784\u5EFA\u7684\u6A21\u5757\u5168\u90E8\u843D\u5B9E\uFF1B\u5C40\u90E8\u95EE\u7B54/\u8BA1\u7B97\u9009\u62E9 focused\uFF0C\u4E0D\u80FD\u636E\u6B64\u7F29\u51CF\u5DF2\u627F\u8BFA\u62A5\u544A" })),
-    scopeReason: typebox_exports.Optional(typebox_exports.String({ description: "focused \u5FC5\u586B\uFF1A\u672C\u6B21\u7528\u6237\u76EE\u6807\u53CA\u9650\u5B9A\u8303\u56F4\uFF0C\u5199\u5165\u4EFB\u52A1\u5951\u7EA6" })),
+  define("af_plan", "\u6309\u7528\u6237\u771F\u5B9E\u9700\u6C42\u62C6\u89E3\u5B50\u4EFB\u52A1\u8282\u70B9\u5E76\u5339\u914D\u4E13\u4E1A Agent\u3002moduleId \u4E3A\u53EF\u9009\u7684\u9886\u57DF\u6807\u51C6\u5FEB\u6377\u9884\u8BBE\uFF08\u6070\u597D\u5BF9\u53E3\u65F6\u9009\u7528\uFF0C\u4E0D\u5BF9\u53E3\u65F6\u4E0D\u586B\u5E76\u81EA\u5B9A\u4E49 scope \u4E0E standards\uFF09\uFF1B\u5C40\u90E8\u9700\u6C42\u53D8\u66F4\u53EF\u7528 keepExisting=true \u4FDD\u7559\u672A\u53D7\u5F71\u54CD\u8282\u70B9\u3002", typebox_exports.Object({
     nodes: typebox_exports.Array(typebox_exports.Object({
       nodeId: typebox_exports.String(),
-      keepExisting: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u5C40\u90E8\u9700\u6C42\u53D8\u66F4\u540E\u4FDD\u7559\u8BE5\u672A\u53D7\u5F71\u54CD\u8282\u70B9\u7684\u73B0\u6709\u5951\u7EA6\u4E0E\u5B8C\u6210\u72B6\u6001\uFF1B\u8BBE\u4E3A true \u65F6\u65E0\u9700\u91CD\u590D\u586B\u5199\u5176\u4ED6\u5B57\u6BB5" })),
+      keepExisting: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u4FDD\u7559\u8BE5\u8282\u70B9\u539F\u5951\u7EA6\u4E0E\u5B8C\u6210\u72B6\u6001" })),
       title: typebox_exports.Optional(typebox_exports.String()),
       assignee: typebox_exports.Optional(typebox_exports.String()),
       deps: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
-      moduleId: typebox_exports.Optional(typebox_exports.String({ description: "\u5F53\u524D\u6709\u6548\u6784\u5EFA\u4E2D\u7684\u6A21\u5757\uFF1B\u81EA\u52A8\u7ED1\u5B9A\u8BE5\u6A21\u5757\u7684\u51BB\u7ED3\u6807\u51C6\u5E76\u6821\u9A8C\u5141\u8BB8\u89D2\u8272" })),
+      moduleId: typebox_exports.Optional(typebox_exports.String({ description: "\u53EF\u9009\uFF1A\u5F15\u7528\u51BB\u7ED3\u9886\u57DF\u6807\u51C6\u9884\u8BBE\uFF1B\u975E\u9884\u8BBE\u4EFB\u52A1\u4E0D\u586B" })),
       mode: typebox_exports.Optional(typebox_exports.Literal("delegate")),
-      decisionReason: typebox_exports.Optional(typebox_exports.String({ minLength: 1, description: "\u4E3A\u4F55\u7531\u8BE5\u8D1F\u8D23\u4EBA\u627F\u62C5\uFF1A\u89D2\u8272\u804C\u8D23\u4E0E\u9002\u7528\u65F6\u673A\u3001\u6743\u9650\u3001\u4F9D\u8D56\uFF1B\u4E0D\u8981\u53EA\u5199\u201C\u4EFB\u52A1\u590D\u6742\u201D" })),
-      ownerBasis: typebox_exports.Optional(typebox_exports.Literal("specialist", { description: "\u4E13\u4E1A\u6216\u515C\u5E95\u89D2\u8272\u6267\u884C\uFF0C\u4E3B Agent \u9A8C\u6536" })),
+      decisionReason: typebox_exports.Optional(typebox_exports.String({ minLength: 1 })),
+      ownerBasis: typebox_exports.Optional(typebox_exports.Literal("specialist")),
       candidateRoles: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
-        role: typebox_exports.String({ description: "\u573A\u666F\u4E2D\u5DF2\u542F\u7528\u7684\u4E13\u4E1A\u89D2\u8272 ID" }),
-        fit: typebox_exports.Optional(typebox_exports.String({ description: "fit|partial|none\uFF1A\u4E0E\u672C\u6B21\u4EFB\u52A1\u7684\u804C\u80FD\u5339\u914D\u7A0B\u5EA6" })),
-        note: typebox_exports.Optional(typebox_exports.String({ description: "\u9009\u62E9\u6216\u6392\u9664\u4F9D\u636E\uFF1B\u515C\u5E95\u9009\u62E9\u987B\u8BF4\u660E\u4E13\u5C5E\u89D2\u8272\u4E3A\u4F55\u4E0D\u5339\u914D" }))
-      }), { description: "\u5019\u9009\u4E13\u4E1A\u89D2\u8272\u4E0E\u9009\u62E9\u4F9D\u636E\uFF1B\u65E0\u5339\u914D\u6A21\u5757\u7684\u515C\u5E95\u59D4\u6D3E\u5FC5\u586B" })),
-      scope: typebox_exports.Optional(typebox_exports.String({ description: "\u505A\u4EC0\u4E48\uFF1A\u8303\u56F4\u3001\u5FC5\u7B54\u95EE\u9898\u4E0E\u4EA4\u4ED8\u5185\u5BB9" })),
-      inputs: typebox_exports.Optional(typebox_exports.Record(typebox_exports.String(), typebox_exports.Any(), { description: "\u7528\u4EC0\u4E48\u8F93\u5165\uFF1A\u6750\u6599\u8303\u56F4\u3001\u4E3B\u4F53\u3001\u671F\u95F4\u3001\u53E3\u5F84\u4E0E\u5171\u4EAB\u6570\u636E" })),
-      expectedOutput: typebox_exports.Optional(typebox_exports.String({ description: "\u7ED3\u679C\u5F62\u5F0F\u4E0E\u4EA4\u4ED8\u4F4D\u7F6E\uFF1B\u4EC5\u6587\u6863\u4EFB\u52A1\u8981\u6C42\u7AE0\u8282" })),
-      deliveryRequired: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u5F53\u524D\u4EA4\u4ED8\u662F\u5426\u5FC5\u987B\u91C7\u7528\u8BE5\u8282\u70B9\u7ED3\u679C\uFF1B\u9ED8\u8BA4 true\uFF0C\u7B54\u6848\u3001\u8BA1\u7B97\u548C\u6587\u6863\u5747\u9002\u7528\u3002focused \u95EE\u7B54\u7684\u4E13\u4E1A\u7ED3\u679C\u4FDD\u6301 true\uFF1B\u4EC5\u4E0D\u627F\u62C5\u7528\u6237\u9A8C\u6536\u76EE\u6807\u7684\u5185\u90E8\u534F\u8C03\u6B65\u9AA4\u53EF false" })),
+        role: typebox_exports.String(),
+        fit: typebox_exports.Optional(typebox_exports.String({ description: "fit|partial|none" })),
+        note: typebox_exports.Optional(typebox_exports.String())
+      }))),
+      scope: typebox_exports.Optional(typebox_exports.String()),
+      inputs: typebox_exports.Optional(typebox_exports.Record(typebox_exports.String(), typebox_exports.Any())),
+      expectedOutput: typebox_exports.Optional(typebox_exports.String()),
+      deliveryRequired: typebox_exports.Optional(typebox_exports.Boolean()),
       standards: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
-        id: typebox_exports.String({ description: "\u4E0D\u5F97\u4F7F\u7528\u5F53\u524D\u51BB\u7ED3\u9886\u57DF\u7684\u5DF2\u6709\u6807\u51C6 ID\uFF1B\u9886\u57DF\u6807\u51C6\u53EA\u80FD\u901A\u8FC7 moduleId \u5F15\u7528" }),
+        id: typebox_exports.String(),
         requirement: typebox_exports.String(),
         detail: typebox_exports.Optional(typebox_exports.String()),
-        required: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u9ED8\u8BA4\u5FC5\u9700\uFF1B\u4E0D\u80FD\u628A\u5DF2\u51BB\u7ED3\u7684\u9886\u57DF\u6807\u51C6\u6539\u6210\u53EF\u9009" })),
+        required: typebox_exports.Optional(typebox_exports.Boolean()),
         source: typebox_exports.Optional(typebox_exports.String()),
-        metrics: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String(), { description: "\u4EC5\u81EA\u5B9A\u4E49\u6807\u51C6\u7684\u53EF\u9009\u6307\u6807\uFF1B\u9886\u57DF\u6307\u6807\u7531\u6A21\u5757\u6807\u51C6\u5E26\u5165\uFF0C\u4E0D\u80FD\u501F\u6B64\u5192\u7528" })),
+        metrics: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
         minPeriods: typebox_exports.Optional(typebox_exports.Integer({ minimum: 1 }))
-      }), { description: "\u672C\u6B21\u7528\u6237\u8981\u6C42\u5F62\u6210\u7684\u53EF\u9A8C\u6536\u6761\u4EF6\uFF1B\u8F93\u5165\u4E3B\u4F53/\u671F\u95F4/\u53E3\u5F84\u53D8\u5316\u4F1A\u5F62\u6210\u65B0\u7684\u5951\u7EA6\u7248\u672C" }))
+      })))
     }))
   }));
-  define("af_plan_update", "\u66F4\u65B0\u8BA1\u5212\u8282\u70B9\u72B6\u6001\u3002updates:[{nodeId,status,note?}]", typebox_exports.Object({
+  define("af_plan_update", "\u66F4\u65B0\u8BA1\u5212\u8282\u70B9\u72B6\u6001\u3002", typebox_exports.Object({
     updates: typebox_exports.Array(typebox_exports.Object({ nodeId: typebox_exports.String(), status: typebox_exports.String(), note: typebox_exports.Optional(typebox_exports.String()) }))
   }));
-  define("af_delegate", "\u59D4\u6D3E\u4E13\u4E1A\u5B50 Agent\uFF0C\u7ACB\u5373\u8FD4\u56DE executionId\u3002\u5FC5\u987B\u5DF2\u6709 af_plan \u58F0\u660E\u7684\u8282\u70B9\u5951\u7EA6\uFF08\u8303\u56F4/\u4F9D\u636E/\u8F93\u5165/\u4F9D\u8D56/\u6807\u51C6\uFF09\uFF0C\u6807\u51C6\u7248\u672C\u968F\u4EFB\u52A1\u4E0B\u53D1\uFF1B\u7F3A\u5C11\u6807\u51C6\u6216\u89D2\u8272\u4E0D\u7B26\u4F1A\u88AB\u62D2\u7EDD\u3002acceptance/expectedOutput \u4EC5\u4E3A\u517C\u5BB9\u5B57\u6BB5\uFF0C\u4E0D\u80FD\u66FF\u4EE3\u8BA1\u5212\u4E2D\u7684\u6807\u51C6\u3002", typebox_exports.Object({
+  define("af_delegate", "\u6309\u5DF2\u89C4\u5212\u5951\u7EA6\u59D4\u6D3E\u4E13\u4E1A\u5B50 Agent\uFF0C\u8FD4\u56DE executionId\u3002", typebox_exports.Object({
     role: typebox_exports.String(),
     nodeId: typebox_exports.String(),
     goal: typebox_exports.String(),
@@ -4697,72 +4706,88 @@ function afExtension(pi) {
     issue: typebox_exports.String(),
     expectedChange: typebox_exports.String(),
     keep: typebox_exports.Optional(typebox_exports.String()),
-    editTargets: typebox_exports.Array(typebox_exports.Object({
-      path: typebox_exports.String({ description: "content \u5185\u5177\u4F53 JSON Pointer\uFF1B\u8868\u683C\u4E0B\u6807\u4ECE 0 \u5F00\u59CB\uFF0C\u5FC5\u987B\u6838\u5BF9\u5B9E\u9645\u884C\u5217" }),
-      quote: typebox_exports.Optional(typebox_exports.String({ description: "\u5B57\u7B26\u4E32\u4E2D\u552F\u4E00\u7684\u5B8C\u6574\u5F85\u66FF\u6362\u7247\u6BB5" })),
-      before: typebox_exports.Optional(typebox_exports.Any({ description: "\u539F\u503C\uFF1B\u5220\u9664\u6761\u76EE\u63D0\u4F9B\u5B8C\u6574\u539F\u503C\uFF0C\u6574\u884C\u66FF\u6362\u63D0\u4F9B\u539F\u884C\u6570\u7EC4" })),
-      rowLabel: typebox_exports.Optional(typebox_exports.Any({ description: "\u8868\u683C\u5355\u5143\u683C\u5FC5\u586B\uFF1A\u8BE5\u884C\u6807\u7B7E\u5B9E\u9645\u503C\uFF1B\u9ED8\u8BA4\u7B2C\u4E00\u5217\uFF0C\u7528 rowLabelColumn \u53EF\u9009\u62E9\u6307\u6807\u540D\u79F0\u5217\uFF0C\u907F\u514D\u76F8\u540C\u539F\u503C\u5BFC\u81F4\u5B9A\u4F4D\u9519\u884C" })),
-      rowLabelColumn: typebox_exports.Optional(typebox_exports.Integer({ minimum: 0, description: "\u884C\u6807\u7B7E\u6240\u5728\u5217\uFF0C\u4ECE 0 \u5F00\u59CB\uFF0C\u9ED8\u8BA4 0" })),
-      columnLabel: typebox_exports.Optional(typebox_exports.Any({ description: "\u8868\u683C\u5355\u5143\u683C\u5FC5\u586B\uFF1A\u8BE5\u5217\u5B9E\u9645\u8868\u5934" })),
+    editTargets: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
+      path: typebox_exports.String({ description: "JSON Pointer\uFF08\u8868\u683C\u884C\u5217\u4ECE0\u8D77\uFF09" }),
+      quote: typebox_exports.Optional(typebox_exports.String({ description: "\u5F85\u66FF\u6362\u552F\u4E00\u539F\u6587" })),
+      before: typebox_exports.Optional(typebox_exports.Any({ description: "\u539F\u5355\u5143\u683C/\u884C/\u5F85\u5220\u503C" })),
+      rowLabel: typebox_exports.Optional(typebox_exports.Any({ description: "\u8868\u683C\u5FC5\u586B\uFF1A\u884C\u6807\u7B7E\u503C" })),
+      rowLabelColumn: typebox_exports.Optional(typebox_exports.Integer({ minimum: 0 })),
+      columnLabel: typebox_exports.Optional(typebox_exports.Any({ description: "\u8868\u683C\u5FC5\u586B\uFF1A\u5217\u8868\u5934" })),
       append: typebox_exports.Optional(typebox_exports.Boolean()),
-      remove: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u5220\u9664\u8BE5\u5BF9\u8C61\u5C5E\u6027\u6216\u6570\u7EC4\u5143\u7D20\uFF1B\u4E0D\u4E0E quote/append \u6DF7\u7528" }))
-    })),
+      remove: typebox_exports.Optional(typebox_exports.Boolean())
+    }))),
     checks: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
       path: typebox_exports.String(),
       kind: typebox_exports.Union([typebox_exports.Literal("equals"), typebox_exports.Literal("contains"), typebox_exports.Literal("notContains"), typebox_exports.Literal("absent")]),
       value: typebox_exports.Optional(typebox_exports.Any())
-    }), { description: "\u5408\u5E76\u540E\u7684\u53EF\u9A8C\u8BC1\u5B8C\u6210\u6761\u4EF6\u3002\u68C0\u67E5\u65E7\u8BF4\u6CD5\u6B8B\u7559\u3001\u503C/\u72B6\u6001\u4E00\u81F4\u6216\u5C5E\u6027\u5220\u9664\uFF1B\u4E1A\u52A1\u6B63\u786E\u6027\u4ECD\u7531\u4E3B Agent \u5BA1\u6838" }))
+    })))
   });
-  define("af_update_assignment", "\u7ED9\u672C\u4EFB\u52A1\u4E13\u4E1A\u6267\u884C\u8865\u5145\u8981\u6C42\u6216\u7B54\u590D\u5185\u90E8\u534F\u8C03\u8BF7\u6C42\uFF1B\u56DE\u590D\u65F6\u643A requestId\uFF0C\u5185\u5BB9\u4EE5 note \u4FDD\u5B58\u3002\u6F0F\u6388\u6743\u4F4D\u7F6E\u7528 revisionScope \u5728\u540C\u4E00\u8F6E\u8FFD\u52A0\uFF0C\u907F\u514D\u91CD\u4EA4\u548C\u91CD\u6D3E\uFF1B\u9700\u8BFB\u53D6\u6700\u65B0 review.id \u4E0E scopeDigest\u3002", typebox_exports.Object({
+  define("af_update_assignment", "\u5411\u5B50\u6267\u884C\u8865\u5145\u8981\u6C42\u3001\u7B54\u590D\u534F\u8C03\uFF08\u5E26 requestId\uFF09\uFF0C\u6216\u7528 revisionScope \u8FFD\u52A0\u540C\u8F6E\u9000\u56DE\u8303\u56F4\u3002", typebox_exports.Object({
     executionId: typebox_exports.String(),
     requestId: typebox_exports.Optional(typebox_exports.String()),
     goal: typebox_exports.Optional(typebox_exports.String()),
     note: typebox_exports.Optional(typebox_exports.String()),
     revisionScope: typebox_exports.Optional(typebox_exports.Object({ baseResultId: typebox_exports.String(), candidateDigest: typebox_exports.String(), reviewId: typebox_exports.String(), scopeDigest: typebox_exports.String(), items: typebox_exports.Array(RevisionItem) }))
   }));
-  define("af_recover_execution", "\u6062\u590D\u672C\u4EFB\u52A1\u5931\u8D25/\u505C\u6B62/\u72B6\u6001\u4E0D\u660E\u7684\u4E13\u4E1A\u6267\u884C\uFF0C\u6CBF\u7528\u539F\u89D2\u8272\u548C\u5951\u7EA6\u3002decision=retry|restart|resume\uFF1B\u5F85\u5BA1\u987B\u5148\u5BA1\u6838\uFF0C\u4E0D\u80FD\u63A5\u7BA1\u6216\u53D6\u6D88\u7528\u6237\u95EE\u9898\u3002", typebox_exports.Object({
+  define("af_recover_execution", "\u6062\u590D\u5F02\u5E38/\u505C\u6B62\u7684\u4E13\u4E1A\u6267\u884C\u3002decision=retry|restart|resume\u3002", typebox_exports.Object({
     executionId: typebox_exports.String(),
     decision: typebox_exports.String(),
     note: typebox_exports.Optional(typebox_exports.String())
   }));
-  define("af_context_read", "\u8BFB\u53D6\u4EFB\u52A1\u4E0A\u4E0B\u6587\u3002\u9ED8\u8BA4\u8FD4\u56DE\u7D22\u5F15\uFF08\u4E8B\u5B9E\u3001\u8BA1\u5212\u3001\u6750\u6599\u3001\u5B50\u7ED3\u679C\u3001\u7ED3\u8BBA+\u6307\u6807\u53D6\u503C+\u5224\u5B9A\u8BA1\u6570\uFF09\uFF0C\u7D22\u5F15\u6309\u9700\u5206\u9875\uFF1B\u8D85\u5927\u5355\u9879\u7ED3\u679C\u8FD4\u56DE contentPage \u548C read\uFF0C\u6309 read \u53C2\u6570\u7EED\u8BFB\uFF0C\u62FC\u63A5 content \u540E\u5F97\u5230\u5B8C\u6574 JSON\uFF0CcontentDigest \u9632\u6B62\u8DE8\u7248\u672C\u62FC\u63A5\uFF0C\u4E0D\u8981\u91CD\u590D\u8BA1\u7B97\u3002section=report_validation \u6309 diagnosticsSeq \u8BFB\u53D6\u4E0D\u53EF\u53D8\u5B8C\u6574\u9884\u68C0\u8BCA\u65AD\uFF0CreportSection \u6309\u7AE0\u8FC7\u6EE4\uFF0Coffset/limit \u6309\u6761\u5206\u9875\uFF1BdetailPaged \u9879\u4EE5 issueIndex \u52A0 offset/limit \u6309\u5B57\u7B26\u8BFB\u53D6\uFF0C\u7FFB\u9875\u65E0\u9700\u91CD\u65B0\u9884\u68C0\uFF1Bsection=assignment \u8BFB\u53D6\u672C\u8282\u70B9\u59D4\u6D3E\u76EE\u6807\u3001\u8865\u5145\u7EA0\u6B63\u4E0E\u6700\u65B0\u5408\u5E76\u540E\u7684 rework\uFF08\u542B reviewId\u3001scopeDigest \u4E0E\u5B8C\u6574 editTargets\uFF09\uFF1Bsection=published_report \u8BFB\u53D6\u6700\u65B0\u5DF2\u53D1\u5E03\u62A5\u544A\u4EE5\u590D\u7528\u4FEE\u8BA2\uFF1Bsection=report_drafts \u8BFB\u53D6\u8349\u7A3F\u7D22\u5F15\uFF0CreportSection \u6307\u5B9A\u7AE0\u8282\u3001offset/limit \u6309\u5B57\u7B26\u5206\u9875\uFF1Bsection=obligations \u8BFB\u53D6\u4EFB\u52A1\u51BB\u7ED3\u7684\u4E1A\u52A1\u5C65\u7EA6\u6E05\u5355\uFF0CreportSection \u6309\u7AE0\u8FC7\u6EE4\u540E\u6309 offset/limit \u5206\u9875\uFF1Bsection=findings|results|materials|facts|plan \u5355\u72EC\u7FFB\u9875\uFF08offset/limit\uFF0C\u53EF\u6309 role \u8FC7\u6EE4\uFF09\uFF1BfindingId/key \u8BFB\u5355\u6761\u7ED3\u8BBA\u8BE6\u60C5\uFF1BclaimSelector=metric@period#scope!findingId \u53EF\u6309\u5DF2\u7ED1\u5B9A finding \u7CBE\u786E\u9009\u62E9\uFF0C\u7701\u7565 findingId \u65F6\u4FDD\u7559\u4E3B\u4F53/\u53E3\u5F84\u51B2\u7A81\uFF1BinputPath=[\u516C\u5F0F\u53D8\u91CF,...] \u6309\u5C42\u5C55\u5F00\u539F\u59CB\u8BA1\u7B97\u94FE\uFF1BresultId \u8BFB\u5B50\u7ED3\u679C\u8BE6\u60C5\uFF08\u9ED8\u8BA4\u7CBE\u7B80\u7701\u7565\u5197\u957F frozen\uFF0C\u53EF\u901A\u8FC7 view=review|content|semantic_review|frozen \u5B9A\u5411\u8BFB\u53D6\uFF09\u3002", typebox_exports.Object({
-    section: typebox_exports.Optional(typebox_exports.String()),
+  const contextReadParams = ROLE === "main" ? typebox_exports.Object({
+    section: typebox_exports.Optional(typebox_exports.String({ description: "overview|assignment|plan|findings|results|materials|facts|obligations|coordination|report_validation|report_drafts|published_report" })),
     view: typebox_exports.Optional(typebox_exports.Union([typebox_exports.Literal("default"), typebox_exports.Literal("review"), typebox_exports.Literal("content"), typebox_exports.Literal("semantic_review"), typebox_exports.Literal("frozen")])),
     reportSection: typebox_exports.Optional(typebox_exports.String()),
-    textSearch: typebox_exports.Optional(typebox_exports.String({ minLength: 1, description: "\u4EC5 section=report_drafts\uFF1A\u53EA\u8BFB\u641C\u7D22\u8349\u7A3F\u6B63\u6587\u7684\u7CBE\u786E\u539F\u6587\uFF0C\u53EF\u6309 reportSection \u8FC7\u6EE4\uFF1B\u8FD4\u56DE\u547D\u4E2D\u6B21\u6570\u3001\u884C\u53F7\u548C\u4E0A\u4E0B\u6587\uFF0Coffset/limit \u6309\u547D\u4E2D\u6761\u76EE\u5206\u9875\u3002\u68C0\u67E5\u65E7\u9519\u8BEF\u662F\u5426\u6B8B\u7559\u7528\u6B64\u5B57\u6BB5\uFF0C\u4E0D\u8981\u7528 bodyEdits \u6216\u66FF\u6362\u4E3A X \u8BD5\u63A2\u3002" })),
+    textSearch: typebox_exports.Optional(typebox_exports.String({ minLength: 1 })),
     diagnosticsSeq: typebox_exports.Optional(typebox_exports.Integer({ minimum: 1 })),
     issueIndex: typebox_exports.Optional(typebox_exports.Integer({ minimum: 0 })),
-    contentOffset: typebox_exports.Optional(typebox_exports.Integer({ minimum: 0, description: "\u8D85\u5927\u4E0A\u4E0B\u6587\u7ED3\u679C\u7684\u5B57\u7B26\u5206\u9875\u8D77\u70B9\uFF1B\u6309\u8FD4\u56DE read \u7EE7\u7EED\uFF0C\u4E0D\u4E0E\u6761\u76EE offset \u6DF7\u7528" })),
+    contentOffset: typebox_exports.Optional(typebox_exports.Integer({ minimum: 0 })),
     contentLimit: typebox_exports.Optional(typebox_exports.Integer({ minimum: 1, maximum: 24e3 })),
-    contentDigest: typebox_exports.Optional(typebox_exports.String({ description: "\u7EED\u8BFB\u65F6\u4F7F\u7528\u8FD4\u56DE\u7684\u6458\u8981\uFF0C\u9632\u6B62\u62FC\u63A5\u4E0D\u540C\u7248\u672C\uFF1B\u53D1\u751F\u53D8\u5316\u65F6\u4ECE\u9996\u7247\u91CD\u65B0\u8BFB\u53D6" })),
+    contentDigest: typebox_exports.Optional(typebox_exports.String()),
     role: typebox_exports.Optional(typebox_exports.String()),
     offset: typebox_exports.Optional(typebox_exports.Number()),
     limit: typebox_exports.Optional(typebox_exports.Number()),
     findingId: typebox_exports.Optional(typebox_exports.String()),
-    claimSelector: typebox_exports.Optional(typebox_exports.String({ description: "metric@period#scope \u6216 metric@period#scope!findingId\uFF1B\u5355\u72EC\u4F7F\u7528\u5217\u51FA\u5339\u914D\u5019\u9009\u4E0EfindingId\uFF0C\u4FDD\u7559\u4E3B\u4F53/\u53E3\u5F84\u51B2\u7A81\uFF0C\u4E0D\u81EA\u52A8\u9009\u6700\u65B0\uFF1B!findingId \u53EA\u80FD\u9009\u62E9\u672C\u4EFB\u52A1\u5DF2\u7ED1\u5B9A finding\uFF0C\u7ED3\u5408 findingId \u8BFB\u53D6\u8BA1\u7B97\u94FE" })),
+    claimSelector: typebox_exports.Optional(typebox_exports.String({ description: "metric@period#scope[!findingId]" })),
     inputPath: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
     key: typebox_exports.Optional(typebox_exports.String()),
     resultId: typebox_exports.Optional(typebox_exports.String())
-  }));
+  }) : typebox_exports.Object({
+    section: typebox_exports.Optional(typebox_exports.String({ description: "overview|assignment|plan|findings|results|materials|facts|obligations|coordination|submission_draft" })),
+    view: typebox_exports.Optional(typebox_exports.Union([typebox_exports.Literal("default"), typebox_exports.Literal("review"), typebox_exports.Literal("content"), typebox_exports.Literal("semantic_review"), typebox_exports.Literal("frozen")])),
+    reportSection: typebox_exports.Optional(typebox_exports.String()),
+    contentOffset: typebox_exports.Optional(typebox_exports.Integer({ minimum: 0 })),
+    contentLimit: typebox_exports.Optional(typebox_exports.Integer({ minimum: 1, maximum: 24e3 })),
+    contentDigest: typebox_exports.Optional(typebox_exports.String()),
+    role: typebox_exports.Optional(typebox_exports.String()),
+    offset: typebox_exports.Optional(typebox_exports.Number()),
+    limit: typebox_exports.Optional(typebox_exports.Number()),
+    findingId: typebox_exports.Optional(typebox_exports.String()),
+    claimSelector: typebox_exports.Optional(typebox_exports.String({ description: "metric@period#scope[!findingId]" })),
+    inputPath: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
+    key: typebox_exports.Optional(typebox_exports.String()),
+    resultId: typebox_exports.Optional(typebox_exports.String())
+  });
+  define("af_context_read", "\u8BFB\u53D6\u4EFB\u52A1\u4E0A\u4E0B\u6587\u3002\u652F\u6301\u6309 section \u5206\u9875\u3001\u6309 findingId/key/resultId\uFF08\u53EF\u9009 view\uFF09\u6216 claimSelector \u7CBE\u67E5\uFF1B\u8D85\u5927\u7ED3\u679C\u6309\u8FD4\u56DE\u7684 contentOffset+contentDigest \u7EED\u8BFB\u3002", contextReadParams);
   define("af_context_commit", "\u63D0\u4EA4\u5171\u4EAB\u4E8B\u5B9E\u3002", typebox_exports.Object({
     key: typebox_exports.String(),
     value: typebox_exports.String(),
     sourceRefs: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
     baseContextVersion: typebox_exports.Optional(typebox_exports.Number())
   }));
-  define("af_progress_snapshot", "\u8BFB\u53D6\u5F53\u524D\u4EFB\u52A1\u6240\u6709\u6267\u884C\u3001\u8BA1\u5212\u8282\u70B9\u3001\u5F85\u9A8C\u6536\u7ED3\u679C\u4E0E\u5F85\u7B54\u590D\u8BF7\u6C42\uFF1B\u7528\u4E8E\u56DE\u7B54\u8FDB\u5EA6\u95EE\u9898\u3002", Empty);
-  define("af_apply_requirement", '\u5FC5\u987B\u533A\u5206 changeKind\uFF1Arequirement=\u9700\u6C42/\u6807\u51C6\u6539\u53D8\uFF1Brevision=\u539F\u6807\u51C6\u4E0B\u5C40\u90E8\u5185\u5BB9\u4FEE\u8BA2\uFF0C\u4FDD\u7559\u9A8C\u6536\u6807\u51C6\uFF0C\u4E0D\u9700\u91CD\u65B0\u89C4\u5212\uFF1Bpresentation=\u5C55\u793A\u8C03\u6574\uFF0C\u4E0D\u91CD\u7F6E\u4EFB\u4F55\u6210\u679C\u3002\u4EC5\u4F9D\u8D56\u590D\u6838\u7528 af_review_result\u3002content \u5FC5\u586B\uFF1B\u5C40\u90E8\u53D8\u66F4\u4F20 affectedNodes\uFF08\u8282\u70B9 id \u6216\u89D2\u8272\u540D\uFF09\uFF0C\u786E\u8BA4\u5168\u4EFB\u52A1\u53D8\u5316\u5FC5\u987B\u663E\u5F0F\u4F20 scope="global"\uFF1B\u4EC5\u534F\u8C03\u65E2\u6709\u6267\u884C\u963B\u585E\u65F6\u4E0D\u8981\u8C03\u7528\u3002\u670D\u52A1\u7AEF\u4F1A\u505A\u4E0B\u6E38\u95ED\u5305\u3001\u91CD\u7F6E\u8282\u70B9\u3001\u4F5C\u5E9F\u65E7\u7ED3\u679C\u4E0E\u5931\u6548\u5F15\u7528\u3002', typebox_exports.Object({
+  define("af_progress_snapshot", "\u8BFB\u53D6\u5168\u5C40\u8FDB\u5EA6\u3001\u8282\u70B9\u3001\u5F85\u5BA1\u7ED3\u679C\u4E0E\u5F85\u7B54\u590D\u8BF7\u6C42\u3002", Empty);
+  define("af_apply_requirement", '\u53D8\u66F4\u9700\u6C42\u6216\u53D1\u8D77\u5C40\u90E8\u4FEE\u8BA2\u3002changeKind=requirement|revision|presentation\uFF1B\u5C40\u90E8\u4F20 affectedNodes\uFF0C\u5168\u5C40\u4F20 scope="global"\u3002', typebox_exports.Object({
     changeKind: typebox_exports.Union([typebox_exports.Literal("requirement"), typebox_exports.Literal("revision"), typebox_exports.Literal("presentation")]),
     content: typebox_exports.String(),
     affectedNodes: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
     scope: typebox_exports.Optional(typebox_exports.Union([typebox_exports.Literal("global"), typebox_exports.Literal("nodes")]))
   }));
-  define("af_progress", "\u4E0A\u62A5\u8FDB\u5EA6\u3002label, percent, detail\u3002", typebox_exports.Object({
+  define("af_progress", "\u4E0A\u62A5\u8FDB\u5EA6\u3002", typebox_exports.Object({
     label: typebox_exports.String(),
     percent: typebox_exports.Optional(typebox_exports.Number()),
     detail: typebox_exports.Optional(typebox_exports.String())
   }));
-  define("af_ask_user", '\u4E3B Agent \u5411\u7528\u6237\u5F02\u6B65\u63D0\u95EE\u5E76\u7ACB\u5373\u8FD4\u56DE WAITING_USER_ASYNC\uFF08\u4E0D\u963B\u585E\u5176\u4ED6\u5E76\u53D1\u8282\u70B9\u7684\u9A8C\u6536\u4E0E\u6D3E\u53D1\uFF09\uFF1Bblocking="task" \u8868\u793A\u5168\u4EFB\u52A1\u524D\u7F6E\u963B\u585E\uFF0Cblocking="advisory"\uFF08\u9ED8\u8BA4\uFF09\u8868\u793A\u5C40\u90E8\u7F3A\u53E3/\u5F81\u8BE2\u4E0D\u963B\u585E\u5176\u4ED6\u8282\u70B9\u4E0E\u9884\u4EA4\u4ED8\u3002\u7528\u6237\u7B54\u590D\u540E\u7CFB\u7EDF\u81EA\u52A8\u5524\u9192\u4E3B Agent\u3002\u4E13\u4E1A Agent \u8C03\u7528\u65F6\u53EA\u628A\u95EE\u9898\u4EA4\u7ED9\u4E3B Agent\uFF0C\u8FD4\u56DE ESCALATED\uFF0C\u901A\u8FC7 context_read(section=coordination) \u8BFB\u53D6\u534F\u8C03\u56DE\u590D\u3002', typebox_exports.Object({
+  define("af_ask_user", "\u4E3B Agent \u5411\u7528\u6237\u5F02\u6B65\u63D0\u95EE\uFF08blocking=advisory|task\uFF09\uFF1B\u4E13\u4E1A Agent \u8C03\u7528\u5219\u5411\u4E3B Agent \u53D1\u8D77\u534F\u8C03\uFF08\u901A\u8FC7 section=coordination \u8BFB\u53D6\u56DE\u590D\uFF09\u3002", typebox_exports.Object({
     question: typebox_exports.String(),
     options: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
     allowText: typebox_exports.Optional(typebox_exports.Boolean()),
@@ -4771,29 +4796,20 @@ function afExtension(pi) {
     title: typebox_exports.Optional(typebox_exports.String()),
     blocking: typebox_exports.Optional(typebox_exports.Union([typebox_exports.Literal("advisory"), typebox_exports.Literal("task")]))
   }));
-  define("af_submit_result", "\u8FD4\u5DE5\u5FC5\u987B\u8BFB\u53D6\u539F\u7A3F\u548C\u6700\u65B0\u9000\u56DE\u610F\u89C1\uFF0C\u4F7F\u7528 revision \u63D0\u4EA4\u5C40\u90E8\u8865\u4E01\uFF0C\u4E0D\u4F20 content\uFF0C\u4E0D\u91CD\u5199\u5168\u6587\uFF1B\u672A\u88AB\u9000\u56DE\u7684\u6807\u51C6\u56DE\u5E94\u3001\u6B63\u6587\u3001\u8868\u683C\u548C\u6765\u6E90\u7531\u670D\u52A1\u7AEF\u7EE7\u627F\u3002\u63D0\u4EA4\u5B50\u6267\u884C\u7ED3\u679C\u5E76\u7B49\u5F85\u4E3B Agent \u9A8C\u6536\u3002\u5FC5\u987B\u6309\u4EFB\u52A1\u4E0B\u53D1\u7684\u5F53\u524D\u5951\u7EA6\u9010\u9879\u56DE\u5E94 standardResponses\uFF08met \u7ED1\u5B9A\u771F\u5B9E finding/\u8BC1\u636E/\u6587\u4EF6\u6216\u7ED3\u679C\u539F\u6587\uFF1B\u6307\u6807\u5F15\u7528\u5DF2\u786E\u8BA4 claim \u6216\u5B9E\u9645\u8BC1\u636E\uFF0C\u8986\u76D6\u662F\u5426\u5145\u5206\u4EA4\u4E3B Agent \u5BA1\u6838\uFF1Bnot_applicable \u8BF4\u660E\u4F9D\u636E\uFF09\uFF1B\u5951\u7EA6\u88AB\u91CD\u89C4\u5212\u66FF\u4EE3\u540E\u65E7\u6267\u884C\u4E0D\u80FD\u518D\u63D0\u4EA4\u3002\u672A\u6EE1\u8DB3\u9879\u4E5F\u53EF\u63D0\u4EA4\u5F85\u5BA1\uFF0C\u5FC5\u987B\u5982\u5B9E\u8BF4\u660E\u539F\u56E0\u548C\u5F71\u54CD\uFF1B\u63D0\u4EA4\u4E0D\u7B49\u4E8E\u901A\u8FC7\u6216\u6388\u6743\u7F29\u51CF\u8303\u56F4\u3002\u671F\u95F4/\u53E3\u5F84\u6587\u5B57\u3001\u56DE\u5E94\u91CA\u4E49\u7531\u4E3B Agent \u7ED3\u5408\u51BB\u7ED3\u8BC1\u636E\u8BED\u4E49\u5BA1\u6838\uFF0C\u4E0D\u4E3A\u5185\u90E8\u8868\u8FBE\u5DEE\u5F02\u5411\u7528\u6237\u7D22\u8981\u6388\u6743\u3002content \u662F\u6A21\u5757\u6700\u7EC8\u53D1\u5E03\u8F7D\u8377\uFF08body/tables/charts/data/checks\uFF09\uFF0C\u6B63\u6587\u6570\u5B57\u5FC5\u987B\u6765\u81EA\u5DF2\u786E\u8BA4 claim\uFF1BallowedLiterals \u4EC5\u63A5\u53D7\u5E26\u51FA\u5904\u7684\u65E5\u671F/\u65F6\u95F4/\u7F16\u53F7\u5BF9\u8C61\uFF0C\u4E0D\u63A5\u53D7\u4E1A\u52A1\u8BED\u53E5\u3002\u5DF2\u6709 af_calculate/af_finding_commit \u7ED3\u8BBA\u901A\u8FC7 findingRefs \u5F15\u7528\u672C\u6267\u884C CONFIRMED findingId\uFF0C\u4E0D\u91CD\u5199 claims/derivation\u3002findings \u4EC5\u63D0\u4EA4\u65B0\u589E\u7ED3\u8BBA\uFF1A\u6570\u5B57\u653E claims\uFF0C\u670D\u52A1\u7AEF\u91CD\u65B0\u6838\u7B97\u3002summary \u7B80\u660E\uFF0C\u672A\u5B8C\u6210\u9879\u653E unresolved\u3002", typebox_exports.Object({
+  const submitResultProps = {
     summary: typebox_exports.String(),
-    previewOnly: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u4EC5\u5408\u5E76\u5C40\u90E8\u4FEE\u8BA2\u5E76\u68C0\u67E5\u5B8C\u6210\u6761\u4EF6\uFF0C\u8FD4\u56DE\u5408\u5E76\u7A3F\uFF1B\u4E0D\u4FDD\u5B58\u7ED3\u679C\u3001\u4E0D\u89E6\u53D1\u5BA1\u6838\u3002\u6B63\u5F0F\u63D0\u4EA4\u4ECD\u6821\u9A8C\u8BC1\u636E\u548C\u5951\u7EA6" })),
-    revision: typebox_exports.Optional(typebox_exports.Object({
-      baseResultId: typebox_exports.String(),
-      candidateDigest: typebox_exports.String(),
-      scopeDigest: typebox_exports.Optional(typebox_exports.String({ description: "\u6700\u65B0 review.scopeDigest\uFF1B\u540C\u8F6E\u8865\u5145\u4FEE\u6539\u8303\u56F4\u540E\u5FC5\u586B\uFF0C\u9632\u6B62\u6309\u65E7\u8303\u56F4\u63D0\u4EA4" })),
-      changes: typebox_exports.Array(typebox_exports.Object({ item: typebox_exports.Integer({ minimum: 0 }), target: typebox_exports.Integer({ minimum: 0 }), value: typebox_exports.Optional(typebox_exports.Any()) }), { description: "item \u4E3A\u6700\u65B0 reworkItems \u4E0B\u6807\uFF0Ctarget \u4E3A\u8BE5\u9879 editTargets \u4E0B\u6807\uFF0C\u5747\u4ECE 0 \u5F00\u59CB\u3002\u4E00\u6B21\u63D0\u4EA4\u5168\u90E8\u6307\u5B9A\u66FF\u6362\u4F4D\u7F6E\uFF0C\u6B63\u6587\u3001\u8868\u683C\u540C\u65F6\u540C\u6B65\uFF1B\u4EC5\u4F20\u8BE5\u4F4D\u7F6E\u7684\u65B0\u7247\u6BB5\u6216\u5355\u5143\u683C\u503C\u3002\u7EAF\u8865\u8BC1\u4E14\u6CA1\u6709\u66FF\u6362\u4F4D\u7F6E\u65F6\u53EF\u4F20\u7A7A\u6570\u7EC4\u3002\u5176\u4F59\u5185\u5BB9\u7EE7\u627F\u539F\u7A3F" }),
-      findingReplacements: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({ from: typebox_exports.String(), to: typebox_exports.String() }), { description: "\u53EA\u66FF\u6362\u9000\u56DE\u6807\u51C6\u4F7F\u7528\u7684\u9519\u8BEF\u7ED3\u8BBA\uFF0Cto \u4E3A\u5DF2\u6838\u5B9E\u7684\u65B0 findingId\uFF1B\u5176\u4ED6\u6765\u6E90\u81EA\u52A8\u4FDD\u7559" }))
-    })),
-    limitedReason: typebox_exports.Optional(typebox_exports.String({ description: "\u7528\u6237\u5DF2\u660E\u786E\u6388\u6743\u9650\u5B9A\u8303\u56F4\u65F6\u5FC5\u586B\uFF1B\u8BF4\u660E\u6388\u6743\u6765\u6E90\u3001\u672A\u6EE1\u8DB3\u6807\u51C6\u3001\u8D44\u6599\u9650\u5236\u548C\u4EA4\u4ED8\u5F71\u54CD\u3002\u4EC5\u7528\u4E8E\u53D7\u9650\u7814\u7A76\u7ED3\u679C\uFF0C\u4E0D\u5F97\u89C6\u4E3A\u5B8C\u6574\u901A\u8FC7" })),
-    content: typebox_exports.Optional(typebox_exports.Record(typebox_exports.String(), typebox_exports.Any(), { description: "\u6A21\u5757\u6700\u7EC8\u5185\u5BB9\uFF1Abody\u3001tables\u3001charts\u3001data\u3001checks\uFF1BallowedLiterals \u4EC5\u7528\u4E8E\u5E26 source/evidenceId \u7684\u65E5\u671F/\u65F6\u95F4/\u7F16\u53F7\u5BF9\u8C61\uFF08type=date|time|identifier|code\uFF0C\u65F6\u95F4 HH:MM[:SS]\uFF0C\u652F\u6301\u666E\u901A/\u65B0\u80FD\u6E90\u8F66\u724C\uFF09" })),
+    content: typebox_exports.Optional(typebox_exports.Record(typebox_exports.String(), typebox_exports.Any(), { description: "\u6A21\u5757\u8F7D\u8377\uFF1Abody\u3001tables\u3001charts\u3001data\u3001checks\uFF1BallowedLiterals \u4EC5\u9650\u65E5\u671F/\u65F6\u95F4/\u7F16\u53F7\u5BF9\u8C61" })),
     standardResponses: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
       standardId: typebox_exports.String(),
       status: typebox_exports.Union([typebox_exports.Literal("met"), typebox_exports.Literal("not_met"), typebox_exports.Literal("not_applicable")]),
-      location: typebox_exports.Optional(typebox_exports.String({ description: "\u5BF9\u5E94\u4EA4\u4ED8\u5185\u5BB9\u7684\u4F4D\u7F6E\uFF08\u7AE0\u8282\u3001\u6BB5\u843D\u3001\u8868\u683C\u6216\u8BA1\u7B97\u7ED3\u679C\uFF09" })),
-      findingRefs: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String(), { description: "\u672C\u6267\u884C\u5DF2\u786E\u8BA4\u7684 findingId\uFF1B\u6807\u51C6\u8981\u6C42\u6307\u6807\u65F6\u5FC5\u987B\u6709\u5BF9\u5E94 claim" })),
-      evidenceRefs: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String(), { description: "\u672C\u4EFB\u52A1\u5DF2\u5B58\u5728\u7684 evidenceId\uFF1B\u4E0D\u5B58\u5728\u7684\u5F15\u7528\u4F1A\u88AB\u62D2\u7EDD" })),
-      artifactRefs: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String(), { description: "\u672C\u4EFB\u52A1\u5DF2\u5B58\u5728\u7684\u4EA4\u4ED8\u6587\u4EF6 id" })),
-      quote: typebox_exports.Optional(typebox_exports.String({ description: "\u672C\u6B21\u7ED3\u679C\u7684\u4E00\u6BB5\u771F\u5B9E\u539F\u6587\uFF08\u4E0D\u5C11\u4E8E 8 \u5B57\uFF09\uFF0C\u5FC5\u987B\u51FA\u73B0\u5728 summary \u6216\u5F15\u7528\u7ED3\u8BBA\u4E2D" })),
-      note: typebox_exports.Optional(typebox_exports.String({ description: "not_met / not_applicable \u5FC5\u987B\u8BF4\u660E\u539F\u56E0\u4E0E\u4F9D\u636E" }))
-    }), { description: "\u9010\u9879\u56DE\u5E94\u4EFB\u52A1\u6807\u51C6\uFF1Bmet \u5FC5\u987B\u7ED1\u5B9A\u771F\u5B9E\u4EA4\u4ED8\uFF08finding/\u8BC1\u636E/\u6587\u4EF6/\u771F\u5B9E\u539F\u6587\uFF09\uFF0C\u521D\u6B21\u63D0\u4EA4\u5FC5\u9700\u6807\u51C6\u4E0D\u5F97\u9057\u6F0F\uFF0C\u672A\u6EE1\u8DB3\u9879\u5982\u5B9E\u6807 not_met\uFF1Brevision \u65F6\u4EC5\u4F20\u9000\u56DE\u6807\u51C6\u7684\u66F4\u65B0\uFF0C\u5176\u4F59\u81EA\u52A8\u7EE7\u627F" })),
-    findingRefs: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String(), { description: "\u672C\u4EFB\u52A1\u3001\u672C\u6267\u884C\u5DF2\u4FDD\u5B58\u4E14 CONFIRMED \u7684 findingId\uFF1B\u5B8C\u6574\u8BA1\u7B97\u94FE\u7531\u670D\u52A1\u7AEF\u5173\u8054" })),
+      location: typebox_exports.Optional(typebox_exports.String()),
+      findingRefs: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
+      evidenceRefs: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
+      artifactRefs: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
+      quote: typebox_exports.Optional(typebox_exports.String()),
+      note: typebox_exports.Optional(typebox_exports.String())
+    }), { description: "\u9010\u9879\u56DE\u5E94\u5FC5\u9700\u6807\u51C6\uFF1Bmet \u7ED1 finding/\u8BC1\u636E\uFF0C\u672A\u6EE1\u8DB3\u6807 not_met \u5E76\u5199 note" })),
+    findingRefs: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String(), { description: "\u5F15\u7528\u672C\u6267\u884C\u5DF2\u786E\u8BA4 findingId \u6216 key" })),
     findings: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
       key: typebox_exports.String(),
       title: typebox_exports.String(),
@@ -4805,32 +4821,38 @@ function afExtension(pi) {
     }))),
     artifactRefs: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
     evidenceRefs: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
-    unresolved: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String()))
-  }));
-  define("af_review_result", "\u4E3B Agent \u6309\u7ED3\u679C\u7684\u5F53\u524D\u6709\u6548\u5951\u7EA6\u9010\u9879\u9A8C\u6536\u3002\u5951\u7EA6\u5DF2\u88AB\u91CD\u89C4\u5212\u66FF\u4EE3\u3001\u4F9D\u8D56\u7ED3\u679C\u7248\u672C\u5DF2\u5931\u6548\u6216\u63D0\u4EA4\u5F15\u7528\u4E0D\u5B9E\uFF0C\u5747\u4E0D\u80FD\u63A5\u53D7\u3002\u8BFB\u53D6 semanticReview\u3001numericObservation \u548C\u51BB\u7ED3\u5019\u9009\uFF0C\u6309\u4E1A\u52A1\u542B\u4E49\u6838\u5B9E\u671F\u95F4\u3001\u53E3\u5F84\u4E0E\u8BC1\u636E\u8986\u76D6\uFF1B\u4E0D\u4EE5\u5B57\u9762\u4E00\u81F4\u4EE3\u66FF\u5224\u65AD\uFF0C\u4E5F\u4E0D\u628A\u4F5C\u8005\u7684 met \u5F53\u4F5C\u901A\u8FC7\u3002accept \u5FC5\u987B\u4E3A\u6BCF\u6761\u5FC5\u9700\u6807\u51C6\u8BB0\u5F55 pass \u4E0E\u5177\u4F53\u4F9D\u636E\u548C\u7591\u70B9\u5904\u7F6E\uFF1Brework \u5FC5\u987B\u9010\u6761\u6307\u51FA\u6807\u51C6\u3001\u4F4D\u7F6E\u3001\u95EE\u9898\u4E0E\u9884\u671F\u4FEE\u6539\u7ED3\u679C\uFF0C\u7531\u539F\u8D23\u4EFB\u65B9\u4FEE\u8BA2\uFF0C\u4E0D\u80FD\u4EE3\u66FF\u6539\u5199\u3002", typebox_exports.Object({
-    previewOnly: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u5148\u6821\u9A8C\u5B8C\u6574\u4FEE\u6539\u8981\u6C42\u5E76\u8FD4\u56DE\u5B9E\u9645\u884C\u5217\u4E0A\u4E0B\u6587\uFF0C\u4E0D\u6267\u884C\u9000\u56DE\u3001\u4E0D\u521B\u5EFA\u65B0\u4E00\u8F6E" })),
+    unresolved: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
+    limitedReason: typebox_exports.Optional(typebox_exports.String())
+  };
+  define(
+    "af_submit_result",
+    IS_REWORK ? "\u8FD4\u5DE5\u91CD\u4EA4\uFF1A\u6309\u9000\u56DE\u610F\u89C1\u4FEE\u8BA2\u540E\u76F4\u63A5\u4F20\u5B8C\u6574 summary\u3001content\uFF08\u6B63\u6587\u6570\u5B57\u7528 {{claim:...}}\uFF09\u3001findingRefs\uFF08\u590D\u7528\u5DF2\u6709\u5DF2\u786E\u8BA4\u7ED3\u8BBA\uFF0C\u4E0D\u91CD\u505A\u672A\u53D7\u5F71\u54CD\u8BA1\u7B97\uFF09\u4E0E standardResponses\u3002" : "\u63D0\u4EA4\u6A21\u5757\u7ED3\u679C\u5F85\u9A8C\u6536\uFF1A\u4F20 summary\u3001content\uFF08\u6B63\u6587\u6570\u5B57\u7528 {{claim:...}}\uFF09\u3001findingRefs\uFF08\u5F15\u7528\u5DF2\u786E\u8BA4\u7ED3\u8BBA\uFF09\u3001standardResponses\uFF08\u9010\u9879\u56DE\u5E94\u5FC5\u9700\u6807\u51C6\uFF0C\u7F3A\u9879\u6807 not_met\uFF09\u4E0E unresolved\u3002",
+    typebox_exports.Object(submitResultProps)
+  );
+  define("af_review_result", "\u4E3B Agent \u6309\u4E1A\u52A1\u8BED\u4E49\u9010\u9879\u9A8C\u6536\uFF08accept \u9700\u5168\u91CF standardReviews=pass\uFF09\u6216\u9000\u56DE\uFF08rework \u4F20 reworkItems \u5199\u6E05 standardId/location/issue/expectedChange\uFF0C\u539F\u89D2\u8272\u76F4\u63A5\u4FEE\u8BA2\u91CD\u4EA4\uFF09\u3002", typebox_exports.Object({
+    previewOnly: typebox_exports.Optional(typebox_exports.Boolean()),
     resultId: typebox_exports.String(),
-    decision: typebox_exports.String(),
+    decision: typebox_exports.String({ description: "accept|rework" }),
     feedback: typebox_exports.Optional(typebox_exports.String()),
     allowPreviousRequirement: typebox_exports.Optional(typebox_exports.Boolean()),
-    resultVersion: typebox_exports.Optional(typebox_exports.Number({ description: "\u5BA1\u6838\u5BF9\u5E94\u7684\u7ED3\u679C\u7248\u672C\uFF1B\u4E0E\u5F53\u524D\u7248\u672C\u4E0D\u4E00\u81F4\u65F6\u62D2\u7EDD\uFF0C\u907F\u514D\u65E7\u7248\u672C\u88AB\u8BEF\u5BA1" })),
-    candidateDigest: typebox_exports.Optional(typebox_exports.String({ description: "\u4F7F\u7528 af_context_read(resultId) \u7684 result.candidateDigest \u6216\u5206\u9875\u5916\u5C42 resultIdentity.candidateDigest\uFF1B\u4E0D\u8981\u7528\u7FFB\u9875\u7684 contentPage.digest\u3002\u4E0E\u51BB\u7ED3\u5019\u9009\u4E0D\u4E00\u81F4\u65F6\u62D2\u7EDD" })),
-    contentDigest: typebox_exports.Optional(typebox_exports.String({ description: "\u9884\u671F\u6B63\u6587\u6458\u8981\uFF08\u5386\u53F2\u517C\u5BB9\uFF09\uFF1B\u4E0E\u7ED3\u679C\u6B63\u6587\u4E0D\u4E00\u81F4\u65F6\u62D2\u7EDD" })),
+    resultVersion: typebox_exports.Optional(typebox_exports.Number()),
+    candidateDigest: typebox_exports.Optional(typebox_exports.String({ description: "\u4F7F\u7528 result.candidateDigest \u6216 resultIdentity.candidateDigest" })),
+    contentDigest: typebox_exports.Optional(typebox_exports.String()),
     standardReviews: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
       standardId: typebox_exports.String(),
       verdict: typebox_exports.Union([typebox_exports.Literal("pass"), typebox_exports.Literal("fail")]),
-      basis: typebox_exports.Optional(typebox_exports.String({ description: "\u5224\u65AD\u4F9D\u636E\uFF1A\u6838\u5BF9\u7684\u6570\u503C\u3001\u6765\u6E90\u3001\u89E3\u91CA\u6216\u4F9D\u8D56\u7ED3\u679C" })),
+      basis: typebox_exports.Optional(typebox_exports.String()),
       note: typebox_exports.Optional(typebox_exports.String())
-    }), { description: "accept \u65F6\u5FC5\u987B\u8986\u76D6\u5168\u90E8\u5FC5\u9700\u6807\u51C6\u4E14\u5168\u90E8 pass" })),
-    reworkItems: typebox_exports.Optional(typebox_exports.Array(RevisionItem, { description: "\u4E00\u6B21\u5217\u51FA\u5F53\u524D\u5019\u9009\u5168\u90E8\u5B9E\u8D28\u95EE\u9898\u3001\u5B8C\u6574\u4FEE\u6539\u8303\u56F4\u548C\u5B8C\u6210\u6761\u4EF6" }))
+    }))),
+    reworkItems: typebox_exports.Optional(typebox_exports.Array(RevisionItem))
   }));
-  define("af_web_search", "\u516C\u7F51\u68C0\u7D22\uFF08\u9ED8\u8BA4 DeepSeek \u641C\u7D22 API\uFF0C\u5931\u8D25\u56DE\u9000 HTML \u5F15\u64CE\uFF09\u3002query, limit?, oriQuestion?\u3002\u8FD4\u56DE engine\u3001results[title,url,snippet,summary?,siteName?,date?,authority?,rerankScore?]\u3002\u7ED3\u679C\u4E0D\u662F\u8BC1\u636E\uFF0C\u9700 web_fetch \u6216\u6750\u6599\u5F15\u7528\u3002", typebox_exports.Object({
+  define("af_web_search", "\u516C\u7F51\u68C0\u7D22\uFF08\u7ED3\u679C\u975E\u8BC1\u636E\uFF0C\u9700 af_web_fetch \u53D6\u8BC1\uFF09\u3002", typebox_exports.Object({
     query: typebox_exports.String(),
     limit: typebox_exports.Optional(typebox_exports.Number()),
     oriQuestion: typebox_exports.Optional(typebox_exports.String()),
     page: typebox_exports.Optional(typebox_exports.Number())
   }));
-  define("af_web_fetch", '\u6293\u53D6\u7F51\u9875\u5E76\u8FD4\u56DE\u6B63\u6587 Markdown/\u7EAF\u6587\u672C\u4E0E evidenceId\uFF08\u9ED8\u8BA4 DeepSeek Fetch API\uFF0C\u5931\u8D25/PDF \u56DE\u9000 AF \u672C\u5730\u6293\u53D6\uFF1B\u540C\u4EFB\u52A1\u81EA\u52A8\u590D\u7528\u89C4\u8303\u5316 URL \u4E0E\u5185\u5BB9\u53BB\u91CD\u7F13\u5B58\uFF09\u3002\u957F\u6587\u6863\u5EFA\u8BAE\u5148\u4F20 mode="locate" + focus \u4E00\u6B21\u83B7\u53D6\u6240\u6709\u5173\u952E\u8BCD\u504F\u79FB\u7D22\u5F15\uFF0C\u518D\u6309 offset \u7528 mode="read" \u7CBE\u51C6\u8BFB\u53D6\uFF1B\u6216\u4F20 offset + focus + seekNext=true \u8DF3\u5230\u4E0B\u4E00\u4E2A\u547D\u4E2D\u5904\u3002\u8FD4\u56DE engine\u3001degraded?\u3001fallbacks?', typebox_exports.Object({
+  define("af_web_fetch", '\u6293\u53D6\u7F51\u9875/PDF \u5E76\u7F13\u5B58\u8FD4\u56DE evidenceId\uFF1B\u957F\u6587\u6863\u5148 mode="locate"+focus \u5B9A\u4F4D\u518D\u6309 offset \u8BFB\u53D6\u3002', typebox_exports.Object({
     url: typebox_exports.String(),
     focus: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
     maxChars: typebox_exports.Optional(typebox_exports.Number()),
@@ -4840,8 +4862,20 @@ function afExtension(pi) {
     seekNext: typebox_exports.Optional(typebox_exports.Boolean()),
     limit: typebox_exports.Optional(typebox_exports.Integer({ minimum: 1, maximum: 100 }))
   }));
-  define("af_material_list", "\u5217\u51FA\u4EFB\u52A1\u6750\u6599\u7248\u672C\u53CA\u5DF2\u6293\u53D6\u7684\u516C\u5F00\u7F51\u9875\u7F13\u5B58\uFF08materials \u4E3A\u4E0A\u4F20\u4EF6\uFF0CwebSources \u4E3A\u672C\u4EFB\u52A1\u5DF2\u7F13\u5B58\u516C\u5F00\u6765\u6E90\u5E76\u542B authority\uFF09\u3002\u4E24\u8005\u5747\u53EF\u901A\u8FC7 materialVersionId \u7528 af_material_read \u8BFB\u53D6\uFF0C\u5DF2\u7F13\u5B58\u6765\u6E90\u65E0\u9700\u91CD\u590D af_web_fetch\u3002", Empty);
-  define("af_material_read", '\u8BFB\u53D6\u6750\u6599\u6216\u5DF2\u7F13\u5B58\u516C\u5F00\u6765\u6E90\u7684\u6587\u672C\u5E76\u8FD4\u56DE\u5E26\u7CBE\u786E\u4F4D\u7F6E\u7684 evidenceId\u3002offset \u4E3A Unicode \u5B57\u7B26\u504F\u79FB\uFF1B\u957F\u6587\u6863\u53EF\u5148\u7528 mode="locate" + focus \u4E00\u6B21\u68C0\u7D22\u5168\u90E8\u547D\u4E2D\u504F\u79FB\u4E0E\u9884\u89C8\uFF0C\u518D\u7528 mode="read" \u8BFB\u53D6\u76EE\u6807\u9875\uFF1B\u9700\u4E00\u6B21\u8BFB\u53D6\u591A\u4E2A\u975E\u8FDE\u7EED\u7247\u6BB5\u65F6\u4F20 ranges\uFF08\u6700\u591A 8 \u6BB5\uFF0C\u6BCF\u6BB5 {offset,maxChars?}\uFF09\uFF1B\u6307\u5B9A offset \u65F6\u9ED8\u8BA4\u4EC5\u5728\u672C\u9875\u67E5\u627E\uFF0C\u4F20 seekNext=true \u53EF\u4ECE offset \u5411\u540E\u8DF3\u81F3\u4E0B\u4E00\u4E2A focus \u547D\u4E2D\u5904\u3002maxChars \u63A7\u5236\u6B63\u6587\u957F\u5EA6\u3002', typebox_exports.Object({
+  define("af_rag_search", "\u79BB\u7EBF\u6DF7\u5408\u68C0\u7D22\uFF08BM25+\u5411\u91CF+RRF\uFF09\uFF1A\u652F\u6301\u5355\u6761 query \u6216\u6279\u91CF queries\uFF08\u6700\u591A6\u7EC4\uFF09\uFF1B\u9ED8\u8BA4\u81EA\u52A8\u6269\u5C55\u540C\u7AE0\u8282\u76F8\u90BB\u5757\u4EE5\u8FD4\u56DE\u5B8C\u6574\u8868\u683C/\u6BB5\u843D\u5E76\u76F4\u63A5\u7B7E\u53D1 evidenceId\u3002filters \u652F\u6301 entity/entityCode/period/category\u3002", typebox_exports.Object({
+    query: typebox_exports.Optional(typebox_exports.String({ description: "\u5355\u6761\u68C0\u7D22\u95EE\u9898\u6216\u5173\u952E\u8BCD\u7EC4\u5408" })),
+    filters: typebox_exports.Optional(typebox_exports.Record(typebox_exports.String(), typebox_exports.String(), { description: "\u901A\u7528\u5143\u6570\u636E\u8FC7\u6EE4\uFF1Aentity/entityCode/period/category" })),
+    topK: typebox_exports.Optional(typebox_exports.Integer({ minimum: 1, maximum: 12 })),
+    expandNeighbors: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u9ED8\u8BA4 true\uFF1A\u81EA\u52A8\u5408\u5E76\u540C\u7AE0\u8282\u524D\u540E\u76F8\u90BB\u5757\uFF0C\u4E00\u6B21\u7ED9\u9F50\u5B8C\u6574\u8868\u683C/\u6BB5\u843D" })),
+    queries: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
+      query: typebox_exports.String(),
+      filters: typebox_exports.Optional(typebox_exports.Record(typebox_exports.String(), typebox_exports.String())),
+      topK: typebox_exports.Optional(typebox_exports.Integer({ minimum: 1, maximum: 8 })),
+      expandNeighbors: typebox_exports.Optional(typebox_exports.Boolean())
+    }), { minItems: 1, maxItems: 6, description: "\u6279\u91CF\u5E76\u53D1\u68C0\u7D22\uFF08\u6700\u591A6\u7EC4\uFF09\uFF0C\u4E00\u6B21\u83B7\u53D6\u591A\u4E3B\u4F53/\u591A\u4E3B\u9898\u8BC1\u636E" }))
+  }));
+  define("af_material_list", "\u5217\u51FA\u4E0A\u4F20\u6750\u6599\u4E0E\u5DF2\u7F13\u5B58\u516C\u5F00\u6765\u6E90\uFF08\u542B authority\uFF09\uFF1B\u5DF2\u7F13\u5B58\u6765\u6E90\u76F4\u63A5\u7528 materialVersionId \u8C03 af_material_read\u3002", Empty);
+  define("af_material_read", '\u8BFB\u53D6\u6750\u6599\u6216\u5DF2\u7F13\u5B58\u516C\u5F00\u6765\u6E90\u5E76\u8FD4\u56DE evidenceId\uFF1B\u957F\u6587\u6863\u5148 mode="locate"+focus \u5B9A\u4F4D\uFF0C\u6216\u7528 ranges \u4E00\u6B21\u8BFB\u6700\u591A 8 \u6BB5\u3002', typebox_exports.Object({
     materialVersionId: typebox_exports.String(),
     offset: typebox_exports.Optional(typebox_exports.Number()),
     maxChars: typebox_exports.Optional(typebox_exports.Number()),
@@ -4852,55 +4886,25 @@ function afExtension(pi) {
     ranges: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
       offset: typebox_exports.Integer({ minimum: 0 }),
       maxChars: typebox_exports.Optional(typebox_exports.Integer({ minimum: 1, maximum: 12e4 }))
-    }), { minItems: 1, maxItems: 8, description: "\u4E00\u6B21\u8BFB\u53D6\u591A\u4E2A\u975E\u8FDE\u7EED\u7A97\u53E3\uFF08\u6700\u591A 8 \u6BB5\uFF09\uFF1B\u5404\u6BB5\u72EC\u7ACB\u8FD4\u56DE offset/nextOffset/evidence\uFF0C\u4E0D\u53EF\u62FC\u63A5\u4E3A\u8FDE\u7EED\u6B63\u6587" }))
+    }), { minItems: 1, maxItems: 8 }))
   }));
-  define("af_table_parse", "\u89E3\u6790 CSV \u8868\u683C\u5E76\u8FD4\u56DE\u884C\u4E0E evidenceId\u3002materialVersionId", typebox_exports.Object({ materialVersionId: typebox_exports.String() }));
+  define("af_table_parse", "\u89E3\u6790 CSV \u8868\u683C\u5E76\u8FD4\u56DE\u884C\u4E0E evidenceId\u3002", typebox_exports.Object({ materialVersionId: typebox_exports.String() }));
   const CalcItemSchema = typebox_exports.Object({
     key: typebox_exports.String(),
     title: typebox_exports.String(),
     statement: typebox_exports.String(),
     ruleId: typebox_exports.String(),
-    inputs: typebox_exports.Record(typebox_exports.String(), typebox_exports.Union([CalculationClaimSchema, typebox_exports.Object({ findingId: typebox_exports.String(), metric: typebox_exports.String({ description: "\u6307\u6807\u540D\uFF1B\u671F\u95F4\u4E0E\u5206\u90E8\u53E3\u5F84\u5206\u522B\u586B\u5199 period\u3001scope" }), period: typebox_exports.Optional(typebox_exports.String()), scope: typebox_exports.Optional(typebox_exports.String({ description: "\u540C\u5E74\u591A\u4E2A\u5206\u90E8\u65F6\u5FC5\u586B\uFF0C\u7CBE\u786E\u9009\u62E9\u5DF2\u6709 claim \u53E3\u5F84\uFF1B\u4E0D\u6539\u53D8\u539F\u59CB\u53E3\u5F84" })) }), typebox_exports.Object({
-      metric: typebox_exports.String(),
-      value: typebox_exports.Number(),
-      unit: typebox_exports.String(),
-      entity: typebox_exports.String(),
-      period: typebox_exports.String(),
-      scope: typebox_exports.String(),
-      assumption: typebox_exports.Object({ rationale: typebox_exports.String(), limitations: typebox_exports.String() })
-    }), typebox_exports.Object({
-      metric: typebox_exports.String(),
-      unit: typebox_exports.String(),
-      entity: typebox_exports.String(),
-      period: typebox_exports.String(),
-      scope: typebox_exports.String(),
-      parameter: typebox_exports.Object({ choice: typebox_exports.String(), rationale: typebox_exports.String() })
-    })]))
+    inputs: typebox_exports.Record(typebox_exports.String(), CalcInputSchema)
   });
-  define("af_calculate", "\u7531\u4EFB\u52A1\u51BB\u7ED3\u9886\u57DF\u5305\u516C\u5F0F\u8BA1\u7B97\uFF0C\u7981\u6B62\u81EA\u586B\u7ED3\u679C\u3002\u652F\u6301\u5355\u6B21\u63D0\u4EA4\uFF08\u4F20 key/title/statement/ruleId/inputs\uFF09\u6216\u4E00\u6B21\u6279\u91CF\u63D0\u4EA4\u591A\u9879\uFF08\u4F20 items=[{key,title,statement,ruleId,inputs},...]\uFF0C\u6700\u591A 30 \u9879\uFF0C\u5355\u6761\u5931\u8D25\u4E0D\u5F71\u54CD\u5176\u4ED6\u9879\uFF09\u3002\u5148 af_knowledge_read(id=ruleId) \u8BFB\u53D6 inputs/inputUnits/params.inputSources\u3002inputs \u6309\u516C\u5F0F\u53D8\u91CF\u63D0\u4F9B\u539F\u59CB Claim \u6216 findingId/metric/period \u5F15\u7528\uFF0C\u540C\u4E3B\u4F53\u3001\u671F\u95F4\u53CA\u89C4\u5B9A\u5355\u4F4D\u3002\u672A\u58F0\u660E scopeContract \u65F6\u5404\u8F93\u5165\u987B\u540C\u53E3\u5F84\uFF1B\u58F0\u660E\u540E\u9010\u53D8\u91CF\u9075\u5B88\u5176\u53E3\u5F84\u89D2\u8272\uFF0C\u5206\u90E8\u4EE5 \u5206\u90E8:\u5B9E\u9645\u5206\u90E8\u540D\u79F0 \u6807\u8BB0\uFF0C\u4E0D\u80FD\u628A\u5408\u5E76\u4E0E\u6BCD\u516C\u53F8\u6DF7\u7528\u3002\u6570\u503C\u884C\u672A\u5E26\u5355\u4F4D\u65F6 unitEvidence \u5F15\u7528\u540C\u4E00\u539F\u6587\u5FEB\u7167\u7684\u771F\u5B9E\u8868\u5934 evidenceId\uFF08\u53EF\u76F4\u63A5\u590D\u7528 material_read/web_fetch \u8FD4\u56DE\u7684 unitHeaderEvidence.evidenceId\uFF09\uFF0C\u53EF\u7701\u7565 quote \u7531\u670D\u52A1\u7AEF\u8BFB\u53D6\uFF0C\u4E0D\u5F97\u8DE8\u5FEB\u7167\u5957\u7528\u8868\u5934\u3002\u89C4\u5219\u53C2\u6570\u4EC5\u9650\u51BB\u7ED3 inputSources \u7684 knowledge_parameter\uFF1A\u63D0\u4F9B metric/unit/entity/period/scope/parameter:{choice,rationale}\uFF0C\u503C\u7531\u51BB\u7ED3\u5206\u7C7B\u751F\u6210\u3002\u60C5\u666F\u5047\u8BBE\u9650\u51BB\u7ED3 inputSources \u7684 scenario_assumption \u5141\u8BB8\u503C\u6216 sensitivity.assumptions.*\uFF1A\u63D0\u4F9B metric/value/unit/entity/period/scope/assumption:{rationale,limitations}\u3002\u53C2\u6570\u4E0E\u5047\u8BBE\u4E0D\u4F20 evidenceId/quote\uFF1B\u670D\u52A1\u5668\u72EC\u7ACB\u767B\u8BB0C\u7EA7\u5206\u6790\u8F93\u5165\u3001\u51BB\u7ED3\u77E5\u8BC6\u8C31\u7CFB\u4E0E\u5BA1\u8BA1\uFF0C\u4E0D\u89C6\u4F5C\u94F6\u884C\u5BA1\u6279\u3001\u7528\u6237\u786E\u8BA4\u6216\u516C\u53F8\u4E8B\u5B9E\u3002\u4E0D\u540C\u53D6\u503C\u7684\u5DF2\u767B\u8BB0\u60C5\u666F\u5047\u8BBE\u53CA\u5BF9\u5E94\u8BA1\u7B97\u7ED3\u679C\u53EF\u4EE5\u5E76\u5217\u6BD4\u8F83\uFF1B\u6BCF\u6863\u4FDD\u7559\u72EC\u7ACB key \u548C\u771F\u5B9E\u5F15\u7528\uFF0C\u4E0D\u8981\u6539\u9020\u516C\u5F0F\u6307\u6807\u540D\u6216\u5220\u6389\u4E00\u6863\u6765\u89C4\u907F\u51B2\u7A81\u3002\u8D22\u52A1\u539F\u503C\u5FC5\u987B\u53D6\u8BC1\u3002\u65E7\u51BB\u7ED3\u5951\u7EA6\u6CA1\u6709\u58F0\u660E\u65F6\uFF0C\u4E0D\u91CD\u590D\u5C1D\u8BD5\u540C\u4E00\u8F93\u5165\uFF1B\u8865\u771F\u5B9E\u8D44\u6599\u6216\u63D0\u51FA\u5177\u4F53\u7528\u6237\u8BF7\u6C42\u3002", typebox_exports.Object({
+  define("af_calculate", "\u6309\u51BB\u7ED3\u9886\u57DF\u516C\u5F0F\u8BA1\u7B97\uFF08\u652F\u6301\u5355\u6761 key/title/statement/ruleId/inputs \u6216\u6279\u91CF items \u6700\u591A30\u6761\uFF09\u3002\u5148 af_knowledge_read(id=ruleId) \u6838\u5BF9\u8F93\u5165\u540D\u4E0E\u5355\u4F4D\uFF1Binputs \u652F\u6301\u539F\u59CB Claim\uFF08\u7ED1 evidenceId\uFF0C\u7F3A\u5355\u4F4D\u4F20 unitEvidence\uFF09\u3001\u5DF2\u6709 finding \u5F15\u7528\uFF08findingId+metric+period?+scope?\uFF09\u6216\u51BB\u7ED3\u5141\u8BB8\u7684 parameter/assumption\u3002", typebox_exports.Object({
     key: typebox_exports.Optional(typebox_exports.String()),
     title: typebox_exports.Optional(typebox_exports.String()),
     statement: typebox_exports.Optional(typebox_exports.String()),
     ruleId: typebox_exports.Optional(typebox_exports.String()),
-    inputs: typebox_exports.Optional(typebox_exports.Record(typebox_exports.String(), typebox_exports.Union([CalculationClaimSchema, typebox_exports.Object({ findingId: typebox_exports.String(), metric: typebox_exports.String({ description: "\u6307\u6807\u540D\uFF1B\u671F\u95F4\u4E0E\u5206\u90E8\u53E3\u5F84\u5206\u522B\u586B\u5199 period\u3001scope" }), period: typebox_exports.Optional(typebox_exports.String()), scope: typebox_exports.Optional(typebox_exports.String({ description: "\u540C\u5E74\u591A\u4E2A\u5206\u90E8\u65F6\u5FC5\u586B\uFF0C\u7CBE\u786E\u9009\u62E9\u5DF2\u6709 claim \u53E3\u5F84\uFF1B\u4E0D\u6539\u53D8\u539F\u59CB\u53E3\u5F84" })) }), typebox_exports.Object({
-      metric: typebox_exports.String(),
-      value: typebox_exports.Number(),
-      unit: typebox_exports.String(),
-      entity: typebox_exports.String(),
-      period: typebox_exports.String(),
-      scope: typebox_exports.String(),
-      assumption: typebox_exports.Object({ rationale: typebox_exports.String(), limitations: typebox_exports.String() })
-    }), typebox_exports.Object({
-      metric: typebox_exports.String(),
-      unit: typebox_exports.String(),
-      entity: typebox_exports.String(),
-      period: typebox_exports.String(),
-      scope: typebox_exports.String(),
-      parameter: typebox_exports.Object({ choice: typebox_exports.String(), rationale: typebox_exports.String() })
-    })]))),
-    items: typebox_exports.Optional(typebox_exports.Array(CalcItemSchema, { minItems: 1, maxItems: 30, description: "\u6279\u91CF\u8BA1\u7B97\u9879\u5217\u8868\uFF08\u6700\u591A 30 \u9879\uFF09\uFF1B\u4E0E\u9876\u5C42\u5355\u6761\u53C2\u6570\u4E8C\u9009\u4E00" }))
+    inputs: typebox_exports.Optional(typebox_exports.Record(typebox_exports.String(), CalcInputSchema)),
+    items: typebox_exports.Optional(typebox_exports.Array(CalcItemSchema, { minItems: 1, maxItems: 30 }))
   }));
-  define("af_finding_commit", "\u8BB0\u5F55\u5E26\u8BC1\u636E\u4E0E\u7ED3\u6784\u5316 claim \u7684\u7ED3\u8BBA\u3002\u6570\u5B57\u5FC5\u987B\u653E claims \u5E76\u7ED1\u5B9A evidenceId\uFF1Bcitations \u53EA\u4F5C\u6EAF\u6E90\uFF0C\u670D\u52A1\u7AEF\u81EA\u884C\u51B3\u5B9A\u5FC5\u67E5\u89C4\u5219\u3002", typebox_exports.Object({
+  define("af_finding_commit", "\u8BB0\u5F55\u5E26\u8BC1\u636E\u4E0E\u7ED3\u6784\u5316 claim \u7684\u7ED3\u8BBA\uFF08\u6570\u5B57\u653E claims \u5E76\u7ED1 evidenceId\uFF09\u3002", typebox_exports.Object({
     key: typebox_exports.String(),
     title: typebox_exports.String(),
     statement: typebox_exports.String(),
@@ -4909,39 +4913,37 @@ function afExtension(pi) {
     citations: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
     confidence: typebox_exports.Optional(typebox_exports.String())
   }));
-  define("af_deliver", "\u4EA4\u4ED8\u5DF2\u5B8C\u6210\u7ED3\u679C\u5E76\u51BB\u7ED3\u91C7\u7528\u7248\u672C\u3002form=answer|calculation|material_check|operation|document|report\u3002answer \u9700 text\uFF1Bcalculation/material_check \u5FC5\u987B\u5F15\u7528\u5DF2\u9A8C\u6536/\u5DF2\u6838\u9A8C\u7ED3\u679C\uFF08\u4EFB\u52A1\u5DF2\u6709\u6709\u6548\u6A21\u5757\u65F6\u4E0D\u80FD\u7701\u7565 resultIds\uFF09\uFF1Boperation \u5FC5\u987B\u63D0\u4F9B\u5B9E\u9645\u6210\u529F\u56DE\u6267 receipt.toolCallId \u548C effect\uFF08\u8BF4\u660E\u6587\u5B57\u4E0D\u80FD\u4EE3\u66FF\u6267\u884C\uFF09\uFF1Bdocument/report \u53EA\u7EC4\u88C5\u5DF2\u5B9A\u7A3F\u6A21\u5757 resultIds\uFF0C\u7981\u6B62\u53E6\u5199\u4E1A\u52A1\u6B63\u6587\uFF0C\u6807\u9898\u5FC5\u987B\u5355\u884C\uFF0C\u8DE8\u6A21\u5757\u6570\u503C\u51B2\u7A81\u4F1A\u9000\u56DE\u3002\u975E\u6587\u6863\u4EA4\u4ED8\u4E0D\u5355\u72EC\u5BA3\u5E03\u6574\u4EFB\u52A1\u5B8C\u6210\uFF0C\u6587\u6863\u5F85\u7528\u6237\u786E\u8BA4\u3002", typebox_exports.Object({
-    form: typebox_exports.String({ description: "answer|calculation|material_check|operation|document|report" }),
+  define("af_deliver", "\u4EA4\u4ED8\u5DF2\u5B8C\u6210\u7ED3\u679C\u5E76\u51BB\u7ED3\u7248\u672C\u3002form=answer|calculation|material_check|operation|document|report\uFF1Bdocument/report \u53EA\u7EC4\u88C5\u5DF2\u9A8C\u6536 resultIds\uFF0C\u53EF\u53E6\u4F20 polishedMarkdown \u9762\u5411\u4E1A\u52A1\u8BFB\u8005\u7684\u6DA6\u8272\u603B\u7A3F\uFF08\u6570\u5B57\u7528 {{claim:...}}\uFF0C\u7981\u6B62\u673A\u5668 ID\uFF09\u3002", typebox_exports.Object({
+    form: typebox_exports.String(),
     title: typebox_exports.Optional(typebox_exports.String()),
-    text: typebox_exports.Optional(typebox_exports.String({ description: "\u4EC5 answer \u4F7F\u7528\u7684\u76F4\u63A5\u7B54\u590D\u5185\u5BB9" })),
-    checks: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Any(), { description: "\u6750\u6599\u68C0\u67E5\u9879\uFF1B\u4EFB\u52A1\u5DF2\u6709\u6709\u6548\u6A21\u5757\u65F6\u5FC5\u987B\u901A\u8FC7 resultIds \u91C7\u7528" })),
-    allowedLiterals: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Any(), { description: "answer/material_check \u7684\u65E5\u671F/\u65F6\u95F4/\u7F16\u53F7\u8C41\u514D\uFF1B\u4EC5\u7ED3\u6784\u5316 {type:date|time|identifier|code,value,source|evidenceId}\uFF1B\u65F6\u95F4 HH:MM[:SS]\uFF0C\u652F\u6301\u666E\u901A/\u65B0\u80FD\u6E90\u8F66\u724C\uFF1B\u4E0D\u63A5\u53D7\u5B57\u7B26\u4E32\u6216\u4E1A\u52A1\u6570\u503C" })),
-    receipt: typebox_exports.Optional(typebox_exports.Object({ toolCallId: typebox_exports.String(), effect: typebox_exports.Optional(typebox_exports.String()) }, { description: "\u9886\u57DF\u64CD\u4F5C\u7684\u5B9E\u9645\u56DE\u6267\uFF1B\u5FC5\u987B\u662F\u672C\u4EFB\u52A1\u5DF2\u5B8C\u6210\u7684 plugin_call" })),
-    effect: typebox_exports.Optional(typebox_exports.String({ description: "\u672C\u6B21\u64CD\u4F5C\u8981\u6C42\u7684\u4E1A\u52A1\u6548\u679C\uFF08read/write/...\uFF09\uFF0C\u5FC5\u987B\u4E0E\u56DE\u6267\u4E00\u81F4" })),
-    resultIds: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String(), { description: "\u91C7\u7528\u7684\u5DF2\u9A8C\u6536/\u5DF2\u6838\u9A8C\u6A21\u5757\u7ED3\u679C ID\uFF1B\u5FC5\u987B\u662F\u5F53\u524D\u9002\u7528\u7248\u672C" })),
-    revisionOf: typebox_exports.Optional(typebox_exports.String({ description: "\u4EC5\u4FEE\u8BA2\u5DF2\u6709\u6210\u679C\u65F6\u586B\u5199\u672C\u4EFB\u52A1\u8BE5\u6210\u679C\u6700\u65B0 deliverableId\uFF1B\u72EC\u7ACB\u7684\u65B0\u95EE\u9898\u4E0D\u586B\uFF0C\u4E0D\u56E0\u4EA4\u4ED8\u5F62\u5F0F\u76F8\u540C\u800C\u66FF\u6362\u65E7\u7B54\u590D\u3002" })),
-    sections: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
-      title: typebox_exports.String(),
-      resultIds: typebox_exports.Array(typebox_exports.String())
-    }), { description: "\u4EC5\u6587\u6863\uFF1A\u6309\u7AE0\u8282\u5206\u7EC4\u6A21\u5757\u7ED3\u679C\uFF0C\u4E0D\u63D0\u4F9B\u5219\u6BCF\u4E2A\u6A21\u5757\u4E00\u7AE0\uFF1B\u672A\u4F20\u9876\u5C42 resultIds \u65F6\u91C7\u7528\u5404\u7AE0\u8282 resultIds \u7684\u5E76\u96C6\uFF0C\u5168\u90E8\u4ECD\u987B\u5F53\u524D\u6709\u6548\u4E14\u5DF2\u9A8C\u6536" })),
+    text: typebox_exports.Optional(typebox_exports.String()),
+    polishedMarkdown: typebox_exports.Optional(typebox_exports.String({ description: "\u9762\u5411\u4EBA\u7C7B\u8BFB\u8005\u7684\u6DA6\u8272\u603B\u7A3F\uFF1B\u987B\u7ED1\u5B9A\u5DF2\u9A8C\u6536 resultIds\uFF0C\u6B63\u6587\u7981\u6B62 find_*/ev_*/OB-*/K-CALC-* \u7B49\u5185\u90E8\u6807\u8BC6" })),
+    checks: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Any())),
+    allowedLiterals: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Any())),
+    receipt: typebox_exports.Optional(typebox_exports.Object({ toolCallId: typebox_exports.String(), effect: typebox_exports.Optional(typebox_exports.String()) })),
+    effect: typebox_exports.Optional(typebox_exports.String()),
+    resultIds: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
+    revisionOf: typebox_exports.Optional(typebox_exports.String()),
+    sections: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({ title: typebox_exports.String(), resultIds: typebox_exports.Array(typebox_exports.String()) }))),
     note: typebox_exports.Optional(typebox_exports.String())
   }));
-  define("af_report_render", "\u6309\u4EFB\u52A1\u51BB\u7ED3\u7684\u4EA4\u4ED8\u5951\u7EA6\u6E32\u67D3\u6587\u6863\uFF1A\u4E25\u683C\u4F7F\u7528\u51BB\u7ED3\u6A21\u677F\u3001\u6807\u51C6\u3001\u8BC1\u636E\u548C\u5DF2\u786E\u8BA4 claim\uFF1B\u6B63\u6587\u6570\u5B57\u7528\u53CC\u82B1\u62EC\u53F7 {{claim:<metric>}} \u5F15\u7528\uFF0C\u4E0D\u80FD\u81EA\u9020\u6570\u503C\u3002\u5FC5\u7B54\u7AE0\u8282\u3001\u8868\u683C\u3001\u56FE\u8868\u548C\u8BC4\u4F30\u9879\u7531\u5F53\u524D\u9886\u57DF\u5951\u7EA6\u51B3\u5B9A\uFF0C\u4E0D\u5728\u5DE5\u5177\u63CF\u8FF0\u91CC\u5199\u6B7B\u884C\u4E1A\u6216\u4FE1\u8D37\u8981\u6C42\u3002\u652F\u6301 stage/appendBody/bodyEdits \u5206\u6BB5\u4FDD\u5B58\uFF0C\u6700\u7EC8 useDraft=true \u5408\u6210\uFF1B\u8349\u7A3F\u4E0D\u4F5C\u4EA4\u4ED8\u3002\u7F3A\u5931\u4E8B\u5B9E\u5148\u53D6\u8BC1\u6216\u96C6\u4E2D\u8BE2\u95EE\u7528\u6237\uFF0C\u4E0D\u628A\u672A\u95ED\u73AF\u5360\u4F4D\u5199\u5165\u6B63\u5F0F\u6587\u6863\u3002", typebox_exports.Object({
+  define("af_report_render", "\u6309\u4EFB\u52A1\u51BB\u7ED3\u5951\u7EA6\u6E32\u67D3\u65E7\u7248\u975E\u6A21\u5757\u6587\u6863\uFF1A\u6B63\u6587\u6570\u5B57\u7528 {{claim:<metric>}}\uFF1B\u5FC5\u7B54\u7AE0\u8282\u4E0E\u8BC4\u4F30\u7531\u51BB\u7ED3\u5951\u7EA6\u51B3\u5B9A\uFF0C\u4E0D\u5728\u5DE5\u5177\u63CF\u8FF0\u91CC\u5199\u6B7B\u884C\u4E1A\u6216\u4FE1\u8D37\u8981\u6C42\u3002\u652F\u6301 stage/draft/assessOnly/useDraft\u3002", typebox_exports.Object({
     title: typebox_exports.String(),
     sections: typebox_exports.Array(typebox_exports.Object({
       key: typebox_exports.String(),
       title: typebox_exports.Optional(typebox_exports.String()),
       body: typebox_exports.Optional(typebox_exports.String()),
-      decisionContext: typebox_exports.Optional(typebox_exports.Object({ entity: typebox_exports.String(), period: typebox_exports.String(), scope: typebox_exports.String() }, { description: "\u6B63\u5F0F\u62A5\u544A\u5728 subject \u7AE0\u586B\u5199\u8BC4\u4EF7\u4E3B\u4F53\u3001\u6700\u8FD1\u5B8C\u6574\u5E74\u5EA6\u548C\u5408\u5E76\u53E3\u5F84\uFF1B\u670D\u52A1\u7AEF\u636E\u6838\u5B9E\u4E8B\u5B9E\u88C1\u51B3\u507F\u503A\u95E8\u69DB" })),
-      appendBody: typebox_exports.Optional(typebox_exports.String({ description: "\u4EC5 stage=true\uFF0C\u5411\u8BE5\u7AE0\u6B63\u6587\u8FFD\u52A0\u4E00\u4E2A\u5C0F\u8282\uFF0C\u4E0E body \u4E0D\u80FD\u540C\u65F6\u4F7F\u7528" })),
+      decisionContext: typebox_exports.Optional(typebox_exports.Object({ entity: typebox_exports.String(), period: typebox_exports.String(), scope: typebox_exports.String() })),
+      appendBody: typebox_exports.Optional(typebox_exports.String()),
       bodyEdits: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
         oldText: typebox_exports.String({ minLength: 1 }),
         newText: typebox_exports.String(),
-        expectedCount: typebox_exports.Optional(typebox_exports.Integer({ minimum: 1, description: "\u539F\u6587\u9884\u671F\u51FA\u73B0\u6B21\u6570\uFF0C\u9ED8\u8BA4 1\uFF1B\u591A\u5904\u66FF\u6362\u5FC5\u987B\u663E\u5F0F\u586B\u5199" }))
-      }), { description: "\u4EC5 stage=true\uFF0C\u7CBE\u786E\u66FF\u6362\u5DF2\u4FDD\u5B58\u6B63\u6587\u4E2D\u7684\u5F15\u7528\u6216\u6BB5\u843D\uFF0C\u65E0\u9700\u91CD\u5199\u6574\u7AE0\u3002oldText \u5FC5\u987B\u4E0E\u6700\u65B0\u8349\u7A3F\u4E00\u81F4\uFF1B\u6240\u6709\u4FEE\u6539\u57FA\u4E8E\u540C\u4E00\u539F\u6587\uFF0C\u4E0D\u53EF\u91CD\u53E0\u3002\u6B21\u6570\u4E0D\u7B26\u6216\u5E76\u53D1\u66F4\u65B0\u5219\u6574\u4F53\u62D2\u7EDD\uFF0C\u4FDD\u7559\u539F\u7A3F\u3002\u4E0D\u80FD\u4E0E body/appendBody \u540C\u7528\u3002" })),
+        expectedCount: typebox_exports.Optional(typebox_exports.Integer({ minimum: 1 }))
+      }))),
       findingIds: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
       status: typebox_exports.Optional(typebox_exports.String()),
-      allowedLiterals: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String(), { description: "\u672C\u7AE0\u8282\u5B8C\u6574\u65E5\u671F\u6216\u7F16\u53F7\u5B57\u9762\u91CF\uFF1B\u4F18\u5148\u4E8E\u9876\u5C42\uFF0C\u7A7A\u6570\u7EC4\u663E\u5F0F\u6E05\u9664\u65E7\u503C\u3002\u4E0D\u80FD\u7528\u4E8E\u653E\u884C\u672A\u7ECF\u6838\u5B9E\u7684\u8D22\u52A1\u6570\u5B57\u3002" })),
-      replaceFindingIds: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u4EC5 stage=true\uFF1B\u9ED8\u8BA4 findingIds \u8FFD\u52A0\u3002\u663E\u5F0F true \u65F6\u7528\u672C\u6B21\u6570\u7EC4\u66FF\u6362\u7ED1\u5B9A\uFF0C\u7528\u4E8E\u6838\u67E5\u540E\u6392\u9664\u51B2\u7A81\u7ED3\u8BBA\uFF1B\u4E0D\u66F4\u6539\u5386\u53F2\u7ED3\u8BBA\u6216\u5DF2\u53D1\u5E03\u62A5\u544A" })),
+      allowedLiterals: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
+      replaceFindingIds: typebox_exports.Optional(typebox_exports.Boolean()),
       tables: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
         id: typebox_exports.String(),
         title: typebox_exports.Optional(typebox_exports.String()),
@@ -4950,37 +4952,37 @@ function afExtension(pi) {
           typebox_exports.Object({ text: typebox_exports.String() }, { additionalProperties: false }),
           typebox_exports.Object({ claim: typebox_exports.String() }, { additionalProperties: false })
         ])))
-      }), { description: '\u7ED3\u6784\u5316\u8868\u683C\uFF1B\u6B63\u6587\u7528 {{table:id}} \u5B9A\u4F4D\u4E00\u6B21\u3002\u6BCF\u884C\u4E0E columns \u5217\u6570\u4E00\u81F4\uFF0C\u6570\u503C\u683C\u53EA\u586B {claim:"metric@period#scope!findingId"}\uFF0C\u89E3\u91CA\u683C\u586B {text:"\u5206\u6790"}\uFF0C\u4E0D\u624B\u5199\u6570\u503C\u6216\u91CD\u590D\u5355\u4F4D\u3002\u670D\u52A1\u7AEF\u7EDF\u4E00\u66FF\u6362\u786E\u8BA4\u503C\u3001\u5355\u4F4D\u548C\u5F15\u6587\uFF0C\u6267\u884C\u539F\u6709\u8BC1\u636E\u53CA\u8986\u76D6\u6821\u9A8C\u3002stage \u65F6 tables \u6574\u4F53\u66FF\u6362\uFF0C\u7701\u7565\u4FDD\u7559\u65E7\u8868\u3002' })),
+      }))),
       assessments: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
         obligationId: typebox_exports.String(),
         status: typebox_exports.Union([typebox_exports.Literal("supported"), typebox_exports.Literal("gap"), typebox_exports.Literal("not_applicable")]),
         conclusion: typebox_exports.Optional(typebox_exports.Union([typebox_exports.Literal("meets"), typebox_exports.Literal("violates"), typebox_exports.Literal("unknown"), typebox_exports.Literal("not_applicable")])),
         analysis: typebox_exports.String(),
-        impact: typebox_exports.Optional(typebox_exports.String({ description: "\u8BE5\u9879\u6838\u67E5/\u7F3A\u53E3\u5BF9\u5F53\u524D\u4E1A\u52A1\u7ED3\u8BBA\u7684\u5F71\u54CD\uFF08\u901A\u7528\u5B57\u6BB5\uFF1B\u517C\u5BB9\u65E7\u5B57\u6BB5 creditImpact\uFF09" })),
-        creditImpact: typebox_exports.Optional(typebox_exports.String({ description: "\u517C\u5BB9\u522B\u540D\uFF1A\u7B49\u4EF7\u4E8E impact\uFF0C\u65B0\u9886\u57DF\u8BF7\u4F18\u5148\u4F7F\u7528 impact" })),
+        impact: typebox_exports.Optional(typebox_exports.String()),
+        creditImpact: typebox_exports.Optional(typebox_exports.String()),
         nextAction: typebox_exports.String(),
         reason: typebox_exports.Optional(typebox_exports.String()),
         findingIds: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
-        review: typebox_exports.Optional(typebox_exports.Record(typebox_exports.String(), typebox_exports.String(), { description: "\u6309\u4E49\u52A1 assessmentFields \u586B\u5199\u9010\u9879\u5BA1\u67E5\u5B57\u6BB5\u53CA\u5141\u8BB8\u503C\uFF0C\u5305\u542B\u6570\u503C/\u8BC4\u5206\u72B6\u6001\u6216\u4E8B\u4EF6\u89C2\u5BDF\u7A97\u53E3\uFF1B\u4E0D\u53EF\u7701\u7565\u6216\u628A\u672A\u6838\u5B9E\u586B\u4E3A\u672A\u89E6\u53D1" }))
+        review: typebox_exports.Optional(typebox_exports.Record(typebox_exports.String(), typebox_exports.String()))
       }))),
       charts: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Object({
         kind: typebox_exports.Union([typebox_exports.Literal("line"), typebox_exports.Literal("bar"), typebox_exports.Literal("flow")]),
         title: typebox_exports.String(),
-        caption: typebox_exports.String({ description: "\u8BFB\u56FE\u7ED3\u8BBA\u3001\u4E1A\u52A1\u5F71\u54CD\u4E0E\u5C40\u9650\uFF1B\u6570\u5B57\u7528 claim \u5360\u4F4D\u7B26" }),
-        metrics: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String(), { description: "\u540C\u6307\u6807\u4E0D\u540C\u671F\u95F4\u7684\u5DF2\u6838\u5B9E metric ID\uFF1B\u4E3B\u4F53\u3001\u5355\u4F4D\u3001\u53E3\u5F84\u5FC5\u987B\u4E00\u81F4" })),
-        steps: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String(), { description: "flow \u7684\u4E8C\u81F3\u516D\u6B65\u5B9A\u6027\u8DEF\u5F84\uFF0C\u6BCF\u6B65\u4E0D\u8D85\u8FC7\u56DB\u5341\u5B57" }))
+        caption: typebox_exports.String(),
+        metrics: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
+        steps: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String()))
       })))
     })),
     note: typebox_exports.Optional(typebox_exports.String()),
     allowUnreviewedResults: typebox_exports.Optional(typebox_exports.Boolean()),
-    assessOnly: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u5B8C\u6574\u53D1\u5E03\u9884\u68C0\uFF0C\u590D\u7528\u53D1\u5E03\u7684\u5168\u90E8\u6821\u9A8C\uFF1B\u5FC5\u987B\u663E\u5F0F\u63D0\u4EA4\u7AE0\u8282\u6216 useDraft=true \u8BFB\u53D6\u5F53\u524D\u8349\u7A3F\u3002\u8FD4\u56DE canPublish\u3001snapshot \u548C\u9010\u9879 issues\uFF1B\u5951\u7EA6\u5141\u8BB8\u65F6\u901A\u8FC7\u5373\u81EA\u52A8\u53D1\u5E03\uFF0C\u9700\u53EA\u8BFB\u9884\u68C0\u987B\u540C\u65F6 autoCompose=false" })),
-    autoCompose: typebox_exports.Optional(typebox_exports.Boolean({ description: "assessOnly=true \u65F6\u663E\u5F0F false \u53EA\u505A\u5B8C\u6574\u9884\u68C0\u4E0D\u81EA\u52A8\u53D1\u5E03\uFF1B\u7701\u7565\u65F6\u6309\u51BB\u7ED3\u4EA4\u4ED8\u5951\u7EA6\u81EA\u52A8\u5408\u6210\u3002true \u4E0D\u80FD\u8986\u76D6\u672A\u6388\u6743\u5951\u7EA6\u6216\u672A\u7B54\u590D\u4E1A\u52A1\u95EE\u9898\u3002" })),
-    expectedCandidateDigest: typebox_exports.Optional(typebox_exports.String({ description: "\u9884\u68C0\u901A\u8FC7\u540E\u7684 snapshot.candidateDigest\uFF1B\u53D1\u5E03\u65F6\u6821\u9A8C\u5019\u9009\u672A\u53D8\u5316" })),
-    stage: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u4FDD\u5B58\u672A\u6821\u9A8C\u7684\u5C0F\u7247\u6BB5\uFF0C\u6309\u7AE0\u8282\u5408\u5E76\u6B63\u6587\u4E0E\u5C65\u7EA6\u8BC4\u4F30\uFF0C\u4E0D\u751F\u6210\u62A5\u544A\u3002\u6700\u7EC8 useDraft=true \u4ECD\u5168\u91CF\u6821\u9A8C" })),
-    restorePublishedVersionId: typebox_exports.Optional(typebox_exports.String({ description: "\u4FEE\u8BA2\u5DF2\u53D1\u5E03\u62A5\u544A\u65F6\uFF0C\u5148\u4ECE published_report \u53D6\u5F97\u6700\u65B0 artifactVersionId\uFF0C\u518D\u5355\u72EC\u8C03\u7528 stage=true\u3001sections=[]\u3001\u672C\u5B57\u6BB5\u3002\u670D\u52A1\u7AEF\u6062\u590D\u540C\u9700\u6C42\u7248\u672C\u5B8C\u6574 sourceSections\uFF08\u542B\u5F15\u7528\u3001\u8BC4\u4F30\u3001\u56FE\u8868\uFF09\uFF1B\u5DF2\u6709\u4FEE\u8BA2\u8349\u7A3F\u539F\u6837\u4FDD\u7559\u3002\u65E0\u9700\u6A21\u578B\u6284\u5199\u957F\u62A5\u544A\uFF0C\u6062\u590D\u4E0D\u7B49\u4E8E\u9A8C\u6536\uFF0C\u4ECD\u9700\u5B8C\u6574\u9884\u68C0\u3002" })),
-    draft: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u9010\u7AE0\u6821\u9A8C\u5E76\u4FDD\u5B58\uFF1B\u5931\u8D25\u65F6\u4FDD\u7559\u4E3A validated=false \u7684\u672A\u9A8C\u6536\u7247\u6BB5\u5E76\u8FD4\u56DE validation.issues\uFF0C\u6700\u7EC8\u9884\u68C0\u4ECD\u987B\u901A\u8FC7\u3002\u4E0D\u4F1A\u53D1\u5E03\u6216\u5B8C\u6210\u8BA1\u5212" })),
-    useDraft: typebox_exports.Optional(typebox_exports.Boolean({ description: "\u5408\u5E76\u672C\u9700\u6C42\u7248\u672C\u5DF2\u4FDD\u5B58\u7AE0\u8282\uFF1Bsections \u53EF\u4E3A\u7A7A\uFF0C\u6700\u7EC8\u5408\u6210\u4ECD\u5B8C\u6574\u6821\u9A8C" })),
-    allowedLiterals: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String(), { description: "\u786E\u9700\u51FA\u73B0\u7684\u5B8C\u6574\u65E5\u671F\u3001\u8BC1\u5238/\u653F\u7B56\u7F16\u53F7\u6216\u653F\u7B56\u539F\u6587\u5B57\u9762\u91CF\uFF0C\u5728 note \u8BF4\u660E\u51FA\u5904\u3002\u4E1A\u52A1\u62A5\u544A\u7981\u6B62\u7EAF\u6570\u503C\u767D\u540D\u5355\uFF1B\u4E8B\u5B9E\u548C\u60C5\u666F\u53C2\u6570\u5FC5\u987B\u7528 claim\u3002" }))
+    assessOnly: typebox_exports.Optional(typebox_exports.Boolean()),
+    autoCompose: typebox_exports.Optional(typebox_exports.Boolean()),
+    expectedCandidateDigest: typebox_exports.Optional(typebox_exports.String()),
+    stage: typebox_exports.Optional(typebox_exports.Boolean()),
+    restorePublishedVersionId: typebox_exports.Optional(typebox_exports.String()),
+    draft: typebox_exports.Optional(typebox_exports.Boolean()),
+    useDraft: typebox_exports.Optional(typebox_exports.Boolean()),
+    allowedLiterals: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String()))
   }));
   define("af_archive_report", "\u7533\u8BF7\u5F52\u6863\u62A5\u544A\uFF1B\u670D\u52A1\u7AEF\u7B49\u5F85\u7528\u6237\u5BA1\u6279\u540E\u6267\u884C\u3002", typebox_exports.Object({
     reportVersionId: typebox_exports.String(),
