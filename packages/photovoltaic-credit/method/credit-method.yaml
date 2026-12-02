@@ -1,0 +1,68 @@
+apiVersion: af.domain.method/v1
+id: pv-credit-method
+version: 1.0.0
+title: 光伏信贷评价方法（唯一事实源）
+description: >-
+  把原先散落在 decision-resolution / scorecard-completeness / package.decisionPolicy /
+  reference-score / report-templates 里的判断收敛为一份。运行期不得再就同一业务问题
+  给出第二套答案；出现冲突时以本文件为准，构建期 lint 直接失败。
+status: selected
+
+scorecard:
+  dimensions:
+    - { id: industry,    title: 行业风险,     full: 25 }
+    - { id: operations,  title: 企业经营,     full: 25 }
+    - { id: financial,   title: 财务健康度,   full: 30 }
+    - { id: credit,      title: 信用行为,     full: 10 }
+    - { id: supply,      title: 供应链稳定性, full: 10 }
+  # 扣分规则集；每条规则须在 reference-score.yaml 中带 dimension 与 base
+  ruleSet: rules/reference-score.yaml
+  # 由 partial_only 升级为可汇总：维度得分 = 满分 − 该维度已定义扣分之和
+  aggregation: dimension_sum
+  missingInput:
+    # 缺项既不是零扣分，也不折算满分；按“未取得”登记，维度状态标 partial
+    deduction: none
+    label: 未取得
+    scoreStatus: partial
+    forbidClaims: [无风险, 已满足, 已核实无异常, 未发现异常]
+  # 派生项（由服务端计算，不由模型手填）
+  derived:
+    dimensionScore: "score.dimension.<id>"
+    total: "score.total"
+    grade: "score.grade"
+
+grades:
+  - { id: preferred,   label: 优先准入,   when: "total >= 90" }
+  - { id: conditional, label: 有条件准入, when: "75 < total < 90" }
+  - { id: rejected,    label: 不通过,     when: "total <= 75" }
+# 记录被弃用的旧口径，供审计追溯
+superseded:
+  - { id: legacy-70-85-86, note: "原件 Excel 70/85/86 分级，已由标准报告 75/90 取代", replacedBy: grades }
+  - { id: veto-gates,      note: "硬门槛原按一票否决处理，已改为审批前置条件", replacedBy: gates }
+
+gates:
+  # 关键：硬门槛是审批前提/风控底线，不是否决。命中即写入清单与前置条件，
+  # 但不再覆盖加权总分与准入分级。
+  semantics: condition
+  items:
+    - id: interest-coverage
+      label: 利息保障倍数不低于 1.5 倍
+      metric: financials.metrics.interest_coverage.latest
+      unit: times
+      rule: ">= 1.5"
+      years: 1
+    - id: cfo-positive
+      label: 经营现金流连续三年为正
+      metric: financials.cashflow.operating_net
+      unit: cny
+      rule: "> 0"
+      years: 3
+  onFailure:
+    writeTo: [风控底线清单, 审批前置条件]
+    affectGrade: false
+
+limit:
+  rule: K-CALC-PV-LIMIT
+  cmPolicy: theoretical_only
+  display: 与建议额度分列
+  note: C=M=1 仅作理论测算假设，不得称为批准额度。

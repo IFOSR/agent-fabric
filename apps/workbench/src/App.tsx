@@ -635,8 +635,15 @@ export default function App() {
   const canStop = snap?.access.permissions.includes('stop') ?? false;
   const taskStopped = snap?.task.status === 'STOPPED';
   const taskStopping = Boolean(snap && (stoppingTaskId === snap.task.id || snap.task.status === 'STOPPING'));
-  const showStop = Boolean(snap && !taskStopped && (taskStopping || snap.task.status === 'ACTIVE'
-    || (snap.task.status !== 'DELIVERED' && snap.executions.some(execution => execution.runState === 'RUNNING'))));
+  const hasRunningExecution = Boolean(snap?.executions.some(execution => execution.runState === 'RUNNING'));
+  const hasOpenWork = Boolean(snap && (
+    hasRunningExecution
+    || (snap.plan?.nodes ?? []).some(node => !['DONE', 'CANCELLED', 'SKIPPED'].includes(node.status))
+    || snap.executions.some(execution => execution.role !== 'main' && ['STARTING', 'ACTIVE', 'SUBMITTED', 'REWORK'].includes(execution.status))
+  ));
+  const showStop = Boolean(snap && !taskStopped && (taskStopping
+    || (snap.task.status === 'ACTIVE' && hasOpenWork)
+    || (snap.task.status !== 'DELIVERED' && hasRunningExecution)));
   const deliveryBlocker = snap?.executions.find((execution) => execution.stage === 'DELIVERY_BLOCKED');
   const dispatchBlocker = snap?.executions.find((execution) => execution.stage === 'DISPATCH_BLOCKED');
   const canAnswer = snap?.access.permissions.includes('answer') ?? false;

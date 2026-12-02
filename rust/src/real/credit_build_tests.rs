@@ -540,9 +540,15 @@ fn full_credit_build_preserves_and_executes_the_adjudicated_gates() {
     for i in 0..4 {
         let mut claims = base.clone();
         claims[i]["value"] = if i == 0 { json!(1.49) } else { json!(0) };
-        let declined = resolve(claims);
-        assert_eq!(declined["status"], "declined", "gate input {}", i);
-        assert_eq!(declined["incrementalLimitCny"], 0);
+        let failed = resolve(claims);
+        // D1：硬门槛是审批前置条件，不再一票否决评分分级。
+        assert_ne!(failed["status"], "declined", "gate input {}", i);
+        assert!(
+            !failed["gates"]["failed"].as_array().unwrap().is_empty(),
+            "gate input {} 必须登记为未满足条件",
+            i
+        );
+        assert!(failed["incrementalLimitCny"].is_null());
     }
     let mut missing = base;
     missing.remove(2);

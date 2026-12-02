@@ -1049,7 +1049,7 @@ fn build_system_prompt(state: &AppState, task_id: &str, execution_id: &str) -> R
 - 规划须写明负责人、分工记录（ownerBasis、candidateRoles）、decisionReason、范围、依据、输入、deps 与标准。仅需求/标准变化用 af_apply_requirement(changeKind=requirement)；原标准局部修订用 changeKind=revision + affectedNodes；展示调整用 presentation。\n\
 - 进度提问用 af_progress_snapshot 汇总，不群发子 Agent；节点运行中且无待审/协调/就绪节点时说明进度后结束本轮等待自动唤醒，不要轮询。用户运行中插入消息以 steer 送达，结合上下文直接处理。\n\
 - 验收读取 semanticReview、numericObservation 与冻结候选，按业务语义逐项核验主体/期间/口径/证据覆盖（标题列名允许等价，不以作者 met 替代判断，不因排版/同义措辞/四舍五入退回）；发现实质缺口时用 af_review_result(decision=rework, reworkItems=[{{standardId, location, issue, expectedChange}}]) 给出清晰业务修改意见退回原角色直接修订重交，无需繁琐 JSON Pointer 补丁；三轮未收敛暂停请用户决定。\n\
-- 按目标选 af_deliver 的 answer、calculation、material_check、operation 或 document/report；文档交付时在 resultIds 绑定本次规划的全部必交已验收结果，并按领域知识约定的报告版式传入面向人类业务读者润色后的 `polishedMarkdown`（正文统一语言风格，严禁残留 `find_*`/`ev_*`/`artv_*`/`OB-*`/`STD-*`/`K-CALC-*`/`tables.*`/`not_evaluable` 等内部标识，数值引用冻结结论）；交付回执 taskStatus=DELIVERED 后直接采用返回的 content 结束本轮，不泄露内部 ID/变量名；修订已有成果填 revisionOf。仅缺关键信息、存在实质歧义或到达审批节点时用 af_ask_user（确认口径传 factKey）；正式审批与报告最终复核仍按业务要求执行。{}\n\n## 本执行可用工具\n{}\n",
+- 按目标选 af_deliver 的 answer、calculation、material_check、operation 或 document/report；文档交付时在 resultIds 绑定本次规划的全部必交已验收结果，并按领域知识约定的报告版式传入面向人类业务读者润色后的 `polishedMarkdown`（摘要放 `note`，不要同时传 `text`；正文结论先行、分条要点、每段简短避免长篇平铺，口径边界/核算细则/查证过程/待补验清单等说明性内容统一归入文末《附件》，严禁残留 `find_*`/`ev_*`/`artv_*`/`OB-*`/`STD-*`/`K-*`/`tables.*`/`not_evaluable` 等任何内部/规则标识，数值引用冻结结论）；交付回执 taskStatus=DELIVERED 后直接采用返回的 content 结束本轮，不泄露内部 ID/变量名；修订已有成果填 revisionOf。仅缺关键信息、存在实质歧义或到达审批节点时用 af_ask_user（确认口径传 factKey）；正式审批与报告最终复核仍按业务要求执行。{}\n\n## 本执行可用工具\n{}\n",
                 role_def.prompt.trim(),
                 rag_hint,
                 tool_lines
@@ -2221,6 +2221,37 @@ fn checkpoint_snapshot(state: &AppState, task_id: &str, execution_id: &str) -> R
           ORDER BY CASE WHEN execution_id=? THEN 0 ELSE 1 END, created_at DESC, rowid DESC LIMIT 120",
         params![task_id, execution_id],
     )?;
+    // L2 execution scratch: values this execution already calculated but may not
+    // have written into a section yet. Before this, compaction kept only submitted
+    // findings, so in-flight intermediate values were lost and recalculated.
+    let recent_calculations: Vec<Value> = get_all_json(
+        &state.db.read_conn(),
+        "SELECT args,result,created_at FROM tool_calls
+          WHERE task_id=? AND execution_id=? AND state='COMPLETED'
+            AND tool_name='af.calculate'
+          ORDER BY created_at DESC, rowid DESC LIMIT 12",
+        params![task_id, execution_id],
+    )?
+    .into_iter()
+    .filter_map(|call| {
+        let result: Value =
+            serde_json::from_str(call["result"].as_str().unwrap_or("{}")).ok()?;
+        let claim = result.get("claim")?;
+        let args: Value =
+            serde_json::from_str(call["args"].as_str().unwrap_or("{}")).ok()?;
+        Some(json!({
+            "key": args["key"],
+            "title": clip_text(args["title"].as_str().unwrap_or(""), 40),
+            "metric": claim["metric"],
+            "value": claim["value"],
+            "unit": claim["unit"],
+            "period": claim["period"],
+            "scope": claim["scope"],
+            "ruleId": claim["derivation"]["ruleId"],
+            "at": call["created_at"],
+        }))
+    })
+    .collect();
     // Collect recent A/B-grade evidence AND material versions touched by THIS
     // execution only, so routine compaction never wipes freshly fetched facts
     // or forces repeated af_material_list dumps. Strictly execution-scoped.
@@ -2415,6 +2446,7 @@ fn checkpoint_snapshot(state: &AppState, task_id: &str, execution_id: &str) -> R
         })).collect::<Vec<_>>(),
         "recentEvidence": recent_evidence,
         "recentMaterials": recent_materials,
+        "recentCalculations": recent_calculations,
         "drafts": drafts,
         "generatedAt": now(),
     }))
@@ -2614,6 +2646,34 @@ pub fn render_checkpoint(snapshot: &Value, max_chars: usize) -> String {
                 "- {} · {}\n",
                 m["materialVersionId"].as_str().unwrap_or(""),
                 m["name"].as_str().unwrap_or(""),
+            ));
+        }
+    }
+    let recent_calcs = snapshot["recentCalculations"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    if !recent_calcs.is_empty() {
+        out.push_str("\n### 本执行已完成的计算（优先复用，不要重算）\n");
+        for calc in recent_calcs.iter().take(10) {
+            let value = calc["value"]
+                .as_f64()
+                .map(|v| crate::domain::checker::fmt_num(v))
+                .unwrap_or_else(|| calc["value"].to_string());
+            out.push_str(&format!(
+                "- {}|{} = {}{}（{}；{}）\n",
+                calc["key"].as_str().unwrap_or(""),
+                clip_text(
+                    calc["title"]
+                        .as_str()
+                        .or_else(|| calc["metric"].as_str())
+                        .unwrap_or(""),
+                    30
+                ),
+                value,
+                calc["unit"].as_str().unwrap_or(""),
+                calc["period"].as_str().unwrap_or(""),
+                calc["ruleId"].as_str().unwrap_or(""),
             ));
         }
     }
@@ -3782,9 +3842,30 @@ fn recover_execution_if_needed(state: &AppState, task_id: &str, execution_id: &s
     if role == "main" && !legacy_report {
         // Reconcile persisted old-server ACTIVE states before deciding to wake
         // a coordinator. Revalidation uses the current request, not all history.
+        // Emit a status-reconciled audit event whenever status transitions so
+        // live SSE subscribers immediately refresh out of the "stop" state.
         let reconciled = state.db.write(|tx| {
+            let before: String = tx.tx.query_row(
+                "SELECT status FROM tasks WHERE id=?",
+                params![task_id],
+                |r| r.get(0),
+            )?;
             revalidate_task_deliveries(&tx.tx, task_id)?;
-            Ok(tx.tx.query_row("SELECT status FROM tasks WHERE id=?", params![task_id], |r| r.get::<_,String>(0))?)
+            let after: String = tx.tx.query_row(
+                "SELECT status FROM tasks WHERE id=?",
+                params![task_id],
+                |r| r.get(0),
+            )?;
+            if after != before {
+                tx.audit(
+                    task_id,
+                    Some(execution_id),
+                    Actor::af(),
+                    "task.status_reconciled",
+                    json!({ "from": before, "to": after }),
+                )?;
+            }
+            Ok(after)
         });
         if reconciled.is_ok_and(|status| status != "ACTIVE") { return; }
     }
@@ -9923,6 +10004,97 @@ fn focus_excerpt_start(line: &str, focus: &[String], window: usize) -> usize {
     }
 }
 
+/// Canonical identity for a material read request. Two calls with the same
+/// version and the same window are the same read, even if the model wrapped the
+/// request differently (single page vs one-element `ranges`, whitespace in focus).
+fn material_read_signature(args: &Value) -> String {
+    let ranges: Vec<Value> = args["ranges"]
+        .as_array()
+        .map(|list| {
+            list.iter()
+                .map(|spec| {
+                    json!({
+                        "offset": spec["offset"].as_u64(),
+                        "maxChars": spec["maxChars"].as_u64(),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let focus: Vec<String> = args["focus"]
+        .as_array()
+        .map(|list| {
+            list.iter()
+                .filter_map(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToString::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    json!({
+        "materialVersionId": args["materialVersionId"].as_str().unwrap_or(""),
+        "offset": args["offset"].as_u64(),
+        "maxChars": args["maxChars"].as_u64(),
+        "seekNext": args["seekNext"] == true,
+        "ranges": ranges,
+        "focus": focus,
+    })
+    .to_string()
+}
+
+/// L2 read ledger: within one execution, an identical second read returns the
+/// earlier evidence anchors instead of the same page again. Re-reading costs a
+/// full page of context and is the main source of duplicate round trips. The
+/// model can force a fresh read with `rereadReason` when the earlier excerpt is
+/// genuinely insufficient (for example after a compaction).
+fn prior_material_read(
+    state: &AppState,
+    id: &ExecIdentity,
+    signature: &str,
+) -> Result<Option<Value>> {
+    let rows = get_all_json(
+        &state.db.read_conn(),
+        "SELECT id,args,result,created_at FROM tool_calls
+          WHERE task_id=? AND execution_id=? AND tool_name='af.material_read'
+            AND state='COMPLETED'
+          ORDER BY created_at DESC, rowid DESC LIMIT 80",
+        params![&id.task_id, &id.execution_id],
+    )?;
+    for row in rows {
+        let args: Value =
+            serde_json::from_str(row["args"].as_str().unwrap_or("{}")).unwrap_or_default();
+        if material_read_signature(&args) != signature {
+            continue;
+        }
+        let result: Value =
+            serde_json::from_str(row["result"].as_str().unwrap_or("{}")).unwrap_or_default();
+        let evidence: Vec<Value> = result["evidence"]
+            .as_array()
+            .map(|list| {
+                list.iter()
+                    .map(|e| {
+                        json!({
+                            "evidenceId": e["evidenceId"],
+                            "locator": e["locator"],
+                            "excerpt": clip_text(e["quote"].as_str().unwrap_or(""), 120),
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        return Ok(Some(json!({
+            "toolCallId": row["id"],
+            "readAt": row["created_at"],
+            "offset": result["offset"],
+            "nextOffset": result["nextOffset"],
+            "totalChars": result["totalChars"],
+            "evidence": evidence,
+        })));
+    }
+    Ok(None)
+}
+
 fn tool_material_read(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
     let version_id = args["materialVersionId"].as_str().unwrap_or("");
     let text = materials::material_text(&state.db, &state.blobs, version_id)?;
@@ -10007,6 +10179,18 @@ fn tool_material_read(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
             "matches": hits,
             "hint": "以上为全文关键词定位索引（不生成证据）。请选择目标段落的 offset 再用 mode=\"read\" 读取正文并生成 evidenceId。",
         }));
+    }
+    let reread_reason = args["rereadReason"].as_str().unwrap_or("").trim();
+    if reread_reason.is_empty() {
+        if let Some(prior) = prior_material_read(state, id, &material_read_signature(args))? {
+            return Ok(json!({
+                "mode": "read",
+                "materialVersionId": version_id,
+                "alreadyRead": true,
+                "reused": prior,
+                "hint": "本次执行已读过同一材料区间，上方 evidence 是该区间的证据锚点，可直接引用，不必重复读取。如确需回看正文（例如压缩后原文已丢失），请传 rereadReason 说明理由并尽量缩小 offset/maxChars。",
+            }));
+        }
     }
     let max_chars = args["maxChars"]
         .as_u64()
@@ -13543,7 +13727,7 @@ fn machine_identifier_leaks(text: &str) -> Vec<String> {
         r"\bartv_[0-9a-fA-F]{4,}\b",
         r"\bOB-[A-Z0-9][A-Z0-9-]*\b",
         r"\bSTD-[A-Z0-9][A-Z0-9-]*\b",
-        r"\bK-CALC-[A-Z0-9][A-Z0-9-]*\b",
+        r"\bK-[A-Z][A-Z0-9]*-[A-Z0-9][A-Z0-9-]*\b",
         r"\bstandardResponses\b",
         r"\bnot_evaluable\b",
     ];
@@ -13567,10 +13751,10 @@ fn machine_identifier_leaks(text: &str) -> Vec<String> {
 fn sanitize_reader_markdown(text: &str) -> String {
     let mut out = text.to_string();
     for (pat, repl) in [
-        (r"（\s*(?:find_[0-9a-fA-F]{4,}|ev_[0-9a-fA-F]{4,}|artv_[0-9a-fA-F]{4,}|K-CALC-[A-Z0-9-]+|K-SCORE-[A-Z0-9-]+|K-RULE-[A-Z0-9-]+|OB-[A-Z0-9-]+|STD-[A-Z0-9-]+)(?:[、，,\s/]+(?:find_[0-9a-fA-F]{4,}|ev_[0-9a-fA-F]{4,}|artv_[0-9a-fA-F]{4,}|K-CALC-[A-Z0-9-]+|K-SCORE-[A-Z0-9-]+|K-RULE-[A-Z0-9-]+|OB-[A-Z0-9-]+|STD-[A-Z0-9-]+))*\s*）", ""),
+        (r"[（(]\s*(?:按|依据|见|详见)?\s*(?:find_[0-9a-fA-F]{4,}|ev_[0-9a-fA-F]{4,}|artv_[0-9a-fA-F]{4,}|K-[A-Z][A-Z0-9]*-[A-Z0-9-]+|OB-[A-Z0-9-]+|STD-[A-Z0-9-]+)(?:[、，,\s/]+(?:find_[0-9a-fA-F]{4,}|ev_[0-9a-fA-F]{4,}|artv_[0-9a-fA-F]{4,}|K-[A-Z][A-Z0-9]*-[A-Z0-9-]+|OB-[A-Z0-9-]+|STD-[A-Z0-9-]+))*\s*[）)]", ""),
         (r"\bnot_evaluable\b", "暂不适用/待核实"),
         (r"\b(?:find|ev|artv)_[0-9a-fA-F]{4,}\b", ""),
-        (r"\b(?:K-CALC|K-SCORE|K-RULE|OB|STD)-[A-Z0-9][A-Z0-9-]*\b", ""),
+        (r"\b(?:K-[A-Z][A-Z0-9]*|OB|STD)-[A-Z0-9][A-Z0-9-]*\b", ""),
     ] {
         if let Ok(re) = regex::Regex::new(pat) {
             out = re.replace_all(&out, repl).into_owned();
@@ -13833,8 +14017,12 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
             if result_ids.is_empty() {
                 bail!("{} 交付必须采用已定稿模块结果（resultIds）", form);
             }
-            if args.get("text").is_some_and(|t| !t.is_null()) {
-                bail!("文档交付不允许另行撰写业务正文；请把结论作为模块交付并通过 resultIds 采用");
+            let has_polished = args["polishedMarkdown"]
+                .as_str()
+                .map(str::trim)
+                .is_some_and(|text| !text.is_empty());
+            if args.get("text").is_some_and(|t| !t.is_null()) && !has_polished {
+                bail!("文档交付不允许另行撰写业务正文；请把结论作为模块交付并通过 resultIds 采用（如需统一润色成稿请传 polishedMarkdown，摘要请放在 note）");
             }
             if let Some(raw) = args["polishedMarkdown"]
                 .as_str()
@@ -13867,6 +14055,28 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
         .for_task(&id.task_id)
         .map_err(|e| anyhow!(e.message))?
         .ok_or_else(|| anyhow!("task scenario missing"))?;
+    // Semantic report-shape check (D4 / P1-1): intents covered, sequence intact,
+    // no internal identifiers. Blocking issues stop publication with a targeted
+    // instruction; wording differences, merged subsections and reordered table
+    // columns are tolerated by design.
+    if let (Some(shape), Some(text)) = (
+        effective.delivery.report_shape.as_ref(),
+        polished_markdown.as_deref(),
+    ) {
+        let issues = crate::report_shape::validate(text, shape);
+        let blocking: Vec<_> = issues.iter().filter(|i| i.is_blocking()).collect();
+        if !blocking.is_empty() {
+            let detail = blocking
+                .iter()
+                .map(|i| format!("[{}] {}", i.intent, i.message))
+                .collect::<Vec<_>>()
+                .join("；");
+            bail!(
+                "最终报告未通过形态校验：{}。请定点补全缺失内容或修正顺序后重新交付，不要整篇重写。",
+                detail
+            );
+        }
+    }
     let (markdown, sections_meta, references) = if is_document && delivery_flow == "module" {
         let explicit = args["sections"]
             .as_array()
@@ -14897,6 +15107,54 @@ pub fn revalidate_task_deliveries(conn: &rusqlite::Connection, task_id: &str) ->
     Ok(())
 }
 
+/// Read-only mechanical precheck for a submission payload.
+///
+/// Only unambiguous, self-contained problems are reported here: a numeric claim
+/// with no unit, and the same metric/period/scope carrying conflicting values.
+/// Deeper source and contract checks stay in the real submission path.
+fn precheck_submission(args: &Value) -> Vec<String> {
+    let mut issues = Vec::new();
+    let findings = args["findings"].as_array().cloned().unwrap_or_default();
+    let mut seen: std::collections::BTreeMap<String, (f64, String)> =
+        std::collections::BTreeMap::new();
+    for finding in &findings {
+        let fid = finding["findingId"]
+            .as_str()
+            .or_else(|| finding["id"].as_str())
+            .unwrap_or("?");
+        for claim in finding["claims"].as_array().into_iter().flatten() {
+            let metric = claim["metric"].as_str().unwrap_or("");
+            let value = claim["value"].as_f64();
+            let unit = claim["unit"].as_str().unwrap_or("").trim();
+            if metric.is_empty() {
+                issues.push(format!("{fid}：claim 缺少 metric"));
+            }
+            if value.is_some() && unit.is_empty() {
+                issues.push(format!(
+                    "{fid}：指标 {metric} 有数值但未标注单位（元/万元/亿元/百分比/倍）"
+                ));
+            }
+            if let (Some(v), false) = (value, metric.is_empty()) {
+                let period = claim["period"].as_str().unwrap_or("");
+                let scope = crate::calculation::canonical_scope(
+                    claim["scope"].as_str().unwrap_or(""),
+                );
+                let key = format!("{metric}@{period}#{scope}");
+                if let Some((old, owner)) = seen.get(&key) {
+                    if (*old - v).abs() > 1e-9 {
+                        issues.push(format!(
+                            "{fid}：指标 {key} 与 {owner} 取值冲突（{v} vs {old}）；同期间同口径只能有一个值，不同口径请用 @period#scope 区分"
+                        ));
+                    }
+                } else {
+                    seen.insert(key, (v, fid.to_string()));
+                }
+            }
+        }
+    }
+    issues
+}
+
 fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
     if id.role == "main" {
         bail!("af_submit_result is for child executions");
@@ -14906,6 +15164,22 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
     }
     if let Some(receipt)=scoped_work::existing_submission(&state.db.read_conn(),id)? {
         return Ok(receipt);
+    }
+    // Read-only mechanical precheck. Returns every problem at once so the agent
+    // fixes them in one pass instead of discovering them one rejection at a time.
+    // It never writes and never replaces the real submission's deeper checks.
+    if args["precheck"] == true {
+        let issues = precheck_submission(args);
+        return Ok(json!({
+            "status": if issues.is_empty() { "PRECHECK_OK" } else { "PRECHECK_ISSUES" },
+            "issues": issues,
+            "count": issues.len(),
+            "note": if issues.is_empty() {
+                "机械预检通过；仍需正式提交以执行证据与契约校验。".to_string()
+            } else {
+                "以下为机械问题清单，请一次修正后重新预检或直接提交。".to_string()
+            },
+        }));
     }
     let mut incoming=args.clone();
     if let Some(object)=incoming.as_object_mut() {object.remove("_revisionAudit");}
@@ -21102,9 +21376,13 @@ mod finding_gate_tests {
             "current publication-time gaps must remain visible"
         );
         assert!(published.contains("原始待核记录另存于本报告审计快照"));
-        let bindings = before["sections"][3]["referenceBindings"]
+        let financial_section = before["sections"]
             .as_array()
-            .unwrap();
+            .unwrap()
+            .iter()
+            .find(|section| section["key"] == "financial")
+            .expect("financial section");
+        let bindings = financial_section["referenceBindings"].as_array().unwrap();
         assert_eq!(bindings.len(), 1);
         assert_eq!(bindings[0]["selector"], selector);
         assert_eq!(bindings[0]["findingId"], finding["findingId"]);

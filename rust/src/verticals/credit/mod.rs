@@ -5,6 +5,7 @@ mod checks;
 mod decision;
 mod presentation;
 mod review;
+mod scorecard;
 use crate::domain::adapter::{BusinessText, DomainAdapter, RoleHint};
 use crate::domain::build::BuildIssue;
 use crate::scenario::decisions::OptionText;

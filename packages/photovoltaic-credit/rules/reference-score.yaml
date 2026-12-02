@@ -42,7 +42,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -62,7 +62,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A3:M3"
+    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A3:M3",
+    "dimension": "industry",
+    "base": 25
   },
   {
     "id": "K-SCORE-PV-IND-2",
@@ -107,7 +109,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -127,7 +129,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A4:M4"
+    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A4:M4",
+    "dimension": "industry",
+    "base": 25
   },
   {
     "id": "K-SCORE-PV-IND-3",
@@ -172,7 +176,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -192,7 +196,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A5:M5"
+    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A5:M5",
+    "dimension": "industry",
+    "base": 25
   },
   {
     "id": "K-SCORE-PV-IND-4",
@@ -237,7 +243,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -257,7 +263,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A6:M6"
+    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A6:M6",
+    "dimension": "industry",
+    "base": 25
   },
   {
     "id": "K-SCORE-PV-IND-5",
@@ -302,7 +310,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -322,7 +330,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A7:M7"
+    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A7:M7",
+    "dimension": "industry",
+    "base": 25
   },
   {
     "id": "K-SCORE-PV-IND-6",
@@ -367,7 +377,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -387,7 +397,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A8:M8"
+    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A8:M8",
+    "dimension": "industry",
+    "base": 25
   },
   {
     "id": "K-SCORE-PV-IND-7",
@@ -432,7 +444,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -452,7 +464,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A9:M9"
+    "sourceRef": "K-PV-REF-INDUSTRY / Sheet1 A9:M9",
+    "dimension": "industry",
+    "base": 25
   },
   {
     "id": "K-SCORE-PV-SUPPLIERS",
@@ -491,7 +505,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X >= 0",
@@ -512,7 +526,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-RANKING / Sheet1 C23"
+    "sourceRef": "K-PV-REF-RANKING / Sheet1 C23",
+    "dimension": "supply",
+    "base": 10
   },
   {
     "id": "K-SCORE-PV-RANKING",
@@ -563,7 +579,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X > 0",
@@ -584,7 +600,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-RANKING / Sheet1 E15"
+    "sourceRef": "K-PV-REF-RANKING / Sheet1 E15",
+    "dimension": "operations",
+    "base": 25
   },
   {
     "id": "K-SCORE-PV-FIN-5",
@@ -631,7 +649,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -651,7 +669,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D5:E7、G4:H7"
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D5:E7、G4:H7",
+    "dimension": "financial",
+    "base": 30
   },
   {
     "id": "K-SCORE-PV-FIN-8",
@@ -698,7 +718,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -718,7 +738,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D8:E10、G4:H7"
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D8:E10、G4:H7",
+    "dimension": "financial",
+    "base": 30
   },
   {
     "id": "K-SCORE-PV-FIN-17",
@@ -765,7 +787,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -785,7 +807,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D17:E19、G4:H7"
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D17:E19、G4:H7",
+    "dimension": "financial",
+    "base": 30
   },
   {
     "id": "K-SCORE-PV-FIN-35",
@@ -832,7 +856,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -852,7 +876,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D35:E37、G4:H7"
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D35:E37、G4:H7",
+    "dimension": "financial",
+    "base": 30
   },
   {
     "id": "K-SCORE-PV-FIN-38",
@@ -899,7 +925,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -919,7 +945,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D38:E40、G4:H7"
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D38:E40、G4:H7",
+    "dimension": "financial",
+    "base": 30
   },
   {
     "id": "K-SCORE-PV-FIN-41",
@@ -966,7 +994,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -986,7 +1014,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D41:E43、G4:H7"
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D41:E43、G4:H7",
+    "dimension": "financial",
+    "base": 30
   },
   {
     "id": "K-SCORE-PV-FIN-47",
@@ -1033,7 +1063,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -1053,7 +1083,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D47:E49、G4:H7"
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D47:E49、G4:H7",
+    "dimension": "financial",
+    "base": 30
   },
   {
     "id": "K-SCORE-PV-FIN-50",
@@ -1100,7 +1132,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -1120,7 +1152,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D50:E52、G4:H7"
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D50:E52、G4:H7",
+    "dimension": "financial",
+    "base": 30
   },
   {
     "id": "K-SCORE-PV-FIN-53",
@@ -1167,7 +1201,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -1187,7 +1221,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D53:E55、G4:H7"
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D53:E55、G4:H7",
+    "dimension": "financial",
+    "base": 30
   },
   {
     "id": "K-SCORE-PV-FIN-59",
@@ -1234,7 +1270,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -1254,7 +1290,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D59:E61、G4:H7"
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D59:E61、G4:H7",
+    "dimension": "financial",
+    "base": 30
   },
   {
     "id": "K-SCORE-PV-FIN-62",
@@ -1301,7 +1339,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -1321,7 +1359,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D62:E64、G4:H7"
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D62:E64、G4:H7",
+    "dimension": "financial",
+    "base": 30
   },
   {
     "id": "K-SCORE-PV-FIN-74",
@@ -1368,7 +1408,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -1388,7 +1428,9 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D74:E76、G4:H7"
+    "sourceRef": "K-PV-REF-FINANCIAL / 财务分析规则 D74:E76、G4:H7",
+    "dimension": "financial",
+    "base": 30
   },
   {
     "id": "K-SCORE-PV-LOSS-CURRENT",
@@ -1421,7 +1463,7 @@
         }
       ],
       "policyDerived": true,
-      "aggregation": "partial_only"
+      "aggregation": "dimension_sum"
     },
     "constraints": [
       "X == X"
@@ -1441,6 +1483,8 @@
       "industry",
       "operations"
     ],
-    "sourceRef": "K-PV-REF-FINANCIAL / D80、G5:H5"
+    "sourceRef": "K-PV-REF-FINANCIAL / D80、G5:H5",
+    "dimension": "financial",
+    "base": 30
   }
 ]

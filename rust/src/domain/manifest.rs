@@ -120,6 +120,14 @@ pub struct Assets {
     pub conventions: Option<DomainConventions>,
     #[serde(default)]
     pub delivery: Option<DeliveryAsset>,
+    /// Optional single-source method manifest (scorecard dimensions, grades,
+    /// gate semantics, limit policy). When present it is authoritative and the
+    /// package must not restate the same judgement elsewhere.
+    #[serde(default)]
+    pub method: Option<String>,
+    /// Optional report shape contract (semantic intents / artifacts / fidelity).
+    #[serde(default)]
+    pub report_shape: Option<String>,
     #[serde(default)]
     pub fixtures: Vec<String>,
 }
@@ -311,6 +319,10 @@ pub struct LoadedPackage {
     pub metrics: BTreeMap<String, MetricDef>,
     pub authority: Option<crate::source::AuthorityPolicy>,
     pub conventions: DomainConventions,
+    /// Parsed method manifest (single source of truth for scorecard/grades/gates).
+    pub method: Option<Value>,
+    /// Parsed report shape contract (semantic intents/artifacts/fidelity).
+    pub report_shape: Option<Value>,
     /// Problems detected while loading this single package (before composition).
     pub issues: Vec<LintIssue>,
 }
@@ -363,6 +375,10 @@ pub struct ComposedPackage {
     pub authority: Option<crate::source::AuthorityPolicy>,
     pub conventions: DomainConventions,
     pub delivery: Option<ComposedDelivery>,
+    /// Parsed, composed method manifest (single source of truth).
+    pub method: Option<Value>,
+    /// Parsed, composed report shape contract.
+    pub report_shape: Option<Value>,
     pub fixtures: Vec<FixtureRef>,
     pub issues: Vec<LintIssue>,
 }
@@ -544,6 +560,22 @@ pub fn load_package(dir: &Path) -> Result<LoadedPackage> {
     }
     if let Some(conv) = manifest.assets.conventions.clone() {
         package.conventions = conv;
+    }
+    if let Some(file) = manifest.assets.method.clone() {
+        let path = dir.join(&file);
+        let text = fs::read_to_string(&path)
+            .with_context(|| format!("read method {}", path.display()))?;
+        let parsed: Value = serde_yaml::from_str(&text)
+            .with_context(|| format!("parse method {}", path.display()))?;
+        package.method = Some(parsed);
+    }
+    if let Some(file) = manifest.assets.report_shape.clone() {
+        let path = dir.join(&file);
+        let text = fs::read_to_string(&path)
+            .with_context(|| format!("read report shape {}", path.display()))?;
+        let parsed: Value = serde_yaml::from_str(&text)
+            .with_context(|| format!("parse report shape {}", path.display()))?;
+        package.report_shape = Some(parsed);
     }
     if let Some(mut delivery) = manifest.assets.delivery.clone() {
         if !delivery.instructions_file.is_empty() {
@@ -883,6 +915,14 @@ pub fn compose(packages: &[LoadedPackage]) -> ComposedPackage {
                 path: fixture.path.to_string_lossy().to_string(),
                 package_id: package.manifest.id.clone(),
             });
+        }
+        if let Some(method) = &package.method {
+            // The method manifest is a single-source declaration. A later package
+            // may only replace it wholesale, never merge piecemeal.
+            out.method = Some(method.clone());
+        }
+        if let Some(shape) = &package.report_shape {
+            out.report_shape = Some(shape.clone());
         }
     }
     out.knowledge = knowledge.into_values().collect();
@@ -1437,7 +1477,11 @@ pub fn lint_with(
                     format!("章节 key 重复：{}", section.key),
                 );
             }
-            if !keys.is_empty() && !keys.contains(&section.key) {
+            // A package that declares a report-shape contract validates structure
+            // semantically against the reader-facing template. The template then
+            // carries no internal section anchors, so section coverage is owned by
+            // delivery/report-shape.yaml rather than by anchor presence.
+            if !keys.is_empty() && !keys.contains(&section.key) && composed.report_shape.is_none() {
                 push(
                     "SECTION_NOT_IN_TEMPLATE",
                     "error",

@@ -171,6 +171,12 @@ pub struct DeliveryDef {
     pub instructions: String,
     #[serde(default)]
     pub decision_policy: Option<crate::decision::DecisionPolicy>,
+    /// Single-source method manifest (scorecard/grades/gate semantics).
+    #[serde(default)]
+    pub method: Option<serde_json::Value>,
+    /// Semantic report shape contract (intents/artifacts/fidelity).
+    #[serde(default)]
+    pub report_shape: Option<serde_json::Value>,
     /// Explicit authorization for supervisor composition; legacy tasks stay manual.
     #[serde(default)]
     pub auto_compose: bool,

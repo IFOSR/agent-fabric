@@ -249,10 +249,13 @@ recovery:
   # 暂停自动恢复；用户明确选择继续后才越过预算。
   caseBudgetSeconds: 0
   # 边界压缩保留的最近上下文（应与 Pi compaction.keepRecentTokens 一致）。
-  # 中文场景下 Pi 按 ~4 chars/token 估算，4000 约对应 ~16k 字符（~7k–9k 真实中文 tokens），
-  # 避免压缩后起跑线过高导致反复压缩。
+  # 中文场景下 Pi 按 ~4 chars/token 估算，4000 约对应 ~16k 字符（~7k–9k 真实中文 tokens）。
+  # 注意：不要调大该值。压缩后基线越高，距触发点越近，压缩反而更频繁；
+  # 关键信息应由检查点结构化保留，而不是靠保留原始轮次。
   keepRecentTokens: 4000
   # 检查点/压缩摘要的最大字符数。
-  checkpointMaxChars: 8000
+  # 8000 会截断尚未提交的在途事实，导致反复回读同一份年报；改为 16000 并按优先级分配：
+  # 未提交事实 > 已验收结论 > 复审意见 > 历史结果，超长先丢最后一级。
+  checkpointMaxChars: 16000
   # 允许在压缩持续失败时从持久化检查点重建会话（不是新建业务任务）。
   rebuildSessions: true

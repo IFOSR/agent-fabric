@@ -38,7 +38,7 @@ modules:
       按 STD-LIMIT-EXPERIMENT 交付。
 issues:
   - id: EXP-ADMISSION-VERSION
-    message: 准入原件70/85/86与源码75/90存在未裁决版本差异，不能由执行智能体临时选择。
+    message: 准入原件70/85/86与源码75/90的版本差异已由方法清单裁决为 75/90（见 photovoltaic-credit/method/credit-method.yaml 的 grades 与 superseded）；本实验构建仍不启用完整评分与准入。
     sources:
       - photovoltaic-credit/knowledge/scorecard-completeness.md / 准入
       - photovoltaic-credit/knowledge/reference-rulebook.md
@@ -46,7 +46,7 @@ issues:
     assetRefs: [K-PV-SCORE-COMPLETENESS]
     modules: [score]
     status: excluded
-    resolution: 按实验授权排除完整评分与准入；正式额度依赖同步排除，保留原件，不推定替代阈值。
+    resolution: 按实验授权排除完整评分与准入；正式额度依赖同步排除。分级口径已收敛到方法清单（75/90，旧 70/85/86 记入 superseded），本构建不重复实现评分与额度。
   - id: EXP-SCORE-BOUNDARIES
     message: 分档端点、周转率百分号、负基值增长率、事件累计与互斥口径尚未统一。
     sources:

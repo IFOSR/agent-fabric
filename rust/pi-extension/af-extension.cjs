@@ -4913,11 +4913,11 @@ function afExtension(pi) {
     citations: typebox_exports.Optional(typebox_exports.Array(typebox_exports.String())),
     confidence: typebox_exports.Optional(typebox_exports.String())
   }));
-  define("af_deliver", "\u4EA4\u4ED8\u5DF2\u5B8C\u6210\u7ED3\u679C\u5E76\u51BB\u7ED3\u7248\u672C\u3002form=answer|calculation|material_check|operation|document|report\uFF1Bdocument/report \u53EA\u7EC4\u88C5\u5DF2\u9A8C\u6536 resultIds\uFF0C\u53EF\u53E6\u4F20 polishedMarkdown \u9762\u5411\u4E1A\u52A1\u8BFB\u8005\u7684\u6DA6\u8272\u603B\u7A3F\uFF08\u6570\u5B57\u7528 {{claim:...}}\uFF0C\u7981\u6B62\u673A\u5668 ID\uFF09\u3002", typebox_exports.Object({
+  define("af_deliver", "\u4EA4\u4ED8\u5DF2\u5B8C\u6210\u7ED3\u679C\u5E76\u51BB\u7ED3\u7248\u672C\u3002form=answer|calculation|material_check|operation|document|report\uFF1Bdocument/report \u53EA\u7EC4\u88C5\u5DF2\u9A8C\u6536 resultIds\uFF0C\u987B\u53E6\u4F20 polishedMarkdown \u9762\u5411\u4E1A\u52A1\u8BFB\u8005\u7684\u6DA6\u8272\u603B\u7A3F\uFF08\u6570\u5B57\u7528 {{claim:...}}\uFF0C\u7981\u6B62\u4EFB\u4F55\u5185\u90E8/\u77E5\u8BC6/\u89C4\u5219 ID\uFF1B\u6458\u8981\u653E note\uFF0C\u4E0D\u8981\u4F20 text\uFF09\u3002", typebox_exports.Object({
     form: typebox_exports.String(),
     title: typebox_exports.Optional(typebox_exports.String()),
     text: typebox_exports.Optional(typebox_exports.String()),
-    polishedMarkdown: typebox_exports.Optional(typebox_exports.String({ description: "\u9762\u5411\u4EBA\u7C7B\u8BFB\u8005\u7684\u6DA6\u8272\u603B\u7A3F\uFF1B\u987B\u7ED1\u5B9A\u5DF2\u9A8C\u6536 resultIds\uFF0C\u6B63\u6587\u7981\u6B62 find_*/ev_*/OB-*/K-CALC-* \u7B49\u5185\u90E8\u6807\u8BC6" })),
+    polishedMarkdown: typebox_exports.Optional(typebox_exports.String({ description: "\u9762\u5411\u4EBA\u7C7B\u8BFB\u8005\u7684\u6DA6\u8272\u603B\u7A3F\uFF1B\u987B\u7ED1\u5B9A\u5DF2\u9A8C\u6536 resultIds\uFF0C\u6B63\u6587\u7981\u6B62 find_*/ev_*/OB-*/STD-*/K-* \u7B49\u4EFB\u4F55\u5185\u90E8\u6807\u8BC6\uFF0C\u957F\u6BB5\u62C6\u5206\u4E3A\u8981\u70B9\u5217\u8868\uFF0C\u8BF4\u660E\u6027\u5185\u5BB9\u5F52\u5165\u6587\u672B\u9644\u4EF6" })),
     checks: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Any())),
     allowedLiterals: typebox_exports.Optional(typebox_exports.Array(typebox_exports.Any())),
     receipt: typebox_exports.Optional(typebox_exports.Object({ toolCallId: typebox_exports.String(), effect: typebox_exports.Optional(typebox_exports.String()) })),

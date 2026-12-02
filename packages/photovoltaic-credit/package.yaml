@@ -66,6 +66,8 @@ assets:
     - knowledge/industry-calculation.md
     - knowledge/reference-rulebook.md
     - knowledge/report-templates.md
+  method: method/credit-method.yaml
+  reportShape: delivery/report-shape.yaml
   snapshot:
     - knowledge/snapshot-pv-2025.md
   policy:
@@ -79,6 +81,7 @@ assets:
     completionTarget: formal_decision
     decisionPolicy:
       knowledgeRef: K-PV-DECISION-RESOLUTION
+      semantics: condition
       gates:
         - { id: 利息保障倍数, metric: financials.metrics.interest_coverage.latest, unit: times, minimum: 1.5, years: 1 }
         - { id: 经营现金流持续为正, metric: financials.cashflow.operating_net, unit: cny, minimum: 0, exclusive: true, years: 3 }
@@ -90,36 +93,33 @@ assets:
         - financials.cashflow.operating_net
         - financials.metrics.interest_coverage.latest
         - financials.asset_liability_ratio.latest
-      reportGroups:
-        - { title: 一、客户概要, sections: [subject] }
-        - { title: 二、风险评价, sections: [risk] }
-        - { title: 三、分项分析, sections: [industry, operations, financial] }
-        - { title: 四、授信建议, sections: [recommendation, missing] }
-        - { title: 五、敏感性分析, sections: [sensitivity] }
-    template: delivery/report.md
+    # 章节树不再由 package.yaml 声明：最终报告结构以 delivery/templates/enterprise-credit.md
+    # 为准，语义覆盖由 delivery/report-shape.yaml 校验。sections 只是取数与草稿单元，
+    # 不是读者视角的章节编号，避免模块完成顺序或分组逻辑改写章节顺序。
+    template: delivery/templates/enterprise-credit.md
     obligationsFile: delivery/obligations.yaml
     sections:
       - key: subject
-        title: 一、客户概要与评价摘要
+        title: 客户概要与评价摘要
         findings: ["main-company", "company-", "company-profile"]
         required: true
         requiredHeadings: ["客户概要", "股权治理", "风险评价与授信建议摘要", "研究范围与资料口径"]
         requireTable: true
       - key: industry
-        title: 二、行业风险与竞争地位
+        title: 行业风险与竞争地位
         findings: ["industry-", "main-industry"]
         required: true
         requiredHeadings: ["行业整体评价", "行业地位及排名", "风险评估与传导路径"]
         requireTable: true
         requireChart: true
       - key: operations
-        title: 三、企业经营与供应链
+        title: 企业经营与供应链
         findings: ["main-business", "operations-", "risk-concentration"]
         required: true
         requiredHeadings: ["主营业务结构及同业对比", "分业务毛利率及同业对比", "供应链稳定性"]
         requireTable: true
       - key: financial
-        title: 四、财务健康度
+        title: 财务健康度
         findings: ["main-trend", "main-solvency", "main-conflict", "fin-"]
         required: true
         requiredHeadings: ["偿债能力分析", "盈利能力分析", "现金流能力分析"]
@@ -130,13 +130,13 @@ assets:
         requireTable: true
         requireChart: true
       - key: risk
-        title: 五、信用行为与风险评价
+        title: 信用行为、合规准入与风险评价
         findings: ["risk-", "main-risk"]
         required: true
-        requiredHeadings: ["信用行为", "诉讼舆情与合规", "主要风险与缓释条件"]
+        requiredHeadings: ["信用行为", "合规准入", "诉讼舆情与合规", "主要风险与缓释条件"]
         requireTable: true
       - key: recommendation
-        title: 六、授信方案与管理建议
+        title: 授信方案与管理建议
         findings: ["main-recommendation", "recommend-"]
         required: true
         requiredHeadings: ["授信要素建议", "贷前贷中贷后管理", "风险缓释与审批条件", "贷后监控重点", "决策边界与前置条件"]
@@ -146,7 +146,7 @@ assets:
           贷后监控重点: [频率, 监控重点, 监控依据, 责任与管理动作]
         requireTable: true
       - key: sensitivity
-        title: 七、敏感性分析与机会情景
+        title: 敏感性分析与机会情景
         findings: ["main-sensitivity", "sens-"]
         required: true
         requiredHeadings: ["负面情景压力测试", "正向情景与机会点", "假设依据与测算边界"]

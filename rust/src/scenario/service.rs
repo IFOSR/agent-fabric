@@ -666,6 +666,8 @@ impl ScenarioService {
             editable.delivery.instructions = delivery.instructions.clone();
             editable.delivery.obligations = delivery.obligations.clone();
             editable.delivery.decision_policy = delivery.decision_policy.clone();
+            editable.delivery.method = composed.method.clone();
+            editable.delivery.report_shape = composed.report_shape.clone();
             if let Some(value) = delivery.auto_compose {
                 editable.delivery.auto_compose = value;
             }

@@ -623,9 +623,9 @@ export default function afExtension(pi: PiLike) {
     citations: Type.Optional(Type.Array(Type.String())),
     confidence: Type.Optional(Type.String()),
   }));
-  define('af_deliver', '交付已完成结果并冻结版本。form=answer|calculation|material_check|operation|document|report；document/report 只组装已验收 resultIds，可另传 polishedMarkdown 面向业务读者的润色总稿（数字用 {{claim:...}}，禁止机器 ID）。', Type.Object({
+  define('af_deliver', '交付已完成结果并冻结版本。form=answer|calculation|material_check|operation|document|report；document/report 只组装已验收 resultIds，须另传 polishedMarkdown 面向业务读者的润色总稿（数字用 {{claim:...}}，禁止任何内部/知识/规则 ID；摘要放 note，不要传 text）。', Type.Object({
     form: Type.String(), title: Type.Optional(Type.String()), text: Type.Optional(Type.String()),
-    polishedMarkdown: Type.Optional(Type.String({ description: '面向人类读者的润色总稿；须绑定已验收 resultIds，正文禁止 find_*/ev_*/OB-*/K-CALC-* 等内部标识' })),
+    polishedMarkdown: Type.Optional(Type.String({ description: '面向人类读者的润色总稿；须绑定已验收 resultIds，正文禁止 find_*/ev_*/OB-*/STD-*/K-* 等任何内部标识，长段拆分为要点列表，说明性内容归入文末附件' })),
     checks: Type.Optional(Type.Array(Type.Any())),
     allowedLiterals: Type.Optional(Type.Array(Type.Any())),
     receipt: Type.Optional(Type.Object({ toolCallId: Type.String(), effect: Type.Optional(Type.String()) })),

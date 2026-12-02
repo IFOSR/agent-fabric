@@ -278,26 +278,37 @@ fn copy_dir_all(src: &Path, dst: &Path) -> Result<()> {
 
 /// Parse report template headings such as `## 一、财务质量与偿债能力 {#financial}`.
 pub fn template_sections(template: &str) -> Vec<(String, String)> {
-    let mut out = Vec::new();
+    let mut anchored = Vec::new();
+    let mut unanchored = Vec::new();
     for line in template.lines() {
         let trimmed = line.trim();
-        if !trimmed.starts_with("## ") {
+        let hashes = trimmed.chars().take_while(|c| *c == '#').count();
+        if hashes == 0 || hashes > 6 || !trimmed[hashes..].starts_with(' ') {
             continue;
         }
-        let mut title = trimmed.trim_start_matches('#').trim().to_string();
-        let mut key = title.clone();
+        let title = trimmed.trim_start_matches('#').trim().to_string();
         if let Some(start) = title.find("{#") {
             if let Some(end) = title[start..].find('}') {
-                key = title[start + 2..start + end].to_string();
-                title = title[..start].trim().to_string();
+                let key = title[start + 2..start + end].to_string();
+                let clean = title[..start].trim().to_string();
+                anchored.push((key, clean));
             }
+            continue;
         }
-        out.push((key, title));
+        if hashes == 2 {
+            unanchored.push((title.clone(), title));
+        }
     }
+    // A reader-facing template may anchor only the work sections and leave the
+    // chapter headings (for example 三、分项分析) unanchored. When any explicit
+    // anchor exists, anchors define the delivery sections at whatever heading
+    // level they appear; otherwise fall back to plain H2 chapters.
+    let out = if anchored.is_empty() { unanchored } else { anchored };
     if out.is_empty() {
-        out.push(("content".into(), "报告正文".into()));
+        vec![("content".into(), "报告正文".into())]
+    } else {
+        out
     }
-    out
 }
 
 pub fn digest_text(text: &str) -> String {
@@ -324,6 +335,26 @@ mod tests {
         assert_eq!(sections[0].0, "subject");
         assert_eq!(sections[0].1, "一、标的主体与股权治理");
         assert_eq!(sections[2].0, "missing");
+    }
+
+    #[test]
+    fn anchors_at_subsection_level_define_work_sections() {
+        let template = "# 报告\n\n## 一、客户概要 {#subject}\n\n## 三、分项分析\n\n### （一）行业风险 {#industry}\n\n### （二）合规准入 {#risk}\n\n## 附件\n\n### 附件二：待补验事项 {#missing}\n";
+        let sections = template_sections(template);
+        let keys: Vec<&str> = sections.iter().map(|(key, _)| key.as_str()).collect();
+        assert_eq!(keys, vec!["subject", "industry", "risk", "missing"]);
+        // Unanchored chapter headings are structure, not delivery units.
+        assert!(!keys.contains(&"三、分项分析"));
+        assert!(!keys.contains(&"附件"));
+    }
+
+    #[test]
+    fn unanchored_template_falls_back_to_h2_chapters() {
+        let template = "# 报告\n\n## 一、客户概要\n\n## 二、风险评价\n";
+        let sections = template_sections(template);
+        assert_eq!(sections.len(), 2);
+        assert_eq!(sections[0].0, "一、客户概要");
+        assert_eq!(sections[1].0, "二、风险评价");
     }
 
     #[test]

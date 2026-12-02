@@ -2427,8 +2427,14 @@ fn refusal_cannot_bypass_full_report_and_can_publish_only_its_satisfied_contract
     let mut e = (*state.scenarios.for_task(&id.task_id).unwrap().unwrap()).clone();
     e.delivery.completion_target = "formal_decision".into();
     e.delivery.auto_compose = true;
+    // This case exercises the legacy veto policy (a package without a method
+    // manifest), where a failed gate still yields a definite refusal. The
+    // photovoltaic method now treats gates as conditions instead (D1).
+    e.delivery.method = None;
+    e.delivery.report_shape = None;
     e.delivery.decision_policy = Some(crate::decision::DecisionPolicy {
         knowledge_ref: "K-PV-DECISION-RESOLUTION".into(),
+        semantics: String::new(),
         gates: vec![crate::decision::Gate {
             id: "cash".into(),
             metric: "financials.cashflow.operating_net".into(),

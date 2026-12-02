@@ -349,6 +349,7 @@ pub fn lint_resolved(
     let composed = ComposedPackage {
         metrics,
         build_report: editable.build_report.clone(),
+        report_shape: editable.delivery.report_shape.clone(),
         knowledge: knowledge
             .iter()
             .map(|entry| KnowledgeEntry {

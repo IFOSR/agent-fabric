@@ -27,6 +27,7 @@ mod pdf_text;
 mod rag;
 mod real;
 mod report;
+mod report_shape;
 mod runtime;
 mod scaffold;
 mod scenario;

@@ -72,6 +72,13 @@ pub struct RuleDef {
     pub business_meaning: String,
     #[serde(default)]
     pub affects: Vec<String>,
+    /// Scorecard dimension this rule deducts from (industry / operations /
+    /// financial / credit / supply). Empty for rules that do not score.
+    #[serde(default)]
+    pub dimension: String,
+    /// Full marks of that dimension, used only for reporting the base.
+    #[serde(default)]
+    pub base: f64,
     #[serde(default)]
     pub source_ref: String,
     #[serde(default)]

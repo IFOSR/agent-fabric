@@ -344,10 +344,15 @@ fn default_retry_backoff() -> u64 {
     90
 }
 fn default_keep_recent() -> u32 {
+    // Kept small on purpose: a larger verbatim tail raises the post-compaction
+    // baseline and makes the next compaction fire sooner. The valuable state is
+    // preserved structurally in the checkpoint, not by keeping raw turns.
     4_000
 }
 fn default_checkpoint_chars() -> usize {
-    8_000
+    // 8k truncated in-flight facts. 16k with a priority budget keeps unsubmitted
+    // values reachable so the agent does not re-read the same annual report.
+    16_000
 }
 
 impl Default for RecoveryConfig {
