@@ -11,8 +11,9 @@ use serde_json::json;
 pub struct DecisionPolicy {
     pub knowledge_ref: String,
     /// How failed gates are treated: `veto` (legacy) or `condition` (approval
-    /// precondition that does not override the scorecard grade).
-    #[serde(default)]
+    /// precondition that does not override the scorecard grade). Skipped when
+    /// unset so legacy delivery digests and recorded reviews stay valid.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub semantics: String,
     pub gates: Vec<Gate>,
     /// Metrics that must still be presented in a full report after rejection.

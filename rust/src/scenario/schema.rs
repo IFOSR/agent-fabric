@@ -171,11 +171,13 @@ pub struct DeliveryDef {
     pub instructions: String,
     #[serde(default)]
     pub decision_policy: Option<crate::decision::DecisionPolicy>,
-    /// Single-source method manifest (scorecard/grades/gate semantics).
-    #[serde(default)]
+    /// Single-source method manifest (scorecard/grades/gate semantics). Skipped
+    /// when absent so serialized digests of legacy scenarios stay unchanged and
+    /// recorded business reviews remain valid across the upgrade.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<serde_json::Value>,
     /// Semantic report shape contract (intents/artifacts/fidelity).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub report_shape: Option<serde_json::Value>,
     /// Explicit authorization for supervisor composition; legacy tasks stay manual.
     #[serde(default)]

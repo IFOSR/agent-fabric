@@ -74,10 +74,12 @@ pub struct RuleDef {
     pub affects: Vec<String>,
     /// Scorecard dimension this rule deducts from (industry / operations /
     /// financial / credit / supply). Empty for rules that do not score.
-    #[serde(default)]
+    /// Skipped when unset so adding the field cannot change asset digests (and
+    /// thus invalidate recorded business reviews) for legacy rules.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub dimension: String,
     /// Full marks of that dimension, used only for reporting the base.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
     pub base: f64,
     #[serde(default)]
     pub source_ref: String,
@@ -87,6 +89,10 @@ pub struct RuleDef {
 
 fn default_category() -> String {
     "calculation".into()
+}
+
+fn is_zero_f64(value: &f64) -> bool {
+    *value == 0.0
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
