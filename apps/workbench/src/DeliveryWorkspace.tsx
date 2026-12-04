@@ -28,6 +28,12 @@ const changeLabels: Record<string,string> = { added: '新增', content: '内容�
 const formLabels: Record<string,string> = { report: '报告', document: '文档', answer: '答复', calculation: '计算结果', checklist: '检查清单', material_check: '材料检查', operation: '操作结果' };
 const when = (value?: string) => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '未记录时间';
 const excerpt = (value: string, length = 140) => value.length > length ? value.slice(0,length) + '…' : value;
+/** Older snapshots store limitations as {nodeId, reason}; new ones as text. */
+const reasonText = (value: unknown): string => {
+  if (typeof value === 'string') return value;
+  if (value && typeof value === 'object' && typeof (value as { reason?: unknown }).reason === 'string') return (value as { reason: string }).reason;
+  return '';
+};
 
 /** Resources are scoped to this mounted task and discarded on account/task change. */
 function useRead<T>(url: string, active: boolean, revision: number) {
@@ -115,7 +121,7 @@ export function DeliveryWorkspace({focus,snap,active,canOperate,busy,confirming,
           {!!delivery.explanations?.length&&<Disclosure title="计算与核验说明">{delivery.explanations.map((explanation,i)=><Markdown key={i} text={explanation}/>)}</Disclosure>}
           {delivery.receiptState&&<p>操作回执：{({SUCCEEDED:'执行成功',COMPLETED:'执行完成',FAILED:'执行失败',PENDING:'等待处理'} as Record<string,string>)[delivery.receiptState]||delivery.receiptState}</p>}
           {delivery.reviewReason && <div className="delivery-notice"><strong>本版复核说明</strong><Markdown text={delivery.reviewReason}/></div>}
-          {!!delivery.limitedReasons?.length && <div className="delivery-notice"><strong>使用范围与限制</strong>{delivery.limitedReasons.map((reason,i)=><Markdown key={i} text={reason}/>)}</div>}
+          {!!delivery.limitedReasons?.length && <div className="delivery-notice"><strong>使用范围与限制</strong>{delivery.limitedReasons.map((reason,i)=><Markdown key={i} text={reasonText(reason)}/>)}</div>}
           <div className="delivery-coverage"><strong>{data.sections.length ? `${data.sections.length} 项交付内容`:'请结合成果原文核对交付范围'}</strong>{data.sections.length>0 && <span>{data.sections.filter(s=>s.accepted).length} 项有 Agent 验收记录{data.sections.some(s=>s.status!=='done')?' · 部分内容需进一步核对':''} · 用户确认另行记录</span>}</div>
           {data.sections.some(s=>s.limitationCount>0)&&<p className="delivery-scope-note">本版保留了适用限制与待补材料，验收通过不代表所有事实已核实。下方各章标明具体事项，可展开核对后决定是否使用。</p>}
           <Disclosure title="本版任务要求与业务场景" className="delivery-context">
