@@ -68,6 +68,7 @@ assets:
     - knowledge/report-templates.md
   method: method/credit-method.yaml
   reportShape: delivery/report-shape.yaml
+  reportTypes: delivery/report-types.yaml
   snapshot:
     - knowledge/snapshot-pv-2025.md
   policy:

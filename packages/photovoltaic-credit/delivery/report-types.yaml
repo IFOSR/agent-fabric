@@ -1,0 +1,18 @@
+# 报告类型注册表（领域包声明；框架只按 reportType 选择，不写死行业语义）
+#
+# - enterprise-credit：单一借款主体的企业信用评价分析报告（沿用现有企业资产不变）
+# - industry-credit：行业整体信贷环境、产业链、竞争格局与授信策略报告（不要求企业五维评分、合规准入四类清单或财务三表）
+reportTypes:
+  - id: enterprise-credit
+    title: "<企业全称>信用评价分析报告"
+    appliesTo: 单一借款主体的企业信用评价
+    template: delivery/templates/enterprise-credit.md
+    shape: delivery/report-shape.yaml
+    build: ../credit-report/build.yaml
+
+  - id: industry-credit
+    title: "<行业名称>银行信贷分析报告"
+    appliesTo: 行业整体信贷环境、产业链、竞争格局与授信策略
+    template: delivery/templates/industry-credit.md
+    shape: delivery/report-shape-industry.yaml
+    build: delivery/build-industry.yaml

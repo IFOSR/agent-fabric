@@ -1,0 +1,142 @@
+# 行业报告形态契约（语义校准）
+#
+# 本文件约束“看完这份光伏行业银行信贷分析报告，读者是否拿到了应有的一切”，不约束标题措辞。
+# 与企业信用评价报告形态分离：不要求五维评分概览、合规准入四类清单或单一主体财务三表。
+# 三层：
+#   intents    —— 讲到没有（同义词命中任一即可）
+#   artifacts  —— 表/图/评级块在不在（按列的语义角色匹配）
+#   fidelity   —— 数值可回溯、结论方向一致、无内部标识（硬阻断）
+#
+# 容忍：标题改名、小节合并/拆分、表格列换序、增加补充分析。
+# 阻断：必需 intent 缺失、章节顺序错乱、出现内部标识符。
+apiVersion: af.domain.report-shape/v1
+id: pv-industry-credit-shape
+version: 1.0.0
+appliesTo: 行业银行信贷分析报告
+
+# 章节顺序即读者阅读顺序。校验时按此顺序检查 intent 是否出现且不倒序。
+sequence:
+  - industry-conclusion
+  - industry-macro
+  - industry-chain
+  - competition
+  - risk-warning
+  - trend
+  - credit-strategy
+  - appendix
+
+intents:
+  - id: industry-conclusion
+    intent: 行业评级与审批速览
+    mustCover: [行业评级, 核心判断, 审批含义]
+    synonyms: [核心结论, 审批速览, 行业评级, 核心结论摘要, 行业信贷结论, 总体结论, 八维速览, 摘要]
+    required: true
+
+  - id: industry-macro
+    intent: 行业宏观与政策环境
+    mustCover: [市场规模, 增长, 生命周期, 政策]
+    synonyms: [行业宏观, 行业定义, 政策环境, 宏观分析, 市场规模与增长]
+    required: true
+
+  - id: industry-chain
+    intent: 产业链结构与供需
+    mustCover: [产业链结构, 产能与需求, 价格与利润池]
+    synonyms: [产业链, 供需, 产能过剩, 价值分布, 利润池]
+    required: true
+
+  - id: competition
+    intent: 竞争格局与头部企业
+    mustCover: [集中度, 头部企业财务与信用, 客户梯队]
+    synonyms: [竞争格局, 头部企业, 集中度, 龙头企业, 客户梯队]
+    required: true
+
+  - id: risk-warning
+    intent: 风险识别与预警
+    mustCover: [周期与产能过剩风险, 价格与盈利风险, 政策风险, 贸易与出海风险, 信用传导风险, 技术迭代风险, 应收账款与账期风险]
+    synonyms: [风险预警, 风险识别, 预警分级, 主要风险]
+    required: true
+
+  - id: trend
+    intent: 趋势研判与情景
+    mustCover: [技术路线, 市场趋势, 三情景]
+    synonyms: [趋势研判, 趋势, 情景推演, 压力测试, 情景分析]
+    required: true
+
+  - id: credit-strategy
+    intent: 信贷审批建议
+    mustCover: [行业评级与总量, 细分准入, 客户分层, 授信结构, 贷后监控]
+    synonyms: [授信策略, 审批建议, 客户分层, 信贷审批建议, 授信建议]
+    required: true
+
+  - id: appendix
+    intent: 口径、样本与参考文献
+    mustCover: [口径说明, 样本边界, 参考文献]
+    synonyms: [附件, 口径说明, 参考文献, 样本边界, 公开披露索引]
+    required: true
+
+artifacts:
+  - id: industry-rating
+    type: rating-block
+    mustShow: [行业评级, 信用周期阶段, 审批含义]
+    levels: [绿, 黄, 橙, 红]
+
+  - id: supply-demand
+    type: table
+    columnRoles:
+      - { role: 环节, synonyms: [环节, 产业链环节, 主材环节, 产品环节] }
+      - { role: 产能, synonyms: [产能, 供给, 名义产能, 有效产能] }
+      - { role: 需求, synonyms: [需求, 装机需求, 全球需求, 消费量] }
+      - { role: 过剩率或开工率, synonyms: [过剩率, 开工率, 产能利用率, 供需比, 过剩] }
+
+  - id: peer-financial
+    type: table
+    columnRoles:
+      - { role: 企业, synonyms: [企业, 头部企业, 龙头企业, 公司, 样本企业] }
+      - { role: 营收, synonyms: [营收, 营业收入, 收入] }
+      - { role: 归母净利, synonyms: [归母净利, 归母净利润, 净利润, 盈利] }
+      - { role: 负债率, synonyms: [负债率, 资产负债率, 杠杆] }
+      - { role: 现金流或现金储备, synonyms: [经营现金流, 现金流, CFO, 现金储备, 货币资金] }
+
+  - id: risk-warning
+    type: table
+    columnRoles:
+      - { role: 风险或预警等级, synonyms: [风险类型, 风险, 预警等级, 等级] }
+      - { role: 触发条件, synonyms: [触发条件, 触发信号, 触发指标, 条件] }
+      - { role: 授信或处置动作, synonyms: [授信动作, 处置动作, 管控动作, 应对措施, 管理动作] }
+
+  - id: customer-tier
+    type: table
+    columnRoles:
+      - { role: 客户梯队, synonyms: [客户等级, 梯队, 分级, 类别, A/B/C/D] }
+      - { role: 分层标准, synonyms: [标准, 准入标准, 财务标准, 判定条件, 特征] }
+      - { role: 授信策略, synonyms: [授信策略, 策略, 审批导向, 额度策略, 管理要求] }
+
+  - id: scenario
+    type: table
+    columnRoles:
+      - { role: 情景, synonyms: [情景, 情景假设, 维度, 指标, 基准, 悲观, 乐观] }
+      - { role: 关键假设或结果, synonyms: [基准, 悲观, 乐观, 关键假设, 装机预测, 信用影响, 审批影响] }
+
+fidelity:
+  # 正文禁止出现的内部标识（正则）。命中即阻断。
+  forbiddenPatterns:
+    - 'find_[0-9a-f]{8,}'
+    - 'ev_[0-9a-f]{8,}'
+    - 'artv_[0-9a-f]{8,}'
+    - '\bOB-[A-Z0-9-]+'
+    - '\bSTD-[A-Z0-9-]+'
+    - '\bK-[A-Z0-9-]{2,}'
+    - 'not_evaluable'
+    - 'standardResponses'
+    - 'tables\.[a-zA-Z0-9_]+'
+  # 结论方向必须与行业评级、授信策略一致；不要求企业五维评分、合规准入四类清单或单一主体财务三表。
+  conclusionAnchors:
+    - id: industry-rating
+      source: industry.rating.level
+      mustAppear: [绿, 黄, 橙, 红]
+
+tolerance:
+  headingsMayDiffer: true
+  sectionsMayMerge: true
+  tableColumnsMayReorder: true
+  extraSectionsAllowed: true

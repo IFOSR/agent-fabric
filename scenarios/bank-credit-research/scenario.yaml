@@ -5,7 +5,7 @@ modelProfile: bank-default
 
 business:
   name: 光伏行业信贷评价
-  goal: 以借款主体、评价基期和合并范围为边界，依据当次报表、行业统计与冻结规则形成可复核的信用评价及新增授信建议。
+  goal: 以借款主体或行业整体、评价基期和统计/合并范围为边界，依据当次报表、公开行业统计与冻结规则形成可复核的企业信用评价报告（enterprise-credit）或行业银行信贷分析报告（industry-credit），以及针对性答疑。
 roles:
   main:
     name: 主 Agent
@@ -115,6 +115,13 @@ ragCorpusId: photovoltaic-credit-demo
 knowledge: []
 
 reportTemplate: templates/report.md
+# 报告类型由领域包 packages/photovoltaic-credit/delivery/report-types.yaml 注册并冻结，
+# 框架在交付/渲染时按主 Agent 声明的 reportType 选择模板、形态与章节：
+#   - enterprise-credit：<企业全称>信用评价分析报告
+#   - industry-credit：<行业名称>银行信贷分析报告
+reportTypes:
+  - enterprise-credit
+  - industry-credit
 approvalRequired: []
 
 checkpoints:

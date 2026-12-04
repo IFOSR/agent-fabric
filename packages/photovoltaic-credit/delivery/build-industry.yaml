@@ -1,0 +1,225 @@
+version: 1.0.0
+# 行业银行信贷分析报告构建契约：6 个核心分析模块（对应 7 条行业义务），
+# 按 delivery/templates/industry-credit.md 与 delivery/report-shape-industry.yaml 交付。
+# 不复用企业五维评分、合规准入四类清单与单一借款主体财务三表契约；
+# STD-IND-SCORE（企业行业维度五项扣分）可作量化参考，但不作为行业报告强制项。
+# industry-conclusion（核心结论摘要/审批速览）与 appendix（口径与参考文献）由 credit-strategy 汇总收口。
+coverage: module
+fallbackRole: credit-generalist
+skillRefs: [SKILL-FIN-VERIFY, SKILL-EVIDENCE-CITE]
+scope: >-
+  行业银行信贷分析报告：核心结论摘要（审批速览）、行业宏观分析、产业链分析、竞争格局分析、
+  风险识别与预警、趋势研判与三情景、信贷审批建议（行业评级/细分准入/A-D 客户分层/授信结构/
+  贷后预警）及附件（口径边界与参考文献）；共 6 个核心模块、7 条行业义务。
+authorization: >-
+  构建授权：行业银行信贷分析报告以公开官方统计、行业协会披露、头部样本企业年报与领域知识为依据，
+  产出供银行审贷与授信策略复核的行业研究意见，不构成正式银行政策批准。
+allowPendingAssets: true
+pendingAssetAuthorization: >-
+  保留领域内已登记的行业规则与方法资产供参考与溯源；未经银行正式确认的行业阈值仅作研究提示，
+  不宣称为银行既定准入政策。
+obligationsFile: delivery/obligations-industry.yaml
+instructions: >-
+  按 6 个行业模块与行业义务清单（delivery/obligations-industry.yaml）逐项取证、分析与验收。
+  报告类型声明 reportType="industry-credit"，标题派生为《<行业名称>银行信贷分析报告》，不继承单一企业名称。
+  数值须可回溯到已验收 claim、公开统计或样本年报原文；数据缺失标注“未取得”，不补零、不虚构。
+  不要求企业五维评分概览、合规准入四类清单或单一主体财务三表。
+  最终报告按 delivery/report-shape-industry.yaml 校验，正文采用【事实】/【分析】分层、结论先行、分条要点，
+  严禁出现 find_*/ev_*/artv_*/OB-*/STD-*/K-*/not_evaluable 等内部标识。
+modules:
+  - id: industry-macro
+    sectionKey: industry-macro
+    title: "行业宏观分析"
+    roles: [industry-analyst]
+    outputs: [document, analysis]
+    knowledgeRefs:
+      - "K-IND-PV-01"
+      - "K-IND-PV-02"
+      - "K-MET-PV-01"
+      - "K-MET-PV-02"
+      - "K-MET-PV-03"
+      - "K-MET-PV-04"
+      - "K-PV-IND-CALC"
+      - "K-SNAP-PV-2025"
+      - "K-RPT-03"
+    ruleRefs:
+      - "K-ASSERT-EVD-INDUSTRY-A"
+      - "K-CALC-PV-IND-PV-YOY"
+      - "K-CALC-PV-IND-STATION-YOY"
+      - "K-CALC-PV-IND-DISTRIBUTED-YOY"
+      - "K-CALC-PV-IND-GENERATION-YOY"
+      - "K-CALC-PV-IND-INVESTMENT-YOY"
+      - "K-CALC-PV-IND-CURTAILMENT"
+      - "K-RULE-PV-ALERT-CURTAIL"
+    standardRefs: ["STD-IND-MACRO"]
+    template: |
+      ## 一、行业宏观分析 {#industry-macro}
+
+      明确行业定义与统计口径；按【事实】/【分析】分层呈现近两期装机、发电量、消纳与出口实绩，说明生命周期位置、核心监管/电价/能耗/贸易政策传导路径及对银行第一还款来源与 IRR 的审批含义。
+
+      ### 1.1 行业定义与边界
+
+      ### 1.2 市场规模与增长
+
+      ### 1.3 生命周期位置
+
+      ### 1.4 政策环境
+
+      ### 1.5 审批要点提示（现金流、IRR 与还款来源）
+
+  - id: industry-chain
+    sectionKey: industry-chain
+    title: "产业链分析"
+    roles: [industry-analyst]
+    outputs: [document, analysis]
+    knowledgeRefs:
+      - "K-IND-PV-01"
+      - "K-MET-PV-05"
+      - "K-SNAP-PV-2025"
+      - "K-RPT-03"
+    ruleRefs:
+      - "K-ASSERT-EVD-INDUSTRY-A"
+      - "K-RULE-PV-ALERT-CAPACITY"
+      - "K-RULE-PV-ALERT-MARGIN"
+      - "K-RULE-FAM-UTIL"
+    standardRefs: ["STD-IND-CHAIN"]
+    template: |
+      ## 二、产业链分析 {#industry-chain}
+
+      梳理硅料、硅片、电池片、组件至电站/系统集成的价值分布；用供需表对比各环节产能、需求、过剩率与开工率；对比产品价格与现金成本线，说明利润池迁移、产业链瓶颈及对固贷/技改贷款的审批约束。
+
+      ### 2.1 产业链结构与价值分布
+
+      ### 2.2 供给与产能（各环节产能、需求、过剩率、开工率对照表）
+
+      ### 2.3 价格与利润池迁移
+
+      ### 2.4 产业链瓶颈与授信关注
+
+  - id: competition
+    sectionKey: competition
+    title: "竞争格局分析"
+    roles: [financial-analyst, industry-analyst]
+    outputs: [document, analysis]
+    knowledgeRefs:
+      - "K-IND-PV-01"
+      - "K-MET-FIN-01"
+      - "K-MET-FIN-03"
+      - "K-MET-FIN-05"
+      - "K-BENCHMARK-CONTRACT-01"
+      - "K-RPT-03"
+    ruleRefs:
+      - "K-ASSERT-EVD-LOCATOR"
+    standardRefs: ["STD-IND-COMPETITION"]
+    template: |
+      ## 三、竞争格局分析 {#competition}
+
+      评估各环节集中度与竞争格局；构建头部样本企业横向财务与信用对比表（营收、归母净利、资产负债率、经营现金流、现金储备等），统一期间与合并口径，划分客户梯队并说明分化原因。
+
+      ### 3.1 集中度与头部企业
+
+      ### 3.2 龙头企业财务与信用概览
+
+      ### 3.3 差异化竞争与客户梯队划分
+
+  - id: risk-warning
+    sectionKey: risk-warning
+    title: "风险识别与预警"
+    roles: [risk-analyst]
+    outputs: [document, analysis]
+    dependsOn: [industry-macro, industry-chain, competition]
+    knowledgeRefs:
+      - "K-IND-PV-02"
+      - "K-IND-FAM-01"
+      - "K-IND-FAM-02"
+      - "K-EVD-02"
+      - "K-EVD-03"
+      - "K-RPT-03"
+    ruleRefs:
+      - "K-ASSERT-EVD-LOCATOR"
+      - "K-RULE-FAM-EXPORT"
+    standardRefs: ["STD-IND-RISK"]
+    template: |
+      ## 四、风险识别与预警 {#risk-warning}
+
+      覆盖周期/产能过剩、价格与盈利、政策、贸易与出海、信用传导与融资链、技术迭代、应收账款与账期七类风险，并输出风险预警汇总表（风险类型、触发条件、影响、预警等级、授信动作）。
+
+      ### 4.1 周期风险与产能过剩出清风险
+
+      ### 4.2 价格与盈利风险
+
+      ### 4.3 政策风险
+
+      ### 4.4 贸易与出海风险
+
+      ### 4.5 信用传导与融资链风险
+
+      ### 4.6 技术迭代风险
+
+      ### 4.7 应收账款与账期风险
+
+  - id: trend
+    sectionKey: trend
+    title: "趋势研判"
+    roles: [industry-analyst]
+    outputs: [document, analysis]
+    dependsOn: [industry-macro, industry-chain, competition]
+    knowledgeRefs:
+      - "K-IND-PV-01"
+      - "K-IND-PV-02"
+      - "K-CALC-CONTRACT-01"
+      - "K-SNAP-PV-2025"
+      - "K-RPT-03"
+    ruleRefs:
+      - "K-ASSERT-EVD-INDUSTRY-A"
+    standardRefs: ["STD-IND-TREND"]
+    template: |
+      ## 五、趋势研判 {#trend}
+
+      研判技术路线演进与市场出清趋势，形成基准/悲观/乐观三情景对比表，写明关键假设、装机与价格路径及对行业信用与授信策略的影响。
+
+      ### 5.1 技术路线趋势
+
+      ### 5.2 市场趋势研判
+
+      ### 5.3 三情景推演（基准 / 悲观 / 乐观情景对比表）
+
+  - id: credit-strategy
+    sectionKey: credit-strategy
+    title: "信贷审批建议"
+    roles: [credit-generalist]
+    outputs: [document]
+    dependsOn: [industry-macro, industry-chain, competition, risk-warning, trend]
+    knowledgeRefs:
+      - "K-RPT-TEMPLATES"
+      - "K-IND-PV-02"
+      - "K-RPT-01"
+      - "K-RPT-02"
+      - "K-RPT-03"
+      - "K-EVD-01"
+    ruleRefs: []
+    standardRefs: ["STD-IND-STRATEGY", "STD-IND-APPENDIX"]
+    template: |
+      ## 六、信贷审批建议 {#credit-strategy}
+
+      综合上游已验收结论给出行业总体评级（绿/黄/橙/红与信用周期阶段）、授信总量策略、细分行业准入评级表、A/B/C/D 客户量化标准表、授信结构与关键风控条款、新增/存量/期限/定价指引及四级贷后监控预警表；同步提炼报告顶部的核心结论摘要（审批速览）并收口附件口径说明与参考文献。
+
+      ### 6.1 行业总体评级与授信总量策略
+
+      ### 6.2 细分行业准入评级
+
+      ### 6.3 A/B/C/D 客户标准
+
+      ### 6.4 授信结构与关键风控条款
+
+      ### 6.5 新增/存量/期限/定价指引
+
+      ### 6.6 贷后监控与预警体系
+
+rolePrompts:
+  main: "先判定本轮意图与报告类型：行业银行信贷报告声明 reportType=industry-credit，按行业模块拆解规划、逐项语义验收并汇总交付，不套用单一企业五维评分与企业模板；若用户仅要简短答疑或分析则直接答疑，不默认启动完整行业报告。"
+  industry-analyst: "承担 industry-macro、industry-chain、trend 模块：从官方统计、行业协会与公开披露取证，按【事实】/【分析】分层给出装机/发电/弃光/产能/开工率/价格/技术路线与三情景推演；缺数标注未取得，不补零、不虚构。"
+  financial-analyst: "承担 competition 模块的头部样本企业横向财务与信用对比：核验营收、归母净利、资产负债率、经营现金流、现金储备与存续债压力，保证期间与合并口径可比；不套用单一企业五维评分卡。"
+  risk-analyst: "承担 risk-warning 模块：系统核查周期过剩、价格盈利、政策、贸易出海、信用传导、技术迭代、应收账期七类行业风险，给出触发条件、影响、绿/黄/橙/红预警等级与授信动作。"
+  credit-generalist: "承担 credit-strategy 模块及核心结论摘要/附件收口：基于已验收上游结果形成行业总体评级、总量策略、分环节准入评级、A/B/C/D 客户标准、授信结构条款、贷后四级预警与口径参考文献；不混入企业五维评分或宣称银行正式批准。"
+issues: []

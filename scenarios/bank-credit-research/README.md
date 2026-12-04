@@ -3,7 +3,16 @@
 单人使用：客户经理提交标的材料，主 Agent 拆解需求、组织专业子 Agent 做公开信息调查，
 汇总成报告初稿；不包含多人审批/归档流程。
 
-## 报告 part
+## 报告类型
+
+本场景通过 `photovoltaic-credit` 领域包注册表（`packages/photovoltaic-credit/delivery/report-types.yaml`）支持两种报告类型，主 Agent 在交付文档时通过 `reportType` 选择，互不覆盖：
+
+| reportType | 标题格式 | 形态契约 | 模板 | 构建契约 |
+|---|---|---|---|---|
+| `enterprise-credit` | `<企业全称>信用评价分析报告` | `delivery/report-shape.yaml` | `delivery/templates/enterprise-credit.md` | `packages/credit-report/build.yaml` |
+| `industry-credit` | `<行业名称>银行信贷分析报告` | `delivery/report-shape-industry.yaml` | `delivery/templates/industry-credit.md` | `packages/photovoltaic-credit/delivery/build-industry.yaml` |
+
+### 企业信用报告 part（`enterprise-credit`）
 
 | key | 章节 | 默认执行者 |
 |---|---|---|
@@ -15,6 +24,17 @@
 | sensitivity | 五项定量敏感性 | financial-analyst |
 | recommendation | 授信建议与风险缓释 | credit-generalist |
 | missing | 决策闭环与适用范围 | credit-generalist |
+
+### 行业信贷报告 part（`industry-credit`）
+
+| key | 章节 | 默认执行者 |
+|---|---|---|
+| industry-macro | 一、行业宏观分析 | industry-analyst |
+| industry-chain | 二、产业链分析 | industry-analyst |
+| competition | 三、竞争格局分析 | financial-analyst / industry-analyst |
+| risk-warning | 四、风险识别与预警 | risk-analyst |
+| trend | 五、趋势研判 | industry-analyst |
+| credit-strategy | 六、信贷审批建议（含核心结论摘要与附件收口） | credit-generalist |
 
 ## Agent 配置与兜底
 
