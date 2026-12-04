@@ -2487,3 +2487,653 @@ fn explicit_resume_ready_document_preserves_report_and_waits_for_user() {
     let count:i64=state.db.read_conn().query_row("SELECT COUNT(*) FROM deliverables WHERE task_id=?",params![id.task_id],|r|r.get(0)).unwrap();
     assert_eq!(count,1);
 }
+
+#[test]
+fn industry_report_with_enterprise_preset_module_delivers() {
+    // Real failure mode: the planner pinned a node to an enterprise preset
+    // module (`moduleId: industry`) while the delivery template was the
+    // registered industry one. Under demand-driven coverage that must assemble,
+    // not fail on a section-mapping mismatch.
+    let (state, id) = setup("bank-credit-research", "w5_industry_preset_module");
+    main_execution(&state, &id);
+    tool_plan(
+        &state,
+        &id,
+        &json!({
+            "nodes": [{
+                "nodeId": "industry-macro",
+                "title": "行业宏观分析",
+                "assignee": "industry-analyst",
+                "deps": [],
+                "ownerBasis": "specialist",
+                "decisionReason": "行业整体宏观与供需由行业角色承担",
+                "scope": "光伏行业 2025 年宏观与信贷环境",
+                "standards": [{
+                    "id": "STD-TASK-IND",
+                    "title": "行业宏观与信贷判断",
+                    "requirement": "汇总公开统计与行业判断"
+                }]
+            }]
+        }),
+    )
+    .unwrap();
+    // Simulate the planner attaching a preset module id to the node.
+    state
+        .db
+        .write(|tx| {
+            tx.tx.execute(
+                "UPDATE task_specs SET basis=json_set(basis,'$.moduleId','industry') WHERE task_id=? AND node_id='industry-macro'",
+                params![id.task_id],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    let digest = node_standard(&state, &id.task_id, "industry-macro");
+    child_execution(
+        &state,
+        &id.task_id,
+        "exec_ind_preset",
+        "industry-analyst",
+        "industry-macro",
+        &digest,
+    );
+    let child = ExecIdentity {
+        execution_id: "exec_ind_preset".into(),
+        role: "industry-analyst".into(),
+        ..id.clone()
+    };
+    let finding = confirmed_metric(
+        &state,
+        &id.task_id,
+        "exec_ind_preset",
+        "f_ind_preset",
+        "ev_ind_preset",
+        "industry.metrics.national_pv_curtailment_rate",
+    );
+    let submitted = tool_submit_result(
+        &state,
+        &child,
+        &json!({
+            "summary": "完成行业模块",
+            "content": {"body": "光伏行业处于产能出清周期，整体评级为橙色，弃光率处于临界位置。"},
+            "standardResponses": [{
+                "standardId": "STD-TASK-IND",
+                "status": "met",
+                "location": "正文",
+                "findingRefs": [finding]
+            }]
+        }),
+    )
+    .expect("custom node submission is accepted");
+    let result_id = submitted["resultId"].as_str().unwrap().to_string();
+    tool_review_result(
+        &state,
+        &id,
+        &json!({
+            "resultId": result_id,
+            "decision": "accept",
+            "standardReviews": [{
+                "standardId": "STD-TASK-IND",
+                "verdict": "pass",
+                "basis": "证据与口径一致"
+            }]
+        }),
+    )
+    .expect("custom node result is reviewable");
+
+    let polished = "\
+# 光伏行业银行信贷分析报告
+
+## 核心结论摘要（审批速览）
+行业评级为橙色，核心判断为总量从严、结构择优。
+
+## 一、行业宏观分析
+市场规模高基数下增速转负，处于周期出清阶段，电价入市政策重塑收益模型。
+
+## 二、产业链分析
+多晶硅至组件产能过剩显著，价格承压并推动利润池迁移。
+
+## 三、竞争格局分析
+头部企业现金储备分化，客户按抗风险能力划分为四类梯队。
+
+## 四、风险识别与预警
+覆盖周期过剩、价格盈利、政策、贸易出海、信用传导、技术迭代与账期风险。
+
+## 五、趋势研判
+技术路线加速向N型切换，三情景推演显示价格弹性大于量。
+
+## 六、信贷审批建议
+按细分环节准入与客户分层执行总量管控与四色贷后监控。
+
+## 附件
+口径说明、样本边界与参考文献索引。
+";
+    let delivered = tool_deliver(
+        &state,
+        &id,
+        &json!({
+            "form": "report",
+            "reportType": "industry-credit",
+            "title": "光伏行业银行信贷分析报告",
+            "resultIds": [result_id],
+            "polishedMarkdown": polished
+        }),
+    )
+    .expect("preset-module result must still assemble into the registered report type");
+    assert!(
+        delivered["artifactVersionId"]
+            .as_str()
+            .is_some_and(|v| !v.is_empty()),
+        "must persist an artifact version: {delivered}"
+    );
+}
+
+#[test]
+fn registered_report_type_delivers_through_same_document_pipeline() {
+    let (state, id) = setup("bank-credit-research", "w5_industry_report_type");
+    main_execution(&state, &id);
+    tool_plan(
+        &state,
+        &id,
+        &json!({
+            "nodes": [{
+                "nodeId": "industry-macro",
+                "title": "行业宏观分析",
+                "assignee": "industry-analyst",
+                "deps": [],
+                "ownerBasis": "specialist",
+                "decisionReason": "行业整体宏观与供需由行业角色承担",
+                "scope": "光伏行业 2025 年宏观与信贷环境",
+                "standards": [{
+                    "id": "STD-TASK-IND",
+                    "title": "行业宏观与信贷判断",
+                    "requirement": "汇总公开统计与行业判断"
+                }]
+            }]
+        }),
+    )
+    .unwrap();
+    let digest = node_standard(&state, &id.task_id, "industry-macro");
+    child_execution(
+        &state,
+        &id.task_id,
+        "exec_ind_rt_1",
+        "industry-analyst",
+        "industry-macro",
+        &digest,
+    );
+    let child = ExecIdentity {
+        execution_id: "exec_ind_rt_1".into(),
+        role: "industry-analyst".into(),
+        ..id.clone()
+    };
+    let finding = confirmed_metric(
+        &state,
+        &id.task_id,
+        "exec_ind_rt_1",
+        "f_ind_rt_1",
+        "ev_ind_rt_1",
+        "industry.metrics.national_pv_curtailment_rate",
+    );
+    let submitted = tool_submit_result(
+        &state,
+        &child,
+        &json!({
+            "summary": "完成光伏行业信贷分析",
+            "content": {
+                "body": "光伏行业处于产能出清周期，整体评级为橙色，弃光率处于临界位置。"
+            },
+            "standardResponses": [{
+                "standardId": "STD-TASK-IND",
+                "status": "met",
+                "location": "正文",
+                "findingRefs": [finding]
+            }]
+        }),
+    )
+    .unwrap();
+    let result_id = submitted["resultId"].as_str().unwrap().to_string();
+    tool_review_result(
+        &state,
+        &id,
+        &json!({
+            "resultId": result_id,
+            "decision": "accept",
+            "standardReviews": [{
+                "standardId": "STD-TASK-IND",
+                "verdict": "pass",
+                "basis": "证据与口径一致"
+            }]
+        }),
+    )
+    .unwrap();
+
+    let polished = "\
+# 光伏行业银行信贷分析报告
+
+## 摘要
+
+行业评级为橙色（产能出清与信用筑底期），核心判断为总量从严、结构择优。
+
+## 一、行业宏观分析
+市场规模高基数下增速转负，处于周期出清阶段，电价入市政策重塑收益模型。
+
+## 二、产业链分析
+多晶硅至组件产能过剩显著，价格承压并推动利润池迁移。
+
+## 三、竞争格局分析
+头部企业现金储备分化，客户按抗风险能力划分为四类梯队。
+
+### 3.1 关键财务事实（合并口径）
+样本财务数据按合并报表统一统计。
+
+## 四、风险识别与预警
+覆盖周期过剩、价格盈利、政策、贸易出海、信用传导、技术迭代与账期风险。
+
+## 五、趋势研判
+技术路线加速向N型切换，三情景推演显示价格弹性大于量。
+
+## 六、信贷审批建议
+按细分环节准入与客户分层执行总量管控与四色贷后监控。
+
+## 附件
+口径说明、样本边界与参考文献索引。
+";
+
+    let delivered = tool_deliver(
+        &state,
+        &id,
+        &json!({
+            "form": "report",
+            "reportType": "industry-credit",
+            "title": "光伏行业银行信贷分析报告",
+            "resultIds": [result_id],
+            "polishedMarkdown": polished,
+            "note": "光伏行业银行信贷分析报告已生成"
+        }),
+    )
+    .expect("industry-credit report delivery must succeed through unified pipeline");
+    assert_eq!(delivered["form"], "report");
+    assert!(
+        delivered["artifactVersionId"]
+            .as_str()
+            .is_some_and(|v| !v.is_empty()),
+        "delivered report must persist an artifact version: {delivered}"
+    );
+}
+
+
+/// Build one resolvable claim per `{{claim:...}}` selector used by the saved
+/// draft, so the replay exercises rendering instead of hard-coding dozens of
+/// metric names.
+fn replay_claims(draft: &str, evidence_id: &str) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    let mut rest = draft;
+    while let Some(start) = rest.find("{{claim:") {
+        let tail = &rest[start + "{{claim:".len()..];
+        let Some(end) = tail.find("}}") else { break };
+        let raw = tail[..end].trim();
+        rest = &tail[end..];
+        let selector = raw.split('!').next().unwrap_or(raw);
+        let (selector, scope) = selector
+            .rsplit_once('#')
+            .map(|(m, s)| (m, Some(s)))
+            .unwrap_or((selector, None));
+        let (metric, period) = selector
+            .rsplit_once('@')
+            .map(|(m, p)| (m, Some(p)))
+            .unwrap_or((selector, None));
+        if !seen.insert(raw.to_string()) {
+            continue;
+        }
+        out.push(json!({
+            "metric": metric,
+            "value": 5.0,
+            "unit": "",
+            "entity": "全国",
+            "period": period.unwrap_or("2025"),
+            "scope": scope.unwrap_or("全国"),
+            "evidenceId": evidence_id
+        }));
+    }
+    out
+}
+
+/// End-to-end replay of a real industry run: seven nodes (five of them pinned to
+/// enterprise preset modules), one section list that reuses a result twice, and
+/// the 12.5k-character draft the model actually produced. Before the unified
+/// relaxations this delivery failed with TEMPLATE_SECTION_MAPPING_UNKNOWN and a
+/// false SHAPE_SEQUENCE_ORDER; it must now publish a document.
+#[test]
+fn replay_real_industry_run_delivers_the_saved_draft() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let draft = std::fs::read_to_string(root.join("testdata/replay-industry-report.md")).unwrap();
+    let slots: Value =
+        serde_json::from_str(&std::fs::read_to_string(root.join("testdata/replay-industry-sections.json")).unwrap())
+            .unwrap();
+
+    let (state, id) = setup("bank-credit-research", "replay_industry_run");
+    main_execution(&state, &id);
+    let nodes = json!([
+        {"nodeId":"industry_cycle","title":"行业景气与周期","assignee":"industry-analyst"},
+        {"nodeId":"industry_compete","title":"产业链竞争格局","assignee":"industry-analyst"},
+        {"nodeId":"financial_industry","title":"行业财务健康度","assignee":"financial-analyst"},
+        {"nodeId":"operations_industry","title":"供应链与账期","assignee":"operations-analyst"},
+        {"nodeId":"risk_industry","title":"风险识别与预警","assignee":"risk-analyst"},
+        {"nodeId":"sensitivity","title":"趋势与压力展望","assignee":"financial-analyst"},
+        {"nodeId":"strategy","title":"银行授信策略","assignee":"credit-generalist"}
+    ]);
+    let mut planned = nodes.clone();
+    for (index, node) in planned.as_array_mut().unwrap().iter_mut().enumerate() {
+        // credit-generalist is the declared fallback role: it must justify why no
+        // specialist matched (no dedicated guarantee/limit role exists).
+        node["ownerBasis"] = json!("specialist");
+        node["decisionReason"] = if index == 6 {
+            json!("行业授信策略与客户分层无专属角色，按构建兜底规则交由兜底专业角色")
+        } else {
+            json!("按行业报告模块分工")
+        };
+        node["scope"] = json!("光伏行业 2025 年信贷分析");
+        if index == 6 {
+            node["candidateRoles"] = json!([{
+                "role": "credit-generalist",
+                "fit": "fit",
+                "note": "行业授信策略无专属具名角色，由兜底专业角色承担"
+            }]);
+        }
+        node["standards"] = json!([{
+            "id": format!("STD-REPLAY-{index}"),
+            "title": format!("行业模块 {index}"),
+            "requirement": "按模板给出该章结论与数据"
+        }]);
+    }
+    tool_plan(&state, &id, &json!({"nodes": planned})).unwrap();
+    // Five nodes carry an enterprise preset moduleId, exactly like the live run.
+    for (node, module) in [
+        ("industry_cycle", "industry"),
+        ("financial_industry", "financial"),
+        ("operations_industry", "operations"),
+        ("risk_industry", "risk"),
+        ("sensitivity", "sensitivity"),
+    ] {
+        state
+            .db
+            .write(|tx| {
+                tx.tx.execute(
+                    "UPDATE task_specs SET basis=json_set(basis,'$.moduleId',?) WHERE task_id=? AND node_id=?",
+                    params![module, id.task_id, node],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+    }
+
+    let mut result_ids: Vec<String> = Vec::new();
+    for (index, (node, role)) in [
+        ("industry_cycle", "industry-analyst"),
+        ("industry_compete", "industry-analyst"),
+        ("financial_industry", "financial-analyst"),
+        ("operations_industry", "operations-analyst"),
+        ("risk_industry", "risk-analyst"),
+        ("sensitivity", "financial-analyst"),
+        ("strategy", "credit-generalist"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let execution = format!("exec_replay_{index}");
+        let digest = node_standard(&state, &id.task_id, node);
+        child_execution(&state, &id.task_id, &execution, role, node, &digest);
+        let child = ExecIdentity {
+            execution_id: execution.clone(),
+            role: (*role).into(),
+            ..id.clone()
+        };
+        let finding = confirmed_metric(
+            &state,
+            &id.task_id,
+            &execution,
+            &format!("f_replay_{index}"),
+            &format!("ev_replay_{index}"),
+            "industry.metrics.national_pv_curtailment_rate",
+        );
+        // The saved draft cites many figures; every adopted finding must carry the
+        // same resolvable claim set so the placeholders can be rendered.
+        state
+            .db
+            .write(|tx| {
+                tx.tx.execute(
+                    "UPDATE findings SET claims=? WHERE id=?",
+                    params![
+                        serde_json::to_string(&replay_claims(&draft, &format!("ev_replay_{index}")))?,
+                        format!("f_replay_{index}")
+                    ],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let submitted = tool_submit_result(
+            &state,
+            &child,
+            &json!({
+                "summary": format!("{node} 行业模块结论"),
+                "content": {"body": "光伏行业处于产能出清周期，整体评级为橙色，弃光率处于临界位置。"},
+                "standardResponses": [{
+                    "standardId": format!("STD-REPLAY-{index}"),
+                    "status": "met",
+                    "location": "正文",
+                    "findingRefs": [finding]
+                }]
+            }),
+        )
+        .unwrap_or_else(|error| panic!("{node} submission failed: {error}"));
+        let result_id = submitted["resultId"].as_str().unwrap().to_string();
+        tool_review_result(
+            &state,
+            &id,
+            &json!({
+                "resultId": result_id,
+                "decision": "accept",
+                "standardReviews": [{
+                    "standardId": format!("STD-REPLAY-{index}"),
+                    "verdict": "pass",
+                    "basis": "证据与口径一致"
+                }]
+            }),
+        )
+        .unwrap_or_else(|error| panic!("{node} review failed: {error}"));
+        result_ids.push(result_id);
+    }
+
+    let sections: Vec<Value> = slots
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|slot| {
+            json!({
+                "title": slot["title"],
+                "resultIds": [result_ids[slot["slot"].as_u64().unwrap() as usize].clone()]
+            })
+        })
+        .collect();
+
+    let delivered = tool_deliver(
+        &state,
+        &id,
+        &json!({
+            "form": "report",
+            "reportType": "industry-credit",
+            "title": "光伏行业银行信贷分析报告",
+            "resultIds": result_ids,
+            "sections": sections,
+            "polishedMarkdown": draft
+        }),
+    )
+    .expect("replayed industry draft must be published through the unified pipeline");
+    assert!(
+        delivered["artifactVersionId"]
+            .as_str()
+            .is_some_and(|v| !v.is_empty()),
+        "delivery must persist a downloadable artifact: {delivered}"
+    );
+}
+
+// ---- Multi-round immutability (docs/multi-turn-immutability-and-pi-rpc-plan.md)
+
+fn send_round_request(state: &AppState, id: &ExecIdentity, mid: &str) {
+    state
+        .db
+        .write(|tx| {
+            tx.tx.execute(
+                "INSERT INTO messages(id,task_id,session_id,execution_id,sender,role,content,created_at) VALUES (?,?,'s',?,'user','user',?,?)",
+                params![mid, id.task_id, id.execution_id, format!("新一轮问题：{mid}"), now()],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+}
+
+fn round_deliverable_status(state: &AppState, id: &str) -> String {
+    state
+        .db
+        .read(|c| {
+            c.query_row(
+                "SELECT status FROM deliverables WHERE id=?",
+                params![id],
+                |r| r.get(0),
+            )
+        })
+        .unwrap()
+}
+
+fn result_review_state(state: &AppState, result_id: &str) -> String {
+    state
+        .db
+        .read(|c| {
+            c.query_row(
+                "SELECT review_state FROM execution_results WHERE id=?",
+                params![result_id],
+                |r| r.get(0),
+            )
+        })
+        .unwrap()
+}
+
+#[test]
+fn new_round_keeps_prior_round_accepted_results_and_its_report_ready() {
+    let (state, id) = setup("food-cold-chain", "w5_round_isolation");
+    main_execution(&state, &id);
+    send_round_request(&state, &id, "round_one_request");
+    let first_module = w5_food_module(&state, &id);
+    let first_doc = tool_deliver(
+        &state,
+        &id,
+        &json!({"form":"document","title":"第一轮冷链验收报告","resultIds":[first_module["resultId"]]}),
+    )
+    .unwrap();
+    let first_deliverable = first_doc["deliverableId"].as_str().unwrap().to_string();
+    let first_artifact = first_doc["artifactVersionId"].as_str().unwrap().to_string();
+    assert_eq!(round_deliverable_status(&state, &first_deliverable), "READY");
+
+    send_round_request(&state, &id, "round_two_request");
+
+    // 轮 2 尚未出稿：执行图不能挂出轮 1 的复核节点。
+    assert!(
+        crate::snapshot::report_review_state(&state.db.read_conn(), &id.task_id)
+            .unwrap()
+            .is_none(),
+        "an unfinished round must not inherit the previous round's review node"
+    );
+
+    // 轮 2 用同一节点标识继续工作；轮 1 的已验收结果不得被替代或作废。
+    let second_module = w5_food_module(&state, &id);
+    let second_doc = tool_deliver(
+        &state,
+        &id,
+        &json!({"form":"document","title":"第二轮冷链验收报告","resultIds":[second_module["resultId"]]}),
+    )
+    .unwrap();
+    let second_artifact = second_doc["artifactVersionId"].as_str().unwrap().to_string();
+    assert_ne!(
+        first_artifact, second_artifact,
+        "每轮报告必须拥有独立 artifacts 身份"
+    );
+    assert_eq!(
+        result_review_state(&state, first_module["resultId"].as_str().unwrap()),
+        "ACCEPTED"
+    );
+    assert_eq!(round_deliverable_status(&state, &first_deliverable), "READY");
+    assert_eq!(
+        round_deliverable_status(&state, second_doc["deliverableId"].as_str().unwrap()),
+        "READY"
+    );
+
+    let versions = crate::delivery_view::versions(&state.db.read_conn(), &id.task_id).unwrap();
+    let first_series = versions
+        .iter()
+        .find(|v| v["artifactVersionId"] == first_artifact.as_str())
+        .map(|v| v["seriesId"].clone());
+    let second_series = versions
+        .iter()
+        .find(|v| v["artifactVersionId"] == second_artifact.as_str())
+        .map(|v| v["seriesId"].clone());
+    assert!(first_series.is_some() && second_series.is_some());
+    assert_ne!(first_series, second_series, "两轮报告必须并列成两个成果系列");
+
+    // 轮 2 开工后仍可回头确认轮 1 的报告。
+    crate::runtime::confirm_report(&state, &id.task_id, "user_test", &first_artifact).unwrap();
+    assert_eq!(round_deliverable_status(&state, &first_deliverable), "DELIVERED");
+    assert_eq!(
+        round_deliverable_status(&state, second_doc["deliverableId"].as_str().unwrap()),
+        "READY",
+        "确认轮 1 不得改变轮 2 的复核状态"
+    );
+}
+
+#[test]
+fn global_requirement_change_cannot_rewrite_a_delivered_round() {
+    let (state, id) = setup("food-cold-chain", "w5_round_global_rework");
+    main_execution(&state, &id);
+    send_round_request(&state, &id, "round_one_request");
+    let module = w5_food_module(&state, &id);
+    let doc = tool_deliver(
+        &state,
+        &id,
+        &json!({"form":"document","title":"第一轮冷链验收报告","resultIds":[module["resultId"]]}),
+    )
+    .unwrap();
+    send_round_request(&state, &id, "round_two_request");
+
+    let rejected = tool_apply_requirement(
+        &state,
+        &id,
+        &json!({"content":"整体口径调整","scope":"global","changeKind":"requirement"}),
+    )
+    .unwrap_err();
+    assert!(
+        rejected.to_string().contains("af_plan"),
+        "closed round must open a new plan instead of being reworked: {rejected}"
+    );
+    assert_eq!(
+        result_review_state(&state, module["resultId"].as_str().unwrap()),
+        "ACCEPTED"
+    );
+    assert_eq!(
+        round_deliverable_status(&state, doc["deliverableId"].as_str().unwrap()),
+        "READY"
+    );
+}
+
+#[test]
+fn pi_session_resumes_only_when_a_session_file_exists() {
+    let dir = std::env::temp_dir().join(format!(
+        "af-session-{}",
+        uuid::Uuid::new_v4().simple()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    assert!(!session_has_history(&dir));
+    std::fs::write(dir.join("session.jsonl"), "{}").unwrap();
+    assert!(session_has_history(&dir));
+    std::fs::remove_dir_all(&dir).unwrap();
+}

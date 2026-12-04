@@ -44,6 +44,32 @@ pub(super) fn require_scoped_results(
     Ok(())
 }
 
+pub(super) fn require_any_scoped_result(
+    conn: &rusqlite::Connection,
+    task: &str,
+    adopted: &[Value],
+) -> Result<()> {
+    // Answer-class delivery does not have to bind every module of the plan,
+    // but the answer still needs at least one accepted result of this question
+    // so its facts remain traceable.
+    let required = get_all_json(conn,
+        "SELECT s.node_id,s.contract_id FROM task_specs s JOIN tasks t ON t.id=s.task_id AND t.plan_version=s.plan_version
+         WHERE s.task_id=? AND (s.assignee<>'main' OR COALESCE(json_extract(s.basis,'$.deliveryRequired'),1)=1)", params![task])?;
+    if required.is_empty() {
+        bail!("局部答复必须有按本次问题定义并验收的工作结果，不能用空计划跳过验收");
+    }
+    if !required.iter().any(|spec| {
+        adopted
+            .iter()
+            .any(|r| r["nodeId"] == spec["node_id"] && r["contractId"] == spec["contract_id"])
+    }) {
+        bail!(
+            "局部答复至少需要采用本次问题已验收的一个结果；不要求绑定全部模块，但回答的依据必须可追溯"
+        );
+    }
+    Ok(())
+}
+
 pub(super) fn preserve_question_scope(
     conn: &rusqlite::Connection,
     task: &str,

@@ -2,9 +2,12 @@
 //!
 //! The shape contract calibrates meaning, not wording: a section counts as
 //! present when its intent is covered (any synonym), headings may be reworded,
-//! subsections may be merged, and table columns may be reordered. Only three
-//! things block: a required intent that cannot be found, an out-of-order
-//! section sequence, and a forbidden internal identifier (fidelity).
+//! subsections may be merged, and table columns may be reordered. Only two
+//! things block: a required intent that cannot be found, and a forbidden
+//! internal identifier (fidelity). Chapter order is reported as an advisory
+//! warning because the assembled document already follows the frozen template
+//! anchors: inferring reading order from prose synonyms produces false blocks
+//! whenever a later chapter is mentioned early in the body.
 //!
 //! Deterministic by design. No model call: the same report always yields the
 //! same verdict, and the check cannot be talked around by prose.
@@ -92,19 +95,24 @@ fn first_seen(heads: &[(usize, String)], body: &str, intent: &Value) -> Option<u
         .flatten()
         .filter_map(|s| s.as_str().map(compact))
         .collect();
-    let mut best: Option<usize> = heads
+    let best: Option<usize> = heads
         .iter()
         .filter(|(_, h)| synonyms.iter().any(|s| compact(h).contains(s)))
         .map(|(i, _)| *i)
         .min();
-    if best.is_none() {
-        // Fall back to a body hit so a merged section is not mis-ordered.
-        let compact_body = compact(body);
-        if synonyms.iter().any(|s| compact_body.contains(s)) {
-            best = Some(usize::MAX / 2);
-        }
+    if best.is_some() {
+        return best;
     }
-    best
+    // Fall back to the first body line that mentions any synonym so merged or
+    // reworded sections keep their true document position instead of jumping to
+    // the end of the document and inverting every subsequent section.
+    body.lines()
+        .enumerate()
+        .find(|(_, line)| {
+            let compacted = compact(line);
+            synonyms.iter().any(|s| !s.is_empty() && compacted.contains(s))
+        })
+        .map(|(i, _)| i)
 }
 
 /// Parse markdown tables into (header cells, data-row count).
@@ -200,10 +208,13 @@ pub fn validate(markdown: &str, shape: &Value) -> Vec<ShapeIssue> {
         }
         if let Some(pos) = first_seen(&heads, markdown, intent) {
             if pos < last {
-                issues.push(ShapeIssue::error(
+                // Advisory only: the frozen template anchors already fix the
+                // published order, and synonym matches inside prose cannot prove
+                // that a chapter really moved.
+                issues.push(ShapeIssue::warning(
                     "SHAPE_SEQUENCE_ORDER",
                     id,
-                    format!("章节顺序与契约冲突：「{id}」出现在「{last_id}」之前"),
+                    format!("章节顺序与契约不一致：「{id}」先于「{last_id}」出现"),
                 ));
             }
             last = pos;
@@ -297,10 +308,15 @@ mod tests {
     }
 
     #[test]
-    fn out_of_order_blocks() {
+    fn out_of_order_is_advisory_only() {
         let md = "# 情景分析\n\n两情景。\n\n# 评分概览\n\n五维。\n\n# 合规准入\n\n四类清单。\n";
         let issues = validate(md, &shape());
-        assert!(issues.iter().any(|i| i.code == "SHAPE_SEQUENCE_ORDER"));
+        assert!(
+            issues
+                .iter()
+                .any(|i| i.code == "SHAPE_SEQUENCE_ORDER" && !i.is_blocking()),
+            "order stays visible but must not block publication: {issues:?}"
+        );
     }
 
     #[test]
@@ -308,5 +324,87 @@ mod tests {
         let md = "# 评分概览\n\n五维。\n\n# 合规准入\n\n四类清单。\n\n# 情景分析\n\n情景。find_abc12345\n";
         let issues = validate(md, &shape());
         assert!(issues.iter().any(|i| i.code == "SHAPE_INTERNAL_IDENTIFIER"));
+    }
+
+    #[test]
+    fn body_fallback_keeps_true_line_order() {
+        let md = "# 报告总览\n\n本节先给出维度概览结论。\n\n## 合规准入\n\n四类清单。\n\n## 情景分析\n\n两情景。\n";
+        let issues = validate(md, &shape());
+        assert!(
+            issues.iter().all(|i| !i.is_blocking()),
+            "body fallback must use actual line index, not invert subsequent sections: {issues:?}"
+        );
+    }
+
+    /// Reproduces the saved delivery drafts of a real task against the frozen
+    /// domain shape: published drafts must not be blocked by structure alone.
+    /// Set `AF_REPLAY_DIR` (or drop drafts in /tmp/af_replay) to enable it.
+    #[test]
+    fn saved_report_drafts_pass_the_frozen_domain_shape() {
+        let dir = std::env::var("AF_REPLAY_DIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|_| std::path::PathBuf::from("/tmp/af_replay"));
+        if !dir.is_dir() {
+            return;
+        }
+        let shape_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("packages/photovoltaic-credit/delivery/report-shape-industry.yaml");
+        let Ok(shape_text) = std::fs::read_to_string(&shape_path) else {
+            return;
+        };
+        let shape: Value = serde_yaml::from_str(&shape_text).unwrap();
+        let mut drafts: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "md"))
+            .collect();
+        drafts.sort();
+        let last = drafts.len().saturating_sub(1);
+        for (index, draft) in drafts.iter().enumerate() {
+            let markdown = std::fs::read_to_string(draft).unwrap();
+            let blocking: Vec<ShapeIssue> = validate(&markdown, &shape)
+                .into_iter()
+                .filter(ShapeIssue::is_blocking)
+                .collect();
+            eprintln!(
+                "{} -> {}",
+                draft.file_name().unwrap().to_string_lossy(),
+                if blocking.is_empty() {
+                    "ok".to_string()
+                } else {
+                    blocking
+                        .iter()
+                        .map(|i| format!("{}:{}", i.code, i.intent))
+                        .collect::<Vec<_>>()
+                        .join(",")
+                }
+            );
+            // Reading order is advisory: prose synonyms can legitimately mention
+            // a later chapter early, so it must never block any draft.
+            assert!(
+                !blocking.iter().any(|i| i.code == "SHAPE_SEQUENCE_ORDER"),
+                "{} still blocked on order: {:?}",
+                draft.display(),
+                blocking
+                    .iter()
+                    .map(|i| i.code.as_str())
+                    .collect::<Vec<_>>()
+            );
+            // The mature draft (last delivery attempt) must be publishable.
+            if index == last {
+                assert!(
+                    blocking.is_empty(),
+                    "final draft {} blocked by {:?}",
+                    draft.display(),
+                    blocking
+                        .iter()
+                        .map(|i| (i.code.as_str(), i.intent.as_str()))
+                        .collect::<Vec<_>>()
+                );
+            }
+        }
     }
 }

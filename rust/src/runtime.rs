@@ -11,7 +11,7 @@ use crate::scenario::Scenario;
 use crate::settings::SettingsService;
 use crate::store::{BlobStore, TaskFs};
 use anyhow::{anyhow, Result};
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use tokio::sync::broadcast;
@@ -507,6 +507,33 @@ pub fn mark_stopped(state: &AppState, task_id: &str) -> Result<Vec<String>> {
     Ok(stopped)
 }
 
+/// A delivery belongs to the round opened by the user request that produced it.
+/// Anything bound to an earlier request is frozen history: it stays reviewable
+/// and downloadable, but never blocks or is blocked by the current round.
+fn round_is_current(
+    conn: &rusqlite::Connection,
+    task_id: &str,
+    deliverable_id: Option<&str>,
+) -> Result<bool> {
+    let Some(deliverable_id) = deliverable_id else {
+        // Legacy reports carry no round binding; keep their existing path.
+        return Ok(true);
+    };
+    let bound: Option<String> = conn
+        .query_row(
+            "SELECT json_extract(snapshot,'$.sourceMessageId') FROM deliverables WHERE id=? AND task_id=?",
+            params![deliverable_id, task_id],
+            |row| row.get(0),
+        )
+        .optional()?
+        .flatten();
+    let latest = crate::real::goal_completion::latest_request(conn, task_id)?;
+    Ok(match bound {
+        None => true,
+        Some(bound) => latest.as_str() == Some(bound.as_str()),
+    })
+}
+
 pub fn confirm_report(
     state: &AppState,
     task_id: &str,
@@ -528,8 +555,6 @@ pub fn confirm_report(
         // confirmation transaction. A READY label alone is not proof. The
         // assembly stage is part of that proof: it may have been invalidated
         // or superseded after the preflight check.
-        crate::real::require_current_assembly(&tx.tx, task_id)?;
-        crate::real::revalidate_task_deliveries(&tx.tx, task_id)?;
         let report = get_json(
             &tx.tx,
             "SELECT * FROM artifact_versions WHERE id=? AND task_id=?",
@@ -541,6 +566,14 @@ pub fn confirm_report(
             .and_then(|raw| serde_json::from_str(raw).ok())
             .unwrap_or_else(|| serde_json::json!({}));
         let module_delivery = meta["deliverableId"].as_str();
+        // Each round's report is confirmed against the work it adopted. A
+        // report from an earlier round is frozen history: later assembly
+        // stages and requirement versions must not block its confirmation.
+        let current_round = round_is_current(&tx.tx, task_id, module_delivery)?;
+        if current_round {
+            crate::real::require_current_assembly(&tx.tx, task_id)?;
+            crate::real::revalidate_task_deliveries(&tx.tx, task_id)?;
+        }
         if module_delivery.is_none() {
             // Legacy reports remain readable/downloadable only for tasks whose
             // frozen delivery path is legacy; module tasks cannot complete here.
@@ -614,25 +647,27 @@ pub fn confirm_report(
                 }
             }
         }
-        let review = crate::snapshot::report_review_state(&tx.tx, task_id)?
-            .ok_or_else(|| anyhow!("report not found"))?;
-        if review["versionId"].as_str() != Some(version_id) {
-            return Err(anyhow!("报告版本已更新，请刷新后复核最新版本"));
+        if current_round {
+            let review = crate::snapshot::report_review_state(&tx.tx, task_id)?
+                .ok_or_else(|| anyhow!("report not found"))?;
+            if review["versionId"].as_str() != Some(version_id) {
+                return Err(anyhow!("报告版本已更新，请刷新后复核最新版本"));
+            }
+            if review["state"].as_str() == Some("superseded") {
+                return Err(anyhow!("已收到新的意见，请等待新版本报告生成后再复核"));
+            }
+            if review["state"].as_str() == Some("confirmed") && module_delivery.is_none() {
+                return Ok(());
+            }
+            tx.tx.execute(
+                "UPDATE tasks SET status='DELIVERED', updated_at=? WHERE id=?",
+                params![now_iso(), task_id],
+            )?;
+            tx.tx.execute(
+                "UPDATE plan_nodes SET status='DONE', updated_at=? WHERE task_id=? AND node_id='review'",
+                params![now_iso(), task_id],
+            )?;
         }
-        if review["state"].as_str() == Some("superseded") {
-            return Err(anyhow!("已收到新的意见，请等待新版本报告生成后再复核"));
-        }
-        if review["state"].as_str() == Some("confirmed") && module_delivery.is_none() {
-            return Ok(());
-        }
-        tx.tx.execute(
-            "UPDATE tasks SET status='DELIVERED', updated_at=? WHERE id=?",
-            params![now_iso(), task_id],
-        )?;
-        tx.tx.execute(
-            "UPDATE plan_nodes SET status='DONE', updated_at=? WHERE task_id=? AND node_id='review'",
-            params![now_iso(), task_id],
-        )?;
         tx.audit(
             task_id,
             None,
@@ -685,8 +720,13 @@ pub fn archive_deliverable(
         .ok_or_else(|| anyhow!("交付尚未确认或不存在，不能归档"))?;
     crate::real::verify_delivery_artifact(state, task_id, &artifact_id)?;
     state.db.write(|tx| {
-        crate::real::require_current_assembly(&tx.tx, task_id)?;
-        crate::real::revalidate_task_deliveries(&tx.tx, task_id)?;
+        // Archiving an earlier round's confirmed report is history
+        // maintenance; only the current round must be revalidated against the
+        // live assembly stage.
+        if round_is_current(&tx.tx, task_id, Some(deliverable_id))? {
+            crate::real::require_current_assembly(&tx.tx, task_id)?;
+            crate::real::revalidate_task_deliveries(&tx.tx, task_id)?;
+        }
         let deliverable = get_json(
             &tx.tx,
             "SELECT * FROM deliverables WHERE id=? AND task_id=?",

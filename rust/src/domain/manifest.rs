@@ -128,6 +128,10 @@ pub struct Assets {
     /// Optional report shape contract (semantic intents / artifacts / fidelity).
     #[serde(default)]
     pub report_shape: Option<String>,
+    /// Optional report type registry (type -> template/shape/build). The
+    /// framework selects a type; the registry and its contents stay domain-owned.
+    #[serde(default)]
+    pub report_types: Option<String>,
     #[serde(default)]
     pub fixtures: Vec<String>,
 }
@@ -323,6 +327,8 @@ pub struct LoadedPackage {
     pub method: Option<Value>,
     /// Parsed report shape contract (semantic intents/artifacts/fidelity).
     pub report_shape: Option<Value>,
+    /// Declared report types; the framework selects by declared type.
+    pub report_types: Vec<ReportTypeDef>,
     /// Problems detected while loading this single package (before composition).
     pub issues: Vec<LintIssue>,
 }
@@ -334,6 +340,51 @@ pub struct LoadedFixture {
     pub facts: BTreeMap<String, Value>,
     pub evidence: super::checker::EvidenceContext,
     pub expect: ReplayExpectation,
+}
+
+/// Raw report-type registry file. Template/shape values are package-relative
+/// paths; the loader resolves them to text/parsed contracts before composition.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportTypesAsset {
+    #[serde(default)]
+    pub report_types: Vec<ReportTypeAsset>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportTypeAsset {
+    pub id: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub applies_to: String,
+    #[serde(default)]
+    pub template: String,
+    #[serde(default)]
+    pub shape: String,
+    #[serde(default)]
+    pub build: String,
+}
+
+/// Resolved report type carried by the frozen scenario. The framework selects
+/// one by declared type; it never hardcodes a domain type name.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportTypeDef {
+    pub id: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub applies_to: String,
+    /// Resolved template text; package paths are not available at runtime.
+    #[serde(default)]
+    pub template: String,
+    #[serde(default)]
+    pub shape: Option<Value>,
+    /// Optional build asset reference. Build selection remains domain-owned.
+    #[serde(default)]
+    pub build: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -379,6 +430,8 @@ pub struct ComposedPackage {
     pub method: Option<Value>,
     /// Parsed, composed report shape contract.
     pub report_shape: Option<Value>,
+    /// Composed report type registry (last declaring package wins wholesale).
+    pub report_types: Vec<ReportTypeDef>,
     pub fixtures: Vec<FixtureRef>,
     pub issues: Vec<LintIssue>,
 }
@@ -576,6 +629,41 @@ pub fn load_package(dir: &Path) -> Result<LoadedPackage> {
         let parsed: Value = serde_yaml::from_str(&text)
             .with_context(|| format!("parse report shape {}", path.display()))?;
         package.report_shape = Some(parsed);
+    }
+    if let Some(file) = manifest.assets.report_types.clone() {
+        let path = dir.join(&file);
+        let text = fs::read_to_string(&path)
+            .with_context(|| format!("read report types {}", path.display()))?;
+        let parsed: ReportTypesAsset = serde_yaml::from_str(&text)
+            .with_context(|| format!("parse report types {}", path.display()))?;
+        for raw in parsed.report_types {
+            let template = if raw.template.trim().is_empty() {
+                String::new()
+            } else {
+                let template_path = dir.join(&raw.template);
+                fs::read_to_string(&template_path)
+                    .with_context(|| format!("read report template {}", template_path.display()))?
+            };
+            let shape = if raw.shape.trim().is_empty() {
+                None
+            } else {
+                let shape_path = dir.join(&raw.shape);
+                let shape_text = fs::read_to_string(&shape_path)
+                    .with_context(|| format!("read report shape {}", shape_path.display()))?;
+                Some(
+                    serde_yaml::from_str(&shape_text)
+                        .with_context(|| format!("parse report shape {}", shape_path.display()))?,
+                )
+            };
+            package.report_types.push(ReportTypeDef {
+                id: raw.id,
+                title: raw.title,
+                applies_to: raw.applies_to,
+                template,
+                shape,
+                build: raw.build,
+            });
+        }
     }
     if let Some(mut delivery) = manifest.assets.delivery.clone() {
         if !delivery.instructions_file.is_empty() {
@@ -923,6 +1011,11 @@ pub fn compose(packages: &[LoadedPackage]) -> ComposedPackage {
         }
         if let Some(shape) = &package.report_shape {
             out.report_shape = Some(shape.clone());
+        }
+        if !package.report_types.is_empty() {
+            // A later package may replace the registry wholesale, never merge
+            // types piecemeal: a type must never be half declared by two layers.
+            out.report_types = package.report_types.clone();
         }
     }
     out.knowledge = knowledge.into_values().collect();
@@ -1698,6 +1791,164 @@ mod contract_tests {
             .filter(|o| o.id.starts_with("STD-"))
             .count();
         assert_eq!(pv_standards, 13);
+        let type_ids: Vec<&str> = composed
+            .report_types
+            .iter()
+            .map(|t| t.id.as_str())
+            .collect();
+        assert_eq!(type_ids, vec!["enterprise-credit", "industry-credit"]);
+        let industry_type = composed
+            .report_types
+            .iter()
+            .find(|t| t.id == "industry-credit")
+            .expect("industry-credit report type");
+        assert!(industry_type.title.contains("银行信贷分析报告"));
+        assert!(!industry_type.template.trim().is_empty());
+        assert_eq!(industry_type.build, "delivery/build-industry.yaml");
+        let anchors: Vec<String> = crate::scenario::template_sections(&industry_type.template)
+            .into_iter()
+            .map(|(k, _)| k)
+            .collect();
+        assert_eq!(
+            anchors,
+            vec![
+                "industry-conclusion",
+                "industry-macro",
+                "industry-chain",
+                "competition",
+                "risk-warning",
+                "trend",
+                "credit-strategy",
+                "appendix",
+            ]
+        );
+        let shape = industry_type
+            .shape
+            .as_ref()
+            .expect("industry report shape contract");
+        assert_eq!(shape["id"], "pv-industry-credit-shape");
+        let enterprise_type = composed
+            .report_types
+            .iter()
+            .find(|t| t.id == "enterprise-credit")
+            .expect("enterprise-credit report type");
+        assert_eq!(
+            enterprise_type.shape.as_ref().unwrap()["id"],
+            "pv-enterprise-credit-shape"
+        );
+
+        // Industry draft without enterprise five-dimension overview must pass
+        // the industry shape contract and still fail the enterprise contract.
+        let industry_draft = "\
+# 光伏行业银行信贷分析报告
+
+### 核心结论摘要（审批速览）
+
+| 维度 | 核心判断 | 审批含义 |
+| --- | --- | --- |
+| 行业评级 | 橙色（产能出清与信用筑底期）[1] | 严控通用扩产，结构性支持头部与优质电站 |
+
+**一句话判断**：光伏行业处于产能出清深水区，新增总量从严，聚焦头部一体化与优质消纳项目。
+
+## 一、行业宏观分析
+
+### 1.1 行业定义与边界
+覆盖硅料、硅片、电池片、组件及光伏电站全产业链。
+
+### 1.2 市场规模与增长
+- **【事实】** 2025年全国光伏新增装机约 3.17 亿千瓦，累计装机约 12 亿千瓦[1]。
+- **【分析】** 装机高基数下增速趋缓，银行第一还款来源测算需下修电价与利用小时假设。
+
+### 1.3 生命周期位置
+行业进入成长期向成熟期过渡阶段，短期处于深度产能出清周期。
+
+### 1.4 政策环境
+新能源全面入市与能耗双控加速落后产能退出。
+
+## 二、产业链分析
+
+### 2.2 供给与产能
+
+| 环节 | 产能 | 需求 | 过剩率 | 开工率 |
+| --- | --- | --- | --- | --- |
+| 多晶硅 | 未取得 | 未取得 | 未取得 | 约 55% |
+| 组件 | 1100GW | 600GW | 83% | 约 60% |
+
+价格跌破二三线现金成本线，利润池向辅材与优质运营资产迁移。
+
+## 三、竞争格局分析
+
+### 3.2 龙头企业财务与信用概览
+
+| 头部企业 | 营收 | 归母净利 | 资产负债率 | 经营现金流 | 现金储备 |
+| --- | --- | --- | --- | --- | --- |
+| 隆基绿能 | 未取得 | 亏损 | 约 60% | 承压 | 充裕 |
+
+客户按技术路线与现金缓冲划分为四类梯队。
+
+## 四、风险识别与预警
+
+涵盖周期与产能过剩、价格与盈利、政策、贸易与出海、信用传导、技术迭代与应收账款账期七类风险。
+
+| 风险类型 | 触发条件 | 影响 | 预警等级 | 授信动作 |
+| --- | --- | --- | --- | --- |
+| 产能过剩 | 开工率低于 50% | 亏损扩大 | 橙 | 暂停扩产固贷 |
+
+## 五、趋势研判
+
+N型与BC技术路线加速渗透，市场处于出清筑底期。
+
+| 情景 | 关键假设 | 装机预测 | 信用影响 |
+| --- | --- | --- | --- |
+| 基准 | 供需缓步再平衡 | 稳中有降 | 头部企稳 |
+| 悲观 | 价格战延续 | 明显回落 | 尾部出清 |
+| 乐观 | 落后产能加速退出 | 温和回升 | 盈利修复 |
+
+## 六、信贷审批建议
+
+行业总体评级为橙色，细分环节差异化准入。
+
+| 客户等级 | 准入标准 | 授信策略 |
+| --- | --- | --- |
+| A | 头部一体化龙头、现金储备充裕 | 择优存量周转与技改支持 |
+| B | 细分龙头、现金流稳健 | 审慎控制总量 |
+| C | 盈利承压、负债偏高 | 压缩敞口 |
+| D | 持续亏损且流动性紧张 | 严禁新增并有序退出 |
+
+### 6.6 贷后监控与预警体系
+
+| 预警等级 | 触发条件（满足任一） | 处置动作 |
+| --- | --- | --- |
+| 绿（正常） | 盈利与现金流稳定 | 常规贷后 |
+| 黄（关注） | 毛利率转负 | 加密监测 |
+| 橙（警惕） | 经营现金流连续转负 | 压缩敞口 |
+| 红（危急） | 债券展期或实质违约 | 风险处置 |
+
+## 附件
+
+### 附件一：口径说明、样本边界与指标计算细则
+官方统计与样本年报均保留原始口径，未取得数据不补零。
+
+### 附件二：参考文献与公开披露索引
+[1] 国家能源局 2025 年全国电力工业统计数据。
+";
+        let industry_issues = crate::report_shape::validate(industry_draft, shape);
+        assert!(
+            industry_issues.iter().all(|i| !i.is_blocking()),
+            "industry draft should pass industry shape without blocking issues: {industry_issues:?}"
+        );
+        assert!(
+            industry_issues.is_empty(),
+            "industry draft with all required tables should produce zero warnings: {industry_issues:?}"
+        );
+        let enterprise_issues =
+            crate::report_shape::validate(industry_draft, enterprise_type.shape.as_ref().unwrap());
+        assert!(
+            enterprise_issues
+                .iter()
+                .any(|i| i.is_blocking() && i.intent == "dimension-overview"),
+            "industry draft must NOT silently pass enterprise five-dimension shape: {enterprise_issues:?}"
+        );
     }
 
     #[test]

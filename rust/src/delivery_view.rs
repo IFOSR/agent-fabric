@@ -314,11 +314,14 @@ pub(crate) fn overview_conn(conn: &Connection, task: &str, requested: Option<&st
     }
     let confirmation=get_json(&conn,"SELECT a.occurred_at AS at,a.actor_id AS actorId FROM audit_events a WHERE a.task_id=? AND a.type IN ('report.confirmed','report.archived') AND json_extract(a.payload,'$.reportVersionId')=? ORDER BY a.seq DESC LIMIT 1",params![task,text(&version["artifactVersionId"])])?;
     let review = crate::snapshot::report_review_state(&conn, task)?;
+    // Each deliverable carries its own review position: a report from an
+    // earlier round must stay confirmable while a later round runs.
     let review_state = if confirmation.is_some() {
         "confirmed"
-    } else if review
-        .as_ref()
-        .is_some_and(|r| r["versionId"] == version["artifactVersionId"] && r["state"] == "pending")
+    } else if version["status"] == "READY"
+        || review
+            .as_ref()
+            .is_some_and(|r| r["versionId"] == version["artifactVersionId"] && r["state"] == "pending")
     {
         "pending"
     } else {
@@ -328,7 +331,14 @@ pub(crate) fn overview_conn(conn: &Connection, task: &str, requested: Option<&st
         json!({"cursor":task_row["event_seq"],"versions":versions,"currentId":current,"goal":task_row["goal"],"requests":requests,
         "selected":{"id":version["id"],"number":version["number"],"seriesId":version["seriesId"],"seriesCurrentId":version["seriesCurrentId"],"title":version["title"],"form":version["form"],"status":version["status"],"createdAt":version["createdAt"],"artifactVersionId":version["artifactVersionId"],
             "reviewState":review_state,"confirmedBy":confirmation,"reviewReason":edition.row["review_reason"],
-            "summary":readable(text(&edition.content["note"]),&edition.effective),"limitedReasons":edition.snapshot["limitedReasons"],"text":edition.content["text"],"data":edition.content["data"],"checks":edition.content["checks"],"explanations":edition.content["explanations"],"receiptState":edition.content["receipt"]["state"],
+            "summary":readable(text(&edition.content["note"]),&edition.effective),
+            // The snapshot keeps structured {nodeId, reason} entries; the reader
+            // only needs the sentence. Hand the client plain strings so it never
+            // has to guess the shape per delivery.
+            "limitedReasons":list(&edition.snapshot["limitedReasons"]).iter().filter_map(|reason| {
+                reason["reason"].as_str().or_else(|| reason.as_str()).map(str::trim).filter(|text| !text.is_empty()).map(str::to_string)
+            }).collect::<Vec<_>>(),
+            "text":edition.content["text"],"data":edition.content["data"],"checks":edition.content["checks"],"explanations":edition.content["explanations"],"receiptState":edition.content["receipt"]["state"],
             "requirementVersion":edition.snapshot["requirementVersion"].as_i64().or_else(||edition.meta["requirementVersion"].as_i64()),
             "scenarioName":edition.effective["business"]["name"],"scenarioVersion":edition.revision.as_ref().map(|r|&r["version"]),
             "scenarioCreatedAt":edition.revision.as_ref().map(|r|&r["created_at"]),"basisAvailable":!edition.effective.is_null()},

@@ -179,6 +179,10 @@ pub struct DeliveryDef {
     /// Semantic report shape contract (intents/artifacts/fidelity).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub report_shape: Option<serde_json::Value>,
+    /// Declared report types (type -> template/shape/build). Empty keeps the
+    /// legacy single report shape behavior.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub report_types: Vec<crate::domain::manifest::ReportTypeDef>,
     /// Explicit authorization for supervisor composition; legacy tasks stay manual.
     #[serde(default)]
     pub auto_compose: bool,

@@ -17,18 +17,17 @@ pub(crate) fn relevant_deliveries(conn: &rusqlite::Connection, task: &str) -> Re
             }
             let snapshot: Value =
                 serde_json::from_str(row["snapshot"].as_str().unwrap_or("{}")).unwrap_or_default();
-            // A follow-up question cannot silently discharge an outstanding document
-            // or its approval. Completed answers from earlier questions cannot block it.
-            let outstanding_document =
-                crate::delivery::is_document(row["form"].as_str().unwrap_or(""))
-                    && matches!(row["status"].as_str(), Some("READY" | "NEEDS_REVIEW"));
-            outstanding_document
-                || if snapshot["sourceMessageId"].is_string() {
-                    request == snapshot["sourceMessageId"]
-                } else {
-                    // Old unbound receipts cannot be silently discarded.
-                    true
-                }
+            // Completion, revalidation and task status describe the current
+            // round only. A document left READY/NEEDS_REVIEW by an earlier
+            // request stays confirmable there and is never dragged into, or
+            // degraded by, a later question.
+            if snapshot["sourceMessageId"].is_string() {
+                request == snapshot["sourceMessageId"]
+            } else {
+                // Old unbound receipts have no round to belong to; they cannot
+                // be silently discarded.
+                true
+            }
         })
         .collect())
 }

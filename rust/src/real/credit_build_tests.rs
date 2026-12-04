@@ -116,6 +116,56 @@ fn credit_build_freezes_seven_modules_with_owners_and_prompts() {
         .find(|m| m.id == "financial")
         .unwrap();
     assert!(financial.requires_independent_review);
+
+    // Dual report type registry is frozen into the scenario delivery contract
+    // without disturbing the enterprise-credit baseline.
+    let report_type_ids: Vec<&str> = effective
+        .delivery
+        .report_types
+        .iter()
+        .map(|t| t.id.as_str())
+        .collect();
+    assert_eq!(report_type_ids, vec!["enterprise-credit", "industry-credit"]);
+    let industry_applied = apply_report_type(&effective, &json!({"reportType": "industry-credit"}))
+        .expect("select industry-credit report type");
+    assert_eq!(
+        industry_applied
+            .delivery
+            .report_shape
+            .as_ref()
+            .unwrap()["id"],
+        "pv-industry-credit-shape"
+    );
+    let industry_keys: Vec<&str> = industry_applied
+        .delivery
+        .sections
+        .iter()
+        .map(|s| s.key.as_str())
+        .collect();
+    assert_eq!(
+        industry_keys,
+        vec![
+            "industry-conclusion",
+            "industry-macro",
+            "industry-chain",
+            "competition",
+            "risk-warning",
+            "trend",
+            "credit-strategy",
+            "appendix",
+        ]
+    );
+    let enterprise_applied =
+        apply_report_type(&effective, &json!({"reportType": "enterprise-credit"}))
+            .expect("select enterprise-credit report type");
+    assert_eq!(
+        enterprise_applied
+            .delivery
+            .report_shape
+            .as_ref()
+            .unwrap()["id"],
+        "pv-enterprise-credit-shape"
+    );
 }
 
 #[test]

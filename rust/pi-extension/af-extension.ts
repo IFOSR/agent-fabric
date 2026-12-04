@@ -623,8 +623,9 @@ export default function afExtension(pi: PiLike) {
     citations: Type.Optional(Type.Array(Type.String())),
     confidence: Type.Optional(Type.String()),
   }));
-  define('af_deliver', '交付已完成结果并冻结版本。form=answer|calculation|material_check|operation|document|report；document/report 只组装已验收 resultIds，须另传 polishedMarkdown 面向业务读者的润色总稿（数字用 {{claim:...}}，禁止任何内部/知识/规则 ID；摘要放 note，不要传 text）。', Type.Object({
+  define('af_deliver', '交付已完成结果并冻结版本。form=answer|calculation|material_check|operation|document|report；document/report 只组装已验收 resultIds，须另传 polishedMarkdown 面向业务读者的润色总稿（数字用 {{claim:...}}，禁止任何内部/知识/规则 ID；摘要放 note，不要传 text）。答疑（answer/calculation/material_check）走轻量交付：至少引用一个已验收结果即可，不要求绑定全部模块，也不做报告形态校验。文档交付可传 reportType 选择领域包声明的报告类型。', Type.Object({
     form: Type.String(), title: Type.Optional(Type.String()), text: Type.Optional(Type.String()),
+    reportType: Type.Optional(Type.String({ description: '领域包声明的报告类型（如 enterprise-credit / industry-credit）；仅文档交付使用，答疑不需要' })),
     polishedMarkdown: Type.Optional(Type.String({ description: '面向人类读者的润色总稿；须绑定已验收 resultIds，正文禁止 find_*/ev_*/OB-*/STD-*/K-* 等任何内部标识，长段拆分为要点列表，说明性内容归入文末附件' })),
     checks: Type.Optional(Type.Array(Type.Any())),
     allowedLiterals: Type.Optional(Type.Array(Type.Any())),
@@ -635,8 +636,8 @@ export default function afExtension(pi: PiLike) {
     sections: Type.Optional(Type.Array(Type.Object({ title: Type.String(), resultIds: Type.Array(Type.String()) }))),
     note: Type.Optional(Type.String()),
   }));
-  define('af_report_render', '按任务冻结契约渲染旧版非模块文档：正文数字用 {{claim:<metric>}}；必答章节与评估由冻结契约决定，不在工具描述里写死行业或信贷要求。支持 stage/draft/assessOnly/useDraft。', Type.Object({
-    title: Type.String(), sections: Type.Array(Type.Object({
+  define('af_report_render', '按任务冻结契约渲染旧版非模块文档：正文数字用 {{claim:<metric>}}；必答章节与评估由冻结契约决定，不在工具描述里写死行业或信贷要求。支持 stage/draft/assessOnly/useDraft。报告类型用 reportType 选择领域包声明的模板与形态；未传时沿用旧版单一形态。', Type.Object({
+    title: Type.String(), reportType: Type.Optional(Type.String({ description: '领域包声明的报告类型；不传则沿用旧版单一形态' })), sections: Type.Array(Type.Object({
       key: Type.String(), title: Type.Optional(Type.String()), body: Type.Optional(Type.String()),
       decisionContext: Type.Optional(Type.Object({ entity: Type.String(), period: Type.String(), scope: Type.String() })),
       appendBody: Type.Optional(Type.String()),

@@ -224,10 +224,15 @@ pub fn resolve_claim<'a>(selector: &str, all: &'a [Value]) -> Result<&'a Value> 
                 optional_text(c, "entity"),
                 optional_text(first, "entity"),
             )
-            || both_nonempty_differ(
-                canonical_scope(optional_text(c, "scope")),
-                canonical_scope(optional_text(first, "scope")),
-            )
+            // Scope wording differs from finding to finding even when analysts
+            // document the same figure; only a different value/unit/period/entity
+            // can change what the reader sees, so identical numbers are not a
+            // conflict. Distinct scopes with distinct values stay blocked above.
+            || (c["value"] != first["value"]
+                && both_nonempty_differ(
+                    canonical_scope(optional_text(c, "scope")),
+                    canonical_scope(optional_text(first, "scope")),
+                ))
     }) {
         let candidates: std::collections::BTreeSet<_> = matches.iter().map(|c| serde_json::json!({
             "findingId":c["_reportFindingId"],"entity":c["entity"],"period":c["period"],"scope":c["scope"],"value":c["value"],"unit":c["unit"],"evidenceId":c["evidenceId"]

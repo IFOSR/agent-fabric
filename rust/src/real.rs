@@ -1045,11 +1045,13 @@ fn build_system_prompt(state: &AppState, task_id: &str, execution_id: &str) -> R
 - 仅使用授予的 af_* 工具；禁止 bash/read/write/edit 或创建子进程。\n\
 - 所有数字与结论须有 evidenceId 或已验收专业结果，缺证标注“缺失/待确认”，禁止编造；正文引用核实值用 `{{{{claim:<metric>}}}}`（双花括号），allowedLiterals 仅限有出处的日期/编号。\n\
 - 需求明确就直接开展，不先复述确认；**一切规划以用户的真实需求为唯一出发点**：先理解用户究竟要什么，按实际需要拆解出子任务节点并匹配最合适的专业 Agent，绝不为了凑齐固定模板而拉入无关模块。\n\
+- 先判定本轮意图：最终产物是一份结构化文档（报告类）还是一段回答（答疑类）。报告类先声明 reportType（领域包声明的类型）再规划与委派；答疑类直接回答，不 af_plan、不 af_delegate，允许有限次读取/计算，至少引用一个已验收结果或已发布报告，不要求绑定全部模块，也不做报告形态校验。意图不清时最多澄清一次；用户纠正优先。\n\
+- 一个用户问题只保留一条最终回答：需要取数时先取数再成文；交付前的正文标记草稿，最终回答以交付成功后的内容为准，不并列两段完整答案。\n\
 - `moduleId` 只是**可选的领域标准快捷预设**：当某个节点恰好对口预设模块时，填 `moduleId` 可一键复用其标准与公式；不对口（如行业专题、跨主体对比、专项分析）时**不填 `moduleId`**，直接写明该节点的 `scope` 与自定义 `standards` 即可。共享事实/计算由上游节点产出，下游按 `deps` 引用冻结结果。\n\
 - 规划须写明负责人、分工记录（ownerBasis、candidateRoles）、decisionReason、范围、依据、输入、deps 与标准。仅需求/标准变化用 af_apply_requirement(changeKind=requirement)；原标准局部修订用 changeKind=revision + affectedNodes；展示调整用 presentation。\n\
 - 进度提问用 af_progress_snapshot 汇总，不群发子 Agent；节点运行中且无待审/协调/就绪节点时说明进度后结束本轮等待自动唤醒，不要轮询。用户运行中插入消息以 steer 送达，结合上下文直接处理。\n\
 - 验收读取 semanticReview、numericObservation 与冻结候选，按业务语义逐项核验主体/期间/口径/证据覆盖（标题列名允许等价，不以作者 met 替代判断，不因排版/同义措辞/四舍五入退回）；发现实质缺口时用 af_review_result(decision=rework, reworkItems=[{{standardId, location, issue, expectedChange}}]) 给出清晰业务修改意见退回原角色直接修订重交，无需繁琐 JSON Pointer 补丁；三轮未收敛暂停请用户决定。\n\
-- 按目标选 af_deliver 的 answer、calculation、material_check、operation 或 document/report；文档交付时在 resultIds 绑定本次规划的全部必交已验收结果，并按领域知识约定的报告版式传入面向人类业务读者润色后的 `polishedMarkdown`（摘要放 `note`，不要同时传 `text`；正文结论先行、分条要点、每段简短避免长篇平铺，口径边界/核算细则/查证过程/待补验清单等说明性内容统一归入文末《附件》，严禁残留 `find_*`/`ev_*`/`artv_*`/`OB-*`/`STD-*`/`K-*`/`tables.*`/`not_evaluable` 等任何内部/规则标识，数值引用冻结结论）；交付回执 taskStatus=DELIVERED 后直接采用返回的 content 结束本轮，不泄露内部 ID/变量名；修订已有成果填 revisionOf。仅缺关键信息、存在实质歧义或到达审批节点时用 af_ask_user（确认口径传 factKey）；正式审批与报告最终复核仍按业务要求执行。{}\n\n## 本执行可用工具\n{}\n",
+- 按目标选 af_deliver 的 answer、calculation、material_check、operation 或 document/report；文档交付可传 reportType 选择领域包声明的报告类型，并在 resultIds 绑定本次规划的全部必交已验收结果，并按领域知识约定的报告版式传入面向人类业务读者润色后的 `polishedMarkdown`（摘要放 `note`，不要同时传 `text`；正文结论先行、分条要点、每段简短避免长篇平铺，口径边界/核算细则/查证过程/待补验清单等说明性内容统一归入文末《附件》，严禁残留 `find_*`/`ev_*`/`artv_*`/`OB-*`/`STD-*`/`K-*`/`tables.*`/`not_evaluable` 等任何内部/规则标识，数值引用冻结结论）；交付回执 taskStatus=DELIVERED 后直接采用返回的 content 结束本轮，不泄露内部 ID/变量名；修订已有成果填 revisionOf。仅缺关键信息、存在实质歧义或到达审批节点时用 af_ask_user（确认口径传 factKey）；正式审批与报告最终复核仍按业务要求执行。{}\n\n## 本执行可用工具\n{}\n",
                 role_def.prompt.trim(),
                 rag_hint,
                 tool_lines
@@ -1254,6 +1256,22 @@ fn profile_limits(state: &AppState, task_id: &str, role: &str) -> (u32, u32) {
     )
 }
 
+/// Pi persists each conversation as one `.jsonl` file under the session
+/// directory. A non-empty history is what makes `--continue` meaningful.
+fn session_has_history(session_dir: &std::path::Path) -> bool {
+    std::fs::read_dir(session_dir)
+        .map(|entries| {
+            entries.flatten().any(|entry| {
+                entry.path().is_file()
+                    && entry
+                        .path()
+                        .extension()
+                        .is_some_and(|ext| ext.eq_ignore_ascii_case("jsonl"))
+            })
+        })
+        .unwrap_or(false)
+}
+
 pub fn spawn_execution(
     state: &AppState,
     task_id: &str,
@@ -1316,7 +1334,7 @@ pub fn spawn_execution(
         .collect::<Vec<_>>()
         .join(",");
     let (provider, model) = profile_for(state, task_id, &role);
-    let args: Vec<String> = vec![
+    let mut args: Vec<String> = vec![
         "--mode".into(),
         "rpc".into(),
         "--no-extensions".into(),
@@ -1339,6 +1357,14 @@ pub fn spawn_execution(
         "--model".into(),
         model,
     ];
+    // Pi already persists the whole conversation under --session-dir. Without
+    // --continue a restarted AF (or a recovered parent process) would spawn a
+    // blank session and silently lose the task's multi-turn context, so resume
+    // whenever a session file is already on disk.
+    let resumable = session_has_history(&session_dir);
+    if resumable {
+        args.push("--continue".into());
+    }
     let token = auth::issue_execution_token(
         &state.config,
         task_id,
@@ -4751,6 +4777,37 @@ fn latest_user_text(state: &AppState, task_id: &str) -> Option<String> {
         .and_then(|v| v["content"].as_str().map(ToString::to_string))
 }
 
+/// Results adopted by a delivery of an earlier user request are frozen
+/// history. Later rounds may read them as context, but must never rewrite,
+/// downgrade or invalidate them: only the current round may be reworked.
+pub(crate) fn prior_round_result_ids(
+    conn: &rusqlite::Connection,
+    task_id: &str,
+) -> Result<std::collections::BTreeSet<String>> {
+    let latest = goal_completion::latest_request(conn, task_id)?;
+    let mut frozen = std::collections::BTreeSet::new();
+    for row in deliverable_rows(conn, task_id)? {
+        let snapshot: Value = row["snapshot"]
+            .as_str()
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or_else(|| json!({}));
+        // Unbound receipts predate round tracking; they are not evidence of a
+        // closed round and keep the legacy handling.
+        if !snapshot["sourceMessageId"].is_string() {
+            continue;
+        }
+        if snapshot["sourceMessageId"] == latest {
+            continue;
+        }
+        for adopted in snapshot["adopted"].as_array().into_iter().flatten() {
+            if let Some(id) = adopted["resultId"].as_str() {
+                frozen.insert(id.to_string());
+            }
+        }
+    }
+    Ok(frozen)
+}
+
 struct ReworkOutcome {
     plan_version: i64,
     requirement_version: i64,
@@ -4876,6 +4933,40 @@ fn apply_revision_plan(
         }
         if !added {
             break;
+        }
+    }
+    // A round that already delivered is closed history. Its nodes must not be
+    // reset, and their accepted results/findings must not be staled, just
+    // because a later question arrived with a requirement change attached.
+    // A genuinely new requirement opens a new plan instead (af_plan).
+    let frozen_results = prior_round_result_ids(&state.db.read_conn(), task_id)?;
+    if !frozen_results.is_empty() {
+        let mut closed_nodes = std::collections::BTreeSet::new();
+        for node in &nodes {
+            let node_id = node["node_id"].as_str().unwrap_or("");
+            let results = get_all_json(
+                &state.db.read_conn(),
+                "SELECT id FROM execution_results WHERE task_id=? AND plan_node_id=? AND review_state IN ('PENDING','ACCEPTED','VERIFIED')",
+                params![task_id, node_id],
+            )?;
+            if !results.is_empty()
+                && results.iter().all(|result| {
+                    result["id"]
+                        .as_str()
+                        .is_some_and(|result_id| frozen_results.contains(result_id))
+                })
+            {
+                closed_nodes.insert(node_id.to_string());
+            }
+        }
+        if !closed_nodes.is_empty() {
+            affected.retain(|node| !closed_nodes.contains(node));
+            downstream.retain(|node| !closed_nodes.contains(node));
+            if affected.is_empty() {
+                bail!(
+                    "前序轮次已交付，其执行结果与结论只读，不能作废或返工；上一轮结束后用户提出新要求时请用 af_plan 开启新一轮计划"
+                );
+            }
         }
     }
     if affected.is_empty() {
@@ -6652,7 +6743,7 @@ fn tool_plan(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value>
     // a partial requirement change only affected nodes lose their task_specs:
     // unaffected locked nodes can be inherited verbatim (either via explicit
     // keepExisting=true or by omitting them when partial pending specs exist).
-    let (previous_specs, previous_nodes, previous_node_rows) = {
+    let (previous_specs, previous_nodes, previous_node_rows, starts_new_round) = {
         let conn = state.db.read_conn();
         let previous_version = crate::task_contract::current_plan_version(&conn, &id.task_id);
         if previous_version <= 0 {
@@ -6660,8 +6751,23 @@ fn tool_plan(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value>
                 std::collections::BTreeMap::new(),
                 std::collections::BTreeMap::new(),
                 Vec::new(),
+                false,
             )
         } else {
+            // The plan version this task is running belongs to the user request
+            // that opened it. Once a later request arrives, the previous round
+            // is history: carry nothing over and let the new plan stand alone.
+            let latest_request = goal_completion::latest_request(&conn, &id.task_id)?;
+            let bound_request: Option<String> = conn
+                .query_row(
+                    "SELECT source_message_id FROM plan_versions WHERE task_id=? AND version=?",
+                    params![id.task_id, previous_version],
+                    |row| row.get(0),
+                )
+                .optional()?
+                .flatten();
+            let starts_new_round = latest_request.is_string()
+                && bound_request.is_some_and(|bound| bound != latest_request.as_str().unwrap_or(""));
             let rows = get_all_json(
                 &conn,
                 "SELECT * FROM task_specs WHERE task_id=? AND plan_version=?",
@@ -6687,7 +6793,7 @@ fn tool_plan(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value>
                     ),
                 );
             }
-            (contracts, by_node, rows)
+            (contracts, by_node, rows, starts_new_round)
         }
     };
     let mut seen_input_ids = std::collections::BTreeSet::new();
@@ -6730,7 +6836,7 @@ fn tool_plan(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value>
     // and cleared only affected nodes' specs, auto-inherit omitted unaffected
     // nodes in their original order so the caller does not have to re-dictate
     // locked contracts (which would drift digests or hit TASK_SCOPE_LOCKED).
-    if has_pending_spec_nodes {
+    if has_pending_spec_nodes && !starts_new_round {
         for row in &previous_node_rows {
             let nid = row["node_id"].as_str().unwrap_or("");
             if !seen_input_ids.contains(nid) {
@@ -7088,7 +7194,8 @@ fn tool_plan(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value>
                 .zip(spec_by_node.get(node_id))
                 .is_some_and(|(old, new)| old == new);
             let previous = previous_nodes.get(node_id);
-            let carried = unchanged
+            let carried = !starts_new_round
+                && unchanged
                 && previous.is_some_and(|(status, _)| {
                     matches!(
                         status.as_str(),
@@ -10056,10 +10163,10 @@ fn prior_material_read(
     let rows = get_all_json(
         &state.db.read_conn(),
         "SELECT id,args,result,created_at FROM tool_calls
-          WHERE task_id=? AND execution_id=? AND tool_name='af.material_read'
+          WHERE task_id=? AND tool_name='af.material_read'
             AND state='COMPLETED'
-          ORDER BY created_at DESC, rowid DESC LIMIT 80",
-        params![&id.task_id, &id.execution_id],
+          ORDER BY created_at DESC, rowid DESC LIMIT 200",
+        params![&id.task_id],
     )?;
     for row in rows {
         let args: Value =
@@ -10188,7 +10295,7 @@ fn tool_material_read(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
                 "materialVersionId": version_id,
                 "alreadyRead": true,
                 "reused": prior,
-                "hint": "本次执行已读过同一材料区间，上方 evidence 是该区间的证据锚点，可直接引用，不必重复读取。如确需回看正文（例如压缩后原文已丢失），请传 rereadReason 说明理由并尽量缩小 offset/maxChars。",
+                "hint": "本任务已读过同一材料区间，上方 evidence 是该区间的证据锚点，可直接引用，不必重复读取。如确需回看正文（例如压缩后原文已丢失），请传 rereadReason 说明理由并尽量缩小 offset/maxChars。",
             }));
         }
     }
@@ -11882,11 +11989,16 @@ fn adopted_result_cached(
         }
         let current_result = valid_result_for_node_guard(conn, task_id, node, &mut Default::default(), valid, valid_basis)?;
         if current_result.as_ref().and_then(|r| r["id"].as_str()) != Some(result_id) {
-            bail!(
-                "模块结果 {} 不是节点 {} 当前适用结果；请使用最新版本",
-                result_id,
-                node
-            );
+            // A result accepted by an earlier round stays valid for that
+            // round's report and review even after a later round reworked the
+            // same node. Frozen history is never re-judged by current work.
+            if !prior_round_result_ids(conn, task_id)?.contains(result_id) {
+                bail!(
+                    "模块结果 {} 不是节点 {} 当前适用结果；请使用最新版本",
+                    result_id,
+                    node
+                );
+            }
         }
         Some(current)
     };
@@ -12489,22 +12601,74 @@ fn chart_has_renderable_data(content: &Value) -> bool {
     })
 }
 
+/// Deterministic document assembly normalization: map sections to frozen
+/// contract keys, keep the latest duplicate, and order them by the delivery
+/// contract. Section order and duplication are assembly mechanics, not content
+/// decisions, so they must not force the model to rewrite the whole report.
+fn normalize_document_sections(
+    sections: &Value,
+    effective: &crate::scenario::schema::EffectiveScenario,
+) -> Value {
+    let contract = &effective.delivery.sections;
+    let mut seen: std::collections::BTreeMap<String, usize> = Default::default();
+    let mut items: Vec<Option<(usize, Value)>> = Vec::new();
+    for section in sections.as_array().into_iter().flatten() {
+        let key = section["key"]
+            .as_str()
+            .map(str::trim)
+            .filter(|key| !key.is_empty())
+            .map(ToString::to_string)
+            .or_else(|| {
+                let title = section["title"].as_str()?.trim();
+                contract
+                    .iter()
+                    .find(|candidate| candidate.title.trim() == title)
+                    .map(|candidate| candidate.key.clone())
+            })
+            .unwrap_or_default();
+        let order = contract
+            .iter()
+            .position(|candidate| candidate.key == key)
+            .unwrap_or(usize::MAX);
+        let mut section = section.clone();
+        if !key.is_empty() {
+            section["key"] = json!(key.clone());
+            if let Some(previous) = seen.insert(key, items.len()) {
+                items[previous] = None;
+            }
+        }
+        items.push(Some((order, section)));
+    }
+    let mut ordered: Vec<(usize, Value)> = items.into_iter().flatten().collect();
+    ordered.sort_by_key(|(order, _)| *order);
+    json!(ordered
+        .into_iter()
+        // A section that binds no accepted result has nothing to assemble; the
+        // reader-facing draft carries its prose. Dropping it is assembly
+        // mechanics, so it must not reject the whole delivery.
+        .filter(|(_, section)| {
+            section["resultIds"]
+                .as_array()
+                .is_some_and(|ids| !ids.is_empty())
+        })
+        .map(|(_, section)| section)
+        .collect::<Vec<_>>())
+}
+
+/// Document assembly rules. One rule set for every report type: what the
+/// report type changes is the template text, the shape contract and the
+/// planning presets — never how a document is assembled. A section is valid as
+/// soon as it binds accepted results; which build module produced a result is
+/// planning information, not a delivery constraint.
 fn verify_document_sections(
     state: &AppState,
     task_id: &str,
-    effective: &crate::scenario::schema::EffectiveScenario,
     sections: &Value,
     adopted: &[Value],
 ) -> Result<()> {
     let Some(sections) = sections.as_array().filter(|sections| !sections.is_empty()) else {
         bail!("DOCUMENT_SECTION_EMPTY：文档至少需要一个章节");
     };
-    let Some(report) = &effective.build_report else {
-        return Ok(());
-    };
-    let require_all_build_modules = report.plan.coverage == "full";
-    let conn = state.db.read_conn();
-    let mut seen_sections = std::collections::BTreeSet::new();
     for section in sections {
         let title = section["title"].as_str().unwrap_or("").trim();
         let ids: Vec<&str> = section["resultIds"]
@@ -12516,66 +12680,23 @@ fn verify_document_sections(
         if ids.is_empty() {
             bail!("DOCUMENT_SECTION_EMPTY：章节 {title} 没有绑定结果");
         }
-        let mut modules = std::collections::BTreeSet::new();
-        let mut has_custom_node = false;
         for result_id in &ids {
-            let snapshot = adopted
+            if !adopted
                 .iter()
-                .find(|item| item["resultId"].as_str() == Some(result_id))
-                .ok_or_else(|| anyhow!("章节引用的结果 {result_id} 未被采用"))?;
-            let node = snapshot["nodeId"].as_str().unwrap_or("");
-            match current_spec(&conn, task_id, node)?.and_then(|spec| spec.module_id) {
-                Some(module_id) => {
-                    modules.insert(module_id);
-                }
-                None => {
-                    if require_all_build_modules {
-                        bail!("章节 {title} 引用的结果没有模块身份");
-                    }
-                    has_custom_node = true;
-                }
-            }
-        }
-        if modules.len() > 1 || (!modules.is_empty() && has_custom_node) {
-            bail!("DOCUMENT_SECTION_MIXED：章节 {title} 合并了多个责任模块，必须分别成章组装");
-        }
-        if let Some(module_id) = modules.into_iter().next() {
-            let module = report
-                .retained_modules
-                .iter()
-                .find(|module| module.id == module_id)
-                .ok_or_else(|| anyhow!("章节 {title} 的模块 {module_id} 不在构建保留模块中"))?;
-            let Some(frozen_section) = effective
-                .delivery
-                .sections
-                .iter()
-                .find(|item| item.key == module.section_key)
-            else {
-                bail!(
-                    "TEMPLATE_SECTION_MAPPING_UNKNOWN：模块 {module_id} 的 sectionKey {} 不在冻结章节中",
-                    module.section_key
-                );
-            };
-            let _ = frozen_section;
-            if !seen_sections.insert(module.section_key.clone()) {
-                bail!("DOCUMENT_SECTION_DUPLICATE：冻结章节 {} 被重复放入文档", module.section_key);
+                .any(|item| item["resultId"].as_str() == Some(result_id))
+            {
+                bail!("章节 {title} 引用的结果 {result_id} 未被采用");
             }
         }
     }
-    if require_all_build_modules {
-        for module in &report.retained_modules {
-            if !seen_sections.contains(&module.section_key) {
-                bail!(
-                    "DOCUMENT_SECTION_MISSING：构建必需模块 {} 的冻结章节 {} 未单独成章",
-                    module.id,
-                    module.section_key
-                );
-            }
-        }
-    }
+    let _ = (state, task_id);
     Ok(())
 }
 
+/// Presentation checks shared by every report type. A delivery is judged on the
+/// content its accepted results carry and on the template the declared report
+/// type brings with it; it is never judged on which build module happened to
+/// produce a result.
 fn verify_document_template(
     state: &AppState,
     task_id: &str,
@@ -12587,149 +12708,100 @@ fn verify_document_template(
         .map(|(flow, _)| flow == "module")
         .unwrap_or(false);
     let conn = state.db.read_conn();
-    let sections = effective
-        .delivery
-        .sections
-        .iter()
-        .filter(|section| section.required);
-    if module_flow {
-        let Some(report) = &effective.build_report else {
-            bail!("BUILD_CONFIG_REQUIRED：模块交付任务缺少构建契约，不能跳过模板门禁");
+    for (snapshot, content) in adopted.iter().zip(contents) {
+        let node = snapshot["nodeId"].as_str().unwrap_or("");
+        let spec = current_spec(&conn, task_id, node)?;
+        if spec.is_none() {
+            // Not part of this task's plan (for example an accepted result
+            // carried over from another round): nothing to re-grade here.
+            continue;
+        }
+        if !has_real_deliverable(content) {
+            bail!("节点 {node} 没有可发布内容");
+        }
+        if snapshot["reviewPolicy"] == "semantic-v1" {
+            // The reviewer saw the frozen presentation requirements and the final
+            // payload; assembly preserves that accepted payload instead of
+            // re-grading its wording with substring tests.
+            continue;
+        }
+        // Presentation requirements apply whenever the producing module's section
+        // exists in the template this delivery actually uses. A report type may
+        // bring a template without that section, or a node may be a free-form
+        // analysis step; both are covered by the reviewer's semantic acceptance.
+        let Some(section) = spec
+            .as_ref()
+            .and_then(|spec| spec.module_id.as_deref())
+            .and_then(|module_id| {
+                effective
+                    .build_report
+                    .as_ref()?
+                    .retained_modules
+                    .iter()
+                    .find(|module| module.id == module_id)
+            })
+            .and_then(|module| {
+                effective
+                    .delivery
+                    .sections
+                    .iter()
+                    .find(|section| section.key == module.section_key)
+            })
+        else {
+            continue;
         };
-        let require_all_build_modules = report.plan.coverage == "full";
-        let mut covered = std::collections::BTreeSet::new();
-        for module in &report.retained_modules {
-            let section_key = if module.section_key.trim().is_empty() {
+        let markdown = crate::delivery::module_markdown(content);
+        for heading in &section.required_headings {
+            if !markdown_heading_present(&markdown, heading) {
                 bail!(
-                    "TEMPLATE_SECTION_MAPPING_MISSING：模块 {} 未声明 sectionKey，不能猜测章节",
-                    module.id
-                );
-            } else {
-                module.section_key.as_str()
-            };
-            let Some(section) = sections.clone().find(|section| section.key == section_key) else {
-                bail!(
-                    "TEMPLATE_SECTION_MAPPING_UNKNOWN：模块 {} 的 sectionKey {} 不在冻结交付章节中",
-                    module.id,
-                    section_key
-                );
-            };
-            covered.insert(section_key.to_string());
-            let Some((snapshot, content)) = adopted.iter().zip(contents).find(|(snapshot, _)| {
-                let node = snapshot["nodeId"].as_str().unwrap_or("");
-                current_spec(&conn, task_id, node)
-                    .ok()
-                    .flatten()
-                    .and_then(|spec| spec.module_id)
-                    .is_some_and(|module_id| module_id == module.id)
-            }) else {
-                if !require_all_build_modules {
-                    continue;
-                }
-                bail!(
-                    "DELIVERY_MODULE_MISSING：构建必需模块 {} 没有当前有效结果被采用；不能通过标记内部步骤或遗漏节点豁免",
-                    module.id
-                );
-            };
-            if snapshot["reviewPolicy"] == "semantic-v1" {
-                // The reviewer saw the frozen presentation requirements and
-                // final payload. Assembly preserves that accepted payload;
-                // it must not re-grade its wording with substring tests.
-                if !has_real_deliverable(content) {
-                    bail!("模块 {} 没有可发布内容", module.id);
-                }
-                continue;
-            }
-            let markdown = crate::delivery::module_markdown(content);
-            for heading in &section.required_headings {
-                if !markdown_heading_present(&markdown, heading) {
-                    bail!(
-                        "TEMPLATE_HEADING_MISSING：模块 {}（章节 {}）缺少冻结模板小节“{}”",
-                        module.id,
-                        section.key,
-                        heading
-                    );
-                }
-            }
-            for (heading, columns) in &section.required_tables {
-                if !markdown_heading_present(&markdown, heading)
-                    || !markdown_table_under(&markdown, heading, columns)
-                {
-                    bail!(
-                        "TEMPLATE_TABLE_INVALID：模块 {} 的冻结表格“{}”缺少必需列或有效数据行：{}",
-                        module.id,
-                        heading,
-                        columns.join("、")
-                    );
-                }
-            }
-            if section.require_chart && !chart_has_renderable_data(content) {
-                bail!(
-                    "TEMPLATE_CHART_INVALID：模块 {} 要求可渲染图表，但 content.charts 没有有效数据",
-                    module.id
+                    "TEMPLATE_HEADING_MISSING：节点 {}（章节 {}）缺少冻结模板小节“{}”",
+                    node,
+                    section.key,
+                    heading
                 );
             }
         }
-        // Custom nodes without a preset `moduleId` must still carry real
-        // deliverable content when they are explicitly planned in this task.
-        for (snapshot, content) in adopted.iter().zip(contents) {
-            let node = snapshot["nodeId"].as_str().unwrap_or("");
-            if let Ok(Some(spec)) = current_spec(&conn, task_id, node) {
-                if spec.module_id.is_none() && !has_real_deliverable(content) {
-                    bail!("节点 {} 没有可发布内容", node);
-                }
-            }
-        }
-        if require_all_build_modules {
-            for section in sections {
-                if !covered.contains(&section.key) && !section.gap_section {
-                    bail!(
-                        "TEMPLATE_SECTION_MAPPING_MISSING：必需章节 {} 没有构建模块映射，不能静默跳过",
-                        section.key
-                    );
-                }
-            }
-        }
-        return Ok(());
-    }
-    // Historical/no-build path: still use structured heading/table checks, but
-    // without requiring every section to be mapped to a build module.
-    for section in sections {
-        let mut matched = false;
-        for (snapshot, content) in adopted.iter().zip(contents) {
-            let node = snapshot["nodeId"].as_str().unwrap_or("");
-            let spec = current_spec(&conn, task_id, node)?;
-            if spec.as_ref().and_then(|spec| spec.module_id.as_deref())
-                != Some(section.key.as_str())
+        for (heading, columns) in &section.required_tables {
+            if !markdown_heading_present(&markdown, heading)
+                || !markdown_table_under(&markdown, heading, columns)
             {
-                continue;
-            }
-            matched = true;
-            let markdown = crate::delivery::module_markdown(content);
-            for heading in &section.required_headings {
-                if !markdown_heading_present(&markdown, heading) {
-                    bail!(
-                        "文档采用的模块 {} 缺少冻结模板小节“{}”",
-                        section.key,
-                        heading
-                    );
-                }
-            }
-            for (heading, columns) in &section.required_tables {
-                if !markdown_table_under(&markdown, heading, columns) {
-                    bail!(
-                        "冻结模板表格“{}”缺少必需列或有效数据行：{}",
-                        heading,
-                        columns.join("、")
-                    );
-                }
-            }
-            if section.require_chart && !chart_has_renderable_data(content) {
-                bail!("模块 {} 要求可渲染图表，但内容没有有效图表数据", section.key);
+                bail!(
+                    "TEMPLATE_TABLE_INVALID：节点 {} 的冻结表格“{}”缺少必需列或有效数据行：{}",
+                    node,
+                    heading,
+                    columns.join("、")
+                );
             }
         }
-        if !matched && !section.bind_findings.is_empty() {
-            bail!("文档未提供冻结模板要求的模块章节“{}”", section.key);
+        if section.require_chart && !chart_has_renderable_data(content) {
+            bail!(
+                "TEMPLATE_CHART_INVALID：节点 {} 要求可渲染图表，但 content.charts 没有有效数据",
+                node
+            );
+        }
+    }
+    // Planning completeness is the only coverage rule: a full-coverage build
+    // must not publish while one of its modules is still missing a result.
+    if module_flow {
+        if let Some(report) = &effective.build_report {
+            if report.plan.coverage == "full" {
+                for module in &report.retained_modules {
+                    let adopted_module = adopted.iter().any(|snapshot| {
+                        let node = snapshot["nodeId"].as_str().unwrap_or("");
+                        current_spec(&conn, task_id, node)
+                            .ok()
+                            .flatten()
+                            .and_then(|spec| spec.module_id)
+                            .is_some_and(|module_id| module_id == module.id)
+                    });
+                    if !adopted_module {
+                        bail!(
+                            "DELIVERY_MODULE_MISSING：构建必需模块 {} 没有当前有效结果被采用；不能通过标记内部步骤或遗漏节点豁免",
+                            module.id
+                        );
+                    }
+                }
+            }
         }
     }
     Ok(())
@@ -12824,7 +12896,11 @@ fn assemble_delivery_document(
                 .position(|item| item["resultId"].as_str() == Some(rid))
                 .ok_or_else(|| anyhow!("章节引用的模块结果 {} 未被列为采用结果", rid))?;
             if !used.insert(rid.clone()) {
-                bail!("模块结果 {} 被重复放入多个章节", rid);
+                // A section list may legitimately cite one accepted result twice
+                // (for example a summary section and the chapter it summarises).
+                // The reader-facing body must not repeat it, so keep the first
+                // placement and treat the second as an audit binding only.
+                continue;
             }
             let markdown = crate::delivery::rendered_module_markdown(&contents[index], &adopted_claims[index].1)?;
             if markdown.trim().is_empty() {
@@ -12895,66 +12971,62 @@ fn assemble_delivery_document(
     Ok((markdown, adopted.to_vec(), references))
 }
 
-/// Build the default chapters from the frozen module -> section mapping. The
-/// caller may omit `sections`, but omission must not bypass the frozen titles:
-/// defaults go through the same verification as explicit sections.
+/// Build the default chapters for a document delivery. Titles come from the
+/// template the declared report type brings; when a result's module has no
+/// counterpart in that template (a different report type, or a free-form step)
+/// the node's own title is used. Nothing here depends on which type it is.
 fn default_document_sections(
     state: &AppState,
     task_id: &str,
     effective: &crate::scenario::schema::EffectiveScenario,
     adopted: &[Value],
 ) -> Result<Value> {
-    let report = effective
-        .build_report
-        .as_ref()
-        .ok_or_else(|| anyhow!("BUILD_CONFIG_REQUIRED：模块交付缺少构建契约，不能生成默认章节"))?;
-    let require_all_build_modules = report.plan.coverage == "full";
     let conn = state.db.read_conn();
     let mut sections = Vec::new();
     for item in adopted {
         let node = item["nodeId"].as_str().unwrap_or("");
         let spec = current_spec(&conn, task_id, node)?;
-        if let Some(module_id) = spec.as_ref().and_then(|s| s.module_id.as_deref()) {
-            let module = report
-                .retained_modules
-                .iter()
-                .find(|module| module.id == module_id)
-                .ok_or_else(|| anyhow!("模块 {module_id} 不在构建保留模块中，不能生成冻结章节"))?;
-            let section = effective
-                .delivery
-                .sections
-                .iter()
-                .find(|section| section.key == module.section_key)
-                .ok_or_else(|| {
-                    anyhow!(
-                        "TEMPLATE_SECTION_MAPPING_UNKNOWN：模块 {module_id} 的 sectionKey {} 不在冻结章节中",
-                        module.section_key
-                    )
-                })?;
-            sections.push(json!({
-                "title": section.title,
-                "resultIds": [item["resultId"].clone()],
-            }));
-        } else {
-            if require_all_build_modules {
-                bail!("采用结果 {} 没有模块身份，不能生成冻结章节", item["resultId"]);
-            }
-            let title = item["title"]
-                .as_str()
-                .filter(|s| !s.trim().is_empty())
-                .or_else(|| spec.as_ref().map(|s| s.scope.as_str()).filter(|s| !s.trim().is_empty()))
-                .unwrap_or(node);
-            sections.push(json!({
-                "title": title,
-                "resultIds": [item["resultId"].clone()],
-            }));
-        }
+        let frozen_title = spec
+            .as_ref()
+            .and_then(|spec| spec.module_id.as_deref())
+            .and_then(|module_id| {
+                effective
+                    .build_report
+                    .as_ref()?
+                    .retained_modules
+                    .iter()
+                    .find(|module| module.id == module_id)
+            })
+            .and_then(|module| {
+                effective
+                    .delivery
+                    .sections
+                    .iter()
+                    .find(|section| section.key == module.section_key)
+            })
+            .map(|section| section.title.clone());
+        let title = frozen_title
+            .filter(|title| !title.trim().is_empty())
+            .or_else(|| {
+                item["title"]
+                    .as_str()
+                    .filter(|s| !s.trim().is_empty())
+                    .map(str::to_string)
+            })
+            .or_else(|| {
+                spec.as_ref()
+                    .map(|s| s.scope.clone())
+                    .filter(|s| !s.trim().is_empty())
+            })
+            .unwrap_or_else(|| node.to_string());
+        sections.push(json!({
+            "title": title,
+            "resultIds": [item["resultId"].clone()],
+        }));
     }
     Ok(Value::Array(sections))
 }
 
-/// Forms the frozen build contract actually permits. A build declares that
-/// document assembly is *available*, not that every task must produce a report.
 fn build_delivery_forms(conn: &rusqlite::Connection, task_id: &str) -> Result<Vec<String>> {
     let raw: String = conn
         .query_row(
@@ -13049,7 +13121,12 @@ pub(crate) fn delivery_gate(
     form: &str,
     adopted: &[Value],
 ) -> Result<()> {
-    if adopted.is_empty() {
+    // Answer-class deliveries are lightweight. A direct answer may cite a
+    // subset of accepted results (each citation is still verified) or rely on
+    // the published report; it must not be forced to adopt every module of the
+    // current plan. Report/document deliveries keep the strict coverage gates.
+    let light_answer = matches!(form, "answer" | "material_check" | "calculation");
+    if light_answer && adopted.is_empty() {
         let current_results: i64 = conn.query_row(
             "SELECT COUNT(*) FROM execution_results r
               WHERE r.task_id=? AND r.review_state IN ('ACCEPTED','VERIFIED')
@@ -13058,35 +13135,30 @@ pub(crate) fn delivery_gate(
             params![task_id, task_id, task_id, task_id],
             |row| row.get(0),
         )?;
-        if current_results > 0 && matches!(form, "answer" | "material_check" | "calculation") {
+        if current_results > 0 {
             bail!(
-                "任务已有 {} 个当前有效模块结果；本次 {} 交付不能省略 resultIds，必须采用已验收模块或明确按模块修订后重新交付",
+                "任务已有 {} 个当前有效模块结果；本次 {} 交付至少要采用一个已验收结果；不要求绑定全部模块，但回答的依据必须可追溯",
                 current_results,
                 form
             );
         }
     }
-    // Under a full-coverage build, non-document forms must still adopt a frozen
-    // module; under demand-driven plans (coverage != "full" or focused), adopt
-    // the accepted planned results instead of forcing an unrelated moduleId.
-    let full_coverage = conn
-        .query_row(
-            "SELECT effective_config FROM tasks WHERE id=?",
-            params![task_id],
-            |row| row.get::<_, String>(0),
-        )
-        .ok()
-        .and_then(|raw| serde_json::from_str::<crate::scenario::schema::EffectiveScenario>(&raw).ok())
-        .and_then(|e| e.build_report)
-        .is_some_and(|r| r.plan.coverage == "full");
     if task_module_flow(conn, task_id)?
-        && matches!(form, "answer" | "material_check" | "calculation")
+        && light_answer
         && !scoped_work::focused_plan(conn, task_id)?
     {
-        // Under demand-driven planning (`coverage != "full"`), a task with
-        // planned nodes may adopt any accepted result of its own plan (whether
-        // or not that node used a preset `moduleId`). An unplanned empty
-        // answer still cannot skip execution/acceptance on a build task.
+        let full_coverage = conn
+            .query_row(
+                "SELECT effective_config FROM tasks WHERE id=?",
+                params![task_id],
+                |row| row.get::<_, String>(0),
+            )
+            .ok()
+            .and_then(|raw| {
+                serde_json::from_str::<crate::scenario::schema::EffectiveScenario>(&raw).ok()
+            })
+            .and_then(|e| e.build_report)
+            .is_some_and(|r| r.plan.coverage == "full");
         let planned_count: i64 = conn
             .query_row(
                 "SELECT COUNT(*) FROM task_specs WHERE task_id=? AND plan_version=(SELECT plan_version FROM tasks WHERE id=?)",
@@ -13095,7 +13167,7 @@ pub(crate) fn delivery_gate(
             )
             .unwrap_or(0);
         if !full_coverage && planned_count > 0 && !adopted.is_empty() {
-            scoped_work::require_scoped_results(conn, task_id, adopted)?;
+            scoped_work::require_any_scoped_result(conn, task_id, adopted)?;
         } else {
             let modules = build_required_modules(conn, task_id)?.unwrap_or_default();
             let mut adopted_module = false;
@@ -13124,9 +13196,10 @@ pub(crate) fn delivery_gate(
         }
     }
     if scoped_work::focused_plan(conn, task_id)?
-        && matches!(form, "answer" | "material_check" | "calculation")
+        && light_answer
+        && !adopted.is_empty()
     {
-        scoped_work::require_scoped_results(conn, task_id, adopted)?;
+        scoped_work::require_any_scoped_result(conn, task_id, adopted)?;
     }
     let pending = pending_required_nodes(conn, task_id)?;
     if !pending.is_empty() {
@@ -13763,6 +13836,70 @@ fn sanitize_reader_markdown(text: &str) -> String {
     out
 }
 
+/// Resolve the declared report type against the frozen registry. The framework
+/// only selects; template text, shape contract and section keys stay domain-owned.
+/// An empty `reportType` keeps legacy single-shape behavior.
+fn apply_report_type(
+    effective: &crate::scenario::schema::EffectiveScenario,
+    args: &Value,
+) -> Result<crate::scenario::schema::EffectiveScenario> {
+    let requested = args["reportType"].as_str().map(str::trim).unwrap_or("");
+    if requested.is_empty() {
+        return Ok(effective.clone());
+    }
+    let mut effective = effective.clone();
+    let Some(report_type) = effective
+        .delivery
+        .report_types
+        .iter()
+        .find(|candidate| candidate.id == requested)
+        .cloned()
+    else {
+        let available = effective
+            .delivery
+            .report_types
+            .iter()
+            .map(|candidate| candidate.id.as_str())
+            .collect::<Vec<_>>()
+            .join(" / ");
+        bail!(
+            "未知报告类型 {}；可用类型：{}。请按领域包声明的类型重试，不要套用其他类型的模板或形态",
+            requested,
+            if available.is_empty() {
+                "未声明"
+            } else {
+                &available
+            }
+        );
+    };
+    if !report_type.template.trim().is_empty() {
+        effective.delivery.template = report_type.template.clone();
+    }
+    if let Some(shape) = &report_type.shape {
+        effective.delivery.report_shape = Some(shape.clone());
+    }
+    let anchors = crate::scenario::template_sections(&effective.delivery.template);
+    if !anchors.is_empty() {
+        let base = effective.delivery.sections.clone();
+        let mut sections = Vec::new();
+        for (key, title) in anchors {
+            let mut section = base
+                .iter()
+                .find(|candidate| candidate.key == key)
+                .cloned()
+                .unwrap_or_default();
+            section.key = key;
+            if section.title.trim().is_empty() {
+                section.title = title;
+            }
+            section.required = true;
+            sections.push(section);
+        }
+        effective.delivery.sections = sections;
+    }
+    Ok(effective)
+}
+
 fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
     if id.role != "main" {
         bail!("af_deliver is main-only");
@@ -14055,26 +14192,28 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
         .for_task(&id.task_id)
         .map_err(|e| anyhow!(e.message))?
         .ok_or_else(|| anyhow!("task scenario missing"))?;
+    let effective = apply_report_type(effective.as_ref(), args)?;
     // Semantic report-shape check (D4 / P1-1): intents covered, sequence intact,
-    // no internal identifiers. Blocking issues stop publication with a targeted
-    // instruction; wording differences, merged subsections and reordered table
-    // columns are tolerated by design.
-    if let (Some(shape), Some(text)) = (
-        effective.delivery.report_shape.as_ref(),
-        polished_markdown.as_deref(),
-    ) {
-        let issues = crate::report_shape::validate(text, shape);
-        let blocking: Vec<_> = issues.iter().filter(|i| i.is_blocking()).collect();
-        if !blocking.is_empty() {
-            let detail = blocking
-                .iter()
-                .map(|i| format!("[{}] {}", i.intent, i.message))
-                .collect::<Vec<_>>()
-                .join("；");
-            bail!(
-                "最终报告未通过形态校验：{}。请定点补全缺失内容或修正顺序后重新交付，不要整篇重写。",
-                detail
-            );
+    // no internal identifiers. Only formal documents are checked; an answer is
+    // a conversational reply and must not be forced through report structure.
+    if is_document {
+        if let (Some(shape), Some(text)) = (
+            effective.delivery.report_shape.as_ref(),
+            polished_markdown.as_deref(),
+        ) {
+            let issues = crate::report_shape::validate(text, shape);
+            let blocking: Vec<_> = issues.iter().filter(|i| i.is_blocking()).collect();
+            if !blocking.is_empty() {
+                let detail = blocking
+                    .iter()
+                    .map(|i| format!("[{}] {}", i.intent, i.message))
+                    .collect::<Vec<_>>()
+                    .join("；");
+                bail!(
+                    "最终报告未通过形态校验：{}。请定点补全缺失内容或修正顺序后重新交付，不要整篇重写。",
+                    detail
+                );
+            }
         }
     }
     let (markdown, sections_meta, references) = if is_document && delivery_flow == "module" {
@@ -14086,7 +14225,8 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
         } else {
             default_document_sections(state, &id.task_id, &effective, &adopted)?
         };
-        verify_document_sections(state, &id.task_id, &effective, &document_sections, &adopted)?;
+        let document_sections = normalize_document_sections(&document_sections, &effective);
+        verify_document_sections(state, &id.task_id, &document_sections, &adopted)?;
         let (markdown, adopted_meta, references) = assemble_delivery_document(
             state,
             &id.task_id,
@@ -14323,8 +14463,9 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
             }
         }
         // Same output format alone does not make a later question a revision.
-        // Preserve existing work/review replacement semantics, while independent
-        // conversational answers remain separate deliverables.
+        // Only the same round (or an explicit revisionOf target) may be
+        // superseded: an earlier round's report is history and stays valid for
+        // its own review and download.
         let replaced: Vec<&Value> = rows.iter().rev().filter(|row| {
             if !matches!(row["status"].as_str(), Some("READY") | Some("DELIVERED") | Some("NEEDS_REVIEW")) {
                 return false;
@@ -14334,12 +14475,16 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
                 .and_then(|raw| serde_json::from_str(raw).ok()).unwrap_or(Value::Null);
             if let Some(parent) = explicit_revision { return row["id"] == parent; }
             let same_context = source_message_id.is_string() && old_snapshot["sourceMessageId"] == source_message_id;
+            let legacy_context = delivery_flow == "legacy" && source_message_id.is_null() && old_snapshot["sourceMessageId"].is_null();
+            // A receipt invalidated by the current requirement is superseded by
+            // the replacement in the same round (or the legacy unbound context).
+            let replacing_invalid = row["status"] == "NEEDS_REVIEW"
+                && (same_context || legacy_context)
+                && old_snapshot["requirementVersion"].as_i64().is_some_and(|v| v != requirement_version);
             let shared_work = old_snapshot["adopted"].as_array().into_iter().flatten().any(|old| adopted.iter().any(|new|
                 old["resultId"].is_string() && old["resultId"] == new["resultId"] ||
                 old["nodeId"].is_string() && old["nodeId"] == new["nodeId"]
                     && old_snapshot["planVersion"] == plan_version));
-            let legacy_context = source_message_id.is_null() && old_snapshot["sourceMessageId"].is_null();
-            let replacing_invalid = row["status"] == "NEEDS_REVIEW" && old_snapshot["requirementVersion"].as_i64().is_some_and(|v|v != requirement_version);
             replacing_invalid || ((same_context || shared_work || legacy_context)
                 && (old_form == form || (is_document && crate::delivery::is_document(old_form))))
         }).collect();
@@ -14353,12 +14498,21 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
         let mut artifact_version_id = Value::Null;
         if let Some((blob_digest, size)) = &artifact {
             let version_id = new_id("artv");
-            let existing: Option<(String, i64)> = tx.tx.query_row(
-                "SELECT id,current_version FROM artifacts WHERE task_id=? AND kind='report' ORDER BY created_at LIMIT 1",
-                params![id.task_id],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            ).ok();
-            let (artifact_id, version) = if let Some((aid, cur)) = existing {
+            // A report belongs to the delivery that produced it. Each new
+            // report opens its own artifact series so multi-round outputs
+            // coexist; only an explicit revisionOf continues an existing one.
+            let revision_target: Option<(String, i64)> = match explicit_revision {
+                Some(parent) => tx.tx.query_row(
+                    "SELECT a.id, a.current_version FROM deliverables d
+                       JOIN artifact_versions v ON v.id=d.artifact_version_id AND v.task_id=d.task_id
+                       JOIN artifacts a ON a.id=v.artifact_id AND a.task_id=v.task_id
+                      WHERE d.task_id=? AND d.id=?",
+                    params![id.task_id, parent],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                ).optional()?,
+                None => None,
+            };
+            let (artifact_id, version) = if let Some((aid, cur)) = revision_target {
                 let v = cur + 1;
                 tx.tx.execute("UPDATE artifacts SET current_version=?, name=? WHERE id=?", params![v, title, aid])?;
                 (aid, v)
@@ -14375,6 +14529,8 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
                 "presentationVersion": 5,
                 "moduleAssembly": true,
                 "deliverableId": deliverable_id,
+                "sourceMessageId": source_message_id,
+                "reportType": args["reportType"].clone(),
                 "adoptedResults": adopted,
                 "candidateDigest": digest,
                 "markdownDigest": crate::scenario::digest_text(&markdown),
@@ -14384,6 +14540,27 @@ fn tool_deliver(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Val
                 "INSERT INTO artifact_versions (id,artifact_id,task_id,version,kind,name,blob_digest,mime,size,created_by_execution_id,record_id,meta,created_at)
                  VALUES (?,?,?,?, 'report', ?,?, 'text/markdown', ?,?,NULL,?,?)",
                 params![version_id, artifact_id, id.task_id, version, title, blob_digest, *size as i64, id.execution_id, meta.to_string(), now()],
+            )?;
+            // Register the version in the same review chain the legacy render path
+            // uses. Without this event the artifact has no position in the
+            // requirement timeline, so a later requirement change cannot mark it
+            // superseded and the workbench keeps offering it for user review.
+            let rendered = tx.audit(
+                &id.task_id,
+                Some(&id.execution_id),
+                Actor::agent(&id.execution_id, "main"),
+                "report.rendered",
+                json!({
+                    "artifactVersionId": version_id,
+                    "version": version,
+                    "digest": digest,
+                    "moduleAssembly": true,
+                    "requirementVersion": requirement_version,
+                }),
+            )?;
+            tx.tx.execute(
+                "UPDATE artifact_versions SET record_id=? WHERE id=?",
+                params![rendered.record_id, version_id],
             )?;
             artifact_version_id = json!(version_id);
         }
@@ -15112,8 +15289,92 @@ pub fn revalidate_task_deliveries(conn: &rusqlite::Connection, task_id: &str) ->
 /// Only unambiguous, self-contained problems are reported here: a numeric claim
 /// with no unit, and the same metric/period/scope carrying conflicting values.
 /// Deeper source and contract checks stay in the real submission path.
-fn precheck_submission(args: &Value) -> Vec<String> {
+fn precheck_submission(state: &AppState, id: &ExecIdentity, args: &Value) -> Vec<String> {
     let mut issues = Vec::new();
+    // References must resolve to confirmed findings of this task/node. This is
+    // the most frequent rejection reason; surface it before the write path.
+    let mut refs: Vec<String> = args["findingRefs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_string)
+        .collect();
+    for response in args["standardResponses"].as_array().into_iter().flatten() {
+        for fid in response["findingRefs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            if !refs.iter().any(|existing| existing == fid) {
+                refs.push(fid.to_string());
+            }
+        }
+    }
+    if !refs.is_empty() {
+        // Coarse, read-only existence check: the formal submission additionally
+        // enforces node/dependency scope. Precheck should still catch typos and
+        // unconfirmed references before the agent rewrites the whole result.
+        let missing: Vec<String> = state
+            .db
+            .read(|c| {
+                let mut missing = Vec::new();
+                for fid in &refs {
+                    let exists: i64 = c
+                        .query_row(
+                            "SELECT COUNT(*) FROM findings WHERE task_id=? AND id=? AND state='CONFIRMED'",
+                            params![id.task_id, fid],
+                            |row| row.get(0),
+                        )
+                        .unwrap_or(0);
+                    if exists == 0 {
+                        missing.push(fid.clone());
+                    }
+                }
+                Ok(missing)
+            })
+            .unwrap_or_default();
+        if !missing.is_empty() {
+            issues.push(format!(
+                "findingRefs 未指向本任务已确认结论：{}；正式提交还会校验节点与依赖范围",
+                json!(missing)
+            ));
+        }
+    }
+    // Existing confirmed claims, so a new submission cannot silently contradict
+    // an already accepted value for the same metric@period#scope.
+    let mut existing: std::collections::BTreeMap<String, (f64, String)> =
+        std::collections::BTreeMap::new();
+    if let Ok(rows) = state.db.read(|c| {
+        get_all_json(
+            c,
+            "SELECT id,claims FROM findings WHERE task_id=? AND state='CONFIRMED'",
+            params![id.task_id],
+        )
+    }) {
+        for row in rows {
+            let owner = row["id"].as_str().unwrap_or("?").to_string();
+            let claims: Value = serde_json::from_str(row["claims"].as_str().unwrap_or("[]"))
+                .unwrap_or_else(|_| json!([]));
+            for claim in claims.as_array().into_iter().flatten() {
+                let metric = claim["metric"].as_str().unwrap_or("");
+                let Some(value) = claim["value"].as_f64() else {
+                    continue;
+                };
+                if metric.is_empty() {
+                    continue;
+                }
+                let period = claim["period"].as_str().unwrap_or("");
+                let scope = crate::calculation::canonical_scope(
+                    claim["scope"].as_str().unwrap_or(""),
+                );
+                existing
+                    .entry(format!("{metric}@{period}#{scope}"))
+                    .or_insert((value, owner.clone()));
+            }
+        }
+    }
     let findings = args["findings"].as_array().cloned().unwrap_or_default();
     let mut seen: std::collections::BTreeMap<String, (f64, String)> =
         std::collections::BTreeMap::new();
@@ -15147,7 +15408,14 @@ fn precheck_submission(args: &Value) -> Vec<String> {
                         ));
                     }
                 } else {
-                    seen.insert(key, (v, fid.to_string()));
+                    seen.insert(key.clone(), (v, fid.to_string()));
+                }
+                if let Some((old, owner)) = existing.get(&key) {
+                    if (*old - v).abs() > 1e-9 {
+                        issues.push(format!(
+                            "{fid}：指标 {key} 与已确认结论 {owner} 冲突（{v} vs {old}）；如确需更正，请按修订流程替代原结论，不要静默改写"
+                        ));
+                    }
                 }
             }
         }
@@ -15169,7 +15437,7 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
     // fixes them in one pass instead of discovering them one rejection at a time.
     // It never writes and never replaces the real submission's deeper checks.
     if args["precheck"] == true {
-        let issues = precheck_submission(args);
+        let issues = precheck_submission(&state, id, args);
         return Ok(json!({
             "status": if issues.is_empty() { "PRECHECK_OK" } else { "PRECHECK_ISSUES" },
             "issues": issues,
@@ -15523,7 +15791,10 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         }
         tx.tx.execute("UPDATE executions SET status='SUBMITTED', run_state='IDLE', updated_at=? WHERE id=?", params![now(), id.execution_id])?;
         // A new delivery for the same node replaces the applicability of older
-        // versions; their records and reviews remain for audit.
+        // versions; their records and reviews remain for audit. A node id reused
+        // by a later round is a different round's work, and that round's
+        // accepted results stay untouched.
+        let frozen = prior_round_result_ids(&tx.tx, &id.task_id)?;
         let superseded = get_all_json(
             &tx.tx,
             "SELECT id FROM execution_results WHERE task_id=? AND plan_node_id=? AND id<>? AND review_state IN ('PENDING','ACCEPTED','VERIFIED')",
@@ -15532,11 +15803,14 @@ fn tool_submit_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Resu
         let superseded_ids: Vec<String> = superseded
             .iter()
             .filter_map(|row| row["id"].as_str().map(str::to_string))
+            .filter(|existing| !frozen.contains(existing))
             .collect();
-        tx.tx.execute(
-            "UPDATE execution_results SET review_state='SUPERSEDED', superseded_by=? WHERE task_id=? AND plan_node_id=? AND id<>? AND review_state IN ('PENDING','ACCEPTED','VERIFIED')",
-            params![result_id, id.task_id, execution.as_ref().and_then(|e| e["plan_node_id"].as_str()), result_id],
-        )?;
+        for existing in &superseded_ids {
+            tx.tx.execute(
+                "UPDATE execution_results SET review_state='SUPERSEDED', superseded_by=? WHERE id=? AND task_id=? AND review_state IN ('PENDING','ACCEPTED','VERIFIED')",
+                params![result_id, existing, id.task_id],
+            )?;
+        }
         mark_deliveries_for_results(
             &tx.tx,
             &id.task_id,
@@ -17402,6 +17676,7 @@ fn render_report_candidate(state: &AppState, id: &ExecIdentity, args: &Value) ->
         .for_task(&id.task_id)
         .map_err(|e| anyhow!(e.message))?
         .ok_or_else(|| anyhow!("task scenario definition missing"))?;
+    let effective = apply_report_type(effective.as_ref(), args)?;
     let contract = effective.delivery.sections.clone();
     let strict = !contract.is_empty();
     // A full preflight must expose independent repair items together. Returning
@@ -21173,6 +21448,95 @@ mod finding_gate_tests {
         args["claims"][2]["evidenceId"] = json!("ev_other");
         let error = commit_finding(&state, &identity, &args, None, false).unwrap_err();
         assert!(error.to_string().contains("不存在"), "{error}");
+    }
+
+    #[test]
+    fn report_type_selection_uses_type_template_shape_and_sections() {
+        use crate::domain::manifest::ReportTypeDef;
+        use crate::scenario::schema::DeliverySectionDef;
+
+        let mut effective = EffectiveScenario::default();
+        effective.delivery.template = "## 企业 {#enterprise}\n".into();
+        effective.delivery.sections = vec![DeliverySectionDef {
+            key: "enterprise".into(),
+            title: "企业".into(),
+            required: true,
+            ..Default::default()
+        }];
+        effective.delivery.report_shape = Some(json!({"id":"enterprise-shape"}));
+        effective.delivery.report_types = vec![ReportTypeDef {
+            id: "industry".into(),
+            title: "行业".into(),
+            applies_to: String::new(),
+            template: "## 行业 {#industry}\n".into(),
+            shape: Some(json!({"id":"industry-shape"})),
+            build: String::new(),
+        }];
+
+        let applied = apply_report_type(&effective, &json!({"reportType":"industry"})).unwrap();
+        assert_eq!(
+            applied.delivery.report_shape.as_ref().unwrap()["id"],
+            "industry-shape"
+        );
+        assert_eq!(applied.delivery.sections.len(), 1);
+        assert_eq!(applied.delivery.sections[0].key, "industry");
+        assert!(applied.delivery.template.contains("行业"));
+
+        let error = apply_report_type(&effective, &json!({"reportType":"missing"})).unwrap_err();
+        assert!(error.to_string().contains("未知报告类型"), "{error}");
+    }
+
+    #[test]
+    fn precheck_surfaces_confirmed_conflicts_and_unconfirmed_refs() {
+        let (state, identity) = setup();
+        let child = ExecIdentity {
+            execution_id: "exec_child_precheck".into(),
+            role: "financial-analyst".into(),
+            ..identity.clone()
+        };
+        let confirmed = commit_finding(
+            &state,
+            &identity,
+            &finding_args(0.10, "financials.asset_liability_ratio.latest"),
+            None,
+            false,
+        )
+        .unwrap();
+        assert_eq!(confirmed["state"], "CONFIRMED", "{confirmed}");
+
+        let precheck = tool_submit_result(
+            &state,
+            &child,
+            &json!({
+                "precheck": true,
+                "findings": [{
+                    "findingId": "draft",
+                    "claims": [{
+                        "metric": "financials.asset_liability_ratio.latest",
+                        "value": 0.50,
+                        "unit": "ratio"
+                    }]
+                }]
+            }),
+        )
+        .unwrap();
+        assert_eq!(precheck["status"], "PRECHECK_ISSUES", "{precheck}");
+        assert!(
+            precheck["issues"].to_string().contains("已确认结论"),
+            "{precheck}"
+        );
+
+        let precheck = tool_submit_result(
+            &state,
+            &child,
+            &json!({"precheck": true, "findingRefs": ["missing-finding"]}),
+        )
+        .unwrap();
+        assert_eq!(precheck["status"], "PRECHECK_ISSUES", "{precheck}");
+        assert!(
+            precheck["issues"].to_string().contains("findingRefs"),
+            "{precheck}"
+        );
     }
 
     #[test]

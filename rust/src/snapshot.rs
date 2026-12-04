@@ -88,6 +88,10 @@ fn stage_child(
 }
 
 pub fn report_review_state(conn: &rusqlite::Connection, task_id: &str) -> Result<Option<Value>> {
+    // Only the current round's report can be the review target. A report left
+    // in an earlier round stays confirmable from the delivery list, but it must
+    // not surface as the live review node while a later question is running.
+    // Reports with no owning deliverable are the legacy path and stay visible.
     let report = get_json(
         conn,
         "SELECT av.id, av.created_at,
@@ -97,10 +101,24 @@ pub fn report_review_state(conn: &rusqlite::Connection, task_id: &str) -> Result
                        AND json_extract(ae.payload,'$.artifactVersionId')=av.id
                      ORDER BY ae.seq DESC LIMIT 1
                 )) AS seq,
-                av.record_id
+                av.record_id,
+                json_extract(av.meta,'$.requirementVersion') AS requirement_version
            FROM artifact_versions av
            LEFT JOIN audit_events e ON e.record_id = av.record_id
           WHERE av.task_id=? AND av.kind='report'
+            AND (
+              NOT EXISTS (SELECT 1 FROM deliverables d
+                           WHERE d.task_id=av.task_id AND d.artifact_version_id=av.id)
+              OR COALESCE((
+                   SELECT json_extract(d.snapshot,'$.sourceMessageId') FROM deliverables d
+                    WHERE d.task_id=av.task_id AND d.artifact_version_id=av.id
+                    ORDER BY d.created_at DESC, d.rowid DESC LIMIT 1
+                 ), '') = COALESCE((
+                   SELECT m.id FROM messages m
+                    WHERE m.task_id=av.task_id AND m.sender='user'
+                    ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1
+                 ), '')
+            )
           ORDER BY av.created_at DESC, av.rowid DESC LIMIT 1",
         rusqlite::params![task_id],
     )?;
@@ -109,18 +127,31 @@ pub fn report_review_state(conn: &rusqlite::Connection, task_id: &str) -> Result
     };
     let version_id = report["id"].as_str().unwrap_or("").to_string();
     let seq = report["seq"].as_i64();
-    let later_message = if let Some(seq) = seq {
-        conn.query_row(
-            "SELECT 1 FROM audit_events WHERE task_id=? AND type IN ('requirement.changed','plan.reworked') AND seq>? LIMIT 1",
-            rusqlite::params![task_id, seq],
-            |_| Ok(true),
+    // The requirement version carried by the artifact is authoritative: a report
+    // produced for an older requirement cannot be the current review target, no
+    // matter how the audit timeline is ordered.
+    let stale_requirement = conn
+        .query_row(
+            "SELECT requirement_version FROM tasks WHERE id=?",
+            rusqlite::params![task_id],
+            |row| row.get::<_, i64>(0),
         )
         .ok()
-        .or(Some(false))
-        .unwrap_or(false)
-    } else {
-        false
-    };
+        .zip(report["requirement_version"].as_i64())
+        .is_some_and(|(current, artifact)| artifact < current);
+    let later_message = stale_requirement
+        || if let Some(seq) = seq {
+            conn.query_row(
+                "SELECT 1 FROM audit_events WHERE task_id=? AND type IN ('requirement.changed','plan.reworked') AND seq>? LIMIT 1",
+                rusqlite::params![task_id, seq],
+                |_| Ok(true),
+            )
+            .ok()
+            .or(Some(false))
+            .unwrap_or(false)
+        } else {
+            false
+        };
     if later_message {
         return Ok(Some(
             json!({ "versionId": version_id, "state": "superseded" }),
