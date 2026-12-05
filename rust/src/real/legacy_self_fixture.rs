@@ -1,6 +1,6 @@
 // Historical artifact fixtures only. No production entry point can create SELF results.
 #[cfg(test)]
-fn seed_legacy_self_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
+pub(crate) fn seed_legacy_self_result(state: &AppState, id: &ExecIdentity, args: &Value) -> Result<Value> {
     if id.role != "main" {
         bail!("af_deliver_self is main-only");
     }
