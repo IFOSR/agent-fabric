@@ -3122,6 +3122,38 @@ fn new_round_keeps_prior_round_accepted_results_and_its_report_ready() {
 }
 
 #[test]
+fn delivered_results_from_an_earlier_round_stay_delivered_in_a_new_round() {
+    let (state, id) = setup("food-cold-chain", "w5_round_consumption");
+    main_execution(&state, &id);
+    send_round_request(&state, &id, "round_one_request");
+    let module = w5_food_module(&state, &id);
+    let result_id = module["resultId"].as_str().unwrap().to_string();
+    tool_deliver(
+        &state,
+        &id,
+        &json!({"form":"document","title":"第一轮冷链验收报告","resultIds":[module["resultId"]]}),
+    )
+    .unwrap();
+    assert!(
+        !goal_completion::unconsumed_results(&state, &id.task_id)
+            .unwrap()
+            .contains(&result_id),
+        "第一轮的交付已经使用了这个结果"
+    );
+
+    // A later question must not turn already-delivered work back into an
+    // outstanding obligation: that list is what wakes main and makes it answer
+    // the same question twice.
+    send_round_request(&state, &id, "round_two_request");
+    assert!(
+        goal_completion::unconsumed_results(&state, &id.task_id)
+            .unwrap()
+            .is_empty(),
+        "上一轮已交付的结果在新一轮里仍然算已交付，不再列入待办"
+    );
+}
+
+#[test]
 fn global_requirement_change_cannot_rewrite_a_delivered_round() {
     let (state, id) = setup("food-cold-chain", "w5_round_global_rework");
     main_execution(&state, &id);

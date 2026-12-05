@@ -46,7 +46,11 @@ pub(super) fn unconsumed_results_conn(
         |r| r.get::<_, String>(0),
     )? == "legacy";
     {
-        let deliveries = relevant_deliveries(conn, task)?;
+        // A result referenced by any non-superseded READY/DELIVERED delivery is
+        // already delivered, whichever round produced it. Round scoping still
+        // decides status and review; it must not turn earlier delivered work
+        // back into an outstanding obligation for a later question.
+        let deliveries = deliverable_rows(conn, task)?;
         let mut consumed = std::collections::BTreeSet::new();
         for row in deliveries
             .iter()
