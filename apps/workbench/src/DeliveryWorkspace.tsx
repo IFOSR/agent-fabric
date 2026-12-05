@@ -68,18 +68,19 @@ function Disclosure({ title, children, className = '' }: {title: ReactNode; chil
 }
 function ReadError({ retry }: {retry:()=>void}) { return <p className="delivery-error" role="alert">内容暂未读取成功。<button className="link" onClick={retry}>重新加载</button></p>; }
 
-export function DeliveryWorkspace({focus,snap,active,canOperate,busy,confirming,canConfirm,onConfirm,onRevise,onQuestions,onAudit,onMaterials,onExecution}: {
-  focus?:{version:string;section?:number;token:number}; snap: Pick<Snapshot,'task'|'cursor'|'reportReview'>; active: boolean; canOperate: boolean; busy: boolean; confirming?: boolean; canConfirm: boolean;
-  onConfirm:()=>void; onRevise:(context?:string)=>void; onQuestions:()=>void; onAudit:()=>void; onMaterials:()=>void; onExecution:()=>void;
+export function DeliveryWorkspace({focus,snap,active,canOperate,busy,confirming,onConfirm,onRevise,onQuestions,onAudit,onMaterials,onExecution}: {
+  focus?:{version:string;section?:number;token:number}; snap: Pick<Snapshot,'task'|'cursor'>; active: boolean; canOperate: boolean; busy: boolean; confirming?: boolean;
+  onConfirm:(versionId:string)=>void; onRevise:(context?:string)=>void; onQuestions:()=>void; onAudit:()=>void; onMaterials:()=>void; onExecution:()=>void;
 }) {
   const [chosen,setChosen]=useState(focus?.version||'');
   const [section,setSection]=useState<number | null>(focus?.section??null);
   const base=`/api/tasks/${encodeURIComponent(snap.task.id)}`;
   const resource=useRead<Overview>(`${base}/deliveries/overview${chosen ? `?version=${encodeURIComponent(chosen)}`:''}`,active,snap.cursor);
   const data=resource.data;
-  const selected=data?.selected;
-  const delivery=selected && selected.artifactVersionId && selected.artifactVersionId===snap.reportReview?.versionId && snap.reportReview?.state==='confirmed'
-    ? {...selected,reviewState:'confirmed'} : selected;
+  const delivery=data?.selected;
+  // Review state belongs to the deliverable itself. An earlier round's
+  // pending report must stay confirmable here even after a later round opens.
+  const canConfirmDelivery=Boolean(delivery && delivery.artifactVersionId && delivery.reviewState==='pending' && !['NEEDS_REVIEW','SUPERSEDED'].includes(delivery.status));
   const historical=Boolean(delivery && delivery.id!==(delivery.seriesCurrentId||data?.currentId));
   const series = new Map<string,Version[]>();
   for(const version of data?.versions||[]){const key=version.seriesId||'legacy';series.set(key,[...(series.get(key)||[]),version]);}
@@ -92,7 +93,7 @@ export function DeliveryWorkspace({focus,snap,active,canOperate,busy,confirming,
     {!data && !resource.error && <div className="delivery-loading" role="status">正在读取交付概览…</div>}
     {data && <>
       {series.size>0&&<section className="task-delivery-catalog" aria-label="本任务全部成果"><div className="panel-head"><h3>本任务全部成果</h3><span className="hint">{series.size} 份成果 · {data.versions.length} 次交付</span></div><div className="task-delivery-items">
-        {[...series.entries()].reverse().map(([id,versions])=>{const latest=versions.at(-1)!;return <button key={id} type="button" aria-pressed={(delivery?.seriesId||'legacy')===id} className={`task-delivery-item ${(delivery?.seriesId||'legacy')===id?'selected':''}`} onClick={()=>selectDelivery(latest.id)}><strong>{latest.title}</strong><span>{formLabels[latest.form]||'成果'} · {versions.length} 个版本</span><small>{when(latest.createdAt)}</small></button>;})}
+        {[...series.entries()].reverse().map(([id,versions])=>{const latest=versions.at(-1)!;return <button key={id} type="button" aria-pressed={(delivery?.seriesId||'legacy')===id} className={`task-delivery-item ${(delivery?.seriesId||'legacy')===id?'selected':''}`} onClick={()=>selectDelivery(latest.id)}><strong>{latest.title}</strong><span>{formLabels[latest.form]||'成果'} · {versions.length} 个版本{latest.status==='READY'?' · 待复核':''}</span><small>{when(latest.createdAt)}</small></button>;})}
       </div></section>}
 
       <section className="delivery-hero" aria-label="本次交付">
@@ -112,7 +113,7 @@ export function DeliveryWorkspace({focus,snap,active,canOperate,busy,confirming,
           <div className="delivery-actions">
             {delivery.artifactVersionId && <><button className="btn primary" onClick={()=>setFull(!full)} aria-expanded={full}>{full?'收起全文':'阅读成果'}</button><ReportDownload taskId={snap.task.id} versionId={delivery.artifactVersionId} label="下载成果" /></>}
             {!historical && <button className="btn" disabled={!canOperate || busy || resource.pending} onClick={()=>onRevise(`「${delivery.title}」第 ${delivery.number} 版`)}>提出修改</button>}
-            {!historical && delivery.reviewState==='pending' && !['NEEDS_REVIEW','SUPERSEDED'].includes(delivery.status) && delivery.artifactVersionId===snap.reportReview?.versionId && <button className="btn" disabled={!canOperate || !canConfirm || busy || resource.pending} onClick={onConfirm}>{confirming ? '正在保存确认…' : '确认交付无误'}</button>}
+            {!historical && canConfirmDelivery && <button className="btn" disabled={!canOperate || busy || resource.pending} onClick={()=>onConfirm(delivery!.artifactVersionId!)}>{confirming ? '正在保存确认…' : '确认交付无误'}</button>}
           </div>
           {delivery.confirmedBy && <p className="hint">确认人：{delivery.confirmedBy.name} · {when(delivery.confirmedBy.at)}</p>}
           {delivery.text && <Markdown text={delivery.text} />}

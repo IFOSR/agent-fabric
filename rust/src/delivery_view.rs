@@ -312,7 +312,7 @@ pub(crate) fn overview_conn(conn: &Connection, task: &str, requested: Option<&st
     {
         changes.push(json!({"title":"交付正文或附属内容","kind":"content","after":"该版本的完整交付内容已变化。可切换上一版阅读原文进行核对。"}));
     }
-    let confirmation=get_json(&conn,"SELECT a.occurred_at AS at,a.actor_id AS actorId FROM audit_events a WHERE a.task_id=? AND a.type IN ('report.confirmed','report.archived') AND json_extract(a.payload,'$.reportVersionId')=? ORDER BY a.seq DESC LIMIT 1",params![task,text(&version["artifactVersionId"])])?;
+    let confirmation=get_json(&conn,"SELECT a.occurred_at AS at,a.actor_id AS actorId FROM audit_events a WHERE a.task_id=? AND ((a.type IN ('report.confirmed','report.archived') AND json_extract(a.payload,'$.reportVersionId')=?) OR (a.type IN ('delivery.confirmed','delivery.archived') AND json_extract(a.payload,'$.artifactVersionId')=?)) ORDER BY a.seq DESC LIMIT 1",params![task,text(&version["artifactVersionId"]),text(&version["artifactVersionId"])])?;
     let review = crate::snapshot::report_review_state(&conn, task)?;
     // Each deliverable carries its own review position: a report from an
     // earlier round must stay confirmable while a later round runs.

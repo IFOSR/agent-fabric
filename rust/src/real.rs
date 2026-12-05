@@ -464,6 +464,14 @@ pub(crate) fn verify_delivery_artifact(
     if deliverable["artifact_version_id"].as_str() != Some(version_id) {
         bail!("报告版本不是该交付的当前版本，请刷新后重新确认");
     }
+    // An earlier round's delivery is frozen history. Its artifact, modules and
+    // scenario are already fixed; the live assembly stage and today's scenario
+    // describe a later round and must not decide whether this one can be read
+    // or confirmed.
+    let current_round = {
+        let conn = state.db.read_conn();
+        crate::runtime::round_is_current(&conn, task_id, Some(deliverable_id))?
+    };
     if deliverable["form"]
         .as_str()
         .is_some_and(crate::delivery::is_document)
@@ -493,18 +501,23 @@ pub(crate) fn verify_delivery_artifact(
         let (_, _, content) = adopted_result_cached(&conn, task_id, result_id, &mut valid, &mut valid_basis)?;
         contents.push(content);
     }
-    // Download is a normal confirmation path, not a weaker one: require the
-    // stage to still be current, including its fingerprint and pending business
-    // nodes, not merely "exists and is not invalidated".
-    require_current_assembly(&conn, task_id)?;
+    // Download is a normal confirmation path, not a weaker one: while this
+    // round is live, require the stage to still be current, including its
+    // fingerprint and pending business nodes, not merely "exists and is not
+    // invalidated".
+    if current_round {
+        require_current_assembly(&conn, task_id)?;
+    }
     drop(conn);
-    let effective = state
-        .scenarios
-        .for_task(task_id)
-        .map_err(|error| anyhow!(error.message))?
-        .ok_or_else(|| anyhow!("task scenario missing"))?;
-    if deliverable["form"].as_str().is_some_and(crate::delivery::is_document) {
-        verify_document_template(state, task_id, &effective, &adopted, &contents)?;
+    if current_round {
+        let effective = state
+            .scenarios
+            .for_task(task_id)
+            .map_err(|error| anyhow!(error.message))?
+            .ok_or_else(|| anyhow!("task scenario missing"))?;
+        if deliverable["form"].as_str().is_some_and(crate::delivery::is_document) {
+            verify_document_template(state, task_id, &effective, &adopted, &contents)?;
+        }
     }
     Ok(())
 }

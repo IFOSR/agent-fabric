@@ -510,7 +510,7 @@ pub fn mark_stopped(state: &AppState, task_id: &str) -> Result<Vec<String>> {
 /// A delivery belongs to the round opened by the user request that produced it.
 /// Anything bound to an earlier request is frozen history: it stays reviewable
 /// and downloadable, but never blocks or is blocked by the current round.
-fn round_is_current(
+pub(crate) fn round_is_current(
     conn: &rusqlite::Connection,
     task_id: &str,
     deliverable_id: Option<&str>,

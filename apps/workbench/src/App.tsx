@@ -581,11 +581,14 @@ export default function App() {
     }
   };
 
-  const doConfirmReport = async () => {
-    if (!snap || !latestReportVersion || !showReportReview || busy || confirmInFlight.current) return;
-    if (!window.confirm('确认你已复核这份报告？确认后任务标记为已交付。')) return;
+  const confirmVersion = async (versionId: string, roundScoped: boolean) => {
+    if (!snap || !versionId || busy || confirmInFlight.current) return;
+    // The live review card only confirms the current round's target; the
+    // delivery catalog can confirm any outcome still waiting for review,
+    // including one produced in an earlier round.
+    if (roundScoped && !showReportReview) return;
+    if (!window.confirm(roundScoped ? '确认你已复核这份报告？确认后任务标记为已交付。' : '确认这份交付已复核无误？')) return;
     const confirmingTaskId = snap.task.id;
-    const versionId = latestReportVersion.id;
     confirmInFlight.current = true;
     setConfirmingReport(true);
     setBusy(true);
@@ -603,9 +606,9 @@ export default function App() {
         task.id === confirmingTaskId && task.updatedAt <= receipt.task.updatedAt ? { ...task, ...receipt.task } : task,
       ) } : prev);
       if (activeTaskRef.current === confirmingTaskId) {
-        setNotice(receipt.reportReview?.state === 'confirmed' && receipt.reportReview.versionId === versionId
+        setNotice(roundScoped && receipt.reportReview?.state === 'confirmed' && receipt.reportReview.versionId === versionId
           ? '报告已确认复核，任务标记为已交付。后续仍可继续追问或要求修改。'
-          : '确认已保存，但任务已有后续更新，请以最新报告状态为准。');
+          : '确认已保存，这份交付已记录为已确认。');
         scheduleRefresh(confirmingTaskId);
       }
     } catch (err: any) {
@@ -619,6 +622,8 @@ export default function App() {
       setBusy(false);
     }
   };
+  const doConfirmReport = () => { void confirmVersion(latestReportVersion?.id ?? '', true); };
+  const doConfirmDelivery = (versionId: string) => { void confirmVersion(versionId, false); };
 
   const chatItems = useMemo(() => snap ? buildChatItems(snap.messages, snap.requests) : [],
     [snap?.messages, snap?.requests]);
@@ -1141,8 +1146,8 @@ export default function App() {
               </div>
             )}
 
-            <DeliveryWorkspace key={`delivery:${session.user.id}:${snap.task.id}:${auditDeliveryFocus?.taskId===snap.task.id?auditDeliveryFocus.token:0}`} focus={auditDeliveryFocus?.taskId===snap.task.id?auditDeliveryFocus:undefined} snap={snap} active={tab === 'evidence'} canOperate={canOperate} busy={busy || sendingMessage} confirming={confirmingReport} canConfirm={showReportReview}
-              onConfirm={doConfirmReport} onRevise={requestReportChange} onQuestions={() => setTab('chat')} onAudit={() => setTab('audit')} onMaterials={() => setTab('materials')} onExecution={() => setTab('run')} />
+            <DeliveryWorkspace key={`delivery:${session.user.id}:${snap.task.id}:${auditDeliveryFocus?.taskId===snap.task.id?auditDeliveryFocus.token:0}`} focus={auditDeliveryFocus?.taskId===snap.task.id?auditDeliveryFocus:undefined} snap={snap} active={tab === 'evidence'} canOperate={canOperate} busy={busy || sendingMessage} confirming={confirmingReport}
+              onConfirm={doConfirmDelivery} onRevise={requestReportChange} onQuestions={() => setTab('chat')} onAudit={() => setTab('audit')} onMaterials={() => setTab('materials')} onExecution={() => setTab('run')} />
 
             <AuditWorkspace key={`audit:${session.user.id}:${snap.task.id}`} snap={snap} active={tab === 'audit'} onDelivery={(version,section) => { setAuditDeliveryFocus({taskId:snap.task.id,version:version||'',section,token:Date.now()});setTab('evidence'); }} onExecution={() => setTab('run')} onQuestions={() => setTab('chat')} />
             <MaterialsWorkspace key={`materials:${session.user.id}:${snap.task.id}`} snap={snap} active={tab === 'materials'} onDelivery={(version,section)=>{setAuditDeliveryFocus({taskId:snap.task.id,version:version||'',section,token:Date.now()});setTab('evidence');}} onQuestions={()=>setTab('chat')} onRefresh={()=>scheduleRefresh(snap.task.id)} />

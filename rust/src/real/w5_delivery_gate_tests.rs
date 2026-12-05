@@ -3045,6 +3045,18 @@ fn new_round_keeps_prior_round_accepted_results_and_its_report_ready() {
             .is_none(),
         "an unfinished round must not inherit the previous round's review node"
     );
+    // 但成果目录是交付自己的状态：轮 1 的报告仍显示“待复核”，
+    // 不因新轮开始而被改写成任何别的状态。
+    let pending = crate::delivery_view::overview_conn(
+        &state.db.read_conn(),
+        &id.task_id,
+        Some(&first_deliverable),
+    )
+    .unwrap();
+    assert_eq!(
+        pending["selected"]["reviewState"], "pending",
+        "第一轮报告的待复核状态在第二轮开始后必须保持不变"
+    );
 
     // 轮 2 用同一节点标识继续工作；轮 1 的已验收结果不得被替代或作废。
     let second_module = w5_food_module(&state, &id);
@@ -3082,12 +3094,30 @@ fn new_round_keeps_prior_round_accepted_results_and_its_report_ready() {
     assert_ne!(first_series, second_series, "两轮报告必须并列成两个成果系列");
 
     // 轮 2 开工后仍可回头确认轮 1 的报告。
+    crate::real::verify_delivery_artifact(&state, &id.task_id, &first_artifact)
+        .expect("an earlier round's delivery must stay readable after a later round moves on");
     crate::runtime::confirm_report(&state, &id.task_id, "user_test", &first_artifact).unwrap();
     assert_eq!(round_deliverable_status(&state, &first_deliverable), "DELIVERED");
     assert_eq!(
         round_deliverable_status(&state, second_doc["deliverableId"].as_str().unwrap()),
         "READY",
         "确认轮 1 不得改变轮 2 的复核状态"
+    );
+    // 确认只会追加一条审计事件：轮 1 由“待复核”变为“已确认”，
+    // 复核人与时间可回溯，正文本身不做任何改写。
+    let confirmed = crate::delivery_view::overview_conn(
+        &state.db.read_conn(),
+        &id.task_id,
+        Some(&first_deliverable),
+    )
+    .unwrap();
+    assert_eq!(confirmed["selected"]["reviewState"], "confirmed");
+    assert_eq!(confirmed["selected"]["confirmedBy"]["actorId"], "user_test");
+    assert!(
+        crate::snapshot::report_review_state(&state.db.read_conn(), &id.task_id)
+            .unwrap()
+            .is_none_or(|review| review["versionId"] != first_artifact.as_str()),
+        "确认历史轮次不得在最新轮次里伪造一个复核节点"
     );
 }
 
