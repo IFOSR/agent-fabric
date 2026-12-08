@@ -1091,11 +1091,16 @@ function PendingCard({
         <div className="card-actions column">
           {request.options.length > 0 && (
             <div className="option-row">
-              {request.options.map((option) => (
-                <button key={option} className={`btn ${request.validationDecision?.recommendedAction === option ? 'primary' : ''}`} disabled={!canAnswer || busy} onClick={() => submit({ value: option })}>
-                  {option}{request.validationDecision?.recommendedAction === option ? '（建议）' : ''}
-                </button>
-              ))}
+              {request.options.map((option) => {
+                const item = typeof option === 'string' ? { label: option, value: option } : option;
+                const recommended = request.validationDecision?.recommendedAction === item.value
+                  || request.validationDecision?.recommendedAction === item.label;
+                return (
+                  <button key={item.value} className={`btn ${recommended ? 'primary' : ''}`} disabled={!canAnswer || busy} onClick={() => submit({ value: item.value })}>
+                    {item.label}{recommended ? '（建议）' : ''}
+                  </button>
+                );
+              })}
             </div>
           )}
           <div className="option-row">

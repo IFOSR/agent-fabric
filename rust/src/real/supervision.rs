@@ -52,9 +52,9 @@ pub(crate) fn budget_decision_from_answer(answer: &Value) -> BudgetDecision {
     if text.is_empty() {
         return BudgetDecision::Stop;
     }
-    if text.contains("停止") || text == "stop" || text.contains("停止并保留") {
+    if text == "stop" || text.contains("停止") || text.contains("停止并保留") {
         BudgetDecision::Stop
-    } else if text.contains("继续") || text == "continue" || text.contains("接受超出预算") {
+    } else if text == "continue" || text.contains("继续") || text.contains("接受超出预算") {
         BudgetDecision::Continue
     } else {
         // An unrecognized decision must not silently authorize more spending.
@@ -110,7 +110,7 @@ pub(crate) fn quiesce_task_for_budget(state: &AppState, task_id: &str) -> bool {
     if rows.is_empty() {
         return false;
     }
-    let _ = state.db.write(|tx| {
+    let _ = state.db.write_logged(|tx| {
         for row in &rows {
             let eid = row["id"].as_str().unwrap_or("");
             tx.tx.execute(
@@ -225,7 +225,10 @@ fn enforce_case_budget(state: &AppState, task_id: &str, created_at: &str) -> boo
                 exec["generation"].as_i64().unwrap_or(1),
                 "任务已达到案例预算",
                 body,
-                json!(["继续执行（接受超出预算）", "停止并保留当前成果"]).to_string(),
+                json!([
+                    {"label": "继续执行（接受超出预算）", "value": "continue"},
+                    {"label": "停止并保留当前成果", "value": "stop"}
+                ]).to_string(),
                 meta.to_string(),
                 now()
             ],
@@ -368,7 +371,7 @@ pub(crate) fn on_exit(state: &AppState, task_id: &str, execution_id: &str) {
 }
 
 pub(crate) fn on_exit_state(state: &AppState, task_id: &str, execution_id: &str) {
-    let _ = state.db.write(|tx| {
+    let _ = state.db.write_logged(|tx| {
         tx.tx.execute("UPDATE messages SET stream_state='interrupted', stream_revision=stream_revision+1 WHERE execution_id=? AND stream_state='streaming'", params![execution_id])?;
         Ok(())
     });
@@ -381,7 +384,7 @@ pub(crate) fn on_exit_state(state: &AppState, task_id: &str, execution_id: &str)
         exec["run_state"].as_str(),
         Some("RECOVERY_BLOCKED" | "DELIVERY_BLOCKED" | "WAITING_USER")
     ) {
-        let _ = state.db.write(|tx| {
+        let _ = state.db.write_logged(|tx| {
             tx.tx.execute(
                 "UPDATE executions SET cleanup_state='RELEASED',updated_at=? WHERE id=?",
                 params![now(), execution_id],
@@ -398,7 +401,7 @@ pub(crate) fn on_exit_state(state: &AppState, task_id: &str, execution_id: &str)
         return;
     }
     let role = exec["role"].as_str().unwrap_or("main");
-    let _ = state.db.write(|tx| {
+    let _ = state.db.write_logged(|tx| {
         tx.tx.execute(
             "UPDATE executions SET status='UNKNOWN', run_state='IDLE', cleanup_state='RELEASED', updated_at=? WHERE id=?",
             params![now(), execution_id],
@@ -424,6 +427,9 @@ pub(crate) fn on_exit_state(state: &AppState, task_id: &str, execution_id: &str)
             let _ = send_prompt(state, &main, &format!("【AF 异常通知】{role} 执行进程已退出（executionId: {execution_id}）。请用 af_recover_execution 处理或重新委派。"));
         }
     }
+    // An exited execution is an idle task that may need rebuilding now, not at
+    // the next polling tick.
+    state.notify_recovery();
 }
 
 // ---------------------------------------------------------------------------

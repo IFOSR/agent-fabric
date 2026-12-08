@@ -98,11 +98,7 @@ pub fn renew(state: &AppState, headers: &axum::http::HeaderMap) -> ApiResult<Val
 // This boundary also applies to old frozen permissions: a historical tool
 // grant cannot authorize the coordinator to produce professional results.
 pub(crate) fn main_coordination_tool(tool: &str) -> bool {
-    matches!(tool, "af.plan" | "af.plan_update" | "af.delegate" | "af.update_assignment"
-        | "af.recover_execution" | "af.review_result" | "af.deliver" | "af.context_read"
-        | "af.ask_user" | "af.progress" | "af.material_list" | "af.material_read"
-        | "af.knowledge_read" | "af.skill_read" | "af.progress_snapshot"
-        | "af.apply_requirement" | "af.archive_report")
+    tool_registry::is_main_coordination(tool)
 }
 
 pub async fn handle_tool(
@@ -168,31 +164,13 @@ pub async fn handle_tool(
         let conn = state.db.read_conn();
         assembly_stage(&conn, &identity.task_id)?
     };
-    let business_tools = [
-        "af.web_search",
-        "af.web_fetch",
-        "af.rag_search",
-        "af.finding_commit",
-        "af.calculate",
-        "af.submit_result",
-        "af.deliver_self",
-        "af.material_read",
-        "af.table_parse",
-        "af.report_render",
-    ];
-    let late_write_tools = [
-        "af.web_search",
-        "af.web_fetch",
-        "af.rag_search",
-        "af.finding_commit",
-        "af.calculate",
-        "af.material_read",
-        "af.table_parse",
-    ];
+    // Scope and stage rules come from one registry; never re-list tools here.
+    let business_tool = tool_registry::is_business_tool(&tool_id);
+    let late_write_tool = tool_registry::is_late_write_tool(&tool_id);
     if let Some(stage) = &stage {
         if (stage["status"].as_str() == Some("active")
             || stage["status"].as_str() == Some("invalidated"))
-            && business_tools.contains(&tool_id.as_str())
+            && business_tool
         {
             return denied_tool(
                 state,
@@ -289,6 +267,7 @@ pub async fn handle_tool(
         other => Err(anyhow!("unknown AF tool: {}", other)),
     };
 
+    let mut audit_degraded = false;
     match &result {
         Ok(value) => {
             let full_json = value.to_string();
@@ -332,7 +311,7 @@ pub async fn handle_tool(
             } else {
                 full_json
             };
-            let _ = state.db.write(|tx| {
+            if let Err(error) = state.db.write(|tx| {
                 if tool_id == "af.plugin_call" {
                     tx.tx.execute(
                         "UPDATE tool_calls SET extension_digest=?, operation_id=?, connection_id=? WHERE id=?",
@@ -350,11 +329,14 @@ pub async fn handle_tool(
                 )?;
                 tx.audit(&identity.task_id, Some(&identity.execution_id), Actor::agent(&identity.execution_id, &identity.role), "tool.completed", json!({ "toolCallId": call_row, "toolId": tool_id, "preview": preview }))?;
                 Ok(())
-            });
+            }) {
+                tracing::error!(tool = %tool_id, error = %error, "tool completion state/audit write failed");
+                audit_degraded = true;
+            }
         }
         Err(err) => {
             let text = err.to_string();
-            let _ = state.db.write(|tx| {
+            if let Err(error) = state.db.write(|tx| {
                 tx.tx.execute(
                     "UPDATE tool_calls SET state='FAILED', error=?, completed_at=? WHERE id=?",
                     params![text, now(), call_row],
@@ -367,9 +349,27 @@ pub async fn handle_tool(
                     json!({ "toolCallId": call_row, "toolId": tool_id, "error": text }),
                 )?;
                 Ok(())
-            });
+            }) {
+                tracing::error!(tool = %tool_id, error = %error, "tool failure state/audit write failed");
+                audit_degraded = true;
+            }
         }
     }
+    // A completed tool whose bookkeeping could not be persisted must tell the
+    // caller the audit trail is incomplete instead of looking fully recorded.
+    let result = if audit_degraded {
+        result.map(|mut value| {
+            if let Some(map) = value.as_object_mut() {
+                map.insert(
+                    "auditDegraded".into(),
+                    json!({ "reason": "tool state/audit write failed; rely on the returned result only" }),
+                );
+            }
+            value
+        })
+    } else {
+        result
+    };
     if tool_id == "af.deliver" {
         if let Err(error) = &result {
             if convergence::record_delivery_failure(state, &identity, &error.to_string()).unwrap_or(false) {
@@ -382,7 +382,7 @@ pub async fn handle_tool(
     // A business tool may have started before the stage became active (another
     // module finished concurrently) and only now returned. Any actual write
     // invalidates the stage; rejected attempts never reach this branch.
-    if result.is_ok() && late_write_tools.contains(&tool_id.as_str()) {
+    if result.is_ok() && late_write_tool {
         let _ = refresh_assembly_stage(state, &identity.task_id);
         let _ = invalidate_assembly_stage(state, &identity.task_id, "late_business_write");
     }
@@ -1186,6 +1186,7 @@ pub(crate) fn tool_plan(state: &AppState, id: &ExecIdentity, args: &Value) -> Re
     if id.role != "main" {
         bail!("af_plan is main-only");
     }
+    crate::intent::guard_report_flow(state, id, "af_plan")?;
     let raw_nodes = args["nodes"].as_array().cloned().unwrap_or_default();
     if raw_nodes.is_empty() {
         bail!("nodes required");
@@ -2654,6 +2655,7 @@ pub(crate) fn tool_plan_update(state: &AppState, id: &ExecIdentity, args: &Value
     if id.role != "main" {
         bail!("af_plan_update is main-only");
     }
+    crate::intent::guard_report_flow(state, id, "af_plan_update")?;
     let updates = args["updates"].as_array().cloned().unwrap_or_default();
     state.db.write(|tx| {
         for update in &updates {
@@ -2735,6 +2737,7 @@ pub(crate) fn tool_delegate(state: &AppState, id: &ExecIdentity, args: &Value) -
     if id.role != "main" {
         bail!("af_delegate is main-only");
     }
+    crate::intent::guard_report_flow(state, id, "af_delegate")?;
     let _delegate_guard = state
         .real
         .delegate_lock

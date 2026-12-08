@@ -67,16 +67,27 @@ def create_app(
 
     @app.get("/health")
     def health():
-        stats = store.corpus_stats()
+        # Liveness must stay O(1): corpus statistics scan every chunk row and
+        # were the slowest part of a health probe on large corpora.
         return {
             "status": "ok",
             "db": str(store.path),
             "embedding": embedder.status,
             "corpora": [
+                {"corpusId": profile.corpus_id, "dataRoot": str(profile.root)}
+                for profile in profiles
+            ],
+        }
+
+    @app.get("/v1/stats")
+    def stats():
+        counts = store.corpus_stats()
+        return {
+            "corpora": [
                 {
                     "corpusId": profile.corpus_id,
                     "dataRoot": str(profile.root),
-                    **stats.get(profile.corpus_id, {"documents": 0, "chunks": 0}),
+                    **counts.get(profile.corpus_id, {"documents": 0, "chunks": 0}),
                 }
                 for profile in profiles
             ],

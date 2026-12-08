@@ -207,7 +207,7 @@ export interface Snapshot {
     status: string;
     title: string;
     body: string;
-    options: string[];
+    options: Array<string | { label: string; value: string }>;
     actionId: string | null;
     isCheckpoint: boolean;
     checkpointId: string | null;
@@ -476,7 +476,7 @@ export interface ScenarioWorkspaceState {
     status: string;
     title: string;
     body: string;
-    options: string[];
+    options: Array<string | { label: string; value: string }>;
     answer: null | { value?: string; decision?: string; note?: string };
     createdAt: string;
     answeredAt: string | null;

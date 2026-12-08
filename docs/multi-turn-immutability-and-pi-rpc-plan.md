@@ -1,6 +1,6 @@
 # 多轮问答不可变性与 Pi RPC 续传方案
 
-- 状态：已实施（5 项改动全部落地，`cargo test --bin af-server` 613 通过 / 0 失败）
+- 状态：已实施（5 项改动全部落地；验证以 `cargo test --manifest-path rust/Cargo.toml` 当前输出为准）
 - 适用范围：同一任务内的多轮对话、报告生成、复核确认与审计回溯
 
 ---

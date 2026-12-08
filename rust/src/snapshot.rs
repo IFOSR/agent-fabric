@@ -1427,10 +1427,17 @@ pub fn build_task_view_for_scope(
         }),
     };
     let mut blockers: Vec<Value> = Vec::new();
+    // An answer round has no document obligation, so retained build modules
+    // are not "missing work"; listing them made completed Q&A look unfinished.
+    let round_intent = crate::intent::round_intent(&conn, task_id)
+        .unwrap_or(crate::intent::RoundIntent::Unclear);
     for node in crate::real::pending_required_nodes(&conn, task_id)? {
         blockers.push(json!({"code":"MODULE_INCOMPLETE","nodeId":node["node_id"],"title":node["title"],"detail":node["status"]}));
     }
-    if plan_row.is_some() && !crate::real::scoped_work::focused_plan(&conn, task_id)? {
+    if round_intent != crate::intent::RoundIntent::Answer
+        && plan_row.is_some()
+        && !crate::real::scoped_work::focused_plan(&conn, task_id)?
+    {
         if let Some(modules) = frozen
             .get("buildReport")
             .and_then(|report| report.get("retainedModules"))

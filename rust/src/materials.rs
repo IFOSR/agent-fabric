@@ -72,6 +72,7 @@ pub fn upload_target(
     db:&Db,blobs:&BlobStore,task_id:&str,actor:Actor,filename:&str,mime:Option<&str>,bytes:&[u8],
     client_material_id:Option<&str>,origin_url:Option<&str>,doc_type:Option<&str>,target:Option<&str>,
 )->Result<Value>{
+    anyhow::ensure!(!bytes.is_empty(), "文件为空，无法作为材料上传");
     let target_row=if let Some(target)=target {
         let row=get_json(&db.read_conn(),"SELECT a.name,v.meta FROM artifacts a JOIN artifact_versions v ON v.artifact_id=a.id AND v.task_id=a.task_id AND v.version=a.current_version WHERE a.task_id=? AND a.id=? AND a.kind='material'",params![task_id,target])?.ok_or_else(||anyhow::anyhow!("本任务没有可更新的用户材料"))?;
         let meta:Value=serde_json::from_str(row["meta"].as_str().unwrap_or("{}"))?;

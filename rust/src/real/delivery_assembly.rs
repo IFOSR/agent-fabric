@@ -737,6 +737,11 @@ pub(crate) fn delivery_gate(
     // the published report; it must not be forced to adopt every module of the
     // current plan. Report/document deliveries keep the strict coverage gates.
     let light_answer = matches!(form, "answer" | "material_check" | "calculation");
+    // Answer rounds are not report work: they do not owe module adoption.
+    let answer_round = matches!(form, "answer")
+        && crate::intent::round_intent(conn, task_id)
+            .map(|intent| intent == crate::intent::RoundIntent::Answer)
+            .unwrap_or(false);
     if light_answer && adopted.is_empty() {
         let current_results: i64 = conn.query_row(
             "SELECT COUNT(*) FROM execution_results r
@@ -756,6 +761,7 @@ pub(crate) fn delivery_gate(
     }
     if task_module_flow(conn, task_id)?
         && light_answer
+        && !answer_round
         && !scoped_work::focused_plan(conn, task_id)?
     {
         let full_coverage = conn

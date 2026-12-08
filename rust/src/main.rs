@@ -14,9 +14,11 @@ mod db;
 mod decision;
 mod deletion;
 mod delivery;
+mod delivery_eligibility;
 mod delivery_view;
 mod dispatch;
 mod execution_history;
+mod intent;
 mod domain;
 mod error;
 mod materials;
@@ -28,6 +30,7 @@ mod rag;
 mod real;
 mod report;
 mod report_shape;
+mod rounds;
 mod runtime;
 mod scaffold;
 mod scenario;
@@ -192,6 +195,8 @@ mod clap_lite {
         pub domain_replay: Option<String>,
         pub sync_packages: bool,
         pub packages: Option<String>,
+        pub check: bool,
+        pub repair: bool,
     }
 
     impl Args {
@@ -225,6 +230,8 @@ mod clap_lite {
                         out.port = other["--port=".len()..].parse().ok()
                     }
                     "--sync-packages" => out.sync_packages = true,
+                    "--check" => out.check = true,
+                    "--repair" => out.repair = true,
                     "--packages" => out.packages = args.next(),
                     other if other.starts_with("--packages=") => {
                         out.packages = Some(other["--packages=".len()..].to_string())
@@ -272,11 +279,13 @@ async fn main() -> Result<()> {
     }
     if let Some(id) = args.new_scenario.as_deref() {
         let repo_root = config::find_repo_root(std::path::Path::new("."));
-        let from = args
-            .from
-            .as_deref()
-            .map(PathBuf::from)
-            .unwrap_or_else(|| repo_root.join("scenarios").join("tender-bid"));
+        // A generic framework has no business scenario to copy by default.
+        // Operators name the template explicitly (or start from an export).
+        let from = args.from.as_deref().map(PathBuf::from).ok_or_else(|| {
+            anyhow::anyhow!(
+                "--new-scenario requires --from <template-dir>; there is no built-in business template"
+            )
+        })?;
         let out = scaffold::scenario_out_dir(&repo_root, id);
         scaffold::scaffold(&from, &out, id, args.force)?;
         let scenario = scenario::load_scenario(&out)?;
@@ -285,6 +294,18 @@ async fn main() -> Result<()> {
     }
 
     let mut config = config::load_config(args.config.as_deref(), args.data_dir.as_deref())?;
+    if args.check {
+        return run_check(&config);
+    }
+    if args.repair {
+        // Explicit operator repair: open the workspace (which already resumes
+        // pending deletion manifests), then reconcile every REVIEWING task in
+        // its own transaction so one broken task is reported, not fatal.
+        let state = AppState::new(config.clone()).context("initialize AF services")?;
+        crate::runtime::reconcile_reviewing_deliveries_isolated(&state.db)?;
+        println!("delivery reconciliation finished for {}", config.data_dir.display());
+        return Ok(());
+    }
     if let Some(output) = args.bundle_dir.as_deref() {
         let manifest = deployment::bundle(&config, std::path::Path::new(output))?;
         println!("{}", serde_json::to_string_pretty(&manifest)?);
@@ -369,6 +390,32 @@ async fn main() -> Result<()> {
         })
         .await
         .context("serve")?;
+    Ok(())
+}
+
+/// Read-only preflight: report tasks the startup repair would touch, without
+/// mutating the workspace.
+fn run_check(config: &config::Config) -> Result<()> {
+    let db = db::Db::open(&config.data_dir.join("db").join("af.sqlite"))?;
+    let tasks = db.read(|conn| {
+        db::get_all_json(
+            conn,
+            "SELECT t.id, t.status FROM tasks t
+              WHERE t.status='REVIEWING'
+                AND EXISTS (SELECT 1 FROM deliverables d
+                             WHERE d.task_id=t.id AND d.status IN ('READY','DELIVERED','NEEDS_REVIEW'))
+              ORDER BY t.id",
+            [],
+        )
+    })?;
+    println!(
+        "{} reviewing task(s) with deliverables in {}",
+        tasks.len(),
+        config.data_dir.display()
+    );
+    for task in &tasks {
+        println!("  {}", task["id"].as_str().unwrap_or(""));
+    }
     Ok(())
 }
 

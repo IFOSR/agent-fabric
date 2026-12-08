@@ -14,9 +14,12 @@
     "dev:server": "cargo run --manifest-path rust/Cargo.toml -- --data-dir var-rust",
     "dev:workbench": "pnpm --filter @af/workbench dev",
     "typecheck": "pnpm --filter @af/pi-extension typecheck && pnpm --filter @af/workbench exec tsc --noEmit",
-    "test": "cd rust/e2e && ./run_all.sh",
+    "test": "cargo test --manifest-path rust/Cargo.toml --locked",
     "scenario:validate": "cargo run --manifest-path rust/Cargo.toml -- --validate",
-    "backup": "cargo run --manifest-path rust/Cargo.toml --bin af-backup --"
+    "backup": "cargo run --manifest-path rust/Cargo.toml --bin af-backup --",
+    "test:harness": "cd rust/e2e && ./run_all.sh",
+    "test:browser": "./scripts/test-browser.sh",
+    "test:all": "pnpm typecheck && pnpm test && pnpm test:browser"
   },
   "devDependencies": {
     "typescript": "^5.6.3"

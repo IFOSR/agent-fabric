@@ -752,7 +752,7 @@ pub fn resume_validation_decision(
 pub fn stop_task(state: &AppState, task_id: &str) {
     // Freeze the last visible tokens before terminating the process, including
     // runtimes whose descendants keep stdout open after the direct child exits.
-    let _ = state.db.write(|tx| {
+    let _ = state.db.write_logged(|tx| {
         tx.tx.execute("UPDATE messages SET stream_state='interrupted', stream_revision=stream_revision+1 WHERE task_id=? AND stream_state='streaming'", params![task_id])?;
         Ok(())
     });

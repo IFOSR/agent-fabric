@@ -893,7 +893,10 @@ pub(super) fn revision_budget(
                 generation,
                 title,
                 body,
-                json!(["继续集中修订，保留已完成内容", "先停止，检查修改要求"]).to_string(),
+                json!([
+                    {"label": "继续集中修订，保留已完成内容", "value": "revise"},
+                    {"label": "先停止，检查修改要求", "value": "stop"}
+                ]).to_string(),
                 json!({"askId":request,"revisionContractId":contract,"resultId":row["id"],"nodeId":node_id,"rounds":rounds}).to_string(),
                 now()
             ],

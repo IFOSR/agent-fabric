@@ -37,7 +37,10 @@ pub struct PiProcess {
 }
 
 pub struct RealRuntime {
-    pub(crate) lifecycle: Mutex<()>,
+    /// Sharded task lifecycle locks. One bucket per hash of `task_id`, so live
+    /// tasks never serialize each other's start/stop/recovery control paths.
+    /// Lock order is always: task lifecycle lock -> database write lock.
+    lifecycle: Vec<Mutex<()>>,
     processes: Mutex<HashMap<String, Arc<PiProcess>>>,
     pub(crate) delegate_lock: Mutex<()>,
     pub(crate) decision_resume_lock: Mutex<()>,
@@ -46,15 +49,31 @@ pub struct RealRuntime {
     host_failures: Mutex<HashMap<(String, String), u32>>,
 }
 
+/// Fixed shard count: enough parallelism for a single-instance demo without
+/// unbounded lock storage. Collisions only make two tasks wait for each other.
+const LIFECYCLE_SHARDS: usize = 64;
+
 impl RealRuntime {
     pub fn new() -> Self {
         Self {
-            lifecycle: Mutex::new(()),
+            lifecycle: (0..LIFECYCLE_SHARDS).map(|_| Mutex::new(())).collect(),
             processes: Mutex::new(HashMap::new()),
             delegate_lock: Mutex::new(()),
             decision_resume_lock: Mutex::new(()),
             host_failures: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// Serializes control operations for one task only. Different tasks map to
+    /// different shards and proceed concurrently.
+    pub(crate) fn lifecycle_guard<'a>(&'a self, task_id: &str) -> std::sync::MutexGuard<'a, ()> {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        task_id.hash(&mut hasher);
+        let index = (hasher.finish() as usize) % self.lifecycle.len();
+        self.lifecycle[index]
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
     }
     pub(crate) fn record_host_failure(&self, task_id: &str, host: &str) -> u32 {
         let mut map = self.host_failures.lock().unwrap_or_else(|e| e.into_inner());

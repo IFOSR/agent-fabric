@@ -3,8 +3,7 @@
 use super::*;
 
 pub(crate) fn latest_request(conn: &rusqlite::Connection, task: &str) -> Result<Value> {
-    Ok(get_json(conn, "SELECT id FROM messages WHERE task_id=? AND sender='user' ORDER BY created_at DESC,rowid DESC LIMIT 1", params![task])?
-        .map(|r| r["id"].clone()).unwrap_or(Value::Null))
+    crate::rounds::latest_user_message_id(conn, task)
 }
 
 pub(crate) fn relevant_deliveries(conn: &rusqlite::Connection, task: &str) -> Result<Vec<Value>> {

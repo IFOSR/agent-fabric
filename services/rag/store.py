@@ -167,11 +167,7 @@ class Store:
         """Persist the exact normalized text so AF can sign evidence offsets."""
         doc_id = stable_doc_id(rel_path)
         table = self.ensure_docs_table()
-        table.delete(
-            f"corpus_id = '{escape_sql(corpus_id)}' AND doc_id = '{escape_sql(doc_id)}'"
-        )
-        table.add(
-            [
+        row = (
                 {
                     "corpus_id": corpus_id,
                     "doc_id": doc_id,
@@ -184,8 +180,12 @@ class Store:
                     "source_level": source_level,
                     "content": text,
                 }
-            ]
         )
+        if not self._merge_upsert(table, [row], "doc_id"):
+            table.delete(
+                f"corpus_id = '{escape_sql(corpus_id)}' AND doc_id = '{escape_sql(doc_id)}'"
+            )
+            table.add([row])
 
     def document_content(self, corpus_id: str, doc_id: str) -> Optional[dict]:
         if DOCS_TABLE not in self.db.table_names():
@@ -234,15 +234,58 @@ class Store:
         return {row["doc_id"] for row in rows}
 
     def upsert_document(self, corpus_id: str, rel_path: str, rows: List[dict]) -> int:
-        """Replace all chunks of one document atomically-ish and return count."""
+        """Replace all chunks of one document and return the written count.
+
+        Prefer a keyed merge so a reader never observes the document deleted but
+        not yet re-added; fall back to delete-then-add only on older LanceDB
+        versions that lack ``merge_insert``.
+        """
         table = self.ensure_table()
         doc_id = stable_doc_id(rel_path)
+        if not rows:
+            table.delete(
+                f"corpus_id = '{escape_sql(corpus_id)}' AND doc_id = '{escape_sql(doc_id)}'"
+            )
+            return 0
+        if self._merge_upsert(table, rows, "chunk_id"):
+            stale = (
+                f"corpus_id = '{escape_sql(corpus_id)}' AND doc_id = '{escape_sql(doc_id)}'"
+            )
+            fresh_ids = [row["chunk_id"] for row in rows]
+            # Remove chunks of this document that the new version no longer
+            # produces (shorter document) without touching the new ones.
+            try:
+                table.delete(
+                    stale
+                    + " AND chunk_id NOT IN ("
+                    + ",".join("'" + escape_sql(cid) + "'" for cid in fresh_ids)
+                    + ")"
+                )
+            except Exception:
+                pass
+            return len(rows)
         table.delete(
             f"corpus_id = '{escape_sql(corpus_id)}' AND doc_id = '{escape_sql(doc_id)}'"
         )
-        if rows:
-            table.add(rows)
+        table.add(rows)
         return len(rows)
+
+    @staticmethod
+    def _merge_upsert(table, rows: List[dict], key: str) -> bool:
+        """Keyed upsert when supported; returns False so callers can fall back."""
+        try:
+            (
+                table.merge_insert(key)
+                .when_matched_update_all()
+                .when_not_matched_insert_all()
+                .execute(rows)
+            )
+            return True
+        except (AttributeError, TypeError):
+            return False
+        except Exception:
+            # A merge failure must not silently drop the document: fall back.
+            return False
 
     def build_indexes(self):
         if not self.has_table():

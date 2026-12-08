@@ -28,7 +28,22 @@ pub struct AppState {
     pub hub: broadcast::Sender<crate::models::AfEvent>,
     pub delta_hub: broadcast::Sender<Value>,
     pub real: Arc<crate::real::RealRuntime>,
+    /// Wakes supervision when an execution becomes idle, so recovery does not
+    /// wait for the next polling tick. Polling remains as a slow fallback.
+    pub(crate) recovery_notify: Arc<tokio::sync::Notify>,
+    /// Cached result of probing the Pi CLI. Probing spawns a child process and
+    /// must never run on a request path.
+    pi_probe: Arc<std::sync::Mutex<PiProbe>>,
 }
+
+#[derive(Clone)]
+struct PiProbe {
+    checked_at: std::time::Instant,
+    value: Value,
+}
+
+const PI_PROBE_TTL: std::time::Duration = std::time::Duration::from_secs(600);
+const PI_PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 impl AppState {
     /// Supervise mains that armed down while their own plan nodes are still open.
@@ -36,17 +51,66 @@ impl AppState {
     pub fn start_supervisor(&self) {
         let state = self.clone();
         tokio::spawn(async move {
-            let mut ticker = tokio::time::interval(std::time::Duration::from_secs(20));
+            // Startup repair runs off the listen path and is isolated per task:
+            // one broken historical task must not keep the server from starting.
+            let repair = state.clone();
+            let _ = tokio::task::spawn_blocking(move || {
+                if let Err(error) = reconcile_reviewing_deliveries_isolated(&repair.db) {
+                    tracing::error!(error = %error, "startup delivery reconciliation could not scan tasks");
+                }
+            })
+            .await;
+            let mut ticker = tokio::time::interval(std::time::Duration::from_secs(60));
             ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
-                ticker.tick().await;
+                tokio::select! {
+                    _ = ticker.tick() => {}
+                    _ = state.recovery_notify.notified() => {}
+                }
                 let probe = state.clone();
                 let _ = tokio::task::spawn_blocking(move || {
                     crate::real::supervise_idle_mains(&probe);
+                    if probe.pi_probe_stale() {
+                        probe.refresh_pi_probe();
+                    }
                 })
                 .await;
             }
         });
+    }
+
+    /// Ask supervision to look now instead of waiting for the next poll tick.
+    pub(crate) fn notify_recovery(&self) {
+        self.recovery_notify.notify_one();
+    }
+
+    pub fn pi_probe(&self) -> Value {
+        self.pi_probe
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .value
+            .clone()
+    }
+
+    fn pi_probe_stale(&self) -> bool {
+        self.pi_probe
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .checked_at
+            .elapsed()
+            >= PI_PROBE_TTL
+    }
+
+    /// Probe `pi --version` once with a hard timeout. Never on a request path.
+    pub(crate) fn refresh_pi_probe(&self) {
+        let command = self.config.pi.command.clone();
+        let value = probe_pi_command(&command);
+        if let Ok(mut probe) = self.pi_probe.lock() {
+            *probe = PiProbe {
+                checked_at: std::time::Instant::now(),
+                value,
+            };
+        }
     }
 
     pub fn new(config: Config) -> Result<Self> {
@@ -76,7 +140,6 @@ impl AppState {
                     json!({ "executions": orphaned, "reason": "AF restarted; runtime processes do not survive" }),
                 )?;
             }
-            reconcile_reviewing_deliveries(&tx.tx)?;
             Ok(())
         })?;
         let config_arc = Arc::new(config.clone());
@@ -114,7 +177,7 @@ impl AppState {
         }
         std::fs::create_dir_all(config.data_dir.join("db"))?;
         let (delta_hub, _) = broadcast::channel(2048);
-        Ok(Self {
+        let state = Self {
             hub: db.hub(),
             delta_hub,
             real: Arc::new(crate::real::RealRuntime::new()),
@@ -125,7 +188,16 @@ impl AppState {
             settings,
             blobs,
             task_fs,
-        })
+            recovery_notify: Arc::new(tokio::sync::Notify::new()),
+            pi_probe: Arc::new(std::sync::Mutex::new(PiProbe {
+                checked_at: std::time::Instant::now()
+                    .checked_sub(PI_PROBE_TTL)
+                    .unwrap_or_else(std::time::Instant::now),
+                value: Value::Null,
+            })),
+        };
+        state.refresh_pi_probe();
+        Ok(state)
     }
 }
 
@@ -140,6 +212,61 @@ pub(crate) fn reconcile_reviewing_deliveries(conn: &rusqlite::Connection) -> Res
         crate::real::revalidate_task_deliveries(conn, task["id"].as_str().unwrap_or(""))?;
     }
     Ok(())
+}
+
+/// Startup repair with per-task isolation: a task that cannot be reconciled is
+/// reported and skipped, never allowed to abort startup or the other tasks.
+pub(crate) fn reconcile_reviewing_deliveries_isolated(db: &Db) -> Result<()> {
+    let tasks = db.read(|conn| {
+        get_all_json(conn,
+            "SELECT id FROM tasks WHERE status='REVIEWING' AND EXISTS (
+                SELECT 1 FROM deliverables d WHERE d.task_id=tasks.id
+                    AND d.status IN ('READY','DELIVERED','NEEDS_REVIEW'))", [])
+    })?;
+    for task in tasks {
+        let task_id = task["id"].as_str().unwrap_or("").to_string();
+        if task_id.is_empty() {
+            continue;
+        }
+        let result = db.write(|tx| crate::real::revalidate_task_deliveries(&tx.tx, &task_id));
+        if let Err(error) = result {
+            tracing::error!(task_id = %task_id, error = %error, "delivery reconciliation failed; task isolated");
+            let task = task_id.clone();
+            let message = error.to_string();
+            let _ = db.write(|tx| {
+                tx.audit(
+                    &task,
+                    None,
+                    Actor::af(),
+                    "delivery.reconcile_failed",
+                    json!({
+                        "reason": "startup reconciliation failed; task left for operator repair",
+                        "error": message,
+                    }),
+                )?;
+                Ok(())
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Probe the Pi CLI with a hard timeout so a hung binary cannot block startup.
+fn probe_pi_command(command: &str) -> Value {
+    use std::sync::mpsc;
+    let command = command.to_string();
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let output = std::process::Command::new(&command).arg("--version").output();
+        let _ = tx.send(output);
+    });
+    match rx.recv_timeout(PI_PROBE_TIMEOUT) {
+        Ok(Ok(output)) if output.status.success() => {
+            let version = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            json!({ "installed": true, "version": version })
+        }
+        _ => json!({ "installed": false, "version": Value::Null }),
+    }
 }
 
 fn fallback_scenario() -> Scenario {
@@ -421,9 +548,12 @@ pub fn answer_request_side_effects(
         .and_then(Value::as_str)
         .and_then(|s| serde_json::from_str(s).ok())
         .unwrap_or_else(|| json!({}));
+    // Stable option values are authoritative; the label match only keeps
+    // requests created before options carried values answerable.
     let chose_revision_stop = ["value", "decision"].iter().any(|key|
-        matches!(answer[*key].as_str(), Some("先停止，检查修改要求" | "先停止")))
-        || answer["selected"].as_array().is_some_and(|values| values.iter().any(|v| v.as_str()==Some("先停止，检查修改要求")));
+        matches!(answer[*key].as_str(), Some("stop" | "先停止，检查修改要求" | "先停止")))
+        || answer["selected"].as_array().is_some_and(|values| values.iter().any(|v|
+            matches!(v.as_str(), Some("stop" | "先停止，检查修改要求"))));
     if meta.get("revisionContractId").is_some() && chose_revision_stop {
         mark_stopped(state,task_id)?;
         return Ok(());
@@ -453,7 +583,7 @@ pub fn answer_request_side_effects(
 }
 
 pub fn mark_stopped(state: &AppState, task_id: &str) -> Result<Vec<String>> {
-    let _lifecycle=state.real.lifecycle.lock().unwrap_or_else(|e|e.into_inner());
+    let _lifecycle = state.real.lifecycle_guard(task_id);
     crate::real::stop_task(state, task_id);
     let now = now_iso();
     let execs = state.db.read(|c| {
@@ -551,72 +681,20 @@ pub fn confirm_report(
         if matches!(task_status.as_str(), "STOPPED" | "STOPPING") {
             return Err(anyhow!("task is stopped"));
         }
-        // Re-check adopted modules and recursive dependencies inside the
-        // confirmation transaction. A READY label alone is not proof. The
-        // assembly stage is part of that proof: it may have been invalidated
-        // or superseded after the preflight check.
-        let report = get_json(
+        // One evaluator owns every preflight condition (adopted modules,
+        // assembly currency, dependency revalidation, artifact binding,
+        // document content, delivery gate). Confirmation only applies the
+        // lifecycle transition on top of its verdict.
+        let eligibility = crate::delivery_eligibility::evaluate(
+            state,
             &tx.tx,
-            "SELECT * FROM artifact_versions WHERE id=? AND task_id=?",
-            params![version_id, task_id],
-        )?
-        .ok_or_else(|| anyhow!("report version not found"))?;
-        let meta: Value = report["meta"]
-            .as_str()
-            .and_then(|raw| serde_json::from_str(raw).ok())
-            .unwrap_or_else(|| serde_json::json!({}));
-        let module_delivery = meta["deliverableId"].as_str();
-        // Each round's report is confirmed against the work it adopted. A
-        // report from an earlier round is frozen history: later assembly
-        // stages and requirement versions must not block its confirmation.
-        let current_round = round_is_current(&tx.tx, task_id, module_delivery)?;
-        if current_round {
-            crate::real::require_current_assembly(&tx.tx, task_id)?;
-            crate::real::revalidate_task_deliveries(&tx.tx, task_id)?;
-        }
-        if module_delivery.is_none() {
-            // Legacy reports remain readable/downloadable only for tasks whose
-            // frozen delivery path is legacy; module tasks cannot complete here.
-            if !legacy_delivery {
-                return Err(anyhow!(
-                    "LEGACY_PATH_BLOCKED：该任务使用模块化构建交付，旧报告确认入口已停用；请通过 af_deliver 统一交付并确认"
-                ));
-            }
-        }
-        if let Some(deliverable_id) = module_delivery {
-            let deliverable = get_json(
-                &tx.tx,
-                "SELECT id,status,form,result_refs,artifact_version_id FROM deliverables WHERE id=? AND task_id=?",
-                params![deliverable_id, task_id],
-            )?
-            .ok_or_else(|| anyhow!("交付记录不存在，请重新组装"))?;
-            if deliverable["artifact_version_id"].as_str() != Some(version_id) {
-                return Err(anyhow!("交付报告版本已变化，请刷新后重新确认"));
-            }
-            if deliverable["form"]
-                .as_str()
-                .is_some_and(crate::delivery::is_document)
-            {
-                crate::real::verify_report_content(
-                    state,
-                    &tx.tx,
-                    task_id,
-                    deliverable_id,
-                    version_id,
-                )?;
-            }
-            let refs: Vec<Value> = deliverable["result_refs"]
-                .as_str()
-                .and_then(|raw| serde_json::from_str(raw).ok())
-                .unwrap_or_default();
-            crate::real::delivery_gate(
-                &tx.tx,
-                task_id,
-                deliverable["form"].as_str().unwrap_or("document"),
-                &refs,
-            )?;
-            match deliverable["status"].as_str() {
-                Some("READY") => {
+            task_id,
+            version_id,
+            legacy_delivery,
+        )?;
+        if let Some(deliverable_id) = eligibility.module_delivery.as_deref() {
+            match eligibility.status.as_str() {
+                "READY" => {
                     tx.tx.execute(
                         "UPDATE deliverables SET status='DELIVERED', delivered_at=?, review_reason=NULL WHERE id=? AND status='READY'",
                         params![now_iso(), deliverable_id],
@@ -634,7 +712,7 @@ pub fn confirm_report(
                     )?;
                     crate::real::refresh_task_status_from_deliveries(&tx.tx, task_id)?;
                 }
-                Some("DELIVERED") => {
+                "DELIVERED" => {
                     // Idempotent confirmation: the same current artifact/task
                     // already completed; never append another report.confirmed.
                     return Ok(());
@@ -642,12 +720,12 @@ pub fn confirm_report(
                 other => {
                     return Err(anyhow!(
                         "该交付当前状态为 {}，已不能确认；请按最新模块版本重新组装",
-                        other.unwrap_or("缺失")
+                        if other.is_empty() { "缺失" } else { other }
                     ));
                 }
             }
         }
-        if current_round {
+        if eligibility.current_round {
             let review = crate::snapshot::report_review_state(&tx.tx, task_id)?
                 .ok_or_else(|| anyhow!("report not found"))?;
             if review["versionId"].as_str() != Some(version_id) {
@@ -656,7 +734,7 @@ pub fn confirm_report(
             if review["state"].as_str() == Some("superseded") {
                 return Err(anyhow!("已收到新的意见，请等待新版本报告生成后再复核"));
             }
-            if review["state"].as_str() == Some("confirmed") && module_delivery.is_none() {
+            if review["state"].as_str() == Some("confirmed") && eligibility.module_delivery.is_none() {
                 return Ok(());
             }
             tx.tx.execute(
@@ -668,6 +746,12 @@ pub fn confirm_report(
                 params![now_iso(), task_id],
             )?;
         }
+        let confirmed_report = get_json(
+            &tx.tx,
+            "SELECT blob_digest, version FROM artifact_versions WHERE id=? AND task_id=?",
+            params![version_id, task_id],
+        )?
+        .ok_or_else(|| anyhow!("report version not found"))?;
         tx.audit(
             task_id,
             None,
@@ -675,8 +759,8 @@ pub fn confirm_report(
             "report.confirmed",
             json!({
                 "reportVersionId": version_id,
-                "digest": report["blob_digest"],
-                "version": report["version"],
+                "digest": confirmed_report["blob_digest"],
+                "version": confirmed_report["version"],
                 "confirmedBy": user_id,
                 "confirmedAt": now_iso(),
             }),
@@ -722,27 +806,22 @@ pub fn archive_deliverable(
     state.db.write(|tx| {
         // Archiving an earlier round's confirmed report is history
         // maintenance; only the current round must be revalidated against the
-        // live assembly stage.
-        if round_is_current(&tx.tx, task_id, Some(deliverable_id))? {
-            crate::real::require_current_assembly(&tx.tx, task_id)?;
-            crate::real::revalidate_task_deliveries(&tx.tx, task_id)?;
-        }
-        let deliverable = get_json(
+        // live assembly stage. The same evaluator used by confirmation decides
+        // that, so the two entry points can never disagree.
+        let eligibility = crate::delivery_eligibility::evaluate(
+            state,
             &tx.tx,
-            "SELECT * FROM deliverables WHERE id=? AND task_id=?",
-            params![deliverable_id, task_id],
-        )?
-        .ok_or_else(|| anyhow!("交付记录不存在"))?;
-        if deliverable["status"].as_str() != Some("DELIVERED") {
+            task_id,
+            &artifact_id,
+            false,
+        )?;
+        if eligibility.module_delivery.as_deref() != Some(deliverable_id) {
+            return Err(anyhow!("交付记录不存在"));
+        }
+        if eligibility.status != "DELIVERED" {
             return Err(anyhow!("交付未确认，不能归档"));
         }
-        if deliverable["artifact_version_id"].as_str() != Some(artifact_id.as_str()) {
-            return Err(anyhow!("交付报告版本已变化，不能归档旧版本"));
-        }
-        let markdown_digest = if deliverable["form"]
-            .as_str()
-            .is_some_and(crate::delivery::is_document)
-        {
+        let markdown_digest = if eligibility.is_document() {
             crate::real::verify_report_content(
                 state,
                 &tx.tx,
@@ -753,16 +832,6 @@ pub fn archive_deliverable(
         } else {
             String::new()
         };
-        let refs: Vec<Value> = deliverable["result_refs"]
-            .as_str()
-            .and_then(|raw| serde_json::from_str(raw).ok())
-            .unwrap_or_default();
-        crate::real::delivery_gate(
-            &tx.tx,
-            task_id,
-            deliverable["form"].as_str().unwrap_or("document"),
-            &refs,
-        )?;
         let action_key = format!("delivery-archive:{}:{}", deliverable_id, artifact_id);
         let archive_id = new_id("arc");
         let manifest = crate::scenario::digest_text(&format!(
@@ -959,7 +1028,7 @@ pub fn resume_main(state: &AppState, task_id: &str, prompt: &str) -> Result<()> 
 /// Only the authenticated user endpoint may lift STOPPED. Fresh execution
 /// identity keeps every pre-stop token revoked, including delayed callbacks.
 pub(crate) fn prepare_stopped_resume(state: &AppState, task_id: &str, user_id: &str) -> Result<String> {
-    let _lifecycle=state.real.lifecycle.lock().unwrap_or_else(|e|e.into_inner());
+    let _lifecycle = state.real.lifecycle_guard(task_id);
     state.db.write(|tx| {
         let changed=tx.tx.execute("UPDATE tasks SET status='ACTIVE',updated_at=? WHERE id=? AND status='STOPPED'",params![now_iso(),task_id])?;
         if changed!=1 { return Err(anyhow!("只有已停止的任务可显式继续；请刷新当前状态")); }

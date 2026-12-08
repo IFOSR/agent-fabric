@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      # Formatting and warning-free clippy are enforced per-file as modules are
+      # touched; the tree is not yet normalized, so they are not blocking here.
+      - name: Clippy
+        run: cargo clippy --manifest-path rust/Cargo.toml --all-targets
+      - name: Test
+        run: cargo test --manifest-path rust/Cargo.toml --locked
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Build
+        run: pnpm build
+      - name: Architecture boundaries
+        run: python3 scripts/check-architecture.py
+      - name: RAG service tests
+        run: |
+          cd services/rag
+          python3 -m pip install -e . pytest
+          python3 -m pytest -q
+
+  browser:
+    runs-on: ubuntu-latest
+    needs: [rust, web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: cargo build --manifest-path rust/Cargo.toml
+      - name: Browser dependencies
+        run: |
+          cd rust/e2e
+          npm install --no-save playwright-core@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Browser regressions
+        env:
+          AF_CHROME: ${{ env.CHROME_PATH }}
+          AF_PLAYWRIGHT_MODULE: ${{ github.workspace }}/rust/e2e/node_modules/playwright-core
+        run: ./scripts/test-browser.sh

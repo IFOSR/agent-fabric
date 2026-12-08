@@ -1121,6 +1121,16 @@ impl Db {
             ),
             (
                 "tasks",
+                "round_intent",
+                "ALTER TABLE tasks ADD COLUMN round_intent TEXT NOT NULL DEFAULT 'unclear'",
+            ),
+            (
+                "tasks",
+                "round_intent_message_id",
+                "ALTER TABLE tasks ADD COLUMN round_intent_message_id TEXT",
+            ),
+            (
+                "tasks",
                 "delivery_flow_source",
                 "ALTER TABLE tasks ADD COLUMN delivery_flow_source TEXT NOT NULL DEFAULT 'historical_compat'",
             ),
@@ -1316,6 +1326,35 @@ impl Db {
         Ok(f(&conn)?)
     }
 
+    /// Async wrapper for request handlers: rusqlite is blocking, so every call
+    /// from an async context must move to the blocking pool instead of holding
+    /// a Tokio worker hostage behind the database lock.
+    pub async fn read_async<T, F>(&self, f: F) -> Result<T>
+    where
+        F: FnOnce(&Connection) -> rusqlite::Result<T> + Send + 'static,
+        T: Send + 'static,
+    {
+        let db = self.clone();
+        match tokio::task::spawn_blocking(move || db.read(f)).await {
+            Ok(result) => result,
+            Err(error) => Err(anyhow::anyhow!("database read task failed: {error}")),
+        }
+    }
+
+    /// Async wrapper for write transactions used from request handlers. The
+    /// closure must own everything it reads; keep transactions short.
+    pub async fn write_async<T, F>(&self, f: F) -> Result<T>
+    where
+        F: FnOnce(&mut TxCtx<'_>) -> Result<T> + Send + 'static,
+        T: Send + 'static,
+    {
+        let db = self.clone();
+        match tokio::task::spawn_blocking(move || db.write(f)).await {
+            Ok(result) => result,
+            Err(error) => Err(anyhow::anyhow!("database write task failed: {error}")),
+        }
+    }
+
     pub fn read_conn(&self) -> MutexGuard<'_, Connection> {
         self.lock_reader()
     }
@@ -1326,6 +1365,20 @@ impl Db {
     /// loudly instead of taking the single write lock away from live work.
     pub fn write_conn(&self) -> MutexGuard<'_, Connection> {
         self.lock()
+    }
+
+    /// Best-effort variant for background repairs and lifecycle bookkeeping.
+    /// The caller cannot act on the error, but it must not disappear: every
+    /// failure is logged so "silent" write loss is observable in operations.
+    pub fn write_logged<T>(
+        &self,
+        f: impl FnOnce(&mut TxCtx<'_>) -> Result<T>,
+    ) -> Result<T> {
+        let result = self.write(f);
+        if let Err(error) = &result {
+            tracing::warn!(error = %error, "background database write failed");
+        }
+        result
     }
 
     pub fn write<T>(&self, f: impl FnOnce(&mut TxCtx<'_>) -> Result<T>) -> Result<T> {
@@ -1346,6 +1399,21 @@ impl Db {
 
     /// Transactional write whose closure may return a structured API error
     /// (conflict codes etc.). Used by the scenario configuration service.
+    /// Async variant of `write_api` for request handlers.
+    pub async fn write_api_async<T, F>(&self, f: F) -> crate::error::ApiResult<T>
+    where
+        F: FnOnce(&mut TxCtx<'_>) -> crate::error::ApiResult<T> + Send + 'static,
+        T: Send + 'static,
+    {
+        let db = self.clone();
+        match tokio::task::spawn_blocking(move || db.write_api(f)).await {
+            Ok(result) => result,
+            Err(error) => Err(crate::error::ApiError::internal(format!(
+                "database write task failed: {error}"
+            ))),
+        }
+    }
+
     pub fn write_api<T>(
         &self,
         f: impl FnOnce(&mut TxCtx<'_>) -> crate::error::ApiResult<T>,

@@ -173,6 +173,9 @@ export default function App() {
       }
     });
     source.addEventListener('af.event', () => { if (active) scheduleRefresh(taskId); });
+    // The server sends `resync` when its broadcast dropped events. The cursor
+    // is advisory; authoritative state always comes from a fresh read.
+    source.addEventListener('resync', () => { if (active) refreshOnReconnect.current(); });
     source.addEventListener('message.delta', event => {
       if (!active || activeTaskRef.current !== taskId) return;
       try {
@@ -629,7 +632,7 @@ export default function App() {
     [snap?.messages, snap?.requests]);
 
   if (booting) return <div className="boot">正在连接 AF…</div>;
-  if (!session) return <Login meta={meta} onLogin={doLogin} onRegister={doRegister} busy={busy} error={error} />;
+  if (!session) return <Login meta={meta} onLogin={doLogin} onRegister={doRegister} busy={busy} error={error} onClearError={() => setError(null)} />;
 
   const visibleTasks = showAllTasks
     ? session.tasks
@@ -1417,14 +1420,20 @@ function Login({
   onRegister,
   busy,
   error,
+  onClearError,
 }: {
   meta: Meta | null;
   onLogin: (input: { username: string; password: string }) => void;
   onRegister: (input: { username: string; password: string; name?: string }) => void;
   busy: boolean;
   error: string | null;
+  onClearError?: () => void;
 }) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
+  const switchMode = (next: 'login' | 'register') => {
+    setMode(next);
+    onClearError?.();
+  };
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -1444,8 +1453,8 @@ function Login({
           </div>
         </div>
         <div className="login-tabs" role="tablist" aria-label="登录或注册">
-          <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'active' : ''} onClick={() => setMode('login')}>登录</button>
-          <button type="button" role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'active' : ''} onClick={() => setMode('register')}>注册</button>
+          <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'active' : ''} onClick={() => switchMode('login')}>登录</button>
+          <button type="button" role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'active' : ''} onClick={() => switchMode('register')}>注册</button>
         </div>
         <h2>{mode === 'login' ? '登录工作台' : '创建本地账户'}</h2>
         {error && <div className="form-error">{error}</div>}

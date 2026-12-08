@@ -140,3 +140,43 @@ fn dispatch_saved_task_recovery_preflight() {
     tx.rollback().unwrap();
     assert_eq!(crate::dispatch::unbound_executions(&conn,&task).unwrap().len(),orphans.len());
 }
+
+#[test]
+fn answer_round_cannot_enter_the_report_pipeline() {
+    let (state, main) = setup("credit-build-validation", "intent_answer_plan");
+    main_execution(&state, &main);
+    state
+        .db
+        .write(|tx| {
+            tx.tx.execute(
+                "UPDATE tasks SET round_intent='answer', round_intent_message_id='msg_q' WHERE id=?",
+                params![main.task_id],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    let error = tool_plan(&state, &main, &json!({"nodes":[task_node("n")]})).unwrap_err();
+    assert!(error.to_string().contains("答疑"), "{error}");
+    assert!(crate::real::tool_api::tool_plan_update(&state, &main, &json!({})).is_err());
+    assert_eq!(
+        crate::intent::round_intent(&state.db.read_conn(), &main.task_id).unwrap(),
+        crate::intent::RoundIntent::Answer
+    );
+}
+
+#[test]
+fn report_round_keeps_the_report_pipeline_available() {
+    let (state, main) = setup("credit-build-validation", "intent_report_plan");
+    main_execution(&state, &main);
+    state
+        .db
+        .write(|tx| {
+            tx.tx.execute(
+                "UPDATE tasks SET round_intent='report' WHERE id=?",
+                params![main.task_id],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    tool_plan(&state, &main, &json!({"nodes":[task_node("n")]})).unwrap();
+}

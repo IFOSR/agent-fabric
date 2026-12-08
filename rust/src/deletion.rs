@@ -178,11 +178,7 @@ fn finish(db: &Db, blobs: &BlobStore, task_fs: &TaskFs, task_id: &str) -> Result
 }
 
 pub fn delete(state: &AppState, task_id: &str, requested_by: &str) -> Result<()> {
-    let _lifecycle = state
-        .real
-        .lifecycle
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let _lifecycle = state.real.lifecycle_guard(task_id);
     let _erasure = state.blobs.erasure();
     begin(&state.db, task_id, requested_by)?;
     crate::real::stop_task(state, task_id);
