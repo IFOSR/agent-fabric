@@ -1,0 +1,848 @@
+{
+  "task": {
+    "contextVersion": 0,
+    "contractFlow": "contract",
+    "createdAt": "2026-12-08T09:20:01.660Z",
+    "deliveryFlow": "module",
+    "deliveryFlowSource": "frozen_build",
+    "goal": "隆基绿能的核心业务是什么？请用 3 句话概括。",
+    "id": "task_2073a14bffdc",
+    "ownerId": "user_91c5d5ba3884",
+    "planVersion": 1,
+    "requirementVersion": 1,
+    "scenarioId": "bank-credit-research",
+    "scenarioRevisionId": "rev_3a7384547bd1e1eb",
+    "status": "DELIVERED",
+    "stopEpoch": 0,
+    "title": "E2E验证 2026-12-08T09:19 隆基绿能核心业务问答",
+    "updatedAt": "2026-12-08T09:50:01.541Z"
+  },
+  "plan": {
+    "nodes": [
+      {
+        "assignee": "company-analyst",
+        "deps": [],
+        "executionId": "exec_17c01a33c916",
+        "nodeId": "core_business",
+        "requirementVersion": 1,
+        "reviewReason": null,
+        "spec": {
+          "assignee": "company-analyst",
+          "basis": {
+            "assignment": {
+              "candidateRoles": [
+                {
+                  "fit": "fit",
+                  "note": "负责主体资格与主营业务事实梳理",
+                  "role": "company-analyst"
+                },
+                {
+                  "fit": "partial",
+                  "note": "更偏分业务结构与同业对比，本问只需主营业务定性",
+                  "role": "operations-analyst"
+                }
+              ],
+              "decisionReason": "用户仅问核心业务是什么（答疑类），属主体主营业务事实梳理，company-analyst 职责直接匹配；无需财务复算、行业判断与授信结论。",
+              "ownerBasis": "specialist",
+              "specialistRolesAvailable": [
+                "company-analyst",
+                "credit-generalist",
+                "financial-analyst",
+                "industry-analyst",
+                "operations-analyst",
+                "risk-analyst"
+              ],
+              "specialistRolesSkipped": [
+                "credit-generalist",
+                "financial-analyst",
+                "industry-analyst",
+                "operations-analyst",
+                "risk-analyst"
+              ]
+            },
+            "decisionReason": "用户仅问核心业务是什么（答疑类），属主体主营业务事实梳理，company-analyst 职责直接匹配；无需财务复算、行业判断与授信结论。",
+            "deliveryRequired": true,
+            "deliveryScope": "full",
+            "deps": null,
+            "effectiveDigest": "3a7384547bd1e1eb42a03a256fef828766c665d8309a8f6a08ff3d6cdcf374d2",
+            "knowledgeRefs": [],
+            "moduleId": null,
+            "requirementVersion": 1,
+            "revisionId": "rev_3a7384547bd1e1eb",
+            "ruleRefs": [],
+            "scopeReason": "",
+            "scopeStatement": "企业信用评价报告：维度概览、客户概要、风险评价、分项分析（行业风险/合规准入/企业经营/ 财务健康度/信用行为/供应链稳定性）、风险提示与授信建议、敏感性分析及附件；共 7 个分析模块、 13 条核心标准。",
+            "standardSource": "task-request"
+          },
+          "contractId": "ct_d605dad9ede1087525fc",
+          "domainRevisionId": "rev_3a7384547bd1e1eb",
+          "expectedOutput": "结构化结论：①主营业务板块清单及各板块定位；②主要产品与下游应用；③分产品收入/占比原值与口径（无则标不可得）；④一段不超过3句的业务定性描述，每句附来源定位。",
+          "inputs": {
+            "materials": [
+              "artv_3c23082fe941"
+            ],
+            "note": "以已上传信用评价报告为主；不足时按来源优先级补一手公开原文"
+          },
+          "mode": "delegate",
+          "moduleId": null,
+          "nodeId": "core_business",
+          "requirementVersion": 1,
+          "scope": "隆基绿能（601012.SH）主营业务板块构成、主要产品与下游应用、分产品收入主次关系（单主体、当期披露口径，仅事实梳理）",
+          "standardDigest": "6fe41c762eb6f6097cee9ea69ce54c865985c7331d8a25674c2f9cd88fe0ea4c",
+          "standards": [
+            {
+              "detail": "",
+              "id": "STD-CORE-BUSINESS",
+              "knowledgeRefs": [],
+              "metrics": [
+                "主营业务构成",
+                "分产品收入占比"
+              ],
+              "minPeriods": 1,
+              "required": true,
+              "requirement": "主营业务板块逐项列明并注明资料时点与来源定位；分产品收入或其占比须给出原值、单位与口径，材料未披露则标注不可得，禁止推测",
+              "source": "task"
+            },
+            {
+              "detail": "",
+              "id": "STD-EVIDENCE-LOCATOR",
+              "knowledgeRefs": [],
+              "metrics": [],
+              "minPeriods": 1,
+              "required": true,
+              "requirement": "每条事实结论须能回到来源定位（文件页码/章节/原文片段），不得使用无出处表述",
+              "source": "task"
+            }
+          ]
+        },
+        "status": "DONE",
+        "title": "隆基绿能核心业务事实梳理"
+      }
+    ],
+    "taskId": "task_2073a14bffdc",
+    "version": 1
+  },
+  "executions": [
+    {
+      "activity": [
+        {
+          "at": "2026-12-08T09:49:59.898Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.deliver"
+        },
+        {
+          "at": "2026-12-08T09:49:54.723Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.context_read"
+        },
+        {
+          "at": "2026-12-08T09:49:53.061Z",
+          "error": "allowedLiterals 类型 number 无效；只允许 date/time/identifier/code",
+          "preview": null,
+          "state": "FAILED",
+          "toolId": "af.deliver"
+        },
+        {
+          "at": "2026-12-08T09:49:49.677Z",
+          "error": "allowedLiterals 的 time 值“2025-12-31”格式无效；日期使用 YYYY-MM-DD，时间使用 HH:MM[:SS]，编号使用字母/数字/-_.:/#() 或领域包声明的编号规则",
+          "preview": null,
+          "state": "FAILED",
+          "toolId": "af.deliver"
+        },
+        {
+          "at": "2026-12-08T09:49:46.404Z",
+          "error": "allowedLiterals 的 time 值“2025年度”格式无效；日期使用 YYYY-MM-DD，时间使用 HH:MM[:SS]，编号使用字母/数字/-_.:/#() 或领域包声明的编号规则",
+          "preview": null,
+          "state": "FAILED",
+          "toolId": "af.deliver"
+        },
+        {
+          "at": "2026-12-08T09:49:42.046Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.review_result"
+        },
+        {
+          "at": "2026-12-08T09:49:37.777Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.context_read"
+        },
+        {
+          "at": "2026-12-08T09:49:34.424Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.context_read"
+        },
+        {
+          "at": "2026-12-08T09:47:16.877Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.progress_snapshot"
+        },
+        {
+          "at": "2026-12-08T09:47:15.898Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.progress"
+        },
+        {
+          "at": "2026-12-08T09:47:14.983Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.delegate"
+        },
+        {
+          "at": "2026-12-08T09:47:13.174Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.plan"
+        },
+        {
+          "at": "2026-12-08T09:47:10.453Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.progress"
+        },
+        {
+          "at": "2026-12-08T09:47:10.451Z",
+          "error": "节点 core_business 没有任务标准，不能正式派发。请先调用 af_plan 声明范围、依据、输入、依赖和可验收标准",
+          "preview": null,
+          "state": "FAILED",
+          "toolId": "af.delegate"
+        },
+        {
+          "at": "2026-12-08T09:20:07.268Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.material_list"
+        },
+        {
+          "at": "2026-12-08T09:20:05.473Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.context_read"
+        },
+        {
+          "at": "2026-12-08T09:20:05.448Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.context_read"
+        }
+      ],
+      "allowedTools": [
+        "af.apply_requirement",
+        "af.ask_user",
+        "af.context_read",
+        "af.delegate",
+        "af.deliver",
+        "af.knowledge_read",
+        "af.material_list",
+        "af.material_read",
+        "af.plan",
+        "af.plan_update",
+        "af.progress",
+        "af.progress_snapshot",
+        "af.recover_execution",
+        "af.review_result",
+        "af.skill_read",
+        "af.update_assignment"
+      ],
+      "budget": {
+        "clamped": 0,
+        "configured_max_tokens": 384000,
+        "context_window": 1000000,
+        "created_at": "2026-12-08T09:50:00.031Z",
+        "input_estimate": 29435,
+        "reason": null,
+        "safety_margin": 4416,
+        "sent_max_tokens": 384000,
+        "target_output_tokens": 16384
+      },
+      "cleanupState": "PRESENT",
+      "createdAt": "2026-12-08T09:20:01.660Z",
+      "deadline": null,
+      "error": null,
+      "findings": 0,
+      "generation": 1,
+      "id": "exec_0f91203524a5",
+      "owner": "user",
+      "pendingResultId": null,
+      "planNodeId": null,
+      "predecessorExecutionId": null,
+      "progress": {
+        "at": "2026-12-08T09:47:15.899Z",
+        "detail": "已委派 company-analyst 梳理主营业务构成",
+        "label": "等待公司分析结果",
+        "percent": 40,
+        "source": "agent"
+      },
+      "recovery": null,
+      "role": "main",
+      "runState": "IDLE",
+      "sessionId": "sess_3abf96abcc50",
+      "stage": "MAIN_IDLE",
+      "stageSince": "2026-12-08T09:50:01.541Z",
+      "status": "ACTIVE",
+      "successorExecutionId": null,
+      "taskId": "task_2073a14bffdc",
+      "toolCalls": 17,
+      "updatedAt": "2026-12-08T09:50:01.541Z"
+    },
+    {
+      "activity": [
+        {
+          "at": "2026-12-08T09:49:32.399Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.submit_result"
+        },
+        {
+          "at": "2026-12-08T09:49:14.006Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.material_read"
+        },
+        {
+          "at": "2026-12-08T09:49:10.149Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.material_read"
+        },
+        {
+          "at": "2026-12-08T09:49:06.913Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.material_read"
+        },
+        {
+          "at": "2026-12-08T09:49:06.008Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.material_read"
+        },
+        {
+          "at": "2026-12-08T09:49:04.878Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.material_read"
+        },
+        {
+          "at": "2026-12-08T09:49:03.387Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.material_read"
+        },
+        {
+          "at": "2026-12-08T09:48:59.698Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.material_read"
+        },
+        {
+          "at": "2026-12-08T09:48:58.452Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.material_read"
+        },
+        {
+          "at": "2026-12-08T09:48:54.304Z",
+          "error": "提交被拒绝，请修正后重试：product_revenue_2025：计算输入数值与原文摘录不符；单位换算必须有明确的元/万元/亿元或百分比标记；若网页将相邻表格数值连在一起，请读取原始 PDF 或保留列间隔的来源，不得改写摘录（输入路径 claim，证据 ev_968aa93ea7cf）",
+          "preview": null,
+          "state": "FAILED",
+          "toolId": "af.submit_result"
+        },
+        {
+          "at": "2026-12-08T09:48:37.532Z",
+          "error": "提交被拒绝，请修正后重试：product_revenue_2025：单位表头 quote 不在该证据中；使用原证据的连续摘录，或只传 unitEvidence.evidenceId 由服务端读取原文（输入路径 claim，证据 ev_968aa93ea7cf）",
+          "preview": null,
+          "state": "FAILED",
+          "toolId": "af.submit_result"
+        },
+        {
+          "at": "2026-12-08T09:48:19.243Z",
+          "error": "findingRefs 必须是本任务、本节点已确认且未被替代的结论，或当前直接依赖已验收版本中冻结的结论；以下引用均未通过校验：[{\"findingId\":\"core_business_scope_2025\",\"replacementFindingId\":null},{\"findingId\":\"main_products_applications_2025\",\"replacementFindingId\":null},{\"findingId\":\"product_revenue_2025\",\"replacementFindingId\":null},{\"findingId\":\"product_share_2025\",\"replacementFindingId\":null},{\"findingId\":\"segment_framing_diff\",\"replacementFindingId\":null}]。replacementFindingId 仅为有效候选，请读取并核对主体、期间、口径后修订引用；未保存本次结果",
+          "preview": null,
+          "state": "FAILED",
+          "toolId": "af.submit_result"
+        },
+        {
+          "at": "2026-12-08T09:47:55.121Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.progress"
+        },
+        {
+          "at": "2026-12-08T09:47:39.866Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.material_read"
+        },
+        {
+          "at": "2026-12-08T09:47:37.903Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.material_read"
+        },
+        {
+          "at": "2026-12-08T09:47:35.409Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.material_read"
+        },
+        {
+          "at": "2026-12-08T09:47:29.918Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.rag_search"
+        },
+        {
+          "at": "2026-12-08T09:47:25.684Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.rag_search"
+        },
+        {
+          "at": "2026-12-08T09:47:22.398Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.rag_search"
+        },
+        {
+          "at": "2026-12-08T09:47:22.372Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.material_read"
+        },
+        {
+          "at": "2026-12-08T09:47:19.147Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.material_read"
+        },
+        {
+          "at": "2026-12-08T09:47:17.454Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.material_read"
+        },
+        {
+          "at": "2026-12-08T09:47:16.541Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.context_read"
+        },
+        {
+          "at": "2026-12-08T09:47:16.516Z",
+          "error": null,
+          "preview": null,
+          "state": "COMPLETED",
+          "toolId": "af.material_list"
+        }
+      ],
+      "allowedTools": [
+        "af.ask_user",
+        "af.calculate",
+        "af.context_read",
+        "af.knowledge_read",
+        "af.material_list",
+        "af.material_read",
+        "af.progress",
+        "af.skill_read",
+        "af.submit_result",
+        "af.web_fetch",
+        "af.web_search"
+      ],
+      "budget": {
+        "clamped": 0,
+        "configured_max_tokens": 384000,
+        "context_window": 1000000,
+        "created_at": "2026-12-08T09:49:33.613Z",
+        "input_estimate": 89875,
+        "reason": null,
+        "safety_margin": 13482,
+        "sent_max_tokens": 384000,
+        "target_output_tokens": 16384
+      },
+      "cleanupState": "RELEASED",
+      "createdAt": "2026-12-08T09:47:14.996Z",
+      "deadline": null,
+      "error": null,
+      "findings": 5,
+      "generation": 2,
+      "id": "exec_17c01a33c916",
+      "owner": "none",
+      "pendingResultId": null,
+      "planNodeId": "core_business",
+      "predecessorExecutionId": null,
+      "progress": {
+        "at": "2026-12-08T09:47:55.122Z",
+        "detail": "已取到2025年年度报告主营业务/主要产品/分产品收入原值，及信用评价报告收入占比表（第1、4页）",
+        "label": "证据核验完成，整理提交",
+        "percent": 80,
+        "source": "agent"
+      },
+      "recovery": null,
+      "role": "company-analyst",
+      "runState": "IDLE",
+      "sessionId": "sess_28e3628c6244",
+      "stage": "COMPLETED",
+      "stageSince": "2026-12-08T09:49:42.068Z",
+      "status": "ACCEPTED",
+      "successorExecutionId": null,
+      "taskId": "task_2073a14bffdc",
+      "toolCalls": 24,
+      "updatedAt": "2026-12-08T09:49:42.068Z"
+    }
+  ],
+  "completion": {
+    "artifactVersionId": null,
+    "blockers": [
+      {
+        "code": "MODULE_NOT_PLANNED",
+        "detail": "构建必需模块尚未规划节点",
+        "moduleId": "subject",
+        "sectionKey": "subject"
+      },
+      {
+        "code": "MODULE_NOT_PLANNED",
+        "detail": "构建必需模块尚未规划节点",
+        "moduleId": "industry",
+        "sectionKey": "industry"
+      },
+      {
+        "code": "MODULE_NOT_PLANNED",
+        "detail": "构建必需模块尚未规划节点",
+        "moduleId": "operations",
+        "sectionKey": "operations"
+      },
+      {
+        "code": "MODULE_NOT_PLANNED",
+        "detail": "构建必需模块尚未规划节点",
+        "moduleId": "financial",
+        "sectionKey": "financial"
+      },
+      {
+        "code": "MODULE_NOT_PLANNED",
+        "detail": "构建必需模块尚未规划节点",
+        "moduleId": "risk",
+        "sectionKey": "risk"
+      },
+      {
+        "code": "MODULE_NOT_PLANNED",
+        "detail": "构建必需模块尚未规划节点",
+        "moduleId": "sensitivity",
+        "sectionKey": "sensitivity"
+      },
+      {
+        "code": "MODULE_NOT_PLANNED",
+        "detail": "构建必需模块尚未规划节点",
+        "moduleId": "recommendation",
+        "sectionKey": "recommendation"
+      }
+    ],
+    "deliverableId": "dlv_943ff0ce91fc",
+    "deliveryFlow": "module",
+    "deliveryFlowSource": "frozen_build",
+    "form": "answer",
+    "state": "DELIVERED",
+    "taskStatus": "DELIVERED",
+    "title": "直接答复"
+  },
+  "messages": [
+    {
+      "at": "2026-12-08T09:20:03.497Z",
+      "sender": "user",
+      "role": "user",
+      "kind": null,
+      "content": "隆基绿能的核心业务是什么？请用 3 句话概括。"
+    },
+    {
+      "at": "2026-12-08T09:20:03.959Z",
+      "sender": "assistant",
+      "role": "main",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:20:05.592Z",
+      "sender": "assistant",
+      "role": "main",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:20:07.400Z",
+      "sender": "assistant",
+      "role": "main",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:47:04.985Z",
+      "sender": "assistant",
+      "role": "main",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:47:10.609Z",
+      "sender": "assistant",
+      "role": "main",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:47:15.470Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": "I'll start by inspecting available materials and the task context."
+    },
+    {
+      "at": "2026-12-08T09:47:16.694Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:47:17.030Z",
+      "sender": "assistant",
+      "role": "main",
+      "kind": null,
+      "content": "等待公司分析节点完成取证后，我会验收并直接给出 3 句话概括。"
+    },
+    {
+      "at": "2026-12-08T09:47:17.804Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:47:19.425Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:47:23.755Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:47:26.471Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:47:30.864Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:47:35.588Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:47:38.203Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:47:40.104Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:47:55.409Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:48:19.470Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:48:38.010Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:48:54.741Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:48:58.649Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:48:59.999Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:49:03.866Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:49:05.221Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:49:06.295Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:49:07.137Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:49:10.479Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:49:14.281Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:49:33.760Z",
+      "sender": "assistant",
+      "role": "company-analyst",
+      "kind": null,
+      "content": "已提交，等主 Agent 验收。\n\n**交付要点**\n\n- **一句话**：隆基绿能（601012.SH）是光伏垂直一体化制造商——硅棒/单晶硅片 → 单晶电池片（自用）→ 单晶组件（Hi-MO 系列），并延伸至集中式/分布式电站与 BIPV 场景解决方案、绿氢装备（碱性电解槽），2026 年起新增储能。\n- **2025 年分产品收入（合并口径，单位：元）**：组件及电池 59,920,375,950.77（占 85.18%）、硅片及硅棒 6,539,863,524.01（9.30%）、电站业务 2,144,455,591.87（3.05%）、其他 1,742,354,883.77（2.48%），主营合计 70,347,049,950.42；定位见《2025年年度报告》第三节“主营业务分产品情况”及上传信用评价报告第4页占比表。\n- **不可得项（未推测）**：氢能装备、BIPV、储能单独收入与占比年报表未单列；上传报告“核心业务”表述未含绿氢/BIPV/储能，属口径差，已单列提示。\n\n两个必需标准均以 met 提交，证据绑定年报章节原文片段与上传件第1/4页；未核实项已列入 unr"
+    },
+    {
+      "at": "2026-12-08T09:49:34.589Z",
+      "sender": "assistant",
+      "role": "main",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:49:37.977Z",
+      "sender": "assistant",
+      "role": "main",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:49:42.110Z",
+      "sender": "assistant",
+      "role": "main",
+      "kind": null,
+      "content": "【验收记录】company-analyst 的结果 `res_3ab4f5c44859` 已通过（ACCEPTED）。\n\n验收意见：主营业务板块、主要产品与下游应用、分产品收入原值与占比齐备，来源定位可回溯至2025年年报章节与上传报告页码；氢能、BIPV、储能单独收入已标注不可得且未推测；无行业判断、财务复算或授信结论越界。占比与合计复算一致（599.20/65.40/21.44/17.42 合计约703.47亿元）。"
+    },
+    {
+      "at": "2026-12-08T09:49:49.877Z",
+      "sender": "assistant",
+      "role": "main",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:49:53.297Z",
+      "sender": "assistant",
+      "role": "main",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:49:54.857Z",
+      "sender": "assistant",
+      "role": "main",
+      "kind": null,
+      "content": ""
+    },
+    {
+      "at": "2026-12-08T09:50:00.271Z",
+      "sender": "assistant",
+      "role": "main",
+      "kind": null,
+      "content": "隆基绿能的核心业务可概括为三句话：\n\n①主业是光伏垂直一体化制造：上游做单晶硅棒与单晶硅片，中游做单晶电池片与Hi-MO系列组件，电池与硅棒以自用为主，硅片与组件对外销售（依据公司2025年年度报告「报告期内公司从事的业务情况」及主要产品表）。\n\n②在制造之外，公司向集中式地面电站、户用与工商业分布式光伏、建筑光伏一体化（BIPV）提供全场景解决方案，并布局碱性水电解槽绿氢装备，下游覆盖大型电站投资商、工商业与户用客户及化工冶金等工业脱碳场景。\n\n③收入结构上电池组件是绝对主力，占主营业务收入85.18%，硅片及硅棒占9.3%，电站业务占3.05%，其他占2.48%（2025年年报合并口径·主营业务分产品）；氢能装备、BIPV与储能尚未在分产品收入中单列，其单独收入与占比不可得。\n\n补充提示：上传的信用评价报告将核心业务表述为「单晶硅片、电池组件、光伏电站开发」，未包含绿氢装备、BIPV与储能，与年报口径存在差异，以上以年报口径为准；该上传件未载明报告基准日。"
+    }
+  ]
+}

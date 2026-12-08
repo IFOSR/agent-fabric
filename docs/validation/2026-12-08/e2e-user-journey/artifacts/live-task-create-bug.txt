@@ -1,0 +1,32 @@
+# 现场实例 http://127.0.0.1:8901（工作区代码构建的 debug server）
+$ curl -s -b /tmp/c2.txt -X POST http://127.0.0.1:8901/api/tasks \
+    -H 'origin: http://127.0.0.1:8901' -H 'content-type: application/json' \
+    -d '{"title":"curl probe","goal":"probe"}' -w '\n%{http_code}\n'
+{"code":"INTERNAL","details":null,"message":"table agent_sessions has no column named task_id_for_write"}
+500
+
+# 浏览器同一路径（新建任务 → 创建任务）截图：screenshots/case04-99-failure.png
+# 提示：创建任务失败：table agent_sessions has no column named task_id_for_write
+
+# 数据库实际列名（var-rust/db/af.sqlite）
+sqlite3 var-rust/db/af.sqlite "pragma table_info(agent_sessions);"
+0|id|TEXT|0||1
+1|task_id|TEXT|1||0
+2|role|TEXT|1||0
+3|pi_session_id|TEXT|0||0
+4|session_rel_dir|TEXT|1||0
+5|execution_id|TEXT|0||0
+6|created_at|TEXT|1||0
+
+# 源码位置（未提交的 F-16 拆分文件 rust/src/api/tasks.rs，未纳入 HEAD）
+215: "INSERT INTO agent_sessions (id,task_id_for_write,role,pi_session_id,session_rel_dir,execution_id,created_at)
+221:   (id,task_id_for_write,session_id,plan_node_id,role,status,...
+234: "INSERT OR IGNORE INTO task_access (task_id_for_write,subject_id,permission) VALUES (?,?,?)"
+
+# 对照：HEAD 的 rust/src/api.rs 同一语句使用真实列名 task_id
+$ git show HEAD:rust/src/api.rs | sed -n '1102p'
+            "INSERT INTO agent_sessions (id,task_id,role,pi_session_id,session_rel_dir,execution_id,created_at)
+
+# 2026-12-08 18:00 复核（现场实例仍为同一错误）
+{"code":"INTERNAL","details":null,"message":"table agent_sessions has no column named task_id_for_write"}
+500

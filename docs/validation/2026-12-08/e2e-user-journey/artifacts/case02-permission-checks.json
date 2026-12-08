@@ -1,0 +1,35 @@
+{
+  "colleagueSession": {
+    "tasks": [],
+    "user": {
+      "id": "user_946e21ea3d94",
+      "name": "第二验证员",
+      "permissions": [
+        "answer",
+        "approve",
+        "audit",
+        "export",
+        "operate",
+        "settings:manage",
+        "stop",
+        "task:create",
+        "view"
+      ]
+    }
+  },
+  "outsiderLogin": {
+    "user": {
+      "id": "user_outsider",
+      "name": "赵外部（无授权用户）",
+      "permissions": []
+    }
+  },
+  "outsiderCreate": {
+    "status": 403,
+    "body": {
+      "code": "FORBIDDEN",
+      "details": null,
+      "message": "missing project permission: task:create"
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "base": "http://127.0.0.1:8931",
+  "startedAt": "2026-12-08T09:55:00.464Z",
+  "checks": [
+    {
+      "at": "2026-12-08T09:55:02.433Z",
+      "name": "新建任务出现在任务列表",
+      "passed": true,
+      "detail": {
+        "title": "E2E删除验证 09:55"
+      }
+    },
+    {
+      "at": "2026-12-08T09:55:05.069Z",
+      "name": "删除后任务从列表消失",
+      "passed": true,
+      "detail": {
+        "title": "E2E删除验证 09:55"
+      }
+    },
+    {
+      "at": "2026-12-08T09:55:05.083Z",
+      "name": "删除只影响目标任务",
+      "passed": true,
+      "detail": {
+        "before": 6,
+        "after": 5
+      }
+    },
+    {
+      "at": "2026-12-08T09:55:05.089Z",
+      "name": "直接读取已删除任务返回不存在",
+      "passed": true,
+      "detail": {
+        "status": 404,
+        "body": "{\"code\":\"NOT_FOUND\",\"details\":null,\"message\":\"task not found\"}"
+      }
+    },
+    {
+      "at": "2026-12-08T09:55:05.092Z",
+      "name": "已删除任务不再接受消息",
+      "passed": true,
+      "detail": {
+        "status": 404
+      }
+    },
+    {
+      "at": "2026-12-08T09:55:05.169Z",
+      "name": "删除前有二次确认",
+      "passed": true,
+      "detail": "删除后任务、对话、报告、材料和审计记录都会被永久删除，确认删除？"
+    }
+  ],
+  "bugs": [],
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "taskId": "task_07ebaff542cc",
+  "confirmText": "删除后任务、对话、报告、材料和审计记录都会被永久删除，确认删除？",
+  "confirmDialogShown": true,
+  "passed": true,
+  "finishedAt": "2026-12-08T09:55:05.169Z"
+}

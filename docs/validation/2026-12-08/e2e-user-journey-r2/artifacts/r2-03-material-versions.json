@@ -1,0 +1,225 @@
+{
+  "base": "http://127.0.0.1:8901",
+  "taskId": "task_2bf8f421df97",
+  "startedAt": "2026-12-08T11:52:42.331Z",
+  "checks": [
+    {
+      "at": "2026-12-08T11:52:45.403Z",
+      "name": "材料详情显示当前版本与原件入口",
+      "passed": true,
+      "detail": "材料详情\n关闭\n隆基绿能科技股份有限公司-信用评价分析报告.pdf\n用户提供\n提供者：端到端验证员\nC 级来源\n材料版本\n第 2 版 · 最新 · 2026/12/8 19:52:29\n第 1 版 · 2026/12/8 19:50:13\n1.3 MB\n下载本版原件\n预览本版原件\n上传新版本\n\n本版已留存；没有单独的材料读取结果记录，不能据此判断是否已通读。\n\n这一版材料的实际用途\n\n没有找到可还原的交付采用记录，可在下方查看分析过程中的引用。\n\n版本留存信息"
+    },
+    {
+      "at": "2026-12-08T11:52:45.476Z",
+      "name": "上传新版本前提示旧版与引用保留（复用已有第 2 版）",
+      "passed": true,
+      "detail": {
+        "versions": 2
+      }
+    },
+    {
+      "at": "2026-12-08T11:52:45.614Z",
+      "name": "同一材料新增第 2 版且旧版保留",
+      "passed": true,
+      "detail": {
+        "versions": 2,
+        "v1": {
+          "artifactId": "art_aa19365ded86",
+          "authority": "C",
+          "createdAt": "2026-12-08T11:50:13.151Z",
+          "createdByExecutionId": null,
+          "createdByRole": null,
+          "digest": "00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f",
+          "id": "artv_a8e5c25cdd27",
+          "kind": "material",
+          "meta": {
+            "clientMaterialId": "隆基绿能科技股份有限公司-信用评价分析报告.pdf:1386398:1794619679727",
+            "docType": null,
+            "filename": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+            "mime": "application/pdf",
+            "originUrl": null,
+            "uploadedBy": "user_91c5d5ba3884",
+            "uploadedByActor": {
+              "id": "user_91c5d5ba3884",
+              "type": "user"
+            }
+          },
+          "mime": "application/pdf",
+          "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+          "size": 1386398,
+          "version": 1
+        },
+        "v2": {
+          "artifactId": "art_aa19365ded86",
+          "authority": "C",
+          "createdAt": "2026-12-08T11:52:29.889Z",
+          "createdByExecutionId": null,
+          "createdByRole": null,
+          "digest": "f06a0fdc73a00a4f12b4ac4e3b688b3eb2624950a46080fe8dd4a2519dc24ae0",
+          "id": "artv_3dcd85efb645",
+          "kind": "material",
+          "meta": {
+            "clientMaterialId": "material-1796730749740-vluu76jsa5s:0",
+            "docType": null,
+            "filename": "隆基绿能科技股份有限公司-信用评价分析报告-v2.pdf",
+            "mime": "application/pdf",
+            "originUrl": null,
+            "uploadedBy": "user_91c5d5ba3884",
+            "uploadedByActor": {
+              "id": "user_91c5d5ba3884",
+              "type": "user"
+            }
+          },
+          "mime": "application/pdf",
+          "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+          "size": 1386435,
+          "version": 2
+        }
+      }
+    },
+    {
+      "at": "2026-12-08T11:52:45.616Z",
+      "name": "新版本摘要与上传文件一致",
+      "passed": true,
+      "detail": {
+        "serverDigest": "f06a0fdc73a00a4f12b4ac4e3b688b3eb2624950a46080fe8dd4a2519dc24ae0",
+        "fileDigest": "f06a0fdc73a00a4f12b4ac4e3b688b3eb2624950a46080fe8dd4a2519dc24ae0"
+      }
+    },
+    {
+      "at": "2026-12-08T11:52:45.698Z",
+      "name": "版本下拉列出第 1 版与第 2 版",
+      "passed": true,
+      "detail": [
+        "第 2 版 · 最新 · 2026/12/8 19:52:29",
+        "第 1 版 · 2026/12/8 19:50:13"
+      ]
+    },
+    {
+      "at": "2026-12-08T11:52:48.486Z",
+      "name": "第 1 版原件仍按原摘要下载",
+      "passed": true,
+      "detail": {
+        "expected": "00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f",
+        "actual": "00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f"
+      }
+    },
+    {
+      "at": "2026-12-08T11:52:48.486Z",
+      "name": "第 2 版原件按新摘要下载",
+      "passed": true,
+      "detail": {
+        "expected": "f06a0fdc73a00a4f12b4ac4e3b688b3eb2624950a46080fe8dd4a2519dc24ae0",
+        "actual": "f06a0fdc73a00a4f12b4ac4e3b688b3eb2624950a46080fe8dd4a2519dc24ae0"
+      }
+    }
+  ],
+  "bugs": [],
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "material": {
+    "id": "art_aa19365ded86",
+    "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+    "versions": 2,
+    "v1": {
+      "artifactId": "art_aa19365ded86",
+      "authority": "C",
+      "createdAt": "2026-12-08T11:50:13.151Z",
+      "createdByExecutionId": null,
+      "createdByRole": null,
+      "digest": "00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f",
+      "id": "artv_a8e5c25cdd27",
+      "kind": "material",
+      "meta": {
+        "clientMaterialId": "隆基绿能科技股份有限公司-信用评价分析报告.pdf:1386398:1794619679727",
+        "docType": null,
+        "filename": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+        "mime": "application/pdf",
+        "originUrl": null,
+        "uploadedBy": "user_91c5d5ba3884",
+        "uploadedByActor": {
+          "id": "user_91c5d5ba3884",
+          "type": "user"
+        }
+      },
+      "mime": "application/pdf",
+      "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+      "size": 1386398,
+      "version": 1
+    }
+  },
+  "materialAfter": {
+    "versions": 2,
+    "v1": {
+      "artifactId": "art_aa19365ded86",
+      "authority": "C",
+      "createdAt": "2026-12-08T11:50:13.151Z",
+      "createdByExecutionId": null,
+      "createdByRole": null,
+      "digest": "00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f",
+      "id": "artv_a8e5c25cdd27",
+      "kind": "material",
+      "meta": {
+        "clientMaterialId": "隆基绿能科技股份有限公司-信用评价分析报告.pdf:1386398:1794619679727",
+        "docType": null,
+        "filename": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+        "mime": "application/pdf",
+        "originUrl": null,
+        "uploadedBy": "user_91c5d5ba3884",
+        "uploadedByActor": {
+          "id": "user_91c5d5ba3884",
+          "type": "user"
+        }
+      },
+      "mime": "application/pdf",
+      "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+      "size": 1386398,
+      "version": 1
+    },
+    "v2": {
+      "artifactId": "art_aa19365ded86",
+      "authority": "C",
+      "createdAt": "2026-12-08T11:52:29.889Z",
+      "createdByExecutionId": null,
+      "createdByRole": null,
+      "digest": "f06a0fdc73a00a4f12b4ac4e3b688b3eb2624950a46080fe8dd4a2519dc24ae0",
+      "id": "artv_3dcd85efb645",
+      "kind": "material",
+      "meta": {
+        "clientMaterialId": "material-1796730749740-vluu76jsa5s:0",
+        "docType": null,
+        "filename": "隆基绿能科技股份有限公司-信用评价分析报告-v2.pdf",
+        "mime": "application/pdf",
+        "originUrl": null,
+        "uploadedBy": "user_91c5d5ba3884",
+        "uploadedByActor": {
+          "id": "user_91c5d5ba3884",
+          "type": "user"
+        }
+      },
+      "mime": "application/pdf",
+      "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+      "size": 1386435,
+      "version": 2
+    }
+  },
+  "versionOptions": [
+    "第 2 版 · 最新 · 2026/12/8 19:52:29",
+    "第 1 版 · 2026/12/8 19:50:13"
+  ],
+  "downloads": {
+    "v1": {
+      "bytes": 1386398,
+      "sha256": "00ec7260d2a4070e1bee34a789522719b986d6f7c3be5d8a792bc0017a237c1f",
+      "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf"
+    },
+    "v2": {
+      "bytes": 1386435,
+      "sha256": "f06a0fdc73a00a4f12b4ac4e3b688b3eb2624950a46080fe8dd4a2519dc24ae0",
+      "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf"
+    }
+  },
+  "passed": true,
+  "finishedAt": "2026-12-08T11:52:48.567Z"
+}

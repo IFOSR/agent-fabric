@@ -1,0 +1,27 @@
+--- rust/src/api/tasks.rs	2026-12-08 16:33:41
++++ /tmp/af-e2e-fix/rust/src/api/tasks.rs	2026-12-08 17:09:36
+@@ -212,13 +212,13 @@
+             ],
+         )?;
+         tx.tx.execute(
+-            "INSERT INTO agent_sessions (id,task_id_for_write,role,pi_session_id,session_rel_dir,execution_id,created_at)
++            "INSERT INTO agent_sessions (id,task_id,role,pi_session_id,session_rel_dir,execution_id,created_at)
+              VALUES (?,?, 'main', NULL, ?,?,?)",
+             params![session_id, task_id_for_write, format!("sessions/{}", session_id), execution_id, now],
+         )?;
+         tx.tx.execute(
+             "INSERT INTO executions
+-              (id,task_id_for_write,session_id,plan_node_id,role,status,run_state,cleanup_state,generation,deadline,predecessor_execution_id,progress,allowed_tools,created_at,updated_at)
++              (id,task_id,session_id,plan_node_id,role,status,run_state,cleanup_state,generation,deadline,predecessor_execution_id,progress,allowed_tools,created_at,updated_at)
+              VALUES (?,?,?,NULL, 'main', 'CREATED','IDLE','PRESENT',1,NULL,NULL,NULL,?,?,?)",
+             params![
+                 execution_id,
+@@ -231,7 +231,7 @@
+         )?;
+         for permission in &grant_permissions {
+             tx.tx.execute(
+-                "INSERT OR IGNORE INTO task_access (task_id_for_write,subject_id,permission) VALUES (?,?,?)",
++                "INSERT OR IGNORE INTO task_access (task_id,subject_id,permission) VALUES (?,?,?)",
+                 params![task_id_for_write, user_id_for_write, permission],
+             )?;
+         }

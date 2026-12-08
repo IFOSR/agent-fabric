@@ -1,0 +1,14 @@
+{
+  "base": "http://127.0.0.1:8901",
+  "checkedAt": "2026-12-08T17:56:00+08:00",
+  "task": "task_22e8da01b500",
+  "user": "user_manager",
+  "results": {
+    "openTask": true,
+    "deliveryTab": true,
+    "reportMarkdownDownloadBytes": 34175,
+    "reportMarkdownDigest": "19c090d19d810deda59a26b8e172695304d5b1417601eb8d873a68aef3ba62ec",
+    "auditTab": true
+  },
+  "note": "现场实例的读取/下载/审计路径正常；只有创建任务被 SQL 列名错误阻断（见 live-task-create-bug.txt）。"
+}

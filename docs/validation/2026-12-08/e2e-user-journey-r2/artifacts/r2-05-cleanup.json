@@ -1,0 +1,18 @@
+{
+  "deleted": [
+    {
+      "id": "task_749d3fdb8e27",
+      "response": "{\"deleted\":\"task_749d3fdb8e27\",\"ok\":true}\n200"
+    },
+    {
+      "id": "task_dd730ef770af",
+      "response": "{\"deleted\":\"task_dd730ef770af\",\"ok\":true}\n200"
+    },
+    {
+      "id": "task_2bf8f421df97",
+      "response": "{\"deleted\":\"task_2bf8f421df97\",\"ok\":true}\n200"
+    }
+  ],
+  "remainingTasks": 0,
+  "ids": []
+}

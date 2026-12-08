@@ -1,0 +1,18 @@
+{
+  "tasks": [],
+  "user": {
+    "id": "user_946e21ea3d94",
+    "name": "第二验证员",
+    "permissions": [
+      "answer",
+      "approve",
+      "audit",
+      "export",
+      "operate",
+      "settings:manage",
+      "stop",
+      "task:create",
+      "view"
+    ]
+  }
+}

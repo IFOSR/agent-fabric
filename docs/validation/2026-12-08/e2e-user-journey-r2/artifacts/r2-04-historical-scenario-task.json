@@ -1,0 +1,63 @@
+{
+  "base": "http://127.0.0.1:8901",
+  "startedAt": "2026-12-08T11:52:50.238Z",
+  "checks": [
+    {
+      "at": "2026-12-08T11:52:53.908Z",
+      "name": "版本历史可打开",
+      "passed": true,
+      "detail": {
+        "rowCount": 54
+      }
+    },
+    {
+      "at": "2026-12-08T11:52:55.257Z",
+      "name": "新建任务对话框固定所选历史版本",
+      "passed": true,
+      "detail": {
+        "chosen": "rev_e75e23e173ba73f9",
+        "dialogText": "新建任务\n\n创建后，在对话中描述需求或上传材料，Agent 会直接处理；仅在缺少关键信息时向你提问。\n\n关闭\n指定业务场景 · rev-e75e23e173ba73f9\n光伏行业信贷评价，任务将固定使用这个历史版本。\n任务名称\n取消\n创建任务"
+      }
+    },
+    {
+      "at": "2026-12-08T11:52:56.942Z",
+      "name": "任务绑定到所选历史版本",
+      "passed": true,
+      "detail": {
+        "chosen": "rev_e75e23e173ba73f9",
+        "taskScenario": {
+          "id": "bank-credit-research",
+          "version": "rev-e75e23e173ba73f9"
+        }
+      }
+    },
+    {
+      "at": "2026-12-08T11:52:56.942Z",
+      "name": "界面提示任务使用历史版本",
+      "passed": true,
+      "detail": "任务已创建，请描述需求或上传材料。\n关闭\n当前任务使用历史业务场景版本\n任务版本 rev-e75e23e173ba73f9 · 当前生效 rev-3a7384547bd1e1eb。任务创建时绑定的版本和设置可在业务场景的版本历史中追溯。\n按当前业务场景重跑此案例\nR2历史版本任务 11:52\n已创建\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-e75e23e173ba73f9\n查看方式\n时间顺序\n按角色查看\n描述你的需求，或上传材料后让主 Agent 开始。\n收起\n上传材料\n发送"
+    },
+    {
+      "at": "2026-12-08T11:52:57.135Z",
+      "name": "历史版本新建的测试任务可删除",
+      "passed": true,
+      "detail": {
+        "status": 404
+      }
+    }
+  ],
+  "bugs": [],
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "chosenRevision": "rev_e75e23e173ba73f9",
+  "currentRevision": "rev_3a7384547bd1e1eb",
+  "dialogText": "新建任务\n\n创建后，在对话中描述需求或上传材料，Agent 会直接处理；仅在缺少关键信息时向你提问。\n\n关闭\n指定业务场景 · rev-e75e23e173ba73f9\n光伏行业信贷评价，任务将固定使用这个历史版本。\n任务名称\n取消\n创建任务",
+  "taskId": "task_b465ebf52072",
+  "taskScenario": {
+    "id": "bank-credit-research",
+    "version": "rev-e75e23e173ba73f9"
+  },
+  "passed": true,
+  "finishedAt": "2026-12-08T11:52:57.135Z"
+}

@@ -1,0 +1,27 @@
+# 验证环境
+
+## 现场实例（问题复现）
+- URL: http://127.0.0.1:8901
+- 进程: ./rust/target/debug/af-server --config deploy/af.config.yaml
+- 数据: var-rust/db/af.sqlite（只读检查，未写入业务数据）
+- 构建时间: 2026-12-08 16:45（工作区当前代码，含未提交的 F-16 api 拆分文件）
+- 结果: 登录、历史任务读取、报告下载、审计读取正常；创建任务 500，见 live-task-create-bug.txt
+
+## 全流程验证实例（隔离副本）
+- URL: http://127.0.0.1:8931
+- 代码: 工作区代码的临时副本 /tmp/af-e2e-fix；仅把 rust/src/api/tasks.rs 中 3 处误写成
+  task_id_for_write 的 SQL 列名改回 task_id（其余代码未动，仓库文件未修改）。
+- 数据: /tmp/af-e2e-data（来源 var-rust 的一致性快照：sqlite VACUUM INTO + blobs/pi-agent/scenario 拷贝）
+- 场景: bank-credit-research rev-3a7384547bd1e1eb（54 个历史版本）
+- 模型: deepseek-flash（Pi host 凭据，真实调用）
+- 服务启动: 2026-12-08T09:10:32Z，运行 ./rust/target/debug/af-server --config deploy/af.config.yaml --data-dir /tmp/af-e2e-data --port 8931
+
+## 浏览器
+- Google Chrome（headless），playwright-core（复用本机已安装的 /Users/yuanjubian/program/metawork/apps/desktop/node_modules/playwright-core）
+- 视口 1440x1000；SSE 使用真实 EventSource（未 mock）
+
+## 测试账号
+- e2e_qa_1208 / e2e-pass-1208（本地注册，任务负责人）
+- e2e_qa_b_1208 / e2e-pass-b-1208（本地注册，第二同事）
+- user_manager（配置用户，通过 allowDevLogin 的 userId 登录；用于历史任务复核）
+- user_outsider（配置用户，无任何项目权限）

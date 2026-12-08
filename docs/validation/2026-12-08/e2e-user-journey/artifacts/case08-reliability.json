@@ -1,0 +1,410 @@
+{
+  "base": "http://127.0.0.1:8931",
+  "startedAt": "2026-12-08T09:52:23.964Z",
+  "stuckTaskId": "task_2073a14bffdc",
+  "checks": [
+    {
+      "at": "2026-12-08T09:52:28.074Z",
+      "name": "记录轻量问题走完整模块流导致的长耗时",
+      "passed": true,
+      "detail": {
+        "durationSeconds": 1797,
+        "moduleBlockers": 7
+      }
+    },
+    {
+      "at": "2026-12-08T09:52:28.074Z",
+      "name": "已交付任务的完成信息仍列出未规划模块阻塞",
+      "passed": true,
+      "detail": {
+        "status": "DELIVERED",
+        "blockers": 7
+      }
+    },
+    {
+      "at": "2026-12-08T09:52:30.474Z",
+      "name": "重任务开始执行并生成计划",
+      "passed": true,
+      "detail": {
+        "status": "ACTIVE",
+        "plan": []
+      }
+    },
+    {
+      "at": "2026-12-08T09:52:30.610Z",
+      "name": "用户点击停止后任务为已停止",
+      "passed": true,
+      "detail": {
+        "status": "STOPPED"
+      }
+    },
+    {
+      "at": "2026-12-08T09:52:45.774Z",
+      "name": "停止后静置不产生新消息",
+      "passed": true,
+      "detail": {
+        "before": 1,
+        "after": 1
+      }
+    },
+    {
+      "at": "2026-12-08T09:52:45.777Z",
+      "name": "已停止任务拒绝新消息",
+      "passed": true,
+      "detail": {
+        "status": 409,
+        "body": "{\"code\":\"STOPPED\",\"details\":null,\"message\":\"task is stopped\"}"
+      }
+    },
+    {
+      "at": "2026-12-08T09:52:45.813Z",
+      "name": "从界面继续任务恢复为处理中",
+      "passed": true,
+      "detail": {
+        "resumed": true
+      }
+    },
+    {
+      "at": "2026-12-08T09:53:16.079Z",
+      "name": "继续后有新的执行进展",
+      "passed": true,
+      "detail": {
+        "messagesBefore": 1,
+        "messagesAfter": 5,
+        "status": "ACTIVE"
+      }
+    },
+    {
+      "at": "2026-12-08T09:53:16.226Z",
+      "name": "再次停止后稳定在已停止状态",
+      "passed": true,
+      "detail": {
+        "status": "STOPPED"
+      }
+    }
+  ],
+  "bugs": [
+    {
+      "id": "REL-01",
+      "severity": "P1",
+      "title": "轻量事实问题被规划为完整报告模块，反复提交校验失败，约 30 分钟才交付",
+      "detail": {
+        "taskId": "task_2073a14bffdc",
+        "durationSeconds": 1797,
+        "deliveryFlow": "module",
+        "form": "answer",
+        "moduleBlockers": 7,
+        "sameQuestionEarlier": "task_8dc379653a38 相同问题 114 秒交付",
+        "note": "交付为 answer，但仍保留 7 条“构建必需模块尚未规划节点”阻塞项，完成状态与阻塞列表口径不一致。"
+      }
+    }
+  ],
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "stuckRun": {
+    "status": "DELIVERED",
+    "userMessages": [
+      {
+        "id": "msg_c00a799f4f73",
+        "content": "隆基绿能的核心业务是什么？请用 3 句话概括。",
+        "createdAt": "2026-12-08T09:20:03.497Z"
+      }
+    ],
+    "elapsed": -1796721603.497,
+    "completion": {
+      "artifactVersionId": null,
+      "blockers": [
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "subject",
+          "sectionKey": "subject"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "industry",
+          "sectionKey": "industry"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "operations",
+          "sectionKey": "operations"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "financial",
+          "sectionKey": "financial"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "risk",
+          "sectionKey": "risk"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "sensitivity",
+          "sectionKey": "sensitivity"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "recommendation",
+          "sectionKey": "recommendation"
+        }
+      ],
+      "deliverableId": "dlv_943ff0ce91fc",
+      "deliveryFlow": "module",
+      "deliveryFlowSource": "frozen_build",
+      "form": "answer",
+      "state": "DELIVERED",
+      "taskStatus": "DELIVERED",
+      "title": "直接答复"
+    },
+    "plan": [
+      {
+        "nodeId": "core_business",
+        "title": "隆基绿能核心业务事实梳理",
+        "assignee": "company-analyst",
+        "status": "DONE"
+      }
+    ],
+    "durationSeconds": 1797
+  },
+  "taskId": "task_36c6039ec358",
+  "running": {
+    "id": "task_36c6039ec358",
+    "title": "E2E停止继续验证 09:52",
+    "status": "ACTIVE",
+    "updatedAt": "2026-12-08T09:52:30.119Z",
+    "scenario": {
+      "id": "bank-credit-research",
+      "version": "rev-3a7384547bd1e1eb"
+    },
+    "plan": [],
+    "executions": [
+      {
+        "id": "exec_77ca7064bb59",
+        "role": "main",
+        "stage": "MAIN_BUSY",
+        "status": "ACTIVE"
+      }
+    ],
+    "requests": [],
+    "messageCount": 1,
+    "userMessages": [
+      {
+        "id": "msg_2e24bf33e217",
+        "content": "请生成隆基绿能2025年信用评价报告，需包含财务分析与风险分析，并给出授信建议。",
+        "createdAt": "2026-12-08T09:52:30.092Z"
+      }
+    ],
+    "assistantTail": [],
+    "deliveryMessages": [],
+    "completion": {
+      "blockers": [],
+      "deliverableId": null,
+      "deliveryFlow": "module",
+      "deliveryFlowSource": "frozen_build",
+      "state": "IN_PROGRESS"
+    },
+    "artifacts": []
+  },
+  "resume": {
+    "id": "task_36c6039ec358",
+    "title": "E2E停止继续验证 09:52",
+    "status": "ACTIVE",
+    "updatedAt": "2026-12-08T09:52:45.811Z",
+    "scenario": {
+      "id": "bank-credit-research",
+      "version": "rev-3a7384547bd1e1eb"
+    },
+    "plan": [],
+    "executions": [
+      {
+        "id": "exec_77ca7064bb59",
+        "role": "main",
+        "stage": "SUPERSEDED",
+        "status": "STOPPED"
+      },
+      {
+        "id": "exec_03cff71be0a3",
+        "role": "main",
+        "stage": "MAIN_BUSY",
+        "status": "ACTIVE"
+      }
+    ],
+    "requests": [],
+    "messageCount": 1,
+    "userMessages": [
+      {
+        "id": "msg_2e24bf33e217",
+        "content": "请生成隆基绿能2025年信用评价报告，需包含财务分析与风险分析，并给出授信建议。",
+        "createdAt": "2026-12-08T09:52:30.092Z"
+      }
+    ],
+    "assistantTail": [],
+    "deliveryMessages": [],
+    "completion": {
+      "blockers": [],
+      "deliverableId": null,
+      "deliveryFlow": "module",
+      "deliveryFlowSource": "frozen_build",
+      "state": "IN_PROGRESS"
+    },
+    "artifacts": []
+  },
+  "finalState": {
+    "id": "task_36c6039ec358",
+    "title": "E2E停止继续验证 09:52",
+    "status": "STOPPED",
+    "updatedAt": "2026-12-08T09:53:16.117Z",
+    "scenario": {
+      "id": "bank-credit-research",
+      "version": "rev-3a7384547bd1e1eb"
+    },
+    "plan": [
+      {
+        "nodeId": "subject",
+        "title": "客户概要、股权治理与评价摘要",
+        "assignee": "company-analyst",
+        "status": "PENDING"
+      },
+      {
+        "nodeId": "industry",
+        "title": "光伏行业风险与竞争地位",
+        "assignee": "industry-analyst",
+        "status": "PENDING"
+      },
+      {
+        "nodeId": "operations",
+        "title": "企业经营与供应链稳定性",
+        "assignee": "operations-analyst",
+        "status": "PENDING"
+      },
+      {
+        "nodeId": "financial",
+        "title": "财务健康度（偿债/盈利/现金流）",
+        "assignee": "financial-analyst",
+        "status": "PENDING"
+      },
+      {
+        "nodeId": "risk",
+        "title": "信用行为、合规准入与风险评价",
+        "assignee": "risk-analyst",
+        "status": "PENDING"
+      },
+      {
+        "nodeId": "sensitivity",
+        "title": "敏感性分析与机会情景",
+        "assignee": "financial-analyst",
+        "status": "PENDING"
+      },
+      {
+        "nodeId": "recommendation",
+        "title": "授信方案与管理建议（含五维评分汇总）",
+        "assignee": "credit-generalist",
+        "status": "PENDING"
+      }
+    ],
+    "executions": [
+      {
+        "id": "exec_77ca7064bb59",
+        "role": "main",
+        "stage": "SUPERSEDED",
+        "status": "STOPPED"
+      },
+      {
+        "id": "exec_03cff71be0a3",
+        "role": "main",
+        "stage": "MAIN_IDLE",
+        "status": "STOPPED"
+      }
+    ],
+    "requests": [],
+    "messageCount": 5,
+    "userMessages": [
+      {
+        "id": "msg_2e24bf33e217",
+        "content": "请生成隆基绿能2025年信用评价报告，需包含财务分析与风险分析，并给出授信建议。",
+        "createdAt": "2026-12-08T09:52:30.092Z"
+      }
+    ],
+    "assistantTail": [
+      {
+        "id": "msg_3831ad046172",
+        "role": "main",
+        "content": ""
+      },
+      {
+        "id": "msg_1823fc2f64f4",
+        "role": "main",
+        "content": ""
+      },
+      {
+        "id": "msg_f5ca77a187af",
+        "role": "main",
+        "content": "Plan frozen (v1, 7 nodes). Now delegating the 5 independent nodes in parallel."
+      }
+    ],
+    "deliveryMessages": [],
+    "completion": {
+      "blockers": [
+        {
+          "code": "MODULE_INCOMPLETE",
+          "detail": "PENDING",
+          "nodeId": "financial",
+          "title": "财务健康度（偿债/盈利/现金流）"
+        },
+        {
+          "code": "MODULE_INCOMPLETE",
+          "detail": "PENDING",
+          "nodeId": "industry",
+          "title": "光伏行业风险与竞争地位"
+        },
+        {
+          "code": "MODULE_INCOMPLETE",
+          "detail": "PENDING",
+          "nodeId": "operations",
+          "title": "企业经营与供应链稳定性"
+        },
+        {
+          "code": "MODULE_INCOMPLETE",
+          "detail": "PENDING",
+          "nodeId": "recommendation",
+          "title": "授信方案与管理建议（含五维评分汇总）"
+        },
+        {
+          "code": "MODULE_INCOMPLETE",
+          "detail": "PENDING",
+          "nodeId": "risk",
+          "title": "信用行为、合规准入与风险评价"
+        },
+        {
+          "code": "MODULE_INCOMPLETE",
+          "detail": "PENDING",
+          "nodeId": "sensitivity",
+          "title": "敏感性分析与机会情景"
+        },
+        {
+          "code": "MODULE_INCOMPLETE",
+          "detail": "PENDING",
+          "nodeId": "subject",
+          "title": "客户概要、股权治理与评价摘要"
+        }
+      ],
+      "deliverableId": null,
+      "deliveryFlow": "module",
+      "deliveryFlowSource": "frozen_build",
+      "state": "STOPPED"
+    },
+    "artifacts": []
+  },
+  "passed": true,
+  "finishedAt": "2026-12-08T09:53:16.283Z"
+}

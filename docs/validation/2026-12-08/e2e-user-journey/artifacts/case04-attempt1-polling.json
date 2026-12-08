@@ -1,0 +1,845 @@
+{
+  "base": "http://127.0.0.1:8931",
+  "title": "E2E验证 2026-12-08T09:13 隆基绿能核心业务问答",
+  "question": "隆基绿能的核心业务是什么？请用 3 句话概括。",
+  "followup": "它面临的主要风险有哪些？再简要列 3 条。",
+  "startedAt": "2026-12-08T09:13:26.191Z",
+  "steps": [
+    {
+      "at": "2026-12-08T09:13:27.694Z",
+      "name": "login",
+      "detail": {
+        "user": "e2e_qa_1208",
+        "url": "http://127.0.0.1:8931/"
+      }
+    },
+    {
+      "at": "2026-12-08T09:13:28.062Z",
+      "name": "task-created",
+      "detail": {
+        "taskId": "task_8dc379653a38",
+        "dialogConfig": "当前业务场景 · rev-3a7384547bd1e1eb\n新任务使用当前生效版本；创建后版本固定，后续更新不会改写此任务。"
+      }
+    },
+    {
+      "at": "2026-12-08T09:13:28.273Z",
+      "name": "material-uploaded",
+      "detail": {
+        "pdfPath": "/Users/yuanjubian/program/agent-fabric/隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+        "bytes": 1386398
+      }
+    },
+    {
+      "at": "2026-12-08T09:13:29.721Z",
+      "name": "question-sent",
+      "detail": {
+        "question": "隆基绿能的核心业务是什么？请用 3 句话概括。"
+      }
+    },
+    {
+      "at": "2026-12-08T09:13:30.086Z",
+      "name": "status",
+      "detail": {
+        "at": "2026-12-08T09:13:30.086Z",
+        "status": "ACTIVE",
+        "executions": [
+          "main:MAIN_BUSY/ACTIVE"
+        ],
+        "plan": [],
+        "messages": 1,
+        "requests": 0
+      }
+    },
+    {
+      "at": "2026-12-08T09:15:23.656Z",
+      "name": "status",
+      "detail": {
+        "at": "2026-12-08T09:15:23.656Z",
+        "status": "DELIVERED",
+        "executions": [
+          "main:MAIN_BUSY/ACTIVE",
+          "company-analyst:COMPLETED/ACCEPTED"
+        ],
+        "plan": [
+          "隆基绿能核心业务事实取证与概括:DONE"
+        ],
+        "messages": 19,
+        "requests": 0
+      }
+    },
+    {
+      "at": "2026-12-08T09:15:23.848Z",
+      "name": "first-turn-finished",
+      "detail": {
+        "status": "DELIVERED",
+        "elapsedMs": 113653
+      }
+    },
+    {
+      "at": "2026-12-08T09:15:27.500Z",
+      "name": "followup-sent",
+      "detail": {
+        "followup": "它面临的主要风险有哪些？再简要列 3 条。"
+      }
+    },
+    {
+      "at": "2026-12-08T09:15:27.648Z",
+      "name": "second-turn-finished",
+      "detail": {
+        "status": "DELIVERED",
+        "elapsedMs": 148
+      }
+    },
+    {
+      "at": "2026-12-08T09:16:58.966Z",
+      "name": "stability-check",
+      "detail": {
+        "stable": false,
+        "windowSeconds": 90
+      }
+    }
+  ],
+  "taskId": "task_8dc379653a38",
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "newTaskConfig": "当前业务场景 · rev-3a7384547bd1e1eb\n新任务使用当前生效版本；创建后版本固定，后续更新不会改写此任务。",
+  "initial": {
+    "id": "task_8dc379653a38",
+    "title": "E2E验证 2026-12-08T09:13 隆基绿能核心业务问答",
+    "status": "CREATED",
+    "updatedAt": "2026-12-08T09:13:27.899Z",
+    "scenario": {
+      "id": "bank-credit-research",
+      "version": "rev-3a7384547bd1e1eb"
+    },
+    "plan": [],
+    "executions": [
+      {
+        "id": "exec_557a124f0882",
+        "role": "main",
+        "stage": "MAIN_IDLE",
+        "status": "CREATED"
+      }
+    ],
+    "requests": [],
+    "messageCount": 0,
+    "userMessages": [],
+    "assistantTail": [],
+    "deliveryMessages": [],
+    "completion": {
+      "blockers": [],
+      "deliverableId": null,
+      "deliveryFlow": "module",
+      "deliveryFlowSource": "frozen_build",
+      "state": "IN_PROGRESS"
+    },
+    "artifacts": []
+  },
+  "materials": [
+    {
+      "id": "art_0df470f2b71a",
+      "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+      "versions": 1
+    }
+  ],
+  "firstPlanShot": true,
+  "timeline": [
+    {
+      "at": "2026-12-08T09:13:30.086Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_BUSY/ACTIVE"
+      ],
+      "plan": [],
+      "messages": 1,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:13:36.143Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_BUSY/ACTIVE"
+      ],
+      "plan": [],
+      "messages": 3,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:13:41.288Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_BUSY/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 4,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:13:46.403Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 8,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:13:51.509Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 9,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:13:56.603Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 10,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:14:01.703Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 10,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:14:06.821Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 10,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:14:11.924Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 10,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:14:17.045Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 10,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:14:22.173Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 10,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:14:27.283Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 11,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:14:32.400Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 11,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:14:37.518Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 11,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:14:42.619Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 12,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:14:47.740Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 12,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:14:52.858Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 12,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:14:57.953Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 12,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:15:03.073Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 13,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:15:08.193Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_IDLE/ACTIVE",
+        "company-analyst:RUNNING/ACTIVE"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 13,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:15:13.349Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_BUSY/ACTIVE",
+        "company-analyst:AWAITING_REVIEW/SUBMITTED"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 14,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:15:18.503Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_BUSY/ACTIVE",
+        "company-analyst:AWAITING_REVIEW/SUBMITTED"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:RUNNING"
+      ],
+      "messages": 18,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:15:23.656Z",
+      "status": "DELIVERED",
+      "executions": [
+        "main:MAIN_BUSY/ACTIVE",
+        "company-analyst:COMPLETED/ACCEPTED"
+      ],
+      "plan": [
+        "隆基绿能核心业务事实取证与概括:DONE"
+      ],
+      "messages": 19,
+      "requests": 0
+    }
+  ],
+  "final1": {
+    "id": "task_8dc379653a38",
+    "title": "E2E验证 2026-12-08T09:13 隆基绿能核心业务问答",
+    "status": "DELIVERED",
+    "updatedAt": "2026-12-08T09:15:23.377Z",
+    "scenario": {
+      "id": "bank-credit-research",
+      "version": "rev-3a7384547bd1e1eb"
+    },
+    "plan": [
+      {
+        "nodeId": "core_business",
+        "title": "隆基绿能核心业务事实取证与概括",
+        "assignee": "company-analyst",
+        "status": "DONE"
+      }
+    ],
+    "executions": [
+      {
+        "id": "exec_557a124f0882",
+        "role": "main",
+        "stage": "MAIN_BUSY",
+        "status": "ACTIVE"
+      },
+      {
+        "id": "exec_eaa324581d33",
+        "role": "company-analyst",
+        "stage": "COMPLETED",
+        "status": "ACCEPTED"
+      }
+    ],
+    "requests": [],
+    "messageCount": 19,
+    "userMessages": [
+      {
+        "id": "msg_5cf47a330878",
+        "content": "隆基绿能的核心业务是什么？请用 3 句话概括。",
+        "createdAt": "2026-12-08T09:13:29.722Z"
+      }
+    ],
+    "assistantTail": [
+      {
+        "id": "msg_991bf92acbfd",
+        "role": "main",
+        "content": ""
+      },
+      {
+        "id": "msg_3268d9bab101",
+        "role": "main",
+        "content": ""
+      },
+      {
+        "id": "msg_f7b6781f1b14",
+        "role": "main",
+        "content": "【验收记录】company-analyst 的结果 `res_cc37e4d472e1` 已通过（ACCEPTED）。"
+      }
+    ],
+    "deliveryMessages": [],
+    "completion": {
+      "artifactVersionId": null,
+      "blockers": [
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "subject",
+          "sectionKey": "subject"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "industry",
+          "sectionKey": "industry"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "operations",
+          "sectionKey": "operations"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "financial",
+          "sectionKey": "financial"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "risk",
+          "sectionKey": "risk"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "sensitivity",
+          "sectionKey": "sensitivity"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "recommendation",
+          "sectionKey": "recommendation"
+        }
+      ],
+      "deliverableId": "dlv_5655a816007c",
+      "deliveryFlow": "module",
+      "deliveryFlowSource": "frozen_build",
+      "form": "answer",
+      "state": "DELIVERED",
+      "taskStatus": "DELIVERED",
+      "title": "隆基绿能核心业务概括"
+    },
+    "artifacts": [
+      {
+        "id": "art_0df470f2b71a",
+        "kind": "material",
+        "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+        "versions": 1
+      }
+    ]
+  },
+  "elapsedFirstMs": 113653,
+  "graphNodeCount": 1,
+  "deliveryText": "已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nE2E验证 2026-12-08T09:13 隆基绿能核心业务问答\n已交付\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n交付与依据\n\n汇总整个任务的交付成果；每份成果分别保留修订版本与采用的依据。\n\n全部材料\n审计记录\n本任务全部成果\n1 份成果 · 1 次交付\n隆基绿能核心业务概括\n答复 · 1 个版本\n2026/12/8 17:15:23\n所选成果\n交付版本\n第 1 版 · 最新 · 2026/12/8 17:15:23\n隆基绿能核心业务概括\n答复 · 第 1 版\n2026/12/8 17:15:23\n已交付\n提出修改\n\n隆基绿能科技股份有限公司（股票代码 601012.SH，行业分类为光伏制造与发电）的核心业务是单晶硅片、电池组件和光伏电站开发，覆盖「硅片—电池组件—电站开发运营」的光伏主链条。电池组件是收入最核心的板块，2025 年占营业收入 85.18%，单晶硅片占 9.30%，光伏电站开发与运营占 3.05%，其他占 2.48%（2023、2024 年同口径数据可比，硅片占比由 18.94% 逐年降至 9.30%）。2025 年核心板块盈利承压，电池组件毛利率 0.19%、单晶硅片 -5.30%，材料还显示组件板块产量产能规模优势弱化；组件出货量、海外收入占比与一体化自供比例材料未披露，相关规模与海外依赖判断待补充证据。\n\n1 项交付内容\n1 项有 Agent 验收记录 · 用户确认另行记录\n\n本版保留了适用限制与待补材料，验收通过不代表所有事实已核实。下方各章标明具体事项，可展开核对后决定是否使用。\n\n本版任务要求与业务场景\n关键结论与依据\n\n按交付内容核对。展开后查看具体要求、结论原文、适用规则和材料依据。\n\n01\n仅回答“隆基绿能核心业务是什么”，以已上传信用评价分析报告 PDF 为唯一材料来源；不涉及财务复算、行业评分、授信建议。输出 3 句话概括 + 原文定位。\n产出：公司分析 Agent\n材料一、客户概要载明：企业名称为隆基绿能科技股份有限公司（股票代码 601012.SH），行业分类为光伏制造与发电（D4416），核心业务为单晶硅片、电池组件、光伏电站开发，构成硅片—电池组件—电站开发运营的光伏主链条布局。\n5 项适用限制，展开查看\nAgent 已验收\n查看依据 ＋",
+  "auditText": "已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nE2E验证 2026-12-08T09:13 隆基绿能核心业务问答\n已交付\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n审计\n\n汇总整个任务的决定、验收、变更及处置；可按时间、操作人或成果生成时点追溯。\n\n导出完整任务审计包\n审计范围\nE2E验证 2026-12-08T09:13 隆基绿能核心业务问答\n当前记录 · 截至 2026/12/8 17:15:25\n交付版本\n当前任务 · 全部已记录时间\n隆基绿能核心业务概括 · 第 1 版 · 2026/12/8 17:15:23\n1\n任务成果总数\n包含 1 次交付，修订版分别留存\n未记录\n最近交付的确认状态\n不影响查看成果与验收意见\n1\n最近交付中有使用条件的章节\n按章节查看结论的适用范围\n6 条\n关键操作记录\n包括成果提交、验收和用户答复等\n使用报告时要注意什么（1 个章节）\n\n按章节查看哪些结论有条件、哪些数据仅供参考。这里的说明无需逐条确认。\n\n查看章节\n决定与处置记录\n\n默认显示关键业务操作。可按时间、操作人及事项查找；展开可查看处理理由、影响和后续进展。\n\n记录类型\n关键操作\n成果验收\n答复与授权\n要求与计划变更\n报告与交付\n权限记录\n中断与处置\n全部记录\n操作人\n所有操作人\n端到端验证员\n主 Agent\n公司分析 Agent\n任务系统\n开始时间\n结束时间\n关键词\n2026/12/8 17:15:23\n生成交付成果\n隆基绿能核心业务概括 · 主 Agent\n本次成果已经组装生成，可前往交付与依据核对本版内容。\n已记录\n查看详情\n2026/12/8 17:15:21\n验收成果\n仅回答“隆基绿能核心业务是什么”，以已上传信用评价分析报告 PDF 为唯一材料来源；不涉及财务复算、行业评分、授信建议。输出 3 句话概括 + 原文定位。 · 主 Agent\n对本次提交作出验收决定；展开核对具体检查范围与意见。\n验收已记录\n查看详情\n2026/12/8 17:15:11\n提交成果待验收\n仅回答“隆基绿能核心业务是什么”，以已上传信用评价分析报告 PDF 为唯一材料来源；不涉及财务复算、行业评分、授信建议。输出 3 句话概括 + 原文定位。 · 公司分析 Agent\n成果已提交，验收结论以之后的验收记录为准。\n已记录\n查看详情\n2026/12/8 17:13:36\n更新工作计划\n主 Agent\n更新了任务工作计划；展开查看当次计划安排。\n已记录\n查看详情\n2026/12/8 17:13:27\n授予任务权限\n任务系统\n端到端验证员：查看、操作任务、答复、审批、停止任务、审计、导出\n已记录\n查看详情\n2026/12/8 17:13:27\n创建任务\nE2E验证 2026-12-08T09:13 隆基绿能核心业务问答 · 端到端验证员\n用户将在对话中说明任务需求。\n已记录\n查看详情",
+  "timeline2": [
+    {
+      "at": "2026-12-08T09:15:27.648Z",
+      "status": "DELIVERED",
+      "messages": 21,
+      "pending": 0
+    }
+  ],
+  "elapsedSecondMs": 148,
+  "final2": {
+    "id": "task_8dc379653a38",
+    "title": "E2E验证 2026-12-08T09:13 隆基绿能核心业务问答",
+    "status": "DELIVERED",
+    "updatedAt": "2026-12-08T09:15:24.821Z",
+    "scenario": {
+      "id": "bank-credit-research",
+      "version": "rev-3a7384547bd1e1eb"
+    },
+    "plan": [
+      {
+        "nodeId": "core_business",
+        "title": "隆基绿能核心业务事实取证与概括",
+        "assignee": "company-analyst",
+        "status": "DONE"
+      }
+    ],
+    "executions": [
+      {
+        "id": "exec_557a124f0882",
+        "role": "main",
+        "stage": "MAIN_BUSY",
+        "status": "ACTIVE"
+      },
+      {
+        "id": "exec_eaa324581d33",
+        "role": "company-analyst",
+        "stage": "COMPLETED",
+        "status": "ACCEPTED"
+      }
+    ],
+    "requests": [],
+    "messageCount": 21,
+    "userMessages": [
+      {
+        "id": "msg_5cf47a330878",
+        "content": "隆基绿能的核心业务是什么？请用 3 句话概括。",
+        "createdAt": "2026-12-08T09:13:29.722Z"
+      },
+      {
+        "id": "msg_0f6219cd37b2",
+        "content": "它面临的主要风险有哪些？再简要列 3 条。",
+        "createdAt": "2026-12-08T09:15:27.501Z"
+      }
+    ],
+    "assistantTail": [
+      {
+        "id": "msg_3268d9bab101",
+        "role": "main",
+        "content": ""
+      },
+      {
+        "id": "msg_f7b6781f1b14",
+        "role": "main",
+        "content": "【验收记录】company-analyst 的结果 `res_cc37e4d472e1` 已通过（ACCEPTED）。"
+      },
+      {
+        "id": "msg_d08abfaf739a",
+        "role": "main",
+        "content": "隆基绿能科技股份有限公司（股票代码 601012.SH，行业分类为光伏制造与发电）的核心业务为单晶硅片、电池组件和光伏电站开发，覆盖“硅片—电池组件—电站开发运营”的光伏主链条。电池组件是收入最核心的板块，2025 年占营业收入 85.18%，单晶硅片占 9.30%，光伏电站开发与运营占 3.05%，其他占 2.48%（2023、2024 年数据同口径可比，硅片占比由 18.94% 逐年降至 9.30%）。2025 年核心板块盈利承压，电池组件毛利率 0.19%、单晶硅片 -5.30%，材料还显示组件板块产量产能规模优势弱化；组件出货量、海外收入占比与一体化自供比例材料未披露，相关规模与海外依赖判断待补充证据。"
+      }
+    ],
+    "deliveryMessages": [],
+    "completion": {
+      "blockers": [
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "subject",
+          "sectionKey": "subject"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "industry",
+          "sectionKey": "industry"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "operations",
+          "sectionKey": "operations"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "financial",
+          "sectionKey": "financial"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "risk",
+          "sectionKey": "risk"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "sensitivity",
+          "sectionKey": "sensitivity"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "recommendation",
+          "sectionKey": "recommendation"
+        }
+      ],
+      "deliverableId": null,
+      "deliveryFlow": "module",
+      "deliveryFlowSource": "frozen_build",
+      "state": "IN_PROGRESS"
+    },
+    "artifacts": [
+      {
+        "id": "art_0df470f2b71a",
+        "kind": "material",
+        "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+        "versions": 1
+      }
+    ]
+  },
+  "stableAfterDelivery": false,
+  "passed": false,
+  "failure": {
+    "message": "page.reload: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for navigation until \"networkidle\"\u001b[22m\n\u001b[2m    - navigated to \"http://127.0.0.1:8931/?task=task_8dc379653a38\"\u001b[22m\n",
+    "stack": "page.reload: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for navigation until \"networkidle\"\u001b[22m\n\u001b[2m    - navigated to \"http://127.0.0.1:8931/?task=task_8dc379653a38\"\u001b[22m\n\n    at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-12-08/e2e-user-journey/scripts/case04_live_qa.mjs:201:14"
+  },
+  "failureState": {
+    "id": "task_8dc379653a38",
+    "title": "E2E验证 2026-12-08T09:13 隆基绿能核心业务问答",
+    "status": "ACTIVE",
+    "updatedAt": "2026-12-08T09:17:28.073Z",
+    "scenario": {
+      "id": "bank-credit-research",
+      "version": "rev-3a7384547bd1e1eb"
+    },
+    "plan": [
+      {
+        "nodeId": "core_business",
+        "title": "隆基绿能核心业务事实取证与概括",
+        "assignee": "company-analyst",
+        "status": "DONE"
+      },
+      {
+        "nodeId": "risks",
+        "title": "隆基绿能主要风险（3 条）提炼",
+        "assignee": "risk-analyst",
+        "status": "RUNNING"
+      }
+    ],
+    "executions": [
+      {
+        "id": "exec_557a124f0882",
+        "role": "main",
+        "stage": "MAIN_IDLE",
+        "status": "ACTIVE"
+      },
+      {
+        "id": "exec_eaa324581d33",
+        "role": "company-analyst",
+        "stage": "COMPLETED",
+        "status": "ACCEPTED"
+      },
+      {
+        "id": "exec_56f1ba938870",
+        "role": "risk-analyst",
+        "stage": "RUNNING",
+        "status": "ACTIVE"
+      }
+    ],
+    "requests": [],
+    "messageCount": 43,
+    "userMessages": [
+      {
+        "id": "msg_5cf47a330878",
+        "content": "隆基绿能的核心业务是什么？请用 3 句话概括。",
+        "createdAt": "2026-12-08T09:13:29.722Z"
+      },
+      {
+        "id": "msg_0f6219cd37b2",
+        "content": "它面临的主要风险有哪些？再简要列 3 条。",
+        "createdAt": "2026-12-08T09:15:27.501Z"
+      }
+    ],
+    "assistantTail": [
+      {
+        "id": "msg_c5f5f0fe3881",
+        "role": "risk-analyst",
+        "content": ""
+      },
+      {
+        "id": "msg_b9f6c10cb54c",
+        "role": "risk-analyst",
+        "content": ""
+      },
+      {
+        "id": "msg_e090f02686a9",
+        "role": "risk-analyst",
+        "content": ""
+      }
+    ],
+    "deliveryMessages": [],
+    "completion": {
+      "blockers": [
+        {
+          "code": "MODULE_INCOMPLETE",
+          "detail": "RUNNING",
+          "nodeId": "risks",
+          "title": "隆基绿能主要风险（3 条）提炼"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "subject",
+          "sectionKey": "subject"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "industry",
+          "sectionKey": "industry"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "operations",
+          "sectionKey": "operations"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "financial",
+          "sectionKey": "financial"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "risk",
+          "sectionKey": "risk"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "sensitivity",
+          "sectionKey": "sensitivity"
+        },
+        {
+          "code": "MODULE_NOT_PLANNED",
+          "detail": "构建必需模块尚未规划节点",
+          "moduleId": "recommendation",
+          "sectionKey": "recommendation"
+        }
+      ],
+      "deliverableId": null,
+      "deliveryFlow": "module",
+      "deliveryFlowSource": "frozen_build",
+      "state": "IN_PROGRESS"
+    },
+    "artifacts": [
+      {
+        "id": "art_0df470f2b71a",
+        "kind": "material",
+        "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+        "versions": 1
+      }
+    ]
+  },
+  "finishedAt": "2026-12-08T09:17:29.260Z"
+}

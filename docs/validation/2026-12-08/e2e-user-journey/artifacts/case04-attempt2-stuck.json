@@ -1,0 +1,299 @@
+{
+  "base": "http://127.0.0.1:8931",
+  "title": "E2E验证 2026-12-08T09:19 隆基绿能核心业务问答",
+  "question": "隆基绿能的核心业务是什么？请用 3 句话概括。",
+  "followup": "它面临的主要风险有哪些？再简要列 3 条。",
+  "startedAt": "2026-12-08T09:19:59.966Z",
+  "steps": [
+    {
+      "at": "2026-12-08T09:20:01.480Z",
+      "name": "login",
+      "detail": {
+        "user": "e2e_qa_1208",
+        "url": "http://127.0.0.1:8931/"
+      }
+    },
+    {
+      "at": "2026-12-08T09:20:01.832Z",
+      "name": "task-created",
+      "detail": {
+        "taskId": "task_2073a14bffdc",
+        "dialogConfig": "当前业务场景 · rev-3a7384547bd1e1eb\n新任务使用当前生效版本；创建后版本固定，后续更新不会改写此任务。"
+      }
+    },
+    {
+      "at": "2026-12-08T09:20:02.052Z",
+      "name": "material-uploaded",
+      "detail": {
+        "pdfPath": "/Users/yuanjubian/program/agent-fabric/隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+        "bytes": 1386398
+      }
+    },
+    {
+      "at": "2026-12-08T09:20:03.497Z",
+      "name": "question-sent",
+      "detail": {
+        "question": "隆基绿能的核心业务是什么？请用 3 句话概括。"
+      }
+    },
+    {
+      "at": "2026-12-08T09:20:03.862Z",
+      "name": "status",
+      "detail": {
+        "at": "2026-12-08T09:20:03.861Z",
+        "status": "ACTIVE",
+        "executions": [
+          "main:MAIN_BUSY/ACTIVE"
+        ],
+        "plan": [],
+        "messages": 1,
+        "requests": 0
+      }
+    },
+    {
+      "at": "2026-12-08T09:45:07.041Z",
+      "name": "first-turn-finished",
+      "detail": {
+        "status": "ACTIVE",
+        "elapsedMs": 1503163
+      }
+    }
+  ],
+  "taskId": "task_2073a14bffdc",
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "console: Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED"
+  ],
+  "newTaskConfig": "当前业务场景 · rev-3a7384547bd1e1eb\n新任务使用当前生效版本；创建后版本固定，后续更新不会改写此任务。",
+  "initial": {
+    "id": "task_2073a14bffdc",
+    "title": "E2E验证 2026-12-08T09:19 隆基绿能核心业务问答",
+    "status": "CREATED",
+    "updatedAt": "2026-12-08T09:20:01.662Z",
+    "scenario": {
+      "id": "bank-credit-research",
+      "version": "rev-3a7384547bd1e1eb"
+    },
+    "plan": [],
+    "executions": [
+      {
+        "id": "exec_0f91203524a5",
+        "role": "main",
+        "stage": "MAIN_IDLE",
+        "status": "CREATED"
+      }
+    ],
+    "requests": [],
+    "messageCount": 0,
+    "userMessages": [],
+    "assistantTail": [],
+    "deliveryMessages": [],
+    "completion": {
+      "blockers": [],
+      "deliverableId": null,
+      "deliveryFlow": "module",
+      "deliveryFlowSource": "frozen_build",
+      "state": "IN_PROGRESS"
+    },
+    "artifacts": []
+  },
+  "materials": [
+    {
+      "id": "art_7f2e5355921f",
+      "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+      "versions": 1
+    }
+  ],
+  "firstPlanShot": true,
+  "timeline": [
+    {
+      "at": "2026-12-08T09:20:03.861Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_BUSY/ACTIVE"
+      ],
+      "plan": [],
+      "messages": 1,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:20:09.912Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_BUSY/ACTIVE"
+      ],
+      "plan": [],
+      "messages": 4,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:30:05.191Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_BUSY/ACTIVE"
+      ],
+      "plan": [],
+      "messages": 4,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:30:10.303Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_BUSY/ACTIVE"
+      ],
+      "plan": [],
+      "messages": 4,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:38:15.451Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_BUSY/ACTIVE"
+      ],
+      "plan": [],
+      "messages": 4,
+      "requests": 0
+    },
+    {
+      "at": "2026-12-08T09:38:20.561Z",
+      "status": "ACTIVE",
+      "executions": [
+        "main:MAIN_BUSY/ACTIVE"
+      ],
+      "plan": [],
+      "messages": 4,
+      "requests": 0
+    }
+  ],
+  "final1": {
+    "id": "task_2073a14bffdc",
+    "title": "E2E验证 2026-12-08T09:19 隆基绿能核心业务问答",
+    "status": "ACTIVE",
+    "updatedAt": "2026-12-08T09:20:07.277Z",
+    "scenario": {
+      "id": "bank-credit-research",
+      "version": "rev-3a7384547bd1e1eb"
+    },
+    "plan": [],
+    "executions": [
+      {
+        "id": "exec_0f91203524a5",
+        "role": "main",
+        "stage": "MAIN_BUSY",
+        "status": "ACTIVE"
+      }
+    ],
+    "requests": [],
+    "messageCount": 4,
+    "userMessages": [
+      {
+        "id": "msg_c00a799f4f73",
+        "content": "隆基绿能的核心业务是什么？请用 3 句话概括。",
+        "createdAt": "2026-12-08T09:20:03.497Z"
+      }
+    ],
+    "assistantTail": [
+      {
+        "id": "msg_9ed62497a12b",
+        "role": "main",
+        "content": ""
+      },
+      {
+        "id": "msg_e90af5e2d2bc",
+        "role": "main",
+        "content": ""
+      },
+      {
+        "id": "msg_91dbbfcbadc4",
+        "role": "main",
+        "content": ""
+      }
+    ],
+    "deliveryMessages": [],
+    "completion": {
+      "blockers": [],
+      "deliverableId": null,
+      "deliveryFlow": "module",
+      "deliveryFlowSource": "frozen_build",
+      "state": "IN_PROGRESS"
+    },
+    "artifacts": [
+      {
+        "id": "art_7f2e5355921f",
+        "kind": "material",
+        "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+        "versions": 1
+      }
+    ]
+  },
+  "elapsedFirstMs": 1503163,
+  "passed": false,
+  "failure": {
+    "message": "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.dag-node').first() to be visible\u001b[22m\n",
+    "stack": "locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.dag-node').first() to be visible\u001b[22m\n\n    at /Users/yuanjubian/program/agent-fabric/docs/validation/2026-12-08/e2e-user-journey/scripts/case04_live_qa.mjs:165:43"
+  },
+  "failureState": {
+    "id": "task_2073a14bffdc",
+    "title": "E2E验证 2026-12-08T09:19 隆基绿能核心业务问答",
+    "status": "ACTIVE",
+    "updatedAt": "2026-12-08T09:20:07.277Z",
+    "scenario": {
+      "id": "bank-credit-research",
+      "version": "rev-3a7384547bd1e1eb"
+    },
+    "plan": [],
+    "executions": [
+      {
+        "id": "exec_0f91203524a5",
+        "role": "main",
+        "stage": "MAIN_BUSY",
+        "status": "ACTIVE"
+      }
+    ],
+    "requests": [],
+    "messageCount": 4,
+    "userMessages": [
+      {
+        "id": "msg_c00a799f4f73",
+        "content": "隆基绿能的核心业务是什么？请用 3 句话概括。",
+        "createdAt": "2026-12-08T09:20:03.497Z"
+      }
+    ],
+    "assistantTail": [
+      {
+        "id": "msg_9ed62497a12b",
+        "role": "main",
+        "content": ""
+      },
+      {
+        "id": "msg_e90af5e2d2bc",
+        "role": "main",
+        "content": ""
+      },
+      {
+        "id": "msg_91dbbfcbadc4",
+        "role": "main",
+        "content": ""
+      }
+    ],
+    "deliveryMessages": [],
+    "completion": {
+      "blockers": [],
+      "deliverableId": null,
+      "deliveryFlow": "module",
+      "deliveryFlowSource": "frozen_build",
+      "state": "IN_PROGRESS"
+    },
+    "artifacts": [
+      {
+        "id": "art_7f2e5355921f",
+        "kind": "material",
+        "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+        "versions": 1
+      }
+    ]
+  },
+  "finishedAt": "2026-12-08T09:46:29.006Z"
+}

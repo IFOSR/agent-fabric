@@ -1,0 +1,179 @@
+{
+  "base": "http://127.0.0.1:8931",
+  "startedAt": "2026-12-08T09:54:32.085Z",
+  "checks": [
+    {
+      "at": "2026-12-08T09:54:39.277Z",
+      "name": "材料页列出用户上传的材料",
+      "passed": true,
+      "detail": "已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nE2E材料验证 09:54\n已创建\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n材料\n\n汇总整个任务的原件与补充材料，保留历次版本，核对各份成果实际采用的内容。\n\n查看交付成果\n上传材料\n2\n份任务材料\n0\n份被任务成果采用\n2\n份用户提供\n0\n份 Agent 假设 / 工作文件\n\n尚无交付成果，当前仅展示分析引用情况；引用记录不代表内容已核实。\n\n查找材料\n材料来源\n全部来源\n用户提供\n公开资料\nAgent 假设 / 工作文件\n来源未记录\n采用情况\n全部 · 优先显示交付采用\n任务成果采用\n分析中有引用\n仅历史结论引用\n尚无引用记录\n隆基绿能科技股份有限公司-信用评价分析报告.pdf\n用户提供\nC 级来源\n第 1 版\n1.3 MB\n尚无引用记录\n2026/12/8 17:54:36\n查看详情\ne2e-material.txt\n用户提供\nC 级来源\n第 1 版\n147 B\n尚无引用记录\n2026/12/8 17:54:34\n查看详情\n如何理解 A / B / C 级来源"
+    },
+    {
+      "at": "2026-12-08T09:54:39.386Z",
+      "name": "同一文件重复上传不产生重复材料",
+      "passed": true,
+      "detail": [
+        {
+          "id": "art_fceaef8615a3",
+          "name": "e2e-material.txt",
+          "versions": 1
+        },
+        {
+          "id": "art_137cd3378d89",
+          "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+          "versions": 1
+        }
+      ]
+    },
+    {
+      "at": "2026-12-08T09:54:39.386Z",
+      "name": "PDF 材料保留版本与大小",
+      "passed": true,
+      "detail": {
+        "id": "art_137cd3378d89",
+        "versions": 1
+      }
+    },
+    {
+      "at": "2026-12-08T09:54:40.358Z",
+      "name": "文本材料可在界面预览原文",
+      "passed": true,
+      "detail": "已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nE2E材料验证 09:54\n已创建\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n材料\n\n汇总整个任务的原件与补充材料，保留历次版本，核对各份成果实际采用的内容。\n\n查看交付成果\n上传材料\n2\n份任务材料\n0\n份被任务成果采用\n2\n份用户提供\n0\n份 Agent 假设 / 工作文件\n\n尚无交付成果，当前仅展示分析引用情况；引用记录不代表内容已核实。\n\n查找材料\n材料来源\n全部来源\n用户提供\n公开资料\nAgent 假设 / 工作文件\n来源未记录\n采用情况\n全部 · 优先显示交付采用\n任务成果采用\n分析中有引用\n仅历史结论引用\n尚无引用记录\n隆基绿能科技股份有限公司-信用评价分析报告.pdf\n用户提供\nC 级来源\n第 1 版\n1.3 MB\n尚无引用记录\n2026/12/8 17:\n…(370 chars omitted)"
+    },
+    {
+      "at": "2026-12-08T09:54:40.415Z",
+      "name": "下载原件内容与材料版本摘要一致",
+      "passed": true,
+      "detail": {
+        "bytes": 147,
+        "sha256": "21d04e490a2c4a0d9c9392ca1f7a6be0b1ffe329bb8239d14a732d8d34e91354",
+        "name": "e2e-material.txt",
+        "versionDigest": "21d04e490a2c4a0d9c9392ca1f7a6be0b1ffe329bb8239d14a732d8d34e91354"
+      }
+    },
+    {
+      "at": "2026-12-08T09:54:40.498Z",
+      "name": "空文件上传被拒绝（已知问题见 bugs）",
+      "passed": false,
+      "detail": {
+        "status": 200,
+        "body": "{\"affectedFindings\":0,\"affectedResults\":0,\"digest\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"materialVersionId\":\"artv_5a4c6c937b3e\",\"name\":\"empty.bin\",\"size\":0,\"version\":1}",
+        "recordedAsBug": true
+      }
+    },
+    {
+      "at": "2026-12-08T09:54:40.501Z",
+      "name": "缺少文件的上传被拒绝",
+      "passed": true,
+      "detail": {
+        "status": 400,
+        "body": "{\"code\":\"INVALID_INPUT\",\"details\":null,\"message\":\"multipart file field is required\"}"
+      }
+    }
+  ],
+  "bugs": [
+    {
+      "id": "MAT-01",
+      "severity": "P3",
+      "title": "空文件（0 字节）被接受为任务材料并生成版本",
+      "detail": {
+        "status": 200,
+        "body": {
+          "affectedFindings": 0,
+          "affectedResults": 0,
+          "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "materialVersionId": "artv_5a4c6c937b3e",
+          "name": "empty.bin",
+          "size": 0,
+          "version": 1
+        },
+        "note": "后续读取必然失败，用户不会收到“文件为空”的即时提示。"
+      }
+    }
+  ],
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "console: Failed to load resource: the server responded with a status of 400 (Bad Request)"
+  ],
+  "taskId": "task_ee8c0b600c05",
+  "materialsText": "已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nE2E材料验证 09:54\n已创建\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n材料\n\n汇总整个任务的原件与补充材料，保留历次版本，核对各份成果实际采用的内容。\n\n查看交付成果\n上传材料\n2\n份任务材料\n0\n份被任务成果采用\n2\n份用户提供\n0\n份 Agent 假设 / 工作文件\n\n尚无交付成果，当前仅展示分析引用情况；引用记录不代表内容已核实。\n\n查找材料\n材料来源\n全部来源\n用户提供\n公开资料\nAgent 假设 / 工作文件\n来源未记录\n采用情况\n全部 · 优先显示交付采用\n任务成果采用\n分析中有引用\n仅历史结论引用\n尚无引用记录\n隆基绿能科技股份有限公司-信用评价分析报告.pdf\n用户提供\nC 级来源\n第 1 版\n1.3 MB\n尚无引用记录\n2026/12/8 17:54:36\n查看详情\ne2e-material.txt\n用户提供\nC 级来源\n第 1 版\n147 B\n尚无引用记录\n2026/12/8 17:54:34\n查看详情\n如何理解 A / B / C 级来源",
+  "materialArtifacts": [
+    {
+      "id": "art_fceaef8615a3",
+      "name": "e2e-material.txt",
+      "versions": 1
+    },
+    {
+      "id": "art_137cd3378d89",
+      "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+      "versions": 1
+    }
+  ],
+  "previewText": "已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nE2E材料验证 09:54\n已创建\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n材料\n\n汇总整个任务的原件与补充材料，保留历次版本，核对各份成果实际采用的内容。\n\n查看交付成果\n上传材料\n2\n份任务材料\n0\n份被任务成果采用\n2\n份用户提供\n0\n份 Agent 假设 / 工作文件\n\n尚无交付成果，当前仅展示分析引用情况；引用记录不代表内容已核实。\n\n查找材料\n材料来源\n全部来源\n用户提供\n公开资料\nAgent 假设 / 工作文件\n来源未记录\n采用情况\n全部 · 优先显示交付采用\n任务成果采用\n分析中有引用\n仅历史结论引用\n尚无引用记录\n隆基绿能科技股份有限公司-信用评价分析报告.pdf\n用户提供\nC 级来源\n第 1 版\n1.3 MB\n尚无引用记录\n2026/12/8 17:54:36\n查看详情\ne2e-material.txt\n用户提供\nC 级来源\n第 1 版\n147 B\n尚无引用记录\n2026/12/8 17:54:34\n查看详情\n如何理解 A / B / C 级来源\n材料详情\n关闭\ne2e-material.txt\n用户提供\n提供者：端到端验证员\nC 级来源\n材料版本\n第 1 版 · 最新 · 2026/12/8 17:54:34\n147 B\n下载本版原件\n收起原件\n上传新版本\n\n本版已留存；没有单独的材料读取结果记录，不能据此判断是否已通读。\n\n第 1 版原件\n端到端材料验证\n生成时间：2026-12-08T09:54:32.086Z\n这是用于验证材料上传、预览、下载与摘要一致性的人工材料。\n\n这一版材料的实际用途\n\n没有找到可还原的交付采用记录，可在下方查看分析过程中的引用。\n\n版本留存信息",
+  "download": {
+    "bytes": 147,
+    "sha256": "21d04e490a2c4a0d9c9392ca1f7a6be0b1ffe329bb8239d14a732d8d34e91354",
+    "name": "e2e-material.txt"
+  },
+  "emptyUpload": {
+    "status": 200,
+    "body": "{\"affectedFindings\":0,\"affectedResults\":0,\"digest\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"materialVersionId\":\"artv_5a4c6c937b3e\",\"name\":\"empty.bin\",\"size\":0,\"version\":1}"
+  },
+  "missingFileUpload": {
+    "status": 400,
+    "body": "{\"code\":\"INVALID_INPUT\",\"details\":null,\"message\":\"multipart file field is required\"}"
+  },
+  "finalState": {
+    "id": "task_ee8c0b600c05",
+    "title": "E2E材料验证 09:54",
+    "status": "CREATED",
+    "updatedAt": "2026-12-08T09:54:40.495Z",
+    "scenario": {
+      "id": "bank-credit-research",
+      "version": "rev-3a7384547bd1e1eb"
+    },
+    "plan": [],
+    "executions": [
+      {
+        "id": "exec_1727dbc66040",
+        "role": "main",
+        "stage": "MAIN_IDLE",
+        "status": "CREATED"
+      }
+    ],
+    "requests": [],
+    "messageCount": 0,
+    "userMessages": [],
+    "assistantTail": [],
+    "deliveryMessages": [],
+    "completion": {
+      "blockers": [],
+      "deliverableId": null,
+      "deliveryFlow": "module",
+      "deliveryFlowSource": "frozen_build",
+      "state": "IN_PROGRESS"
+    },
+    "artifacts": [
+      {
+        "id": "art_fceaef8615a3",
+        "kind": "material",
+        "name": "e2e-material.txt",
+        "versions": 1
+      },
+      {
+        "id": "art_137cd3378d89",
+        "kind": "material",
+        "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+        "versions": 1
+      },
+      {
+        "id": "art_8ede24ba9e42",
+        "kind": "material",
+        "name": "empty.bin",
+        "versions": 1
+      }
+    ]
+  },
+  "passed": true,
+  "finishedAt": "2026-12-08T09:54:40.582Z"
+}

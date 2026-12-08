@@ -1,0 +1,128 @@
+{
+  "base": "http://127.0.0.1:8931",
+  "taskId": "task_8dc379653a38",
+  "colleague": "e2e_qa_b_1208",
+  "startedAt": "2026-12-08T09:49:27.822Z",
+  "checks": [
+    {
+      "at": "2026-12-08T09:49:29.449Z",
+      "name": "同事任务列表不包含负责人任务",
+      "passed": true,
+      "detail": {
+        "tasks": []
+      }
+    },
+    {
+      "at": "2026-12-08T09:49:29.453Z",
+      "name": "同事直接读取任务被拒绝",
+      "passed": true,
+      "detail": {
+        "status": 403,
+        "body": "{\"code\":\"FORBIDDEN\",\"details\":null,\"message\":\"no access to this task\"}"
+      }
+    },
+    {
+      "at": "2026-12-08T09:49:31.981Z",
+      "name": "同事用任务链接打开时看到无权限提示",
+      "passed": true,
+      "detail": "AF\nAgent Fabric\n企业研究工作台\n‹\n＋ 新建任务\n任务\n全部 (0)\n还没有任务\n设置\n第二验证员\n退出登录\nno access to this task\n关闭\n任务对话\n重新加载"
+    },
+    {
+      "at": "2026-12-08T09:49:33.014Z",
+      "name": "负责人自己能看到该任务",
+      "passed": true,
+      "detail": {
+        "taskId": "task_8dc379653a38"
+      }
+    },
+    {
+      "at": "2026-12-08T09:49:33.017Z",
+      "name": "负责人可显式授予只读协作者",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "body": "{\"ok\":true,\"permissions\":[\"view\",\"audit\"]}"
+      }
+    },
+    {
+      "at": "2026-12-08T09:49:33.019Z",
+      "name": "本地注册同事可被授权（已知限制见 bugs）",
+      "passed": false,
+      "detail": {
+        "status": 404,
+        "body": "{\"code\":\"NOT_FOUND\",\"details\":null,\"message\":\"unknown user\"}",
+        "recordedAsBug": true
+      }
+    },
+    {
+      "at": "2026-12-08T09:49:33.089Z",
+      "name": "无权限用户仍可建立只读会话",
+      "passed": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-12-08T09:49:33.354Z",
+      "name": "被授权后只读用户可读取任务",
+      "passed": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-12-08T09:49:33.357Z",
+      "name": "被授权只读用户仍不能发送消息",
+      "passed": true,
+      "detail": {
+        "status": 403,
+        "body": "{\"code\":\"FORBIDDEN\",\"details\":null,\"message\":\"no access to this task\"}"
+      }
+    },
+    {
+      "at": "2026-12-08T09:49:35.930Z",
+      "name": "只读用户在界面上不能发送消息",
+      "passed": true,
+      "detail": {
+        "sendDisabled": true,
+        "readOnlyHint": true,
+        "text": "AF\nAgent Fabric\n企业研究工作台\n‹\n＋ 新建任务\n任务\n全部 (1)\nE2E验证 2026-12-08T09:13 隆基绿能核心业务问答\n已交付\n12-08 17:13\n删除\n设置\n赵外部（无授权用户）\n退出登录\nE2E验证 2026-12-08T09:13 隆基绿能核心业务问答\n已交付\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n查看方式\n时间顺序\n按角色查看\n您\n17:13:29\n隆基绿能的核心业务是什么？请用 3 句话概括。\n主 Agent\n17:13:30\n思考过程\n2 段\n公司分析 Agent\n回复\n17:13:39\n\n我先定位已上传的材料。\n\n公司分析 Agent\n17:13:41\n思考过程\n9 段\n主 Agent\n回复\n17:13:41\n\n已委派公司分析角色，正在从报告中取证主营业务构成与产业链位\n…(3522 chars omitted)"
+      }
+    }
+  ],
+  "bugs": [
+    {
+      "id": "UI-02",
+      "severity": "P3",
+      "title": "无任务权限时界面直接显示英文服务端错误 no access to this task",
+      "detail": {
+        "visibleText": "AF\nAgent Fabric\n企业研究工作台\n‹\n＋ 新建任务\n任务\n全部 (0)\n还没有任务\n设置\n第二验证员\n退出登录\nno access to this task\n关闭\n任务对话\n重新加载",
+        "expected": "中文业务提示，如“你没有此任务的访问权限”"
+      }
+    },
+    {
+      "id": "ACCESS-01",
+      "severity": "P2",
+      "title": "任务协作授权只能授予配置用户，无法授予本地注册同事",
+      "detail": {
+        "colleague": "e2e_qa_b_1208",
+        "status": 404,
+        "body": {
+          "code": "NOT_FOUND",
+          "details": null,
+          "message": "unknown user"
+        },
+        "note": "UI 文案提到“有任务操作权限的协作者也可确认”，但本地注册账户无法被授权。"
+      }
+    }
+  ],
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "deniedText": "AF\nAgent Fabric\n企业研究工作台\n‹\n＋ 新建任务\n任务\n全部 (0)\n还没有任务\n设置\n第二验证员\n退出登录\nno access to this task\n关闭\n任务对话\n重新加载",
+  "readOnlyText": "AF\nAgent Fabric\n企业研究工作台\n‹\n＋ 新建任务\n任务\n全部 (1)\nE2E验证 2026-12-08T09:13 隆基绿能核心业务问答\n已交付\n12-08 17:13\n删除\n设置\n赵外部（无授权用户）\n退出登录\nE2E验证 2026-12-08T09:13 隆基绿能核心业务问答\n已交付\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n查看方式\n时间顺序\n按角色查看\n您\n17:13:29\n隆基绿能的核心业务是什么？请用 3 句话概括。\n主 Agent\n17:13:30\n思考过程\n2 段\n公司分析 Agent\n回复\n17:13:39\n\n我先定位已上传的材料。\n\n公司分析 Agent\n17:13:41\n思考过程\n9 段\n主 Agent\n回复\n17:13:41\n\n已委派公司分析角色，正在从报告中取证主营业务构成与产业链位置。等结果返回后我会验收并给出 3 句话概括。\n\n公司分析 Agent\n回复\n17:15:11\n\n已提交并向主 Agent 汇报。\n\n核心结论（3 句）\n隆基绿能科技股份有限公司（601012.SH，行业分类：光伏制造与发电 D4416）的核心业务由材料明确列为单晶硅片、电池组件、光伏电站开发三块，构成硅片—电池组件—电站开发运营的主链条。\n收入上组件为绝对主板块：2025 年电池组件 85.18%、单晶硅片 9.30%、光伏电站开发与运营 3.05%、其他 2.48%（2024 年 80.32%/9.94%/7.68%/2.05%；2023 年 76.60%/18.94%/2.93%/1.54%），硅片占比由 2023 年 18.94% 降至 2025 年 9.30%。\n经营特征：2025 年电池组件毛利率 0.19%、单晶硅片 -5.30%（2023 年 18.26% 与 1.00%），材料提示组件板块产量/产能规模优势弱化、产能利用率低于头部同业；组件出货量、海外收入占比、一体化自供比例材料未披露。\n原文定位\n核心业务/行业分类：「一、客户概要」（第 1 页）— ev_f5da79b652d5、ev_9d5ead2f4570\n收入占比：「（三）企业经营 1. 主营业务结构及同业对比（收入占比）」（第 4 页）— ev_327a2cf7f4b4\n毛利率与扣分说明：「（三）企业经营 2. …（毛利率）」及「扣分原因/说明」（第 4 页）— ev_b02d04548211\n口径：材料注明「数据来自公开年报分产品口径、主营业务板块合并规则及主营业务标准值」\n提交状态\nresultId res_cc37e4d472e1，status=SUBMITTED；已确认结论 find_60bc3be240d0 / find_db3d0d1e2012 / find_17e7b9e5b70a\nSTD-CORE-BUSINESS 标 met（证据 + 页码/章节定位齐全）\nunresolved 5 项材料缺口（出货量、海外收入占比、一体化程度、其他板块明细、是否经审计）\n系统提示 numericObservation 涉及 \"-1\"/\"-2\"/\"4416\"（系章节编号与行业代码），按规则未自行重交，留待主 Agent 审核判断。\n主 Agent\n17:15:12\n思考过程\n4 段\n主 Agent\n回复\n17:15:21\n\n【验收记录】company-analyst 的结果 res_cc37e4d472e1 已通过（ACCEPTED）。\n\n主 Agent\n回复\n17:15:23\n\n隆\n…(2422 chars omitted)",
+  "passed": true,
+  "finishedAt": "2026-12-08T09:49:36.009Z"
+}

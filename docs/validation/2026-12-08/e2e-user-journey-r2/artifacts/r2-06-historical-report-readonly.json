@@ -1,0 +1,41 @@
+{
+  "base": "http://127.0.0.1:8901",
+  "task": "task_22e8da01b500",
+  "checks": [
+    {
+      "name": "历史任务执行图可打开",
+      "passed": true,
+      "detail": {
+        "nodes": 8
+      }
+    },
+    {
+      "name": "交付页可读",
+      "passed": true,
+      "detail": "光伏行业银行信贷分析报告（全流程验证） | 待复核 | 对话 | 执行图 | 交付与依据 | 审计 | 材料 | 查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb | 交付与依据 |  | 汇总整个任务的交付成果；每份成"
+    },
+    {
+      "name": "报告下载与版本摘要一致",
+      "passed": true,
+      "detail": {
+        "bytes": 34175,
+        "digest": "19c090d19d810deda59a26b8e172695304d5b1417601eb8d873a68aef3ba62ec",
+        "versionDigest": "19c090d19d810deda59a26b8e172695304d5b1417601eb8d873a68aef3ba62ec",
+        "name": "光伏行业银行信贷分析报告.md"
+      }
+    },
+    {
+      "name": "审计页可读",
+      "passed": true,
+      "detail": "光伏行业银行信贷分析报告（全流程验证） | 待复核 | 对话 | 执行图 | 交付与依据 | 审计 | 材料 | 查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb | 审计"
+    }
+  ],
+  "nodes": 8,
+  "report": {
+    "bytes": 34175,
+    "digest": "19c090d19d810deda59a26b8e172695304d5b1417601eb8d873a68aef3ba62ec",
+    "versionDigest": "19c090d19d810deda59a26b8e172695304d5b1417601eb8d873a68aef3ba62ec",
+    "name": "光伏行业银行信贷分析报告.md"
+  },
+  "passed": true
+}

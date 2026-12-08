@@ -1,0 +1,381 @@
+{
+  "base": "http://127.0.0.1:8901",
+  "title": "R2真实问答 11:50",
+  "question": "隆基绿能的核心业务是什么？请用 3 句话概括。",
+  "followup": "它面临的主要风险有哪些？再简要列 3 条。",
+  "startedAt": "2026-12-08T11:50:09.764Z",
+  "checks": [
+    {
+      "at": "2026-12-08T11:50:34.606Z",
+      "name": "离线模拟未断开已建立的 SSE 长连接（环境限制记录）",
+      "passed": true,
+      "detail": {
+        "initial": {
+          "created": 1,
+          "opened": 1,
+          "errors": 0
+        },
+        "after": {
+          "created": 1,
+          "opened": 1,
+          "errors": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-08T11:50:34.607Z",
+      "name": "断网期间界面给出中断提示而非假装正常",
+      "passed": true,
+      "detail": "AF\nAgent Fabric\n企业研究工作台\n‹\n＋ 新建任务\n任务\n全部 (3)\nR2真实问答 11:50\n进行中\n12-08 19:50\n删除\nR2真实问答 11:44\n已交付\n12-08 19:44\n删除\nR2回归任务 11:42\n已交付\n12-08 19:42\n删除\n设置\n端到端验证员\n退出登录\nFailed to fetch\n关闭\n已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nR2真实问答 11:50\n进行中\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n查看方式\n时间顺序\n按角色查看\n您\n19:50:13\n隆基绿能的核心业务是什么？请用 3 句话概括。\n主 Agent\n19:50:13\n正在思考\n5 段\n收起\n上传材料\n停止"
+    },
+    {
+      "at": "2026-12-08T11:50:34.607Z",
+      "name": "断网期间没有把未完成的任务误报为完成",
+      "passed": true,
+      "detail": "AF\nAgent Fabric\n企业研究工作台\n‹\n＋ 新建任务\n任务\n全部 (3)\nR2真实问答 11:50\n进行中\n12-08 19:50\n删除\nR2真实问答 11:44\n已交付\n12-08 19:44\n删除\nR2回归任务 11:42\n已交付\n12-08 19:42\n删除\n设置\n端到端验证员\n退出登录\nFailed to fetch\n关闭\n已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nR2真实问答 11:50\n进行中\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n查看方式\n时间顺序\n按角色查看\n您\n19:50:13\n隆基绿能的核心业务是什么？请用 3 句话概括。\n主 Agent\n19:50:13\n正在思考\n5 段\n收起\n上传材料\n停止"
+    },
+    {
+      "at": "2026-12-08T11:50:53.577Z",
+      "name": "恢复网络后错误提示消失且任务继续完成",
+      "passed": true,
+      "detail": {
+        "status": "DELIVERED",
+        "hasEnglishError": false
+      }
+    },
+    {
+      "at": "2026-12-08T11:50:53.577Z",
+      "name": "轻量问题最终交付",
+      "passed": true,
+      "detail": {
+        "status": "DELIVERED",
+        "durationSeconds": 23
+      }
+    },
+    {
+      "at": "2026-12-08T11:50:53.577Z",
+      "name": "轻量问题在合理时间内交付（相对上一轮 30 分钟）",
+      "passed": true,
+      "detail": {
+        "durationSeconds": 23
+      }
+    },
+    {
+      "at": "2026-12-08T11:50:53.577Z",
+      "name": "交付形式为直接答复而非完整报告",
+      "passed": true,
+      "detail": {
+        "form": "answer",
+        "nodes": []
+      }
+    },
+    {
+      "at": "2026-12-08T11:50:53.577Z",
+      "name": "已交付答复不再列出未规划模块阻塞",
+      "passed": true,
+      "detail": {
+        "status": "DELIVERED",
+        "blockers": []
+      }
+    },
+    {
+      "at": "2026-12-08T11:50:55.206Z",
+      "name": "执行图与计划一致（直接答复时不伪造节点）",
+      "passed": true,
+      "detail": {
+        "graphNodes": 0,
+        "hasPlan": false,
+        "text": "已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nR2真实问答 11:50\n已交付\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n执行图\n\n查看本任务不同对话的执行过程。交付与依据、审计和材料始终汇总整个任务。\n\n查看哪次提问的执行图\n当前执行\n选择提问，查看对应的执行过程\n正在梳理任务，工作计划形成后将在这里展示。"
+      }
+    },
+    {
+      "at": "2026-12-08T11:50:57.302Z",
+      "name": "交付与依据页可见答复与依据",
+      "passed": true,
+      "detail": "已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nR2真实问答 11:50\n已交付\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n交付与依据\n\n汇总整个任务的交付成果；每份成果分别保留修订版本与采用的依据。\n\n全部材料\n审计记录\n本任务全部成果\n1 份成果 · 1 次交付\n隆基绿能核心业务概括\n答复 · 1 个版本\n2026/12/8 19:50:36\n所选成果\n交付版本\n第 1 版 · 最新 · 2026/12/8 19:50:36\n隆基绿能核心业务概括\n答复 · 第 1 版\n2026/12/8 19:50:36\n已交付\n\n答疑类问题，依据所附报告的客户概要与主营业务结构章节取证，表述为定性口径，未做额外财务复算。\n\n提出修改\n\n隆基绿能的核心业务可概括为三句话：\n\n公司以光伏产品制造为主业，核心业务是单晶硅片、电池组件与光伏电站开发运营，深耕光伏行业二十余年，属于行业内长期经营的一体化制造商。\n按分产品口径，电池组件是收入贡献最大的核心板块，近三年占比持续上升、已占到八成以上，业务重心明显向组件端集中。\n单晶硅片作为上游配套板块、收入占比逐年下降，光伏电站开发与运营及其他业务为补充，整体形成“硅片—电池组件—电站”一体化布局。\n\n数据来源：客户提供的《隆基绿能科技股份有限公司-信用评价分析报告》客户概要及主营业务\n…(117 chars omitted)"
+    },
+    {
+      "at": "2026-12-08T11:50:57.307Z",
+      "name": "答复型交付无需二次确认（记录当前行为）",
+      "passed": true,
+      "detail": "答复型交付没有二次确认按钮，交付后任务直接完成"
+    },
+    {
+      "at": "2026-12-08T11:50:58.941Z",
+      "name": "审计页可追溯本次处理",
+      "passed": true,
+      "detail": "已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nR2真实问答 11:50\n已交付\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n审计\n\n汇总整个任务的决定、验收、变更及处置；可按时间、操作人或成果生成时点追溯。\n\n导出完整任务审计包\n审计范围\nR2真实问答 11:50\n当前记录 · 截至 2026/12/8 19:50:57\n交付版本\n当前任务 · 全部已记录时间\n隆基绿能核心业务概括 · 第 1 版 · 2026/12/8 19:50:36\n1\n任务成果总数\n包含 1 次交付，修订版分别留存\n未记录\n最近交付的确认状态\n不影响查看成果与验收意见\n0\n最近交付中有使用条件的章节\n按章节查看结论的适用范围\n3 条\n关键操作记录\n包括成果提交、验收和用户答复等\n决定与处置记录\n\n默认显示关键业务操作。可按时间、操作人及事项查找；展开可查看处理理由、影响和后续进展。\n\n记录类型\n关键操作\n成果验收\n答复与授权\n要求与计划变更\n报告与交付\n权限记录\n中断与处置\n全部记录\n操作人\n所有操作人\n端到端验证员\n主 Agent\n任务系\n…(240 chars omitted)"
+    },
+    {
+      "at": "2026-12-08T11:51:21.639Z",
+      "name": "第二轮追问在合理时间内交付",
+      "passed": true,
+      "detail": {
+        "status": "DELIVERED",
+        "durationSeconds": 6
+      }
+    },
+    {
+      "at": "2026-12-08T11:51:21.639Z",
+      "name": "第二轮答复保留第一条答复",
+      "passed": true,
+      "detail": {
+        "userMessages": 2
+      }
+    },
+    {
+      "at": "2026-12-08T11:51:21.640Z",
+      "name": "第二轮没有重复交付第一轮内容",
+      "passed": true,
+      "detail": {
+        "userMessages": [
+          "隆基绿能的核心业务是什么？请用 3 句话概括。",
+          "它面临的主要风险有哪些？再简要列 3 条。"
+        ]
+      }
+    },
+    {
+      "at": "2026-12-08T11:51:24.473Z",
+      "name": "刷新后仍为已交付且消息数不变",
+      "passed": true,
+      "detail": {
+        "before": {
+          "status": "DELIVERED",
+          "messages": 13
+        },
+        "after": {
+          "status": "DELIVERED",
+          "messages": 13
+        }
+      }
+    },
+    {
+      "at": "2026-12-08T11:52:09.710Z",
+      "name": "静置期间无重复交付",
+      "passed": true,
+      "detail": {
+        "baseline": {
+          "status": "DELIVERED",
+          "messages": 13
+        },
+        "later": {
+          "status": "DELIVERED",
+          "messages": 13
+        }
+      }
+    }
+  ],
+  "bugs": [
+    {
+      "id": "UI-03",
+      "severity": "P3",
+      "title": "网络中断时界面直接显示浏览器英文错误 Failed to fetch",
+      "detail": {
+        "offlineText": "AF\nAgent Fabric\n企业研究工作台\n‹\n＋ 新建任务\n任务\n全部 (3)\nR2真实问答 11:50\n进行中\n12-08 19:50\n删除\nR2真实问答 11:44\n已交付\n12-08 19:44\n删除\nR2回归任务 11:42\n已交付\n12-08 19:42\n删除\n设置\n端到端验证员\n退出登录\nFailed to fetch\n关闭\n已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nR2真实问答 11:50\n进行中\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n查看方式\n时间顺序\n按角色查看\n您\n19:50:13\n隆基绿能的核心业务是什么？请用 3 句话概括。\n主 Agent\n19:50:13\n正在思考\n5 段\n收起\n上传材料\n停止",
+        "expected": "中文提示，如“网络连接中断，正在重试”"
+      }
+    }
+  ],
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "console: Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+  ],
+  "taskId": "task_2bf8f421df97",
+  "sse": {
+    "initial": {
+      "created": 1,
+      "opened": 1,
+      "errors": 0
+    },
+    "after": {
+      "created": 1,
+      "opened": 1,
+      "errors": 0
+    }
+  },
+  "beforeOffline": {
+    "id": "task_2bf8f421df97",
+    "title": "R2真实问答 11:50",
+    "status": "ACTIVE",
+    "updatedAt": "2026-12-08T11:50:21.317Z",
+    "scenario": {
+      "id": "bank-credit-research",
+      "version": "rev-3a7384547bd1e1eb"
+    },
+    "plan": [],
+    "executions": [
+      {
+        "id": "exec_3093733f7bd8",
+        "role": "main",
+        "stage": "MAIN_BUSY",
+        "status": "ACTIVE"
+      }
+    ],
+    "requests": [],
+    "messageCount": 4,
+    "userMessages": [
+      {
+        "id": "msg_731d735829e5",
+        "content": "隆基绿能的核心业务是什么？请用 3 句话概括。",
+        "createdAt": "2026-12-08T11:50:13.297Z"
+      }
+    ],
+    "assistantTail": [
+      {
+        "id": "msg_c23b8ba6691f",
+        "role": "main",
+        "content": ""
+      },
+      {
+        "id": "msg_557dec98719e",
+        "role": "main",
+        "content": ""
+      },
+      {
+        "id": "msg_fc33a5c3fe44",
+        "role": "main",
+        "content": ""
+      }
+    ],
+    "deliveryMessages": [],
+    "completion": {
+      "blockers": [],
+      "deliverableId": null,
+      "deliveryFlow": "module",
+      "deliveryFlowSource": "frozen_build",
+      "state": "IN_PROGRESS"
+    },
+    "artifacts": [
+      {
+        "id": "art_aa19365ded86",
+        "kind": "material",
+        "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+        "versions": 1
+      }
+    ]
+  },
+  "offlineAt": "2026-12-08T11:50:21.593Z",
+  "offlineUi": "AF\nAgent Fabric\n企业研究工作台\n‹\n＋ 新建任务\n任务\n全部 (3)\nR2真实问答 11:50\n进行中\n12-08 19:50\n删除\nR2真实问答 11:44\n已交付\n12-08 19:44\n删除\nR2回归任务 11:42\n已交付\n12-08 19:42\n删除\n设置\n端到端验证员\n退出登录\nFailed to fetch\n关闭\n已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nR2真实问答 11:50\n进行中\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n查看方式\n时间顺序\n按角色查看\n您\n19:50:13\n隆基绿能的核心业务是什么？请用 3 句话概括。\n主 Agent\n19:50:13\n正在思考\n5 段\n收起\n上传材料\n停止",
+  "onlineAt": "2026-12-08T11:50:29.596Z",
+  "afterOfflineUi": "AF\nAgent Fabric\n企业研究工作台\n‹\n＋ 新建任务\n任务\n全部 (3)\nR2真实问答 11:50\n进行中\n12-08 19:50\n删除\nR2真实问答 11:44\n已交付\n12-08 19:44\n删除\nR2回归任务 11:42\n已交付\n12-08 19:42\n删除\n设置\n端到端验证员\n退出登录\n已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nR2真实问答 11:50\n进行中\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n查看方式\n时间顺序\n按角色查看\n您\n19:50:13\n隆基绿能的核心业务是什么？请用 3 句话概括。\n主 Agent\n19:50:13\n思考过程\n6 段\n收起\n上传材料\n停止",
+  "wait_first": {
+    "seconds": 19,
+    "status": "DELIVERED"
+  },
+  "recoveredUi": "AF\nAgent Fabric\n企业研究工作台\n‹\n＋ 新建任务\n任务\n全部 (3)\nR2真实问答 11:50\n已交付\n12-08 19:50\n删除\nR2真实问答 11:44\n已交付\n12-08 19:44\n删除\nR2回归任务 11:42\n已交付\n12-08 19:42\n删除\n设置\n端到端验证员\n退出登录\n已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nR2真实问答 11:50\n已交付\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n查看方式\n时间顺序\n按角色查看\n您\n19:50:13\n隆基绿能的核心业务是什么？请用 3 句话概括。\n主 Agent\n19:50:13\n思考过程\n7 段\n主 Agent\n回复\n19:50:36\n\n隆基绿能的核心业务可概括为三句话：\n\n公司以光伏产品制造为主业，核心业务是单晶硅片、电池组件和光伏电站开发运营；公司深耕光伏行业二十余年，是行业内长期经营的一体化制造商。\n按分产品口径，电池组件是收入贡献最大的核心板块，近三年占比持续上升，已占八成以上，业务重心明显向组件端集中。\n单晶硅片是上游配套板块，收入占比逐年下降；光伏电站开发与运营及其他业务则是补充，整体构成“硅片—电池组件—电站”一体化布局。\n\n数据来源：客户提供的《隆基绿能科技股份有限公司-信用评价分析报告》中的客户概要及主营业务结构章节，采用最新报表年度口径。\n\n收起\n上传材料\n发送",
+  "first": {
+    "status": "DELIVERED",
+    "durationSeconds": 23,
+    "completion": {
+      "artifactVersionId": null,
+      "blockers": [],
+      "deliverableId": "dlv_e3707cb25cef",
+      "deliveryFlow": "module",
+      "deliveryFlowSource": "frozen_build",
+      "form": "answer",
+      "state": "DELIVERED",
+      "taskStatus": "DELIVERED",
+      "title": "隆基绿能核心业务概括"
+    },
+    "plan": []
+  },
+  "graphText": "已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nR2真实问答 11:50\n已交付\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n执行图\n\n查看本任务不同对话的执行过程。交付与依据、审计和材料始终汇总整个任务。\n\n查看哪次提问的执行图\n当前执行\n选择提问，查看对应的执行过程\n正在梳理任务，工作计划形成后将在这里展示。",
+  "graphNodes": 0,
+  "deliveryText": "已上传 1 份材料，可在「材料」Tab 中查看\n关闭\nR2真实问答 11:50\n已交付\n对话\n执行图\n交付与依据\n审计\n材料\n查看任务绑定的业务场景版本 rev-3a7384547bd1e1eb\n交付与依据\n\n汇总整个任务的交付成果；每份成果分别保留修订版本与采用的依据。\n\n全部材料\n审计记录\n本任务全部成果\n1 份成果 · 1 次交付\n隆基绿能核心业务概括\n答复 · 1 个版本\n2026/12/8 19:50:36\n所选成果\n交付版本\n第 1 版 · 最新 · 2026/12/8 19:50:36\n隆基绿能核心业务概括\n答复 · 第 1 版\n2026/12/8 19:50:36\n已交付\n\n答疑类问题，依据所附报告的客户概要与主营业务结构章节取证，表述为定性口径，未做额外财务复算。\n\n提出修改\n\n隆基绿能的核心业务可概括为三句话：\n\n公司以光伏产品制造为主业，核心业务是单晶硅片、电池组件与光伏电站开发运营，深耕光伏行业二十余年，属于行业内长期经营的一体化制造商。\n按分产品口径，电池组件是收入贡献最大的核心板块，近三年占比持续上升、已占到八成以上，业务重心明显向组件端集中。\n单晶硅片作为上游配套板块、收入占比逐年下降，光伏电站开发与运营及其他业务为补充，整体形成“硅片—电池组件—电站”一体化布局。\n\n数据来源：客户提供的《隆基绿能科技股份有限公司-信用评价分析报告》客户概要及主营业务结构章节（最新报表年度口径）。\n\n请结合成果原文核对交付范围\n本版任务要求与业务场景\n关键结论与依据\n\n按交付内容核对。展开后查看具体要求、结论原文、适用规则和材料依据。\n\n本版没有保存章节依据索引，可先阅读成果原文，或查看审计记录。",
+  "confirmation": {
+    "clicked": false,
+    "note": "答复型交付没有二次确认按钮，交付后任务直接完成"
+  },
+  "wait_second": {
+    "seconds": 22,
+    "status": "DELIVERED"
+  },
+  "second": {
+    "status": "DELIVERED",
+    "durationSeconds": 6,
+    "completion": {
+      "artifactVersionId": null,
+      "blockers": [],
+      "deliverableId": "dlv_c5513466375e",
+      "deliveryFlow": "module",
+      "deliveryFlowSource": "frozen_build",
+      "form": "answer",
+      "state": "DELIVERED",
+      "taskStatus": "DELIVERED",
+      "title": "隆基绿能主要风险（三条）"
+    },
+    "plan": []
+  },
+  "afterReload": {
+    "id": "task_2bf8f421df97",
+    "title": "R2真实问答 11:50",
+    "status": "DELIVERED",
+    "updatedAt": "2026-12-08T11:51:06.356Z",
+    "scenario": {
+      "id": "bank-credit-research",
+      "version": "rev-3a7384547bd1e1eb"
+    },
+    "plan": [],
+    "executions": [
+      {
+        "id": "exec_3093733f7bd8",
+        "role": "main",
+        "stage": "MAIN_IDLE",
+        "status": "ACTIVE"
+      }
+    ],
+    "requests": [],
+    "messageCount": 13,
+    "userMessages": [
+      {
+        "id": "msg_731d735829e5",
+        "content": "隆基绿能的核心业务是什么？请用 3 句话概括。",
+        "createdAt": "2026-12-08T11:50:13.297Z"
+      },
+      {
+        "id": "msg_372cb74a9ed4",
+        "content": "它面临的主要风险有哪些？再简要列 3 条。",
+        "createdAt": "2026-12-08T11:50:59.231Z"
+      }
+    ],
+    "assistantTail": [
+      {
+        "id": "msg_4b0c3738c8f7",
+        "role": "main",
+        "content": ""
+      },
+      {
+        "id": "msg_ca3f2d3dbca7",
+        "role": "main",
+        "content": ""
+      },
+      {
+        "id": "msg_6186505e6463",
+        "role": "main",
+        "content": "结合所附报告中的“主要风险点”和授信风控底线，主要风险简要列成三条：\n\n1. **盈利与偿债能力偏弱**：公司主营业务收益对折旧摊销、利息和税费的覆盖能力不足。EBITDA 利润率已下降到重大风险阈值以下，而且最近两个完整年度净利润连续为负。利息保障倍数为负，经营现金流也未持续为正，因此两项硬性底线未达标，成为审批前置条件。\n\n2. **行业价格与库存风险**：光伏行业产能过剩和价格竞争，仍通过毛利率、存货周转和订单质量影响公司。组件板块毛利率被大幅压缩，硅片板块处于亏损区间；如果价格继续下降，将进一步减少公司现金流，并降低存货价值。\n\n3. **国际贸易与海外政策风险**：海外销售与产能布局面临贸易壁垒、关税政策调整、出口结算及海外订单履约的不确定性，可能影响海外收入确认和回款节奏。\n\n提示：以上为基于所附报告口径的风险识别，属研究性意见；最终授信结论仍需业务复核确认。"
+      }
+    ],
+    "deliveryMessages": [],
+    "completion": {
+      "artifactVersionId": null,
+      "blockers": [],
+      "deliverableId": "dlv_c5513466375e",
+      "deliveryFlow": "module",
+      "deliveryFlowSource": "frozen_build",
+      "form": "answer",
+      "state": "DELIVERED",
+      "taskStatus": "DELIVERED",
+      "title": "隆基绿能主要风险（三条）"
+    },
+    "artifacts": [
+      {
+        "id": "art_aa19365ded86",
+        "kind": "material",
+        "name": "隆基绿能科技股份有限公司-信用评价分析报告.pdf",
+        "versions": 1
+      }
+    ]
+  },
+  "passed": true,
+  "finishedAt": "2026-12-08T11:52:09.710Z"
+}

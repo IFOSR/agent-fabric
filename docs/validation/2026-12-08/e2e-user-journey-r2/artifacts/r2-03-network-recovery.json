@@ -1,0 +1,34 @@
+{
+  "base": "http://127.0.0.1:8901",
+  "task": "task_dd730ef770af",
+  "initial": {
+    "created": 1,
+    "opened": 1,
+    "errors": 0,
+    "ready": 1
+  },
+  "offline": {
+    "counters": {
+      "created": 1,
+      "opened": 1,
+      "errors": 0,
+      "ready": 1
+    },
+    "errorText": [],
+    "hasError": false
+  },
+  "online": {
+    "counters": {
+      "created": 1,
+      "opened": 1,
+      "errors": 0,
+      "ready": 1
+    },
+    "errorText": [],
+    "hasError": false
+  },
+  "statusBefore": "DELIVERED",
+  "statusAfter": "DELIVERED",
+  "messagesBefore": 14,
+  "messagesAfter": 14
+}

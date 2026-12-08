@@ -1,0 +1,112 @@
+{
+  "base": "http://127.0.0.1:8931",
+  "startedAt": "2026-12-08T09:11:36.716Z",
+  "checks": [
+    {
+      "at": "2026-12-08T09:11:37.933Z",
+      "name": "未登录访问显示登录页",
+      "passed": true,
+      "detail": "登录工作台"
+    },
+    {
+      "at": "2026-12-08T09:11:38.853Z",
+      "name": "错误密码提示明确且不进入工作台",
+      "passed": true,
+      "detail": "用户名或密码不正确"
+    },
+    {
+      "at": "2026-12-08T09:11:38.945Z",
+      "name": "切换登录/注册后旧错误提示是否清空（已知问题见 bugs）",
+      "passed": false,
+      "detail": {
+        "staleError": "用户名或密码不正确",
+        "recordedAsBug": true
+      }
+    },
+    {
+      "at": "2026-12-08T09:11:38.953Z",
+      "name": "注册表单前端拦截过短密码/用户名",
+      "passed": true,
+      "detail": {
+        "buttonDisabled": true
+      }
+    },
+    {
+      "at": "2026-12-08T09:11:39.373Z",
+      "name": "重复用户名注册被拒绝",
+      "passed": true,
+      "detail": "这个用户名已经被注册"
+    },
+    {
+      "at": "2026-12-08T09:11:55.258Z",
+      "name": "注册后直接进入工作台并显示姓名（重复运行时改为登录）",
+      "passed": true,
+      "detail": {
+        "colleague": "e2e_qa_b_1208",
+        "registeredNow": false
+      }
+    },
+    {
+      "at": "2026-12-08T09:11:55.951Z",
+      "name": "刷新后登录态保持",
+      "passed": true
+    },
+    {
+      "at": "2026-12-08T09:11:56.591Z",
+      "name": "退出登录后刷新仍停留在登录页",
+      "passed": true
+    },
+    {
+      "at": "2026-12-08T09:11:58.092Z",
+      "name": "新同事看不到其他账户的任务",
+      "passed": true,
+      "detail": "AF\nAgent Fabric\n企业研究工作台\n‹\n＋ 新建任务\n任务\n全部 (0)\n还没有任务\n设置\n第二验证员\n退出登录"
+    },
+    {
+      "at": "2026-12-08T09:11:58.106Z",
+      "name": "同事会话任务列表为空",
+      "passed": true,
+      "detail": {
+        "tasks": 0
+      }
+    },
+    {
+      "at": "2026-12-08T09:11:58.111Z",
+      "name": "无权限用户可登录但不具备业务权限",
+      "passed": true,
+      "detail": {
+        "user": {
+          "id": "user_outsider",
+          "name": "赵外部（无授权用户）",
+          "permissions": []
+        }
+      }
+    },
+    {
+      "at": "2026-12-08T09:11:58.114Z",
+      "name": "无 task:create 权限创建任务被拒绝",
+      "passed": true,
+      "detail": {
+        "status": 403,
+        "body": "{\"code\":\"FORBIDDEN\",\"details\":null,\"message\":\"missing project permission: task:create\"}"
+      }
+    }
+  ],
+  "bugs": [
+    {
+      "id": "UI-01",
+      "severity": "P3",
+      "title": "切换登录/注册 Tab 后旧错误提示未清空",
+      "detail": {
+        "staleError": "用户名或密码不正确"
+      }
+    }
+  ],
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "console: Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "passed": true,
+  "finishedAt": "2026-12-08T09:11:58.115Z"
+}

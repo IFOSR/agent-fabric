@@ -1,0 +1,122 @@
+{
+  "base": "http://127.0.0.1:8901",
+  "title": "R2回归任务 11:42",
+  "startedAt": "2026-12-08T11:42:01.692Z",
+  "checks": [
+    {
+      "at": "2026-12-08T11:42:03.843Z",
+      "name": "P0 创建任务成功（不再 500）",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "task": "task_749d3fdb8e27"
+      }
+    },
+    {
+      "at": "2026-12-08T11:42:03.865Z",
+      "name": "P0 任务会话/执行/权限记录已写入",
+      "passed": true,
+      "detail": {
+        "sessions": "1",
+        "executions": "1",
+        "access": "7"
+      }
+    },
+    {
+      "at": "2026-12-08T11:42:05.243Z",
+      "name": "UI-01 切换登录/注册后旧错误已清空",
+      "passed": true,
+      "detail": {
+        "loginError": "用户名或密码不正确",
+        "errorNodesAfterSwitch": 0
+      }
+    },
+    {
+      "at": "2026-12-08T11:42:06.248Z",
+      "name": "UI-02 无权限读取返回中文提示",
+      "passed": true,
+      "detail": {
+        "status": 403,
+        "body": "{\"code\":\"FORBIDDEN\",\"details\":null,\"message\":\"没有此任务的访问权限\"}"
+      }
+    },
+    {
+      "at": "2026-12-08T11:42:08.278Z",
+      "name": "UI-02 界面显示中文无权限提示",
+      "passed": true,
+      "detail": "AF\nAgent Fabric\n企业研究工作台\n‹\n＋ 新建任务\n任务\n全部 (0)\n还没有任务\n设置\n第二验证员\n退出登录\n没有此任务的访问权限\n关闭\n任务对话\n重新加载"
+    },
+    {
+      "at": "2026-12-08T11:42:09.500Z",
+      "name": "ACCESS-01 本地注册同事可按用户 ID 被授权",
+      "passed": true,
+      "detail": {
+        "status": 200,
+        "body": "{\"ok\":true,\"permissions\":[\"view\",\"audit\"]}"
+      }
+    },
+    {
+      "at": "2026-12-08T11:42:10.642Z",
+      "name": "被授权同事在任务列表看到该任务",
+      "passed": true,
+      "detail": {
+        "tasks": [
+          "task_749d3fdb8e27"
+        ]
+      }
+    },
+    {
+      "at": "2026-12-08T11:42:10.773Z",
+      "name": "被授权同事可读取任务",
+      "passed": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "at": "2026-12-08T11:42:10.777Z",
+      "name": "只读同事不能发送消息",
+      "passed": true,
+      "detail": {
+        "status": 403,
+        "body": "{\"code\":\"FORBIDDEN\",\"details\":null,\"message\":\"没有此任务的访问权限\"}"
+      }
+    },
+    {
+      "at": "2026-12-08T11:42:12.076Z",
+      "name": "只读同事界面不能发送",
+      "passed": true,
+      "detail": {
+        "sendDisabled": true
+      }
+    },
+    {
+      "at": "2026-12-08T11:42:13.269Z",
+      "name": "MAT-01 空文件被拒绝且提示明确",
+      "passed": true,
+      "detail": {
+        "status": 400,
+        "body": "{\"code\":\"INVALID_INPUT\",\"details\":null,\"message\":\"文件为空，无法作为材料上传\"}"
+      }
+    }
+  ],
+  "bugs": [],
+  "errors": [
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "taskId": "task_749d3fdb8e27",
+  "dbRows": {
+    "sessions": "1",
+    "executions": "1",
+    "access": "7"
+  },
+  "colleagueId": "user_0fa06220b9d3",
+  "emptyUpload": {
+    "status": 400,
+    "body": "{\"code\":\"INVALID_INPUT\",\"details\":null,\"message\":\"文件为空，无法作为材料上传\"}"
+  },
+  "passed": true,
+  "finishedAt": "2026-12-08T11:42:13.269Z"
+}
