@@ -64,9 +64,11 @@ jobs:
         run: |
           cd rust/e2e
           npm install --no-save playwright-core@1.55.0
-          npx playwright install --with-deps chromium
+          # Install the browser revision that playwright-core@1.55.0 expects.
+          # A bare `npx playwright install` fetches the latest revision and the
+          # launch then fails with "Executable doesn't exist ...-1187".
+          npx playwright@1.55.0 install --with-deps chromium
       - name: Browser regressions
         env:
-          AF_CHROME: ${{ env.CHROME_PATH }}
           AF_PLAYWRIGHT_MODULE: ${{ github.workspace }}/rust/e2e/node_modules/playwright-core
         run: ./scripts/test-browser.sh

@@ -30,5 +30,6 @@ var-rust-server.pid
 # Python / local RAG runtime artifacts
 __pycache__/
 *.pyc
+*.egg-info/
 .pytest_cache/
 .venv/
