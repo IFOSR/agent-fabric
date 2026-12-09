@@ -45,7 +45,10 @@ jobs:
           python3 -m pytest -q
 
   browser:
-    runs-on: ubuntu-latest
+    # Playwright 1.55 is not supported on ubuntu-26.04 (the current
+    # ubuntu-latest); use the 24.04 image until the browser toolchain is
+    # upgraded.
+    runs-on: ubuntu-24.04
     needs: [rust, web]
     steps:
       - uses: actions/checkout@v4
