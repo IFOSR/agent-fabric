@@ -196,5 +196,12 @@ mod credit_build_tests {
     include!("real/fallback_execution_tests.rs");
 }
 
+/// A question round is finished by the answer, not by a deliverable.
+#[cfg(test)]
+mod answer_round_tests {
+    use super::*;
+    include!("real/answer_round_tests.rs");
+}
+
 #[cfg(test)]
 mod phase_two_tests;

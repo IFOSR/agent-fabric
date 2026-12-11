@@ -675,9 +675,59 @@ pub(crate) fn deliverable_rows(conn: &rusqlite::Connection, task_id: &str) -> Re
     )?)
 }
 
+/// Whether a plain question round is finished. A question is settled by the
+/// answer itself, not by a deliverable: the coordinator answered the latest
+/// user message, stopped, and nobody is still working or waiting on the user.
+fn answer_round_settled(conn: &rusqlite::Connection, task_id: &str) -> Result<bool> {
+    let exists = |sql: &str| -> Result<bool> {
+        Ok(conn.query_row(sql, params![task_id], |row| row.get::<_, bool>(0))?)
+    };
+    // Any agent still working, or work still owed to the coordinator.
+    if exists(
+        "SELECT EXISTS(SELECT 1 FROM executions WHERE task_id=? AND run_state IN ('RUNNING','COMPACTING'))",
+    )? {
+        return Ok(false);
+    }
+    if exists(
+        "SELECT EXISTS(SELECT 1 FROM executions WHERE task_id=? AND role<>'main' AND status IN ('STARTING','ACTIVE','UNKNOWN'))",
+    )? {
+        return Ok(false);
+    }
+    if exists(
+        "SELECT EXISTS(SELECT 1 FROM execution_results WHERE task_id=? AND review_state='PENDING')",
+    )? {
+        return Ok(false);
+    }
+    if exists(
+        "SELECT EXISTS(SELECT 1 FROM human_requests WHERE task_id=? AND status='PENDING')",
+    )? {
+        return Ok(false);
+    }
+    // The coordinator itself must be present, healthy and done with its turn.
+    // A lost or blocked main is supervision work, never a finished answer.
+    if !exists(
+        "SELECT EXISTS(SELECT 1 FROM executions WHERE task_id=? AND role='main' AND status='ACTIVE' AND run_state='IDLE')",
+    )? {
+        return Ok(false);
+    }
+    // And it must have answered this round's request. The comparison uses the
+    // same (created_at, rowid) order that picks the latest user message, so a
+    // reply recorded before that message never counts as this round's answer.
+    let answered: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM messages a WHERE a.task_id=? AND a.sender='assistant' AND trim(a.content)<>''
+           AND (a.created_at, a.rowid) > (SELECT u.created_at, u.rowid FROM messages u
+                 WHERE u.task_id=? AND u.sender='user' ORDER BY u.created_at DESC, u.rowid DESC LIMIT 1))",
+        params![task_id, task_id],
+        |row| row.get(0),
+    )?;
+    Ok(answered)
+}
+
 /// Derive the whole-task status from the active deliverable set. An interim
 /// answer may be DELIVERED, but it cannot mask a document still waiting for the
-/// user or a delivery that needs review.
+/// user or a delivery that needs review. A round the user asked as a plain
+/// question owes an answer instead of a document: it is finished once that
+/// answer is given, whether or not a deliverable was recorded for it.
 pub(crate) fn refresh_task_status_from_deliveries(
     conn: &rusqlite::Connection,
     task_id: &str,
@@ -691,6 +741,14 @@ pub(crate) fn refresh_task_status_from_deliveries(
         return Ok(current);
     }
     let rows = goal_completion::relevant_deliveries(conn, task_id)?;
+    // An answer round owes no document, but a delivery still waiting for the
+    // user or needing review belongs to the user and is never masked by it.
+    let answer_done = crate::intent::round_intent(conn, task_id)?
+        == crate::intent::RoundIntent::Answer
+        && !deliverable_rows(conn, task_id)?
+            .iter()
+            .any(|row| matches!(row["status"].as_str(), Some("READY" | "NEEDS_REVIEW")))
+        && answer_round_settled(conn, task_id)?;
     let next = if rows
         .iter()
         .any(|row| row["status"].as_str() == Some("NEEDS_REVIEW"))
@@ -706,6 +764,8 @@ pub(crate) fn refresh_task_status_from_deliveries(
             .iter()
             .all(|row| row["status"].as_str() == Some("DELIVERED"))
     {
+        "DELIVERED"
+    } else if answer_done {
         "DELIVERED"
     } else if rows.is_empty() {
         "ACTIVE"
