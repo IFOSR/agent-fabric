@@ -586,10 +586,15 @@ pub fn mark_stopped(state: &AppState, task_id: &str) -> Result<Vec<String>> {
     let _lifecycle = state.real.lifecycle_guard(task_id);
     crate::real::stop_task(state, task_id);
     let now = now_iso();
+    // Only live work gets stopped. A reviewed execution keeps its outcome:
+    // 'REWORK' is the verdict of a past round and stays on the old row after a
+    // successor takes over, so rewriting it would erase the review history and
+    // write bogus execution.stopped audit events for finished work.
     let execs = state.db.read(|c| {
         get_all_json(
             c,
-            "SELECT id, role, status FROM executions WHERE task_id=? AND status NOT IN ('ACCEPTED','STOPPED','FAILED')",
+            "SELECT id, role, status FROM executions WHERE task_id=?
+               AND status IN ('STARTING','ACTIVE','WAITING_USER','SUBMITTED','BLOCKED','UNKNOWN')",
             params![task_id],
         )
     })?;

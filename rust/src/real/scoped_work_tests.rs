@@ -754,6 +754,27 @@ fn explicit_resume_unfinished_work_keeps_old_author_stopped() {
     assert!(spawn_execution(&state,&id.task_id,&child.execution_id,"late author").is_err());
 }
 
+/// A round that was sent back for rework keeps that verdict on its execution
+/// row forever; a later successor owns the node. Stopping the task must stop
+/// live work only — not rewrite review history or audit finished executions.
+#[test]
+fn stop_leaves_review_verdicts_of_past_rounds_untouched() {
+    let (state,id,child)=focused_case("stop-keeps-rework-history");
+    main_execution(&state,&id);
+    state.db.write(|tx|{
+        tx.tx.execute("INSERT INTO executions (id,task_id,session_id,plan_node_id,role,status,run_state,cleanup_state,generation,allowed_tools,created_at,updated_at) VALUES ('exec_old_rework',?,'sess_old','compare','financial-analyst','REWORK','IDLE','RELEASED',1,'[]',?,?)",params![id.task_id,now(),now()])?;
+        Ok(())
+    }).unwrap();
+    crate::runtime::mark_stopped(&state,&id.task_id).unwrap();
+    assert_eq!(execution_row(&state.db,"exec_old_rework").unwrap()["status"],"REWORK");
+    assert_eq!(execution_row(&state.db,&id.execution_id).unwrap()["status"],"STOPPED");
+    assert_eq!(execution_row(&state.db,&child.execution_id).unwrap()["status"],"STOPPED");
+    let audited:i64=state.db.read_conn().query_row(
+        "SELECT COUNT(*) FROM audit_events WHERE type IN ('execution.stopped','execution.released') AND execution_id='exec_old_rework'",
+        [], |r| r.get(0)).unwrap();
+    assert_eq!(audited,0);
+}
+
 #[test]
 fn revision_stop_option_does_not_match_negated_free_text_or_notes() {
     let (state,id,_)=focused_case("revision-stop-choice");

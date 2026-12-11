@@ -644,10 +644,14 @@ export default function App() {
   const taskStopped = snap?.task.status === 'STOPPED';
   const taskStopping = Boolean(snap && (stoppingTaskId === snap.task.id || snap.task.status === 'STOPPING'));
   const hasRunningExecution = Boolean(snap?.executions.some(execution => execution.runState === 'RUNNING'));
+  // Judge in-flight work by the server-normalized stage, not the raw status:
+  // an execution reworked in an earlier round keeps status='REWORK' forever
+  // even though a newer generation replaced it (stage REWORKED / SUPERSEDED).
   const hasOpenWork = Boolean(snap && (
     hasRunningExecution
-    || (snap.plan?.nodes ?? []).some(node => !['DONE', 'CANCELLED', 'SKIPPED'].includes(node.status))
-    || snap.executions.some(execution => execution.role !== 'main' && ['STARTING', 'ACTIVE', 'SUBMITTED', 'REWORK'].includes(execution.status))
+    || (snap.plan?.nodes ?? []).some(node => !['DONE', 'CANCELLED', 'SKIPPED', 'STALE'].includes(node.status))
+    || snap.executions.some(execution => execution.role !== 'main'
+      && !['COMPLETED', 'REWORKED', 'SKIPPED', 'SUPERSEDED', 'BLOCKED', 'MAIN_PAUSED'].includes(execution.stage))
   ));
   const showStop = Boolean(snap && !taskStopped && (taskStopping
     || (snap.task.status === 'ACTIVE' && hasOpenWork)
